@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share Watch</title>
+<style>
+  :root { --bg:#0e1116; --card:#171b22; --line:#262c36; --txt:#e6e8eb; --dim:#8b93a1; --acc:#f7931a; --ok:#3fb950; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header .dot { width:10px; height:10px; border-radius:50%; background:var(--dim); }
+  header .dot.live { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  header .sub { color:var(--dim); margin-left:auto; font-size:13px; }
+  main { padding:20px 24px; max-width:1300px; margin:0 auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .k { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .card .v { font-size:22px; font-weight:600; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card .s { color:var(--dim); font-size:12px; margin-top:2px; }
+  .row { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+  @media (max-width:900px) { .row { grid-template-columns:1fr; } }
+  h2 { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; font-size:12px; }
+  td.r, th.r { text-align:right; }
+  .hash { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; }
+  .hash .z { color:var(--acc); font-weight:700; }
+  tr.best td { background:rgba(247,147,26,.08); }
+  tr.block td { background:rgba(63,185,80,.25); }
+  .tag { font-size:11px; color:var(--acc); margin-left:6px; }
+  .bars { display:flex; flex-direction:column; gap:4px; }
+  .bar { display:grid; grid-template-columns:70px 1fr 70px; gap:8px; align-items:center; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .bar .b { height:12px; background:var(--acc); border-radius:3px; min-width:2px; }
+  .ev { font-size:12.5px; color:var(--dim); max-height:260px; overflow:auto; }
+  .ev div { padding:3px 0; border-bottom:1px solid var(--line); }
+  .ev b { color:var(--txt); font-weight:500; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; word-break:break-all; }
+  .note { color:var(--dim); font-size:12px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>Share Watch</h1>
+  <span class="sub" id="sub">verbinde …</span>
+</header>
+<main>
+  <div class="grid">
+    <div class="card"><div class="k">Blockhöhe</div><div class="v" id="height">–</div><div class="s" id="reward">&nbsp;</div></div>
+    <div class="card"><div class="k">Share-Schwierigkeit</div><div class="v" id="sdiff">–</div><div class="s" id="rate">&nbsp;</div></div>
+    <div class="card"><div class="k">Bester Share (Sitzung)</div><div class="v" id="bsess">–</div><div class="s" id="nshares">&nbsp;</div></div>
+    <div class="card"><div class="k">Bester Share (Allzeit)</div><div class="v" id="bever">–</div><div class="s" id="beverT">&nbsp;</div></div>
+    <div class="card"><div class="k">Netzwerk-Schwierigkeit</div><div class="v" id="ndiff">–</div><div class="s" id="ratio">&nbsp;</div></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Letzte Shares</h2>
+      <table>
+        <thead><tr><th>Zeit</th><th>Hash</th><th class="r">Nullen</th><th class="r">Schwierigkeit</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Führende Nullen (Allzeit)</h2>
+        <div class="bars" id="bars"></div>
+        <div class="note">Jede zusätzliche Null ist 16-mal seltener. Für einen Block braucht es aktuell <span id="needz">–</span> Nullen.</div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h2>Blockvorlage</h2>
+        <div class="s" style="color:var(--dim)">Coinbase-Text</div>
+        <div class="mono" id="cbtext">–</div>
+        <div class="s" style="color:var(--dim);margin-top:8px">Extranonce1 / Job</div>
+        <div class="mono" id="en1">–</div>
+      </div>
+      <div class="card">
+        <h2>Ereignisse</h2>
+        <div class="ev" id="ev"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("de-DE");
+function short(n) {
+  if (n == null) return "–";
+  const u = [["T",1e12],["G",1e9],["M",1e6],["K",1e3]];
+  for (const [s,v] of u) if (n >= v) return (n/v).toLocaleString("de-DE",{maximumFractionDigits:2}) + " " + s;
+  return fmt(n);
+}
+const tm = t => new Date(t*1000).toLocaleTimeString("de-DE");
+const dt = t => new Date(t*1000).toLocaleString("de-DE");
+function hashHtml(h) {
+  const z = h.length - h.replace(/^0+/, "").length;
+  return '<span class="z">' + h.slice(0,z) + '</span>' + h.slice(z, 40) + '…';
+}
+async function tick() {
+  try {
+    const r = await fetch("api/state", {cache:"no-store"});
+    const s = await r.json();
+    const live = s.last_share && (s.now - s.last_share) < 60;
+    $("dot").className = "dot" + (live ? " live" : "");
+    $("sub").textContent = live ? "live · letzter Share vor " + Math.round(s.now - s.last_share) + " s"
+                                : (s.last_share ? "kein Share seit " + Math.round(s.now - s.last_share) + " s" : "warte auf Shares …");
+    const j = s.job || {};
+    $("height").textContent = j.height ? j.height.toLocaleString("de-DE") : "–";
+    $("reward").textContent = j.reward ? "Belohnung " + (j.reward/1e8).toLocaleString("de-DE",{minimumFractionDigits:8}) + " BTC" : "";
+    $("sdiff").textContent = short(s.share_diff);
+    const mins = (s.now - s.started) / 60;
+    $("rate").textContent = s.shares && mins > 0.5 ? (s.shares / (mins*60)).toFixed(2).replace(".",",") + " Shares/s" : "";
+    $("bsess").textContent = short(s.best_session);
+    $("nshares").textContent = fmt(s.shares) + " Shares seit Start";
+    $("bever").textContent = short(s.best_ever);
+    $("beverT").textContent = s.best_ever_time ? dt(s.best_ever_time) + " · " + fmt(s.total_ever) + " Shares" : "";
+    $("ndiff").textContent = short(j.net_diff);
+    $("ratio").textContent = j.net_diff && s.best_ever ? "Bestwert ist noch " + short(j.net_diff / s.best_ever).replace(" K"," Tsd.").replace(" M"," Mio.").replace(" G"," Mrd.") + "-mal zu schwach" : "";
+    $("cbtext").textContent = j.text || "–";
+    $("en1").textContent = (s.enonce1 || "?") + " / " + (j.id || "?");
+    if (j.net_diff) $("needz").textContent = 64 - Math.ceil((Math.log2(65535) + 208 - Math.log2(j.net_diff)) / 4);
+    $("tbody").innerHTML = s.recent.slice(0, 40).map(x =>
+      `<tr class="${x.block ? "block" : x.best ? "best" : ""}"><td>${tm(x.t)}</td><td class="hash">${hashHtml(x.hash)}${x.block ? '<span class="tag">BLOCK!</span>' : x.best ? '<span class="tag">Bestwert</span>' : ""}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td></tr>`).join("");
+    const zs = Object.entries(s.zeros).map(([k,v]) => [+k, v]).sort((a,b) => a[0]-b[0]);
+    const mx = Math.max(1, ...zs.map(z => z[1]));
+    $("bars").innerHTML = zs.map(([k,v]) => `<div class="bar"><span>${k} Nullen</span><div class="b" style="width:${v/mx*100}%"></div><span style="text-align:right">${fmt(v)}</span></div>`).join("") || '<div class="note">noch keine Daten</div>';
+    $("ev").innerHTML = s.events.map(e => `<div>${tm(e.t)} · <b>${e.msg.replace(/</g,"&lt;")}</b></div>`).join("");
+  } catch (e) {
+    $("dot").className = "dot"; $("sub").textContent = "keine Verbindung zur App";
+  }
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

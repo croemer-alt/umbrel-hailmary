@@ -1,0 +1,28 @@
+manifestVersion: 1
+id: hailmary-sharewatch
+category: bitcoin
+name: Share Watch
+icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
+version: "1.0.0"
+tagline: Jeden Share deines Miners live nachrechnen
+description: >-
+  Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
+  Solo-Pool (z. B. Bassin) mit und rechnet jeden Share nach: kompletter Hash,
+  führende Nullen, Schwierigkeit, Bestwerte und Blockvorlage.
+
+
+  Die App greift nur lesend auf den Netzwerkverkehr zu und verändert nichts am
+  Mining. Standardmäßig wird Port 3456 (Bassin) beobachtet.
+developer: Christian
+website: https://github.com/croemer-alt/umbrel-hailmary
+dependencies: []
+repo: https://github.com/croemer-alt/umbrel-hailmary
+support: https://github.com/croemer-alt/umbrel-hailmary
+port: 5090
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: "Erste Version."
+submitter: Christian
+submission: https://github.com/croemer-alt/umbrel-hailmary

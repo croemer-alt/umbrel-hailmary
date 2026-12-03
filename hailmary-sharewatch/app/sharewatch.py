@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Share Watch - liest den Stratum-V1-Verkehr zwischen Miner und Pool mit
+(nur lesend, per Packet-Socket), rechnet jeden Share nach und zeigt alles
+live im Browser an. Keine Abhaengigkeiten ausser der Python-Standardbibliothek."""
+import hashlib, json, os, re, socket, struct, threading, time
+from collections import deque
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+STRATUM_PORT = int(os.environ.get("STRATUM_PORT", "3456"))
+WEB_PORT = int(os.environ.get("WEB_PORT", "5090"))
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
+STATE_FILE = os.path.join(DATA_DIR, "state.json")
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("TZ", "Europe/Berlin")
+try:
+    time.tzset()
+except AttributeError:
+    pass
+
+DIFF1 = 0xffff * 2 ** 208
+MASK = 0x1fffe000
+lock = threading.Lock()
+
+state = {
+    "started": time.time(),
+    "enonce1": None,
+    "share_diff": None,
+    "shares": 0,
+    "best_session": 0.0,
+    "best_ever": 0.0,
+    "best_ever_hash": None,
+    "best_ever_time": None,
+    "total_ever": 0,
+    "zeros": {},
+    "job": None,
+    "last_share": None,
+    "events": deque(maxlen=50),
+    "recent": deque(maxlen=300),
+    "blocks": [],
+}
+jobs, job_order, seen_submits = {}, deque(), deque(maxlen=5000)
+seen_set = set()
+
+
+def dsha(b):
+    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+
+
+def target_from_bits(bits_hex):
+    b = int(bits_hex, 16)
+    return (b & 0xffffff) * 2 ** (8 * ((b >> 24) - 3))
+
+
+def event(msg):
+    state["events"].appendleft({"t": time.time(), "msg": msg})
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+# ---------- Coinbase lesen (Hoehe, Auszahlung, Text) ----------
+def varint(b, i):
+    n = b[i]
+    if n < 0xfd:
+        return n, i + 1
+    if n == 0xfd:
+        return struct.unpack_from("<H", b, i + 1)[0], i + 3
+    if n == 0xfe:
+        return struct.unpack_from("<I", b, i + 1)[0], i + 5
+    return struct.unpack_from("<Q", b, i + 1)[0], i + 9
+
+
+def parse_coinbase(cb1, cb2, en_len):
+    try:
+        tx = bytes.fromhex(cb1) + b"\0" * en_len + bytes.fromhex(cb2)
+        i = 4
+        if tx[4] == 0 and tx[5] == 1:  # segwit marker
+            i = 6
+        _, i = varint(tx, i)
+        i += 36
+        slen, i = varint(tx, i)
+        script = tx[i:i + slen]
+        i += slen + 4
+        hl = script[0]
+        height = int.from_bytes(script[1:1 + hl], "little")
+        runs = re.findall(rb"[ -~]{4,}", script[1 + hl:])
+        text = "  ".join(r.decode().strip() for r in runs)
+        nout, i = varint(tx, i)
+        reward = 0
+        for _ in range(nout):
+            reward += struct.unpack_from("<Q", tx, i)[0]
+            i += 8
+            pl, i = varint(tx, i)
+            i += pl
+        return height, reward, text
+    except Exception:
+        return None, None, None
+
+
+# ---------- Share nachrechnen ----------
+def share_hash(job, en1, params):
+    prev, cb1, cb2, branches, version, nbits = job[:6]
+    en2, ntime, nonce = params[2], params[3], params[4]
+    vbits = params[5] if len(params) > 5 else "00000000"
+    m = dsha(bytes.fromhex(cb1 + en1 + en2 + cb2))
+    for br in branches:
+        m = dsha(m + bytes.fromhex(br))
+    pb = bytes.fromhex(prev)
+    pb = b"".join(pb[i:i + 4][::-1] for i in range(0, 32, 4))
+    ver = (int(version, 16) & ~MASK) | (int(vbits, 16) & MASK)
+    hdr = (struct.pack("<I", ver) + pb + m + bytes.fromhex(ntime)[::-1]
+           + bytes.fromhex(nbits)[::-1] + bytes.fromhex(nonce)[::-1])
+    return dsha(hdr)[::-1]
+
+
+def find_enonce1(job, params, start):
+    base = struct.unpack("<I", bytes.fromhex(start))[0] if start else 0x6af73f00
+    for k in range(0, 0x100000):
+        for c in (base + k, base - k):
+            en = struct.pack("<I", c & 0xffffffff).hex()
+            if share_hash(job, en, params)[:4] == b"\0\0\0\0":
+                return en
+    return None
+
+
+def on_submit(params):
+    key = tuple(params[1:6])
+    if key in seen_set:
+        return
+    if len(seen_submits) == seen_submits.maxlen:
+        seen_set.discard(seen_submits[0])
+    seen_submits.append(key)
+    seen_set.add(key)
+    job = jobs.get(params[1])
+    if job is None:
+        return
+    h = share_hash(job, state["enonce1"] or "00000000", params)
+    if h[:4] != b"\0\0\0\0":
+        en = find_enonce1(job, params, state["enonce1"])
+        if not en:
+            event("extranonce1 nicht gefunden - bitte Miner neu verbinden lassen")
+            return
+        state["enonce1"] = en
+        event(f"extranonce1 gefunden: {en}")
+        h = share_hash(job, en, params)
+    hv = int.from_bytes(h, "big")
+    diff = DIFF1 / hv if hv else float("inf")
+    zeros = len(h.hex()) - len(h.hex().lstrip("0"))
+    now = time.time()
+    is_block = hv <= target_from_bits(job[5])
+    state["shares"] += 1
+    state["total_ever"] += 1
+    state["zeros"][str(zeros)] = state["zeros"].get(str(zeros), 0) + 1
+    rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros,
+           "nonce": params[4], "worker": params[0], "best": False, "block": is_block}
+    if diff > state["best_session"]:
+        state["best_session"] = diff
+        rec["best"] = True
+    if diff > state["best_ever"]:
+        state["best_ever"], state["best_ever_hash"], state["best_ever_time"] = diff, h.hex(), now
+        event(f"Neuer Allzeit-Bestwert: {diff:,.0f}".replace(",", "."))
+    if is_block:
+        state["blocks"].append({"t": now, "hash": h.hex(), "height": job[6]})
+        event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}")
+        save_state()
+    state["last_share"] = now
+    state["recent"].appendleft(rec)
+
+
+def on_message(o):
+    meth, res = o.get("method"), o.get("result")
+    with lock:
+        if meth == "mining.notify":
+            p = o["params"]
+            if p[0] in jobs:
+                return
+            height, reward, text = parse_coinbase(p[2], p[3], 12)
+            jobs[p[0]] = (p[1], p[2], p[3], p[4], p[5], p[6], height)
+            job_order.append(p[0])
+            while len(job_order) > 200:
+                jobs.pop(job_order.popleft(), None)
+            nd = DIFF1 / target_from_bits(p[6])
+            state["job"] = {"id": p[0], "height": height, "reward": reward, "text": text,
+                            "tx_branches": len(p[4]), "net_diff": nd, "t": time.time()}
+            if p[8]:
+                event(f"Neuer Block im Netzwerk - Miner arbeitet jetzt an Hoehe {height}")
+        elif meth == "mining.set_difficulty":
+            if state["share_diff"] != o["params"][0]:
+                state["share_diff"] = o["params"][0]
+                event(f"Share-Schwierigkeit jetzt {o['params'][0]:,}".replace(",", "."))
+        elif meth == "mining.submit":
+            on_submit(o["params"])
+        elif isinstance(res, list) and len(res) >= 2 and isinstance(res[1], str):
+            state["enonce1"] = res[1].lower()
+            event(f"Miner angemeldet, extranonce1 = {res[1]}")
+
+
+# ---------- Mitschnitt (nur lesend) ----------
+def capture():
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
+    flows = {}
+    event(f"Lausche auf Stratum-Port {STRATUM_PORT}")
+    while True:
+        pkt, addr = s.recvfrom(262144)
+        if addr[1] != 0x0800 or len(pkt) < 40 or pkt[0] >> 4 != 4:
+            continue
+        ihl = (pkt[0] & 15) * 4
+        if pkt[9] != 6:
+            continue
+        tot = struct.unpack_from("!H", pkt, 2)[0] or len(pkt)
+        t = pkt[ihl:tot]
+        if len(t) < 20:
+            continue
+        sport, dport, seq = struct.unpack_from("!HHI", t, 0)
+        if STRATUM_PORT not in (sport, dport):
+            continue
+        off = (t[12] >> 4) * 4
+        data = t[off:]
+        flags = t[13]
+        key = (addr[0], pkt[12:16], sport, pkt[16:20], dport)
+        if flags & 0x05:  # FIN oder RST
+            flows.pop(key, None)
+        if not data:
+            continue
+        f = flows.get(key)
+        if f is None:
+            f = flows[key] = {"next": seq, "buf": b""}
+        d = ((seq - f["next"] + 2 ** 31) % 2 ** 32) - 2 ** 31  # vorzeichenbehafteter Abstand
+        if d > 0:  # Luecke im Mitschnitt -> neu aufsetzen
+            f["next"], f["buf"], d = seq, b"", 0
+        if d < 0:  # (teilweise) wiederholtes Paket
+            if -d >= len(data):
+                continue
+            data = data[-d:]
+        f["next"] = (f["next"] + len(data)) % 2 ** 32
+        f["buf"] += data
+        if len(flows) > 64:
+            flows.clear()
+        if len(f["buf"]) > 1 << 20:
+            f["buf"] = b""
+        *lines, f["buf"] = f["buf"].split(b"\n")
+        for line in lines:
+            line = line.strip()
+            if not line.startswith(b"{"):
+                continue
+            try:
+                on_message(json.loads(line))
+            except Exception:
+                pass
+
+
+# ---------- Speichern ----------
+def save_state():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(STATE_FILE + ".tmp", "w") as fh:
+            json.dump({k: state[k] for k in ("best_ever", "best_ever_hash", "best_ever_time",
+                                             "total_ever", "zeros", "blocks")}, fh)
+        os.replace(STATE_FILE + ".tmp", STATE_FILE)
+    except Exception as e:
+        print("Speichern fehlgeschlagen:", e, flush=True)
+
+
+def load_state():
+    try:
+        with open(STATE_FILE) as fh:
+            state.update(json.load(fh))
+    except Exception:
+        pass
+
+
+def saver():
+    while True:
+        time.sleep(30)
+        with lock:
+            save_state()
+
+
+# ---------- Web-Oberflaeche ----------
+class Web(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path.startswith("/api/state"):
+            with lock:
+                out = {k: (list(v) if isinstance(v, deque) else v) for k, v in state.items()}
+                out["now"] = time.time()
+                out["recent"] = out["recent"][:100]
+            self.send(200, json.dumps(out).encode(), "application/json")
+        elif self.path in ("/", "/index.html"):
+            with open(os.path.join(APP_DIR, "index.html"), "rb") as fh:
+                self.send(200, fh.read(), "text/html; charset=utf-8")
+        else:
+            self.send(404, b"not found", "text/plain")
+
+
+if __name__ == "__main__":
+    load_state()
+    threading.Thread(target=capture, daemon=True).start()
+    threading.Thread(target=saver, daemon=True).start()
+    print(f"Web-Oberflaeche auf Port {WEB_PORT}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", WEB_PORT), Web).serve_forever()
