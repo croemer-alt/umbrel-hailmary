@@ -174,7 +174,7 @@ Daraus Unit-Tests bauen:
 - Parser (inklusive Müll vor dem JSON, wie in der tcpdump-Ausgabe)
 - Hash-Berechnung mit bekanntem extranonce1
 - Suche ohne extranonce1, mit falschem Startwert und mit Wert unter der Startzeit
-- Coinbase-Dekodierung: Höhe 978.609 bzw. 978.616, Belohnung, Text `ckpool /mined by Bassin on Umbrel/`, Output-Script `0014 7c3c8c53…` = `bc1q0s7gc5usdsxg2ttrtfqprjcuyjh87ecesz4aj4`
+- Coinbase-Dekodierung: Höhe 978.609 bzw. 978.616, Belohnung, Text `ckpool /mined by Bassin on Umbrel/`, Output-Script P2WPKH = Auszahlungsadresse aus dem Mitschnitt (in den Tests als `ADDR`)
 - TCP-Reassemblierung mit geteilten Paketen, Duplikaten und Wiederholungen
 
 Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bassin neu starten (Suche) und die App neu starten (Einstieg mitten in einer Sitzung).
@@ -186,7 +186,7 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 1. **Grundlage:** eigenes Code-Repo, Tests aus den Fixtures, Dockerfile, GitHub Actions (amd64/arm64 → ghcr.io)
    - erledigt (v1.0.4): Tests, Dockerfile, Workflow, Mitschnitt in `parse_packet`/`Reassembler` aufgeteilt
    - erledigt (v1.0.5): `docker-compose.yml` nutzt `ghcr.io/croemer-alt/share-watch` mit `@sha256:`-Digest (Paket ist öffentlich). Schwäche 1 ist damit behoben.
-   - offen: eigenes Code-Repo
+   - entschieden (2026-12-03): kein eigenes Code-Repo, `umbrel-hailmary` bleibt Code-Repo (README, MIT-Lizenz, Changelog ergänzt)
 2. **Aufbau:** sniffer und web trennen, SQLite, app_proxy, nicht als root
    - umgesetzt (v1.1.0): zwei Dienste aus einem Image, `init` gibt `/data` einmalig an Benutzer 1000.
      Der sniffer nutzt `python-sniffer`, eine Kopie des Interpreters mit CAP_NET_RAW als Datei-Capability
@@ -209,6 +209,8 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      Bremse pro Art (z. B. Bestwert hoechstens alle 5 min), Block immer sofort.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
+   - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
+     Lokal mit gebautem Image und Fixture-Replay geprüft. Offen: arm64-Test, Port 5090 auf Eindeutigkeit prüfen, Spendenlink.
 
 ---
 
@@ -216,7 +218,7 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 - Umbrel: Fujitsu RX1330 M2, umbrelOS, LAN `192.168.0.7`, SSH-Benutzer `umbrel`
 - Bitcoin Core v32.1 (Umbrel-App, intern `10.21.21.8`, RPC 8332, ZMQ hashblock 28334)
 - Bassin v2.1.21: Stratum `192.168.0.7:3456`, Oberfläche `:5008`
-- Miner: Antminer S19 XP Hydro, `192.168.0.20`, Stock-Firmware (2024-09-23), etwa 260 TH/s, Worker `bc1q0s7…aj4.192`
+- Miner: Antminer S19 XP Hydro, `192.168.0.20`, Stock-Firmware (2024-09-23), etwa 260 TH/s, Worker `<Auszahlungsadresse>.192`
 - Share Watch v1.0.3: `umbrel.local:5090`, Container `hailmary-sharewatch_web_1`
 - Manueller Mitschnitt zum Debuggen:
   ```
