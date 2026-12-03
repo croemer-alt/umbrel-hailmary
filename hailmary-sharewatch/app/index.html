@@ -110,9 +110,18 @@ async function tick() {
     const j = s.job || {};
     $("height").textContent = j.height ? j.height.toLocaleString("de-DE") : "–";
     $("reward").textContent = j.reward ? "Belohnung " + (j.reward/1e8).toLocaleString("de-DE",{minimumFractionDigits:8}) + " BTC" : "";
-    $("sdiff").textContent = short(s.share_diff);
     const mins = (s.now - s.started) / 60;
-    $("rate").textContent = s.shares && mins > 0.5 ? (s.shares / (mins*60)).toFixed(2).replace(".",",") + " Shares/s" : "";
+    const rate = s.shares && mins > 0.5 ? (s.shares / (mins*60)).toFixed(2).replace(".",",") + " Shares/s" : "";
+    if (s.share_diff) {
+      $("sdiff").textContent = short(s.share_diff);
+      $("rate").textContent = rate;
+    } else if (s.share_diff_est) {
+      $("sdiff").textContent = "≈ " + short(s.share_diff_est);
+      $("rate").textContent = "geschätzt aus den Shares" + (rate ? " · " + rate : "");
+    } else {
+      $("sdiff").textContent = "–";
+      $("rate").textContent = "wird beim nächsten Wechsel gemeldet";
+    }
     $("bsess").textContent = short(s.best_session);
     $("nshares").textContent = fmt(s.shares) + " Shares seit Start";
     $("bever").textContent = short(s.best_ever);

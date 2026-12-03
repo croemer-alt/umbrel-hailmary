@@ -254,7 +254,7 @@ def save_state():
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(STATE_FILE + ".tmp", "w") as fh:
             json.dump({k: state[k] for k in ("best_ever", "best_ever_hash", "best_ever_time",
-                                             "total_ever", "zeros", "blocks")}, fh)
+                                             "total_ever", "zeros", "blocks", "share_diff")}, fh)
         os.replace(STATE_FILE + ".tmp", STATE_FILE)
     except Exception as e:
         print("Speichern fehlgeschlagen:", e, flush=True)
@@ -293,6 +293,8 @@ class Web(BaseHTTPRequestHandler):
                 out = {k: (list(v) if isinstance(v, deque) else v) for k, v in state.items()}
                 out["now"] = time.time()
                 out["recent"] = out["recent"][:100]
+                diffs = [r["diff"] for r in out["recent"]]
+                out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
             self.send(200, json.dumps(out).encode(), "application/json")
         elif self.path in ("/", "/index.html"):
             with open(os.path.join(APP_DIR, "index.html"), "rb") as fh:
