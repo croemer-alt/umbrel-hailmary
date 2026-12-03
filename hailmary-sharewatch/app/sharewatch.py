@@ -6,9 +6,23 @@ import hashlib, json, os, re, socket, struct, sys, threading, time
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+import address
 import store
 
-STRATUM_PORT = int(os.environ.get("STRATUM_PORT", "3456"))
+# Bekannte Pool-Ports auf dem Umbrel. Eigene Ports per STRATUM_PORTS="3456,2018,4000".
+KNOWN_POOLS = {3456: "Bassin", 2018: "Public Pool", 23334: "DATUM"}
+
+
+def parse_ports(text):
+    ports = set()
+    for part in re.split(r"[,\s]+", text or ""):
+        if part.isdigit() and 0 < int(part) < 65536:
+            ports.add(int(part))
+    return ports
+
+
+STRATUM_PORTS = (parse_ports(os.environ.get("STRATUM_PORTS")) or set(KNOWN_POOLS)) \
+    | parse_ports(os.environ.get("STRATUM_PORT"))
 WEB_PORT = int(os.environ.get("WEB_PORT", "5090"))
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 HISTORY_DAYS = float(os.environ.get("HISTORY_DAYS", "30"))
@@ -27,9 +41,12 @@ lock = threading.Lock()
 
 state = {
     "started": time.time(),
-    "enonce1": None,
-    "share_diff": None,
+    "enonce1": None,     # der zuletzt aktiven Verbindung (fuer die Anzeige)
+    "share_diff": None,  # der zuletzt aktiven Verbindung
     "shares": 0,
+    "rejected": 0,
+    "best_days": {},     # "YYYY-MM-DD" -> bester Share des Tages
+    "miners_ever": {},   # Worker -> {"best", "total"} (Allzeit, gespeichert)
     "best_session": 0.0,
     "best_ever": 0.0,
     "best_ever_hash": None,
@@ -42,8 +59,10 @@ state = {
     "recent": deque(maxlen=300),
     "blocks": [],
 }
-jobs, job_order, seen_submits = {}, deque(), deque(maxlen=5000)
-seen_set = set()
+seen_submits, seen_set = deque(maxlen=5000), set()
+conns = {}    # (Miner-IP, Miner-Port, Pool-Port) -> Conn
+miners = {}   # Worker-Name -> Miner
+DEFAULT_CONN = ("test", 0, 0)
 
 
 def dsha(b):
@@ -56,7 +75,7 @@ def target_from_bits(bits_hex):
 
 
 # Neue Shares und Ereignisse, die der sniffer noch in die Datenbank schreiben muss
-outbox = {"shares": [], "events": []}
+outbox = {"shares": [], "events": [], "updates": []}
 
 
 def event(msg):
@@ -88,6 +107,12 @@ def coinbase_en_len(cb1):
 
 
 def parse_coinbase(cb1, cb2, en_len):
+    i = parse_coinbase_full(cb1, cb2, en_len)
+    return i["height"], i["reward"], i["text"]
+
+
+def parse_coinbase_full(cb1, cb2, en_len):
+    """Hoehe, Belohnung, Text und Output-Scripts (hex -> Betrag) der Coinbase."""
     try:
         tx = bytes.fromhex(cb1) + b"\0" * en_len + bytes.fromhex(cb2)
         i = 4
@@ -103,15 +128,18 @@ def parse_coinbase(cb1, cb2, en_len):
         runs = re.findall(rb"[ -~]{4,}", script[1 + hl:])
         text = "  ".join(r.decode().strip() for r in runs)
         nout, i = varint(tx, i)
-        reward = 0
+        reward, outputs = 0, {}
         for _ in range(nout):
-            reward += struct.unpack_from("<Q", tx, i)[0]
+            value = struct.unpack_from("<Q", tx, i)[0]
+            reward += value
             i += 8
             pl, i = varint(tx, i)
+            script = tx[i:i + pl].hex()
+            outputs[script] = outputs.get(script, 0) + value
             i += pl
-        return height, reward, text
+        return {"height": height, "reward": reward, "text": text, "outputs": outputs}
     except Exception:
-        return None, None, None
+        return {"height": None, "reward": None, "text": None, "outputs": None}
 
 
 # ---------- Share nachrechnen ----------
@@ -136,11 +164,12 @@ def candidates(job_id, start):
     ein paar Sekunden spaeter liegen. extranonce1 = Zaehler in umgekehrter Bytefolge."""
     base = int(job_id[:8], 16)
     seen = set()
-    order = [base + k for k in range(-0x1000, 0x1000)]
-    order += [base + k for k in range(0x1000, 0x40000)]
-    if start:
+    order = []
+    if start:  # zuerst rund um einen bekannten Wert (andere Verbindung oder frueher)
         last = struct.unpack("<I", bytes.fromhex(start))[0]
         order += [last + k for k in range(-0x2000, 0x2000)]
+    order += [base + k for k in range(-0x1000, 0x1000)]
+    order += [base + k for k in range(0x1000, 0x40000)]
     for c in order:
         c &= 0xffffffff
         if c not in seen:
@@ -148,32 +177,148 @@ def candidates(job_id, start):
             yield struct.pack("<I", c).hex()
 
 
-search = {"running": False, "pending": deque(maxlen=200)}
+def ip_text(ip):
+    return socket.inet_ntoa(ip) if isinstance(ip, bytes) and len(ip) == 4 else str(ip)
 
 
-def search_worker(job_id, job, params, start):
+class Conn:
+    """Eine Stratum-Verbindung Miner <-> Pool. extranonce1, Jobs und Schwierigkeit
+    gelten pro Verbindung (bei Solo-Pools hat jeder Miner seine eigene Coinbase)."""
+
+    def __init__(self, key):
+        self.key = key
+        self.ip = ip_text(key[0])
+        self.pool_port = key[2]
+        self.pool = KNOWN_POOLS.get(key[2], f"Port {key[2]}")
+        self.enonce1 = None
+        self.share_diff = None
+        self.jobs = {}
+        self.job_order = deque()
+        self.job = None              # Anzeige-Infos zum letzten Job
+        self.worker = None
+        self.submits = {}            # Stratum-id -> Share-Datensatz (oder None, solange unbekannt)
+        self.submit_order = deque()
+        self.answers = {}            # Antworten, die vor dem Nachrechnen ankamen
+        self.search_running = False
+        self.search_pending = deque(maxlen=200)
+        self.search_pause = 0
+        self.last_seen = time.time()
+
+    def add_job(self, job_id, job):
+        self.jobs[job_id] = job
+        self.job_order.append(job_id)
+        while len(self.job_order) > 100:
+            self.jobs.pop(self.job_order.popleft(), None)
+
+
+def conn_for(key):
+    c = conns.get(key)
+    if c is None:
+        c = conns[key] = Conn(key)
+        if len(conns) > 256:  # alte Verbindungen vergessen
+            for k in sorted(conns, key=lambda k: conns[k].last_seen)[:64]:
+                conns.pop(k, None)
+    c.last_seen = time.time()
+    return c
+
+
+class Miner:
+    """Zahlen pro Worker (ein Geraet kann mehrere Verbindungen haben)."""
+
+    def __init__(self, worker):
+        self.worker = worker
+        self.ips = []
+        self.pool = None
+        self.shares = 0
+        self.accepted = 0
+        self.rejected = 0
+        self.stale = 0
+        self.last_error = None
+        self.best = 0.0
+        self.best_hash = None
+        self.last_share = None
+        self.first_share = None
+        self.work = deque()          # (Zeit, zugewiesene Schwierigkeit) fuer die Hashrate
+        self.address = address.from_worker(worker)
+        self.script = address.script_for(self.address)
+        self.payout = None           # None = unbekannt, True = passt, False = falsch
+        self.warned = False
+
+    def hashrate(self, now, window=600):
+        while self.work and now - self.work[0][0] > window:
+            self.work.popleft()
+        if len(self.work) < 3:
+            return None
+        span = max(now - self.work[0][0], 60)
+        return sum(d for _, d in self.work) * 2 ** 32 / span
+
+    def view(self, now):
+        ever = state["miners_ever"].get(self.worker, {})
+        return {"worker": self.worker, "ips": self.ips, "pool": self.pool,
+                "shares": self.shares, "accepted": self.accepted, "rejected": self.rejected,
+                "stale": self.stale, "last_error": self.last_error,
+                "best": self.best, "best_hash": self.best_hash,
+                "best_ever": ever.get("best", 0.0), "total_ever": ever.get("total", 0),
+                "last_share": self.last_share, "hashrate": self.hashrate(now),
+                "address": self.address if self.script else None, "payout": self.payout}
+
+
+def miner_for(worker, conn):
+    m = miners.get(worker)
+    if m is None:
+        m = miners[worker] = Miner(worker)
+    if conn.ip not in m.ips and conn.key != DEFAULT_CONN:
+        m.ips.append(conn.ip)
+    m.pool = conn.pool
+    return m
+
+
+def check_payout(m, conn):
+    """Geht die Belohnung in der aktuellen Blockvorlage an die Adresse im Worker-Namen?"""
+    if not m.script or not conn.job or conn.job.get("outputs") is None:
+        return
+    ok = m.script.hex() in conn.job["outputs"]
+    if ok != m.payout:
+        m.payout = ok
+        if not ok and not m.warned:
+            m.warned = True
+            event(f"ACHTUNG: Die Blockvorlage fuer {m.worker} zahlt NICHT an {m.address}!")
+        elif ok:
+            m.warned = False
+
+
+def search_worker(conn, job_id, job, params, start):
     found = None
     for en in candidates(job_id, start):
         if share_hash(job, en, params)[:4] == b"\0\0\0\0":
             found = en
             break
     with lock:
-        search["running"] = False
+        conn.search_running = False
         if not found:
-            state["search_pause"] = time.time() + 300
-            search["pending"].clear()
-            event("extranonce1 nicht gefunden - neuer Versuch in 5 Minuten")
+            conn.search_pause = time.time() + 300
+            conn.search_pending.clear()
+            event(f"extranonce1 fuer {conn.ip} nicht gefunden - neuer Versuch in 5 Minuten")
             return
+        conn.enonce1 = found
         state["enonce1"] = found
-        event(f"extranonce1 gefunden: {found}")
-        pending = list(search["pending"])
-        search["pending"].clear()
-        for p in pending:
-            on_submit(p, replay=True)
+        event(f"extranonce1 fuer {conn.ip} gefunden: {found}")
+        pending = list(conn.search_pending)
+        conn.search_pending.clear()
+        for p, sid in pending:
+            on_submit(p, conn, sid, replay=True)
 
 
-def on_submit(params, replay=False):
-    key = tuple(params[1:6])
+def known_enonce1(conn):
+    if conn.enonce1:
+        return conn.enonce1
+    others = sorted((c for c in conns.values() if c.enonce1), key=lambda c: -c.last_seen)
+    return others[0].enonce1 if others else None
+
+
+def on_submit(params, conn=None, sid=None, replay=False):
+    conn = conn or conn_for(DEFAULT_CONN)
+    key = tuple(params[:6])
     if not replay:
         if key in seen_set:
             return
@@ -181,25 +326,32 @@ def on_submit(params, replay=False):
             seen_set.discard(seen_submits[0])
         seen_submits.append(key)
         seen_set.add(key)
-    job = jobs.get(params[1])
+        if sid is not None:
+            conn.submits[sid] = None
+            conn.submit_order.append(sid)
+            while len(conn.submit_order) > 500:
+                old = conn.submit_order.popleft()
+                conn.submits.pop(old, None)
+                conn.answers.pop(old, None)
+    job = conn.jobs.get(params[1])
     if job is None:
         return
-    if search["running"]:
-        search["pending"].append(params)
+    if conn.search_running:
+        conn.search_pending.append((params, sid))
         return
-    h = share_hash(job, state["enonce1"] or "00000000", params)
+    h = share_hash(job, conn.enonce1 or "00000000", params)
     if h[:4] != b"\0\0\0\0":
-        if replay or time.time() < state.get("search_pause", 0):
+        if replay or time.time() < conn.search_pause:
             return
         en1_len = int(job[1][-2:], 16) - len(params[2]) // 2
         if en1_len != 4:
-            state["search_pause"] = time.time() + 300
-            event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner neu verbinden lassen")
+            conn.search_pause = time.time() + 300
+            event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner {conn.ip} neu verbinden lassen")
             return
-        search["running"] = True
-        search["pending"].append(params)
-        event("Suche extranonce1 im Hintergrund ...")
-        threading.Thread(target=search_worker, args=(params[1], job, params, state["enonce1"]),
+        conn.search_running = True
+        conn.search_pending.append((params, sid))
+        event(f"Suche extranonce1 fuer {conn.ip} im Hintergrund ...")
+        threading.Thread(target=search_worker, args=(conn, params[1], job, params, known_enonce1(conn)),
                          daemon=True).start()
         return
     hv = int.from_bytes(h, "big")
@@ -207,53 +359,129 @@ def on_submit(params, replay=False):
     zeros = len(h.hex()) - len(h.hex().lstrip("0"))
     now = time.time()
     is_block = hv <= target_from_bits(job[5])
+    worker = params[0]
+    m = miner_for(worker, conn)
     state["shares"] += 1
     state["total_ever"] += 1
     state["zeros"][str(zeros)] = state["zeros"].get(str(zeros), 0) + 1
-    rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros,
-           "nonce": params[4], "worker": params[0], "best": False, "block": is_block}
+    m.shares += 1
+    m.last_share = now
+    m.first_share = m.first_share or now
+    if conn.share_diff:
+        m.work.append((now, conn.share_diff))
+    ever = state["miners_ever"].setdefault(worker, {"best": 0.0, "total": 0})
+    ever["total"] += 1
+    rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros, "nonce": params[4],
+           "worker": worker, "ip": conn.ip, "best": False, "block": is_block, "status": None,
+           "error": None}
     if diff > state["best_session"]:
         state["best_session"] = diff
         rec["best"] = True
+    day = time.strftime("%Y-%m-%d", time.localtime(now))
+    if diff > state["best_days"].get(day, 0):
+        state["best_days"][day] = diff
+        for d in sorted(state["best_days"])[:-60]:
+            del state["best_days"][d]
+    if diff > m.best:
+        m.best, m.best_hash = diff, h.hex()
+    if diff > ever["best"]:
+        ever["best"] = diff
     if diff > state["best_ever"]:
         state["best_ever"], state["best_ever_hash"], state["best_ever_time"] = diff, h.hex(), now
-        event(f"Neuer Allzeit-Bestwert: {diff:,.0f}".replace(",", "."))
+        event(f"Neuer Allzeit-Bestwert: {diff:,.0f} ({worker})".replace(",", "."))
     if is_block:
-        state["blocks"].append({"t": now, "hash": h.hex(), "height": job[6]})
-        event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}")
+        state["blocks"].append({"t": now, "hash": h.hex(), "height": job[6], "worker": worker})
+        event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}  ({worker})")
         save_state()
     state["last_share"] = now
     state["recent"].appendleft(rec)
     outbox["shares"].append({**rec, "height": job[6]})
+    if sid is not None and sid in conn.submits:
+        conn.submits[sid] = rec
+        if sid in conn.answers:
+            apply_answer(conn, sid, *conn.answers.pop(sid))
 
 
-def on_message(o):
+def error_text(err):
+    if isinstance(err, list) and len(err) >= 2:
+        return str(err[1])
+    if isinstance(err, dict):
+        return str(err.get("message") or err)
+    return str(err) if err else "abgelehnt"
+
+
+def apply_answer(conn, sid, ok, err):
+    rec = conn.submits.get(sid)
+    if rec is None:  # Share noch nicht nachgerechnet -> Antwort merken
+        conn.answers[sid] = (ok, err)
+        return
+    if rec["status"] is not None:
+        return
+    m = miner_for(rec["worker"], conn)
+    if ok:
+        rec["status"] = "ok"
+        m.accepted += 1
+        return
+    text = error_text(err)
+    rec["status"] = "stale" if "stale" in text.lower() else "rejected"
+    rec["error"] = text
+    m.rejected += 1
+    state["rejected"] += 1
+    if rec["status"] == "stale":
+        m.stale += 1
+    m.last_error = text
+    outbox["updates"].append({"hash": rec["hash"], "t": rec["t"], "status": rec["status"], "error": text})
+    event(f"Share von {rec['worker']} abgelehnt: {text}")
+
+
+def on_message(o, conn_key=None, from_pool=None):
     meth, res = o.get("method"), o.get("result")
     with lock:
+        conn = conn_for(conn_key or DEFAULT_CONN)
         if meth == "mining.notify":
             p = o["params"]
-            if p[0] in jobs:
+            if p[0] in conn.jobs:
                 return
-            height, reward, text = parse_coinbase(p[2], p[3], coinbase_en_len(p[2]))
-            jobs[p[0]] = (p[1], p[2], p[3], p[4], p[5], p[6], height)
-            job_order.append(p[0])
-            while len(job_order) > 200:
-                jobs.pop(job_order.popleft(), None)
+            info = parse_coinbase_full(p[2], p[3], coinbase_en_len(p[2]))
+            conn.add_job(p[0], (p[1], p[2], p[3], p[4], p[5], p[6], info["height"]))
             nd = DIFF1 / target_from_bits(p[6])
-            state["job"] = {"id": p[0], "height": height, "reward": reward, "text": text,
-                            "tx_branches": len(p[4]), "net_diff": nd, "t": time.time()}
-            if p[8]:
-                event(f"Neuer Block im Netzwerk - Miner arbeitet jetzt an Hoehe {height}")
+            new_height = not conn.job or conn.job.get("height") != info["height"]
+            conn.job = {"id": p[0], "height": info["height"], "reward": info["reward"],
+                        "text": info["text"], "outputs": info["outputs"],
+                        "tx_branches": len(p[4]), "net_diff": nd, "t": time.time(), "pool": conn.pool}
+            prev = state["job"]
+            state["job"] = {k: v for k, v in conn.job.items() if k != "outputs"}
+            if p[8] and (not prev or prev.get("height") != info["height"]) and new_height:
+                event(f"Neuer Block im Netzwerk - Miner arbeiten jetzt an Hoehe {info['height']}")
+            if conn.worker:
+                check_payout(miner_for(conn.worker, conn), conn)
         elif meth == "mining.set_difficulty":
-            if state["share_diff"] != o["params"][0]:
-                state["share_diff"] = o["params"][0]
-                event(f"Share-Schwierigkeit jetzt {o['params'][0]:,}".replace(",", "."))
+            d = o["params"][0]
+            if conn.share_diff != d:
+                conn.share_diff = d
+                state["share_diff"] = d
+                who = conn.worker or conn.ip
+                event(f"Share-Schwierigkeit fuer {who} jetzt {d:,}".replace(",", "."))
+        elif meth == "mining.authorize":
+            conn.worker = (o.get("params") or [None])[0]
+            if conn.worker:
+                m = miner_for(conn.worker, conn)
+                check_payout(m, conn)
         elif meth == "mining.submit":
-            on_submit(o["params"])
-        elif isinstance(res, list) and len(res) >= 2 and isinstance(res[1], str):
-            state["enonce1"] = res[1].lower()
-            state["search_pause"] = 0
-            event(f"Miner angemeldet, extranonce1 = {res[1]}")
+            p = o["params"]
+            if conn.worker != p[0]:
+                conn.worker = p[0]
+                check_payout(miner_for(p[0], conn), conn)
+            on_submit(p, conn, o.get("id"))
+        elif from_pool is not False and "result" in o and meth is None:
+            sid = o.get("id")
+            if isinstance(res, list) and len(res) >= 2 and isinstance(res[1], str):
+                conn.enonce1 = res[1].lower()
+                conn.search_pause = 0
+                state["enonce1"] = conn.enonce1
+                event(f"Miner {conn.ip} angemeldet, extranonce1 = {res[1]}")
+            elif sid in conn.submits:
+                apply_answer(conn, sid, res is True, o.get("error"))
 
 
 # ---------- Mitschnitt (nur lesend) ----------
@@ -272,7 +500,7 @@ def parse_line(line):
     return o if isinstance(o, dict) else None
 
 
-def parse_packet(pkt, ifindex, port):
+def parse_packet(pkt, ifindex, ports):
     """IPv4/TCP-Paket (ohne Ethernet-Header, wie bei SOCK_DGRAM) zerlegen.
     Gibt (flow_key, seq, flags, payload) zurueck oder None, wenn es nicht zum Port gehoert."""
     if len(pkt) < 40 or pkt[0] >> 4 != 4 or pkt[9] != 6:
@@ -283,11 +511,21 @@ def parse_packet(pkt, ifindex, port):
     if len(t) < 20:
         return None
     sport, dport, seq = struct.unpack_from("!HHI", t, 0)
-    if port not in (sport, dport):
+    if isinstance(ports, int):
+        ports = (ports,)
+    if sport not in ports and dport not in ports:
         return None
     off = (t[12] >> 4) * 4
     key = (ifindex, pkt[12:16], sport, pkt[16:20], dport)
     return key, seq, t[13], t[off:]
+
+
+def conn_of(flow_key, ports):
+    """Aus einem Flow (ifindex, src_ip, sport, dst_ip, dport) die Verbindung und die Richtung."""
+    _, src, sport, dst, dport = flow_key
+    if sport in ports and dport not in ports:
+        return (dst, dport, sport), True
+    return (src, sport, dport), False
 
 
 class Reassembler:
@@ -328,14 +566,16 @@ def capture():
     s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
     ra = Reassembler()
-    event(f"Lausche auf Stratum-Port {STRATUM_PORT}")
+    names = ", ".join(f"{p} ({KNOWN_POOLS[p]})" if p in KNOWN_POOLS else str(p) for p in sorted(STRATUM_PORTS))
+    event(f"Lausche auf Stratum-Ports {names}")
     while True:
         pkt, addr = s.recvfrom(262144)
         if addr[1] != 0x0800:
             continue
-        p = parse_packet(pkt, addr[0], STRATUM_PORT)
+        p = parse_packet(pkt, addr[0], STRATUM_PORTS)
         if p is None:
             continue
+        ckey, from_pool = conn_of(p[0], STRATUM_PORTS)
         for line in ra.feed(*p):
             line = line.strip()
             if not line.startswith(b"{"):
@@ -344,9 +584,9 @@ def capture():
             if o is None:
                 continue
             try:
-                on_message(o)
-            except Exception:
-                pass
+                on_message(o, ckey, from_pool)
+            except Exception as e:
+                print("Fehler bei Nachricht:", repr(e), flush=True)
 
 
 # ---------- Speichern ----------
@@ -355,7 +595,8 @@ def save_state():
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(STATE_FILE + ".tmp", "w") as fh:
             json.dump({k: state[k] for k in ("best_ever", "best_ever_hash", "best_ever_time",
-                                             "total_ever", "zeros", "blocks", "share_diff")}, fh)
+                                             "total_ever", "zeros", "blocks", "best_days",
+                                             "miners_ever")}, fh)
         os.replace(STATE_FILE + ".tmp", STATE_FILE)
     except Exception as e:
         print("Speichern fehlgeschlagen:", e, flush=True)
@@ -378,8 +619,16 @@ def saver():
 
 def snapshot():
     """Zustand fuer die Oberflaeche (JSON-faehig). Aufruf mit gehaltenem lock."""
+    now = time.time()
     out = {k: (list(v) if isinstance(v, deque) else v) for k, v in state.items()}
     out["recent"] = out["recent"][:100]
+    out["miners"] = sorted((m.view(now) for m in miners.values()),
+                           key=lambda v: -(v["last_share"] or 0))
+    rates = [v["hashrate"] for v in out["miners"] if v["hashrate"] and now - (v["last_share"] or 0) < 600]
+    out["hashrate"] = sum(rates) if rates else None
+    out["best_today"] = state["best_days"].get(time.strftime("%Y-%m-%d", time.localtime(now)), 0.0)
+    out["ports"] = sorted(STRATUM_PORTS)
+    out["payout_warning"] = [v["worker"] for v in out["miners"] if v["payout"] is False]
     diffs = [r["diff"] for r in out["recent"]]
     out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
     return out
@@ -391,10 +640,10 @@ def publisher(writer, interval=1.0):
     while True:
         with lock:
             snap = snapshot()
-            shares, events = outbox["shares"], outbox["events"]
-            outbox["shares"], outbox["events"] = [], []
+            shares, events, updates = outbox["shares"], outbox["events"], outbox["updates"]
+            outbox["shares"], outbox["events"], outbox["updates"] = [], [], []
         try:
-            writer.write(snap, shares, events)
+            writer.write(snap, shares, events, updates)
             if time.time() - last_prune > 3600:
                 writer.prune(HISTORY_DAYS)
                 last_prune = time.time()

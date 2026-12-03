@@ -39,6 +39,12 @@
   .ev b { color:var(--txt); font-weight:500; }
   .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; word-break:break-all; }
   .note { color:var(--dim); font-size:12px; margin-top:8px; }
+  .warn { background:rgba(248,81,73,.15); border:1px solid #f85149; color:#ffb3ad; border-radius:10px; padding:12px 16px; margin-bottom:18px; display:none; }
+  .warn.on { display:block; }
+  .ok { color:var(--ok); }
+  .bad { color:#f85149; font-weight:600; }
+  tr.rej td { color:#f85149; }
+  .tablewrap { overflow-x:auto; }
 </style>
 </head>
 <body>
@@ -48,19 +54,30 @@
   <span class="sub" id="sub">verbinde …</span>
 </header>
 <main>
+  <div class="warn" id="warn"></div>
   <div class="grid">
     <div class="card"><div class="k">Blockhöhe</div><div class="v" id="height">–</div><div class="s" id="reward">&nbsp;</div></div>
     <div class="card"><div class="k">Share-Schwierigkeit</div><div class="v" id="sdiff">–</div><div class="s" id="rate">&nbsp;</div></div>
+    <div class="card"><div class="k">Hashrate (geschätzt)</div><div class="v" id="hrate">–</div><div class="s" id="hrateS">&nbsp;</div></div>
+    <div class="card"><div class="k">Bester Share (heute)</div><div class="v" id="btoday">–</div><div class="s" id="btodayS">&nbsp;</div></div>
     <div class="card"><div class="k">Bester Share (Sitzung)</div><div class="v" id="bsess">–</div><div class="s" id="nshares">&nbsp;</div></div>
     <div class="card"><div class="k">Bester Share (Allzeit)</div><div class="v" id="bever">–</div><div class="s" id="beverT">&nbsp;</div></div>
     <div class="card"><div class="k">Netzwerk-Schwierigkeit</div><div class="v" id="ndiff">–</div><div class="s" id="ratio">&nbsp;</div></div>
   </div>
 
+  <div class="card tablewrap" style="margin-bottom:12px">
+    <h2>Miner</h2>
+    <table>
+      <thead><tr><th>Worker</th><th>IP / Pool</th><th class="r">Hashrate</th><th class="r">Shares</th><th class="r">Abgelehnt</th><th class="r">Bester (Sitzung)</th><th class="r">Bester (Allzeit)</th><th>Letzter Share</th><th>Auszahlung</th></tr></thead>
+      <tbody id="miners"><tr><td colspan="9" class="note">noch keine Miner gesehen</td></tr></tbody>
+    </table>
+  </div>
+
   <div class="row">
-    <div class="card">
+    <div class="card tablewrap">
       <h2>Letzte Shares</h2>
       <table>
-        <thead><tr><th>Zeit</th><th>Hash</th><th class="r">Nullen</th><th class="r">Schwierigkeit</th></tr></thead>
+        <thead><tr><th>Zeit</th><th>Worker</th><th>Hash</th><th class="r">Nullen</th><th class="r">Schwierigkeit</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -94,6 +111,24 @@ function short(n) {
   return fmt(n);
 }
 const tm = t => new Date(t*1000).toLocaleTimeString("de-DE");
+const esc = x => String(x == null ? "" : x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function shortWorker(w) {
+  if (!w) return "–";
+  const [a, ...rest] = w.split(".");
+  const s = a.length > 16 ? a.slice(0, 7) + "…" + a.slice(-4) : a;
+  return rest.length ? s + "." + rest.join(".") : s;
+}
+function hr(h) {
+  if (!h) return "–";
+  const u = [["EH/s",1e18],["PH/s",1e15],["TH/s",1e12],["GH/s",1e9],["MH/s",1e6]];
+  for (const [n,v] of u) if (h >= v) return (h/v).toLocaleString("de-DE",{maximumFractionDigits:1}) + " " + n;
+  return Math.round(h).toLocaleString("de-DE") + " H/s";
+}
+function ago(s, t) {
+  if (!t) return "–";
+  const d = Math.max(0, Math.round(s.now - t));
+  return d < 120 ? "vor " + d + " s" : d < 7200 ? "vor " + Math.round(d/60) + " min" : dt(t);
+}
 const dt = t => new Date(t*1000).toLocaleString("de-DE");
 function hashHtml(h) {
   const z = h.length - h.replace(/^0+/, "").length;
@@ -126,6 +161,19 @@ async function tick() {
       $("sdiff").textContent = "–";
       $("rate").textContent = "wird beim nächsten Wechsel gemeldet";
     }
+    $("hrate").textContent = hr(s.hashrate);
+    const nm = (s.miners || []).length;
+    $("hrateS").textContent = nm ? nm + (nm == 1 ? " Miner" : " Miner") + " · Ports " + (s.ports || []).join(", ") : "Ports " + (s.ports || []).join(", ");
+    $("btoday").textContent = short(s.best_today);
+    $("btodayS").textContent = s.rejected ? fmt(s.rejected) + " abgelehnt seit Start" : "";
+    const bad = s.payout_warning || [];
+    $("warn").className = "warn" + (bad.length ? " on" : "");
+    $("warn").innerHTML = bad.length ? "<b>Achtung:</b> Die Blockvorlage zahlt nicht an die Adresse im Worker-Namen von " + bad.map(w => esc(shortWorker(w))).join(", ") + ". Ein gefundener Block ginge an jemand anderen. Bitte die Pool-Einstellungen prüfen." : "";
+    $("miners").innerHTML = (s.miners || []).map(m => {
+      const pay = m.payout === true ? '<span class="ok">✓ passt</span>' : m.payout === false ? '<span class="bad">✗ falsch</span>' : '<span class="note">unbekannt</span>';
+      const rej = m.rejected ? `<span class="bad" title="${esc(m.last_error)}">${fmt(m.rejected)}</span>` : "0";
+      return `<tr><td class="mono" title="${esc(m.worker)}">${esc(shortWorker(m.worker))}</td><td>${esc((m.ips || []).join(", "))} · ${esc(m.pool)}</td><td class="r">${hr(m.hashrate)}</td><td class="r">${fmt(m.shares)}</td><td class="r">${rej}</td><td class="r">${short(m.best)}</td><td class="r">${short(m.best_ever)}</td><td>${ago(s, m.last_share)}</td><td>${pay}</td></tr>`;
+    }).join("") || '<tr><td colspan="9" class="note">noch keine Miner gesehen</td></tr>';
     $("bsess").textContent = short(s.best_session);
     $("nshares").textContent = fmt(s.shares) + " Shares seit Start";
     $("bever").textContent = short(s.best_ever);
@@ -133,10 +181,10 @@ async function tick() {
     $("ndiff").textContent = short(j.net_diff);
     $("ratio").textContent = j.net_diff && s.best_ever ? "Bestwert ist noch " + short(j.net_diff / s.best_ever).replace(" K"," Tsd.").replace(" M"," Mio.").replace(" G"," Mrd.") + "-mal zu schwach" : "";
     $("cbtext").textContent = j.text || "–";
-    $("en1").textContent = (s.enonce1 || "?") + " / " + (j.id || "?");
+    $("en1").textContent = (s.enonce1 || "?") + " / " + (j.id || "?") + (j.pool ? " · " + j.pool : "");
     if (j.net_diff) $("needz").textContent = 64 - Math.ceil((Math.log2(65535) + 208 - Math.log2(j.net_diff)) / 4);
     $("tbody").innerHTML = s.recent.slice(0, 40).map(x =>
-      `<tr class="${x.block ? "block" : x.best ? "best" : ""}"><td>${tm(x.t)}</td><td class="hash">${hashHtml(x.hash)}${x.block ? '<span class="tag">BLOCK!</span>' : x.best ? '<span class="tag">Bestwert</span>' : ""}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td></tr>`).join("");
+      `<tr class="${x.block ? "block" : (x.status == "rejected" || x.status == "stale") ? "rej" : x.best ? "best" : ""}"><td>${tm(x.t)}</td><td class="mono" title="${esc(x.worker)}">${esc(shortWorker(x.worker))}</td><td class="hash">${hashHtml(x.hash)}${x.block ? '<span class="tag">BLOCK!</span>' : (x.status == "rejected" || x.status == "stale") ? '<span class="tag" title="' + esc(x.error) + '">' + (x.status == "stale" ? "veraltet" : "abgelehnt") + '</span>' : x.best ? '<span class="tag">Bestwert</span>' : ""}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td></tr>`).join("");
     const zs = Object.entries(s.zeros).map(([k,v]) => [+k, v]).sort((a,b) => a[0]-b[0]);
     const mx = Math.max(1, ...zs.map(z => z[1]));
     $("bars").innerHTML = zs.map(([k,v]) => `<div class="bar"><span>${k} Nullen</span><div class="b" style="width:${v/mx*100}%"></div><span style="text-align:right">${fmt(v)}</span></div>`).join("") || '<div class="note">noch keine Daten</div>';

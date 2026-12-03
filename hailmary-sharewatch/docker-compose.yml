@@ -40,7 +40,8 @@ services:
       init:
         condition: service_completed_successfully
     environment:
-      STRATUM_PORT: "3456"
+      # Bassin, Public Pool, DATUM. Eigene Ports mit Komma anhaengen.
+      STRATUM_PORTS: "3456,2018,23334"
       DATA_DIR: /data
       HISTORY_DAYS: "30"
       TZ: Europe/Berlin

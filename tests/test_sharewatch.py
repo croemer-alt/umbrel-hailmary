@@ -280,5 +280,197 @@ class StoreTest(unittest.TestCase):
             sw.reader = None
 
 
+def reset():
+    """Laufzeit-Zustand zwischen Tests leeren."""
+    sw.conns.clear()
+    sw.miners.clear()
+    sw.seen_submits.clear()
+    sw.seen_set.clear()
+    for k in ("recent", "events"):
+        sw.state[k].clear()
+    sw.state.update(shares=0, rejected=0, best_session=0.0, best_ever=0.0, total_ever=0,
+                    zeros={}, best_days={}, miners_ever={}, blocks=[], job=None)
+    for k in sw.outbox:
+        sw.outbox[k] = []
+
+
+def feed_fixture(name, conn_key, enonce1, worker=None, answers=None):
+    """Fixture ueber eine Verbindung abspielen, mit Anmeldung (subscribe-Antwort)."""
+    import json
+    sw.on_message({"id": 1, "result": [[["mining.notify", "x"]], enonce1, 8], "error": None},
+                  conn_key, True)
+    with open(os.path.join(FIX, name), "rb") as fh:
+        msgs = [o for o in (sw.parse_line(r) for r in fh) if o]
+    sid = 100
+    for o in msgs:
+        if o.get("method") == "mining.submit":
+            o = json.loads(json.dumps(o))
+            if worker:
+                o["params"][0] = worker
+            sid += 1
+            o["id"] = sid
+            sw.on_message(o, conn_key, False)
+            if answers:
+                ok, err = answers.pop(0)
+                sw.on_message({"id": sid, "result": ok, "error": err}, conn_key, True)
+        elif "method" in o:
+            sw.on_message(o, conn_key, True)
+
+
+MINER_A = (bytes([192, 168, 0, 20]), 40001, 3456)
+MINER_B = (bytes([192, 168, 0, 21]), 40002, 3456)
+ADDR = "bc1q0s7gc5usdsxg2ttrtfqprjcuyjh87ecesz4aj4"
+
+
+class AddressTest(unittest.TestCase):
+    def test_known_scripts(self):
+        a = sw.address.script_for
+        self.assertEqual(a(ADDR).hex(), PAYOUT_SCRIPT)
+        self.assertEqual(a("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa").hex(),
+                         "76a91462e907b15cbf27d5425399ebf6f0fb50ebb88f1888ac")
+        self.assertEqual(a("3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy").hex(),
+                         "a914b472a266d0bd89c13706a4132ccfb16f7c3b9fcb87")
+        self.assertEqual(a("bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297").hex(),
+                         "5120a37c3903c8d0db6512e2b40b0dffa05e5a3ab73603ce8c9c4b7771e5412328f9")
+
+    def test_invalid(self):
+        a = sw.address.script_for
+        self.assertIsNone(a(ADDR[:-1] + "5"))       # Pruefsumme falsch
+        self.assertIsNone(a("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb"))
+        self.assertIsNone(a("worker1"))
+        self.assertIsNone(a(""))
+
+    def test_from_worker(self):
+        self.assertEqual(sw.address.from_worker(ADDR + ".192"), ADDR)
+        self.assertEqual(sw.address.from_worker(ADDR), ADDR)
+
+
+class PortsTest(unittest.TestCase):
+    def test_parse_ports(self):
+        self.assertEqual(sw.parse_ports("3456, 2018 4000,abc,70000"), {3456, 2018, 4000})
+        self.assertEqual(sw.parse_ports(None), set())
+
+    def test_default_ports(self):
+        self.assertTrue({3456, 2018, 23334} <= sw.STRATUM_PORTS)
+
+    def test_direction(self):
+        ports = {3456}
+        miner, pool = bytes([192, 168, 0, 20]), bytes([192, 168, 0, 7])
+        up = sw.conn_of((2, miner, 40001, pool, 3456), ports)
+        down = sw.conn_of((2, pool, 3456, miner, 40001), ports)
+        self.assertEqual(up, ((miner, 40001, 3456), False))
+        self.assertEqual(down, ((miner, 40001, 3456), True))
+
+    def test_packet_on_second_port(self):
+        pkt = ip_tcp(b"{}\n", 1, dport=2018)
+        self.assertIsNotNone(sw.parse_packet(pkt, 2, {3456, 2018}))
+        self.assertIsNone(sw.parse_packet(pkt, 2, {3456}))
+
+
+class MinersTest(unittest.TestCase):
+    def setUp(self):
+        reset()
+
+    def tearDown(self):
+        reset()
+
+    def test_two_miners_separately(self):
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_B, "3e5a116b", worker=ADDR + ".rig2")
+        self.assertEqual(sw.conns[MINER_A].enonce1, "1d3ff76a")
+        self.assertEqual(sw.conns[MINER_B].enonce1, "3e5a116b")
+        with sw.lock:
+            snap = sw.snapshot()
+        by = {m["worker"]: m for m in snap["miners"]}
+        a, b = by[ADDR + ".192"], by[ADDR + ".rig2"]
+        self.assertEqual((a["shares"], b["shares"]), (2, 2))
+        self.assertEqual(a["ips"], ["192.168.0.20"])
+        self.assertEqual(b["ips"], ["192.168.0.21"])
+        self.assertEqual(round(a["best"]), 552642)
+        self.assertEqual(round(b["best"]), 362301)
+        self.assertEqual(a["pool"], "Bassin")
+        self.assertEqual(snap["shares"], 4)
+        self.assertEqual(round(snap["best_today"]), 552642)
+        self.assertEqual(round(sw.state["miners_ever"][ADDR + ".rig2"]["best"]), 362301)
+
+    def test_hashrate_from_assigned_difficulty(self):
+        m = sw.Miner("x")
+        now = 1000.0
+        for k in range(5):
+            m.work.append((now - 300 + k * 60, 234000))
+        # 5 Shares x 234000 x 2^32 in 300 s
+        self.assertAlmostEqual(m.hashrate(now), 5 * 234000 * 2 ** 32 / 300, delta=1)
+        self.assertIsNone(sw.Miner("y").hashrate(now))
+
+    def test_rejected_and_stale(self):
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b",
+                     answers=[(True, None), (False, [21, "Stale share", None])])
+        m = sw.miners[ADDR + ".192"]
+        self.assertEqual((m.accepted, m.rejected, m.stale), (1, 1, 1))
+        self.assertEqual(m.last_error, "Stale share")
+        self.assertEqual(sw.state["rejected"], 1)
+        statuses = sorted(r["status"] for r in sw.state["recent"])
+        self.assertEqual(statuses, ["ok", "stale"])
+        self.assertEqual(len(sw.outbox["updates"]), 1)
+        self.assertTrue(any("abgelehnt" in e["msg"] for e in sw.state["events"]))
+
+    def test_answer_before_share_is_computed(self):
+        conn = sw.conn_for(MINER_A)
+        conn.submits[7] = None
+        sw.apply_answer(conn, 7, False, "Duplicate share")
+        self.assertIn(7, conn.answers)
+
+    def test_payout_matches(self):
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b")
+        self.assertIs(sw.miners[ADDR + ".192"].payout, True)
+        with sw.lock:
+            self.assertEqual(sw.snapshot()["payout_warning"], [])
+
+    def test_payout_mismatch_warns(self):
+        other = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b", worker=other + ".x")
+        self.assertIs(sw.miners[other + ".x"].payout, False)
+        self.assertTrue(any("NICHT" in e["msg"] for e in sw.state["events"]))
+        with sw.lock:
+            self.assertEqual(sw.snapshot()["payout_warning"], [other + ".x"])
+
+    def test_payout_unknown_for_plain_worker_names(self):
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b", worker="rig1")
+        self.assertIsNone(sw.miners["rig1"].payout)
+
+    def test_coinbase_outputs(self):
+        notify, _ = load("capture_bassin_v2_job_2d.txt")
+        info = sw.parse_coinbase_full(notify[2], notify[3], 12)
+        self.assertIn(PAYOUT_SCRIPT, info["outputs"])
+        self.assertEqual(sum(info["outputs"].values()), info["reward"])
+
+    def test_store_status_update(self):
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            w = sw.store.Writer(d)
+            rec = {"t": 1.0, "hash": "ab", "diff": 1.0, "zeros": 0, "nonce": "1", "worker": "w",
+                   "best": False, "block": False, "ip": "1.2.3.4", "status": None, "error": None}
+            w.write({}, [rec])
+            w.write({}, updates=[{"hash": "ab", "t": 1.0, "status": "stale", "error": "Stale"}])
+            row = sqlite3.connect(sw.store.db_path(d)).execute(
+                "SELECT ip, status, error FROM shares").fetchone()
+            self.assertEqual(row, ("1.2.3.4", "stale", "Stale"))
+
+    def test_store_migrates_old_table(self):
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            db = sqlite3.connect(sw.store.db_path(d))
+            db.execute("CREATE TABLE shares (t REAL NOT NULL, hash TEXT NOT NULL, diff REAL NOT NULL, "
+                       "zeros INTEGER NOT NULL, nonce TEXT, worker TEXT, height INTEGER, "
+                       "best INTEGER NOT NULL DEFAULT 0, block INTEGER NOT NULL DEFAULT 0)")
+            db.commit()
+            db.close()
+            sw.store.Writer(d)
+            cols = {r[1] for r in sqlite3.connect(sw.store.db_path(d)).execute("PRAGMA table_info(shares)")}
+            self.assertTrue({"ip", "status", "error"} <= cols)
+
+
 if __name__ == "__main__":
     unittest.main()

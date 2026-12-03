@@ -31,7 +31,8 @@ hailmary-sharewatch/
   icon.svg
   app/sharewatch.py               Mitschnitt, Stratum-Parser, Hash-Berechnung, Web-Server (nur Standardbibliothek)
                                   Modi: sniffer | web | health-sniffer | all
-  app/store.py                    SQLite (WAL) zwischen sniffer und web: snapshot, shares, events
+  app/store.py                    SQLite (WAL) zwischen sniffer und web: snapshot, shares (mit status/error/ip), events
+  app/address.py                  Adresse (Base58, Bech32/Bech32m) -> Output-Script fuer die Auszahlungspruefung
   app/index.html                  Oberfläche (pollt /api/state alle 2 s)
 tests/fixtures/                   echte Mitschnitte mit bekannten Ergebnissen (siehe Abschnitt 7)
 tests/test_sharewatch.py          Unit-Tests (nur Standardbibliothek): python -m unittest discover -s tests
@@ -115,12 +116,12 @@ block?      = int(hash) <= target(nbits)
 ## 5. Funktionen und Einstellungen
 
 ### Pflicht für v2.0
-- [ ] **Mehrere Miner:** getrennt nach Miner-IP und Worker. Pro Gerät: Shares, geschätzte Hashrate (Σ Share-Diff × 2³² / Zeit), Bestwert, letzter Share, Stale/Rejected.
-- [ ] **Pool-Ports automatisch:** 3456 (Bassin), 2018 (Public Pool), 23334 (DATUM) plus eigene Ports in den Einstellungen. Den Pool anhand der Coinbase oder des Ports erkennen.
-- [ ] **Prüfung der Auszahlungsadresse:** Geht die Belohnung in der Blockvorlage an die Adresse im Worker-Namen (Base58/Bech32 dekodieren und mit dem Output-Script vergleichen)? Wenn nicht, eine deutliche Warnung.
-- [ ] **Bestwerte:** pro Tag, pro Miner und Allzeit. Verteilung der führenden Nullen.
-- [ ] **Antworten auswerten:** `result:false` → Rejected/Stale mit Fehlertext.
-- [ ] **Robuste extranonce1-Erkennung:** aus der Anmeldung, die ckpool-Suche und sonst ein klarer Hinweis in der Oberfläche.
+- [x] **Mehrere Miner:** getrennt nach Miner-IP und Worker. Pro Gerät: Shares, geschätzte Hashrate (Σ Share-Diff × 2³² / Zeit), Bestwert, letzter Share, Stale/Rejected.
+- [x] **Pool-Ports automatisch:** 3456 (Bassin), 2018 (Public Pool), 23334 (DATUM) plus eigene Ports in den Einstellungen. Den Pool anhand der Coinbase oder des Ports erkennen.
+- [x] **Prüfung der Auszahlungsadresse:** Geht die Belohnung in der Blockvorlage an die Adresse im Worker-Namen (Base58/Bech32 dekodieren und mit dem Output-Script vergleichen)? Wenn nicht, eine deutliche Warnung.
+- [x] **Bestwerte:** pro Tag, pro Miner und Allzeit. Verteilung der führenden Nullen.
+- [x] **Antworten auswerten:** `result:false` → Rejected/Stale mit Fehlertext.
+- [x] **Robuste extranonce1-Erkennung:** aus der Anmeldung, die ckpool-Suche und sonst ein klarer Hinweis in der Oberfläche.
 - [ ] **Englisch und Deutsch** (Englisch ist Standard für den Store).
 - [ ] **Datenhaltung:** SQLite, Historie konfigurierbar (Standard 30 Tage), Aufräumen alter Einträge.
 
@@ -191,6 +192,11 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      (per xattr gesetzt, ohne libcap). Der normale `python` hat keine Rechte. web liest die Datenbank nur (`mode=ro`).
      Damit sind Schwäche 1 und 2 behoben. Der Port 5090 gehört jetzt dem app_proxy.
 3. **Funktionen:** mehrere Miner, Auto-Ports, Prüfung der Auszahlungsadresse, Rejected/Stale, Einstellungsseite
+   - umgesetzt (v1.2.0): Zustand pro Verbindung (Miner-IP, Miner-Port, Pool-Port) mit eigenem extranonce1,
+     eigenen Jobs und eigener Share-Schwierigkeit (Solo-Pools bauen pro Miner eine eigene Coinbase).
+     Zahlen pro Worker, Hashrate = Σ zugewiesene Diff × 2³² / Zeit (10 min). Antworten des Pools ueber die
+     Stratum-id. Die extranonce1-Suche startet bei einem bekannten Wert einer anderen Verbindung.
+   - offen: Einstellungsseite (eigener PR)
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`

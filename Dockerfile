@@ -19,13 +19,13 @@ RUN cp "$(readlink -f /usr/local/bin/python3)" /usr/local/bin/python-sniffer \
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    STRATUM_PORT=3456 \
+    STRATUM_PORTS=3456,2018,23334 \
     WEB_PORT=5090 \
     DATA_DIR=/data \
     HISTORY_DAYS=30
 
 WORKDIR /app
-COPY hailmary-sharewatch/app/sharewatch.py hailmary-sharewatch/app/store.py hailmary-sharewatch/app/index.html /app/
+COPY hailmary-sharewatch/app/sharewatch.py hailmary-sharewatch/app/store.py hailmary-sharewatch/app/address.py hailmary-sharewatch/app/index.html /app/
 
 USER 1000:1000
 VOLUME ["/data"]
