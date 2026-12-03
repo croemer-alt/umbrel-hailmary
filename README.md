@@ -37,5 +37,10 @@ Share Watch only reads. It never changes traffic, the pool or other apps and doe
 ## Support
 Questions and bugs: [GitHub issues](https://github.com/croemer-alt/umbrel-hailmary/issues).
 
+## Support development
+Share Watch is free. If it helps you, donations are welcome (on-chain):
+
+`bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662`
+
 ## License
 [MIT](LICENSE)

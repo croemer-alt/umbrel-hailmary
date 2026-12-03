@@ -3,6 +3,9 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.5.3
+- Donation address at the bottom of the app. English README, MIT license, changelog.
+
 ## 1.5.2
 - Appearance setting: automatic, light or dark.
 

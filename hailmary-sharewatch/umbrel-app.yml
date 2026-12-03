@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.5.2"
+version: "1.5.3"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -13,6 +13,9 @@ description: >-
 
   Die App greift nur lesend auf den Netzwerkverkehr zu und verändert nichts am
   Mining. Standardmäßig wird Port 3456 (Bassin) beobachtet.
+
+
+  Gefällt dir Share Watch? Unterstütze die Entwicklung: bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662
 developer: Christian
 website: https://github.com/croemer-alt/umbrel-hailmary
 dependencies: []
@@ -26,6 +29,6 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Hell oder dunkel jetzt in den Einstellungen waehlbar (Darstellung)."
+releaseNotes: "Spendenadresse unten in der App. README auf Englisch, MIT-Lizenz."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

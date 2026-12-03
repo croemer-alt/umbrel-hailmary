@@ -37,6 +37,9 @@ description: >-
 
   Limits: Stratum V2 and encrypted Stratum (TLS) cannot be read. Only miners in
   your local network that connect to a pool on this Umbrel are shown.
+
+
+  Like Share Watch? Support development with bitcoin: bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662
 releaseNotes: ""
 developer: Christian Römer
 website: https://github.com/croemer-alt/umbrel-hailmary
