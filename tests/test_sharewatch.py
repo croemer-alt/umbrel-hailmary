@@ -568,5 +568,70 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(sw.SETTINGS_FILE))
 
 
+class SeriesAndI18nTest(unittest.TestCase):
+    def setUp(self):
+        reset()
+        sw.state["buckets"] = []
+
+    def tearDown(self):
+        sw.state["buckets"] = []
+        reset()
+
+    def test_buckets(self):
+        base = 1_800_000_000 // 600 * 600
+        sw.add_to_bucket(base + 10, 1000, 5000.0)
+        sw.add_to_bucket(base + 20, 1000, 9000.0)
+        sw.add_to_bucket(base + 610, 2000, 100.0)
+        b = sw.state["buckets"]
+        self.assertEqual(b[0], [base, 2000.0, 9000.0, 2, 1000])
+        self.assertEqual(b[1], [base + 600, 2000.0, 100.0, 1, 2000])
+        sw.add_to_bucket(base + 86400 + 5, None, 1.0)  # 24 h spaeter: alte Bloecke fallen raus
+        self.assertEqual([x[0] for x in sw.state["buckets"]], [base + 600, base + 86400])
+
+    def test_share_fills_bucket(self):
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
+        b = sw.state["buckets"][-1]
+        self.assertEqual(b[3], 2)
+        self.assertEqual(b[4], 234000)
+        self.assertEqual(round(b[2]), 552642)
+
+    def test_events_have_keys(self):
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a",
+                     answers=[(False, [23, "Low difficulty share", None]), (True, None)])
+        keys = {e.get("key") for e in sw.state["events"]}
+        self.assertTrue({"subscribed", "share_diff", "best_ever", "rejected"} <= keys, keys)
+        rej = [e for e in sw.state["events"] if e.get("key") == "rejected"][0]
+        self.assertEqual(rej["args"]["error"], "Low difficulty share")
+        self.assertIn("abgelehnt", rej["msg"])
+
+    def test_language_setting(self):
+        self.assertEqual(sw.clean_settings({})["language"], "auto")
+        self.assertEqual(sw.clean_settings({"language": "de"})["language"], "de")
+        with self.assertRaises(sw.SettingsError) as cm:
+            sw.clean_settings({"language": "fr"})
+        self.assertEqual(cm.exception.code, "language")
+
+    def test_settings_error_codes(self):
+        with self.assertRaises(sw.SettingsError) as cm:
+            sw.clean_settings({"extra_ports": "x1"})
+        self.assertEqual((cm.exception.code, cm.exception.args_), ("port_nan", {"port": "x1"}))
+
+    def test_ui_translations_complete(self):
+        """Jeder Schluessel in der Oberflaeche hat Englisch und Deutsch."""
+        import re as _re
+        html = open(os.path.join(HERE, "..", "hailmary-sharewatch", "app", "index.html")).read()
+        used = set(_re.findall(r'data-i="(\w+)"', html))
+        for lang in ("en", "de"):
+            block = html.split(f"  {lang}: {{", 1)[1]
+            block = block.split("\n  },", 1)[0]
+            have = set(_re.findall(r"(\w+):", block))
+            self.assertFalse(used - have, (lang, used - have))
+        src = open(os.path.join(HERE, "..", "hailmary-sharewatch", "app", "sharewatch.py")).read()
+        ev_keys = set(_re.findall(r'event\([^\n]*?, "(\w+)"', src))
+        ev_keys |= set(_re.findall(r'^\s+"(\w+)", (?:\w+=)', src, _re.M))
+        for k in ev_keys:
+            self.assertIn(k + ":", html, k)
+
+
 if __name__ == "__main__":
     unittest.main()
