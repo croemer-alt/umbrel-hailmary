@@ -1,0 +1,38 @@
+# Changelog
+
+## 2.0.0 (unreleased)
+- Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
+
+## 1.5.2
+- Appearance setting: automatic, light or dark.
+
+## 1.5.1
+- App icon and gallery screenshots.
+
+## 1.5.0
+- Notifications via ntfy or Telegram: block found, new best share, shares above N leading zeros, wrong payout address, miner offline. Test button in the settings. The Telegram token is never shown again after saving.
+
+## 1.4.0
+- English and German interface.
+- Charts: share difficulty, estimated hashrate (24 h) and best share per day, with tooltips and a table view.
+- Light and dark mode following the system, phone layout.
+
+## 1.3.0
+- Settings page: extra pool ports, history length, ignore list, address shortening. Applied without restart.
+
+## 1.2.0
+- Several miners at once, each with its own connection state, hashrate estimate, accepted, rejected and stale shares.
+- Known pool ports are watched automatically (Bassin 3456, Public Pool 2018, DATUM 23334).
+- Payout check: warns if the coinbase does not pay the address in the worker name.
+
+## 1.1.0
+- Split into two services from one image: `sniffer` (host network, CAP_NET_RAW only, not root) and `web` (behind the Umbrel app proxy with Umbrel login, no privileges). Data in SQLite.
+
+## 1.0.5
+- Own multi-arch image on ghcr.io, pinned by digest.
+
+## 1.0.4
+- Tests based on real captures, Dockerfile, GitHub Actions build for amd64 and arm64.
+
+## 1.0.0 – 1.0.3
+- First community store version: passive Stratum V1 capture, share recomputation, extranonce1 search for ckpool-based pools.

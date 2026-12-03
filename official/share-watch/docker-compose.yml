@@ -1,0 +1,52 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: share-watch_web_1
+      APP_PORT: 5090
+
+  # Reads Stratum V1 traffic between LAN miners and the local pool.
+  # Host network + CAP_NET_RAW only, no listening port, runs as 1000.
+  # The interpreter copy "python-sniffer" carries cap_net_raw as a file capability.
+  sniffer:
+    image: ghcr.io/croemer-alt/share-watch:sha-ebf2058@sha256:13b565d121caf2abba52d17b588a439f4ad08e0f80d55a984a96d39bd8850080
+    user: "1000:1000"
+    network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    restart: on-failure
+    stop_grace_period: 5s
+    environment:
+      # Bassin, Public Pool, DATUM. More ports can be added in the app settings.
+      STRATUM_PORTS: "3456,2018,23334"
+      DATA_DIR: /data
+      HISTORY_DAYS: "30"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    command: ["python-sniffer", "-u", "/app/sharewatch.py", "sniffer"]
+    healthcheck:
+      test: ["CMD", "python", "/app/sharewatch.py", "health-sniffer"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # Web UI and API behind the Umbrel app proxy (Umbrel login). No capabilities.
+  web:
+    image: ghcr.io/croemer-alt/share-watch:sha-ebf2058@sha256:13b565d121caf2abba52d17b588a439f4ad08e0f80d55a984a96d39bd8850080
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 5s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      WEB_PORT: "5090"
+      DATA_DIR: /data
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    command: ["python", "-u", "/app/sharewatch.py", "web"]

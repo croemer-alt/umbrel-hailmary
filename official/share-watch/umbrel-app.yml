@@ -1,0 +1,52 @@
+manifestVersion: 1
+id: share-watch
+category: bitcoin
+name: Share Watch
+version: "2.0.0"
+tagline: Recompute every share your miner submits, live
+description: >-
+  Share Watch passively reads the Stratum V1 traffic between the miners in your
+  local network and the solo pool running on your Umbrel (Bassin, Public Pool or
+  DATUM), and recomputes every share on its own: the full block header hash,
+  leading zeros, share difficulty, best share of the day and of all time, and the
+  block template the pool handed out.
+
+
+  Features:
+
+  - Several miners at once, each with hashrate estimate, accepted, rejected and stale shares
+
+  - Payout check: warns if the coinbase of a block template does not pay the address in your worker name
+
+  - Charts for share difficulty, hashrate and best share per day
+
+  - Optional notifications via ntfy or Telegram (block found, new best share, wrong payout address, miner offline)
+
+  - English and German, light and dark mode
+
+
+  Share Watch only reads. It never modifies traffic, the pool or any other app,
+  and it does not use the Docker socket.
+
+
+  Why it needs host networking: a small capture-only container uses host
+  networking and CAP_NET_RAW (no open ports, not root) to see the plaintext
+  Stratum traffic between your miners and the pool. The web interface runs
+  separately behind the Umbrel app proxy with no privileges.
+
+
+  Limits: Stratum V2 and encrypted Stratum (TLS) cannot be read. Only miners in
+  your local network that connect to a pool on this Umbrel are shown.
+releaseNotes: ""
+developer: Christian Römer
+website: https://github.com/croemer-alt/umbrel-hailmary
+dependencies: []
+repo: https://github.com/croemer-alt/umbrel-hailmary
+support: https://github.com/croemer-alt/umbrel-hailmary/issues
+port: 5090
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Christian Römer
+submission: https://github.com/getumbrel/umbrel-apps/pull/TODO
