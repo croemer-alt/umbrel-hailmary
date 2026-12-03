@@ -648,7 +648,7 @@ class SettingsError(ValueError):
 
 def default_settings():
     return {"extra_ports": [], "history_days": HISTORY_DAYS, "shorten": True, "ignore": [],
-            "language": "auto",
+            "language": "auto", "theme": "auto",
             # Benachrichtigungen
             "ntfy_url": "", "telegram_token": "", "telegram_chat": "",
             "n_block": True, "n_best": True, "n_zeros": 0, "n_payout": True, "n_offline": 10}
@@ -705,6 +705,10 @@ def clean_settings(raw, old=None):
     if lang not in ("auto", "en", "de"):
         raise SettingsError("Sprache muss auto, en oder de sein", "language")
     out["language"] = lang
+    theme = raw.get("theme", "auto")
+    if theme not in ("auto", "light", "dark"):
+        raise SettingsError("Darstellung muss auto, light oder dark sein", "theme")
+    out["theme"] = theme
     url = str(raw.get("ntfy_url") or "").strip()
     if url and not notify.valid_url(url):
         raise SettingsError("Die ntfy-Adresse muss mit http:// oder https:// beginnen", "ntfy_url")

@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.5.1"
+version: "1.5.2"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -26,6 +26,6 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neues Icon und Bilder fuer den App Store."
+releaseNotes: "Hell oder dunkel jetzt in den Einstellungen waehlbar (Darstellung)."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

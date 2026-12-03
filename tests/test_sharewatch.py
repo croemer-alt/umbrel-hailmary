@@ -612,6 +612,13 @@ class SeriesAndI18nTest(unittest.TestCase):
             sw.clean_settings({"language": "fr"})
         self.assertEqual(cm.exception.code, "language")
 
+    def test_theme_setting(self):
+        self.assertEqual(sw.clean_settings({})["theme"], "auto")
+        self.assertEqual(sw.clean_settings({"theme": "light"})["theme"], "light")
+        with self.assertRaises(sw.SettingsError) as cm:
+            sw.clean_settings({"theme": "pink"})
+        self.assertEqual(cm.exception.code, "theme")
+
     def test_settings_error_codes(self):
         with self.assertRaises(sw.SettingsError) as cm:
             sw.clean_settings({"extra_ports": "x1"})
