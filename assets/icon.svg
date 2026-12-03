@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#14181f"/>
+  <!-- Lupe: sie "schaut" auf die Verteilung der fuehrenden Nullen (Balken, jede Stufe seltener) -->
+  <circle cx="112" cy="112" r="68" fill="#1d232d" stroke="#f7931a" stroke-width="14"/>
+  <rect x="72" y="80" width="80" height="12" rx="6" fill="#f7931a"/>
+  <rect x="72" y="100" width="56" height="12" rx="6" fill="#f7931a" opacity=".8"/>
+  <rect x="72" y="120" width="34" height="12" rx="6" fill="#f7931a" opacity=".6"/>
+  <rect x="72" y="140" width="16" height="12" rx="6" fill="#f7931a" opacity=".45"/>
+  <path d="M163 163 L206 206" stroke="#f7931a" stroke-width="22" stroke-linecap="round"/>
+</svg>

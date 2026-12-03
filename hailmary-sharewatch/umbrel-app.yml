@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.5.0"
+version: "1.5.1"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -19,10 +19,13 @@ dependencies: []
 repo: https://github.com/croemer-alt/umbrel-hailmary
 support: https://github.com/croemer-alt/umbrel-hailmary
 port: 5090
-gallery: []
+gallery:
+  - https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/assets/gallery/1.png
+  - https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/assets/gallery/2.png
+  - https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/assets/gallery/3.png
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Benachrichtigungen per ntfy oder Telegram: Block gefunden, neuer Allzeit-Bestwert, Shares ab einer waehlbaren Zahl Nullen, falsche Auszahlungsadresse und Miner offline. Mit Testknopf in den Einstellungen."
+releaseNotes: "Neues Icon und Bilder fuer den App Store."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
