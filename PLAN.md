@@ -181,7 +181,8 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 
 1. **Grundlage:** eigenes Code-Repo, Tests aus den Fixtures, Dockerfile, GitHub Actions (amd64/arm64 → ghcr.io)
    - erledigt (v1.0.4): Tests, Dockerfile, Workflow, Mitschnitt in `parse_packet`/`Reassembler` aufgeteilt
-   - offen: eigenes Code-Repo, `docker-compose.yml` auf das Image mit `@sha256:`-Digest umstellen (Paket auf ghcr.io öffentlich schalten)
+   - erledigt (v1.0.5): `docker-compose.yml` nutzt `ghcr.io/croemer-alt/share-watch` mit `@sha256:`-Digest (Paket ist öffentlich). Schwäche 1 ist damit behoben.
+   - offen: eigenes Code-Repo
 2. **Aufbau:** sniffer und web trennen, SQLite, app_proxy, nicht als root
 3. **Funktionen:** mehrere Miner, Auto-Ports, Prüfung der Auszahlungsadresse, Rejected/Stale, Einstellungsseite
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots

@@ -2,7 +2,9 @@ version: "3.7"
 
 services:
   web:
-    image: python:3.13-alpine
+    # Eigenes Image (gebaut von .github/workflows/build.yml), fest per Digest.
+    # Damit kommt neuer Programmcode bei jedem App-Update mit.
+    image: ghcr.io/croemer-alt/share-watch:sha-4f2f851@sha256:134784076775d273f60007ecc422010baf672703709233bf149eeebd910b5ddd
     # host-Netzwerk + NET_RAW, damit der Stratum-Verkehr zum Pool mitgelesen werden kann (nur lesend)
     network_mode: host
     cap_add:
@@ -15,6 +17,4 @@ services:
       DATA_DIR: /data
       TZ: Europe/Berlin
     volumes:
-      - ${APP_DATA_DIR}/app:/app:ro
       - ${APP_DATA_DIR}/data:/data
-    command: ["python", "-u", "/app/sharewatch.py"]
