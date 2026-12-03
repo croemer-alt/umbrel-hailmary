@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.1.0"
+version: "1.2.0"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -23,6 +23,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Die Oberflaeche ist jetzt durch die Umbrel-Anmeldung geschuetzt. Mitlesen und Oberflaeche laufen getrennt und ohne root-Rechte, die Shares werden in einer kleinen Datenbank gespeichert (30 Tage)."
+releaseNotes: "Mehrere Miner werden getrennt ausgewertet (Shares, geschaetzte Hashrate, Bestwerte, abgelehnte Shares). Neben Bassin werden auch Public Pool (2018) und DATUM (23334) automatisch beobachtet. Neu ist eine Warnung, falls die Blockvorlage nicht an die Adresse im Worker-Namen auszahlt, und der beste Share des Tages."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

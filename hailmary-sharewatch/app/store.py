@@ -9,7 +9,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), t REAL NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shares (
     t REAL NOT NULL, hash TEXT NOT NULL, diff REAL NOT NULL, zeros INTEGER NOT NULL,
-    nonce TEXT, worker TEXT, height INTEGER, best INTEGER NOT NULL DEFAULT 0, block INTEGER NOT NULL DEFAULT 0);
+    nonce TEXT, worker TEXT, height INTEGER, best INTEGER NOT NULL DEFAULT 0, block INTEGER NOT NULL DEFAULT 0,
+    ip TEXT, status TEXT, error TEXT);
 CREATE INDEX IF NOT EXISTS shares_t ON shares (t);
 CREATE TABLE IF NOT EXISTS events (t REAL NOT NULL, msg TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_t ON events (t);
@@ -29,16 +30,25 @@ class Writer:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(SCHEMA)
+        # Spalten, die nach v1.1.0 dazugekommen sind
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(shares)")}
+        for col in ("ip", "status", "error"):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE shares ADD COLUMN {col} TEXT")
+        self.db.execute("CREATE INDEX IF NOT EXISTS shares_hash ON shares (hash)")
         self.db.commit()
 
-    def write(self, snapshot, shares=(), events=()):
+    def write(self, snapshot, shares=(), events=(), updates=()):
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO snapshot (id, t, data) VALUES (1, ?, ?)",
                             (time.time(), json.dumps(snapshot)))
             self.db.executemany(
-                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block) "
-                "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block)",
-                [{"height": None, **r} for r in shares])
+                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block, ip, status, error) "
+                "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block, :ip, :status, :error)",
+                [{"height": None, "ip": None, "status": None, "error": None, **r} for r in shares])
+            # Antworten des Pools (abgelehnt/veraltet) nachtragen
+            self.db.executemany("UPDATE shares SET status = :status, error = :error WHERE hash = :hash",
+                                updates)
             self.db.executemany("INSERT INTO events (t, msg) VALUES (:t, :msg)", events)
 
     def prune(self, keep_days):
