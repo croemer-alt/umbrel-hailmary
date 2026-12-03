@@ -2,13 +2,17 @@
 """Share Watch - liest den Stratum-V1-Verkehr zwischen Miner und Pool mit
 (nur lesend, per Packet-Socket), rechnet jeden Share nach und zeigt alles
 live im Browser an. Keine Abhaengigkeiten ausser der Python-Standardbibliothek."""
-import hashlib, json, os, re, socket, struct, threading, time
+import hashlib, json, os, re, socket, struct, sys, threading, time
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+import store
 
 STRATUM_PORT = int(os.environ.get("STRATUM_PORT", "3456"))
 WEB_PORT = int(os.environ.get("WEB_PORT", "5090"))
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
+HISTORY_DAYS = float(os.environ.get("HISTORY_DAYS", "30"))
+STALE_AFTER = 30  # Sekunden ohne neuen Snapshot -> Mitleser gilt als ausgefallen
 STATE_FILE = os.path.join(DATA_DIR, "state.json")
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("TZ", "Europe/Berlin")
@@ -51,8 +55,14 @@ def target_from_bits(bits_hex):
     return (b & 0xffffff) * 2 ** (8 * ((b >> 24) - 3))
 
 
+# Neue Shares und Ereignisse, die der sniffer noch in die Datenbank schreiben muss
+outbox = {"shares": [], "events": []}
+
+
 def event(msg):
-    state["events"].appendleft({"t": time.time(), "msg": msg})
+    e = {"t": time.time(), "msg": msg}
+    state["events"].appendleft(e)
+    outbox["events"].append(e)
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
@@ -214,6 +224,7 @@ def on_submit(params, replay=False):
         save_state()
     state["last_share"] = now
     state["recent"].appendleft(rec)
+    outbox["shares"].append({**rec, "height": job[6]})
 
 
 def on_message(o):
@@ -365,7 +376,49 @@ def saver():
             save_state()
 
 
-# ---------- Web-Oberflaeche ----------
+def snapshot():
+    """Zustand fuer die Oberflaeche (JSON-faehig). Aufruf mit gehaltenem lock."""
+    out = {k: (list(v) if isinstance(v, deque) else v) for k, v in state.items()}
+    out["recent"] = out["recent"][:100]
+    diffs = [r["diff"] for r in out["recent"]]
+    out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
+    return out
+
+
+def publisher(writer, interval=1.0):
+    """sniffer: jede Sekunde Snapshot, neue Shares und Ereignisse in die Datenbank schreiben."""
+    last_prune = 0
+    while True:
+        with lock:
+            snap = snapshot()
+            shares, events = outbox["shares"], outbox["events"]
+            outbox["shares"], outbox["events"] = [], []
+        try:
+            writer.write(snap, shares, events)
+            if time.time() - last_prune > 3600:
+                writer.prune(HISTORY_DAYS)
+                last_prune = time.time()
+        except Exception as e:
+            print("Datenbank-Schreiben fehlgeschlagen:", e, flush=True)
+        time.sleep(interval)
+
+
+# ---------- Web-Oberflaeche (liest nur aus der Datenbank) ----------
+reader = None
+
+
+def api_state():
+    t, snap = reader.snapshot() if reader else (None, None)
+    now = time.time()
+    if snap is None:
+        snap = {"started": None, "shares": 0, "recent": [], "events": [], "zeros": {},
+                "blocks": [], "best_session": 0, "best_ever": 0, "total_ever": 0}
+    snap["now"] = now
+    snap["snapshot_age"] = None if t is None else now - t
+    snap["sniffer_ok"] = t is not None and now - t < STALE_AFTER
+    return snap
+
+
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -379,13 +432,9 @@ class Web(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/api/state"):
-            with lock:
-                out = {k: (list(v) if isinstance(v, deque) else v) for k, v in state.items()}
-                out["now"] = time.time()
-                out["recent"] = out["recent"][:100]
-                diffs = [r["diff"] for r in out["recent"]]
-                out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
-            self.send(200, json.dumps(out).encode(), "application/json")
+            self.send(200, json.dumps(api_state()).encode(), "application/json")
+        elif self.path.startswith("/healthz"):
+            self.send(200, b"ok", "text/plain")
         elif self.path in ("/", "/index.html"):
             with open(os.path.join(APP_DIR, "index.html"), "rb") as fh:
                 self.send(200, fh.read(), "text/html; charset=utf-8")
@@ -393,9 +442,38 @@ class Web(BaseHTTPRequestHandler):
             self.send(404, b"not found", "text/plain")
 
 
-if __name__ == "__main__":
+# ---------- Start ----------
+def run_sniffer():
     load_state()
+    writer = store.Writer(DATA_DIR)
     threading.Thread(target=capture, daemon=True).start()
     threading.Thread(target=saver, daemon=True).start()
+    publisher(writer)
+
+
+def run_web():
+    global reader
+    reader = store.Reader(DATA_DIR)
     print(f"Web-Oberflaeche auf Port {WEB_PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", WEB_PORT), Web).serve_forever()
+
+
+def health_sniffer():
+    """Healthcheck fuer den sniffer: Snapshot juenger als STALE_AFTER?"""
+    t, _ = store.Reader(DATA_DIR).snapshot()
+    return 0 if t is not None and time.time() - t < STALE_AFTER else 1
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("MODE", "all")
+    if mode == "sniffer":
+        run_sniffer()
+    elif mode == "web":
+        run_web()
+    elif mode == "health-sniffer":
+        sys.exit(health_sniffer())
+    elif mode == "all":  # beides in einem Prozess (wie bis v1.0.x, z. B. zum Testen)
+        threading.Thread(target=run_sniffer, daemon=True).start()
+        run_web()
+    else:
+        sys.exit(f"Unbekannter Modus: {mode} (sniffer, web, health-sniffer, all)")

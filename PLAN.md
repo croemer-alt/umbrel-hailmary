@@ -30,6 +30,8 @@ hailmary-sharewatch/
   docker-compose.yml              python:3.13-alpine, network_mode: host, cap_add NET_RAW
   icon.svg
   app/sharewatch.py               Mitschnitt, Stratum-Parser, Hash-Berechnung, Web-Server (nur Standardbibliothek)
+                                  Modi: sniffer | web | health-sniffer | all
+  app/store.py                    SQLite (WAL) zwischen sniffer und web: snapshot, shares, events
   app/index.html                  Oberfläche (pollt /api/state alle 2 s)
 tests/fixtures/                   echte Mitschnitte mit bekannten Ergebnissen (siehe Abschnitt 7)
 tests/test_sharewatch.py          Unit-Tests (nur Standardbibliothek): python -m unittest discover -s tests
@@ -184,6 +186,10 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
    - erledigt (v1.0.5): `docker-compose.yml` nutzt `ghcr.io/croemer-alt/share-watch` mit `@sha256:`-Digest (Paket ist öffentlich). Schwäche 1 ist damit behoben.
    - offen: eigenes Code-Repo
 2. **Aufbau:** sniffer und web trennen, SQLite, app_proxy, nicht als root
+   - umgesetzt (v1.1.0): zwei Dienste aus einem Image, `init` gibt `/data` einmalig an Benutzer 1000.
+     Der sniffer nutzt `python-sniffer`, eine Kopie des Interpreters mit CAP_NET_RAW als Datei-Capability
+     (per xattr gesetzt, ohne libcap). Der normale `python` hat keine Rechte. web liest die Datenbank nur (`mode=ro`).
+     Damit sind Schwäche 1 und 2 behoben. Der Port 5090 gehört jetzt dem app_proxy.
 3. **Funktionen:** mehrere Miner, Auto-Ports, Prüfung der Auszahlungsadresse, Rejected/Stale, Einstellungsseite
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x

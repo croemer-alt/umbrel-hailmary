@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.0.5"
+version: "1.1.0"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -23,6 +23,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Share Watch laeuft jetzt aus einem eigenen Image. Neuer Programmcode kommt damit bei jedem App-Update automatisch mit, das manuelle Nachziehen entfaellt."
+releaseNotes: "Die Oberflaeche ist jetzt durch die Umbrel-Anmeldung geschuetzt. Mitlesen und Oberflaeche laufen getrennt und ohne root-Rechte, die Shares werden in einer kleinen Datenbank gespeichert (30 Tage)."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
