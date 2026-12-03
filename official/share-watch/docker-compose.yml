@@ -10,7 +10,7 @@ services:
   # Host network + CAP_NET_RAW only, no listening port, runs as 1000.
   # The interpreter copy "python-sniffer" carries cap_net_raw as a file capability.
   sniffer:
-    image: ghcr.io/croemer-alt/share-watch:sha-ebf2058@sha256:13b565d121caf2abba52d17b588a439f4ad08e0f80d55a984a96d39bd8850080
+    image: ghcr.io/croemer-alt/share-watch:sha-7230bbb@sha256:07b0075cc37189430142d35a198c6eadc3c248f86a2a757bb042d0640482031d
     user: "1000:1000"
     network_mode: host
     cap_drop:
@@ -36,7 +36,7 @@ services:
 
   # Web UI and API behind the Umbrel app proxy (Umbrel login). No capabilities.
   web:
-    image: ghcr.io/croemer-alt/share-watch:sha-ebf2058@sha256:13b565d121caf2abba52d17b588a439f4ad08e0f80d55a984a96d39bd8850080
+    image: ghcr.io/croemer-alt/share-watch:sha-7230bbb@sha256:07b0075cc37189430142d35a198c6eadc3c248f86a2a757bb042d0640482031d
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 5s
