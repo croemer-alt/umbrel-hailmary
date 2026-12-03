@@ -111,13 +111,24 @@ def share_hash(job, en1, params):
     return dsha(hdr)[::-1]
 
 
-def find_enonce1(job, params, start):
-    base = struct.unpack("<I", bytes.fromhex(start))[0] if start else 0x6af73f00
-    for k in range(0, 0x100000):
-        for c in (base + k, base - k):
-            en = struct.pack("<I", c & 0xffffffff).hex()
-            if share_hash(job, en, params)[:4] == b"\0\0\0\0":
-                return en
+def find_enonce1(job_id, job, params, start):
+    """ckpool vergibt Sitzungsnummern ab dem Startzeitpunkt des Pools; dieser steht
+    vorne in der Job-ID. extranonce1 ist die Sitzungsnummer in umgekehrter Bytefolge."""
+    def ok(c):
+        en = struct.pack("<I", c & 0xffffffff).hex()
+        return en if share_hash(job, en, params)[:4] == b"\0\0\0\0" else None
+    base = int(job_id[:8], 16)
+    for k in range(0, 0x40000):          # ab Pool-Start hochzaehlen
+        en = ok(base + k)
+        if en:
+            return en
+    if start:                             # rund um den zuletzt bekannten Wert
+        last = struct.unpack("<I", bytes.fromhex(start))[0]
+        for k in range(0, 0x10000):
+            for c in (last + k, last - k):
+                en = ok(c)
+                if en:
+                    return en
     return None
 
 
@@ -134,8 +145,11 @@ def on_submit(params):
         return
     h = share_hash(job, state["enonce1"] or "00000000", params)
     if h[:4] != b"\0\0\0\0":
-        en = find_enonce1(job, params, state["enonce1"])
+        if time.time() < state.get("search_pause", 0):
+            return
+        en = find_enonce1(params[1], job, params, state["enonce1"])
         if not en:
+            state["search_pause"] = time.time() + 300
             event("extranonce1 nicht gefunden - bitte Miner neu verbinden lassen")
             return
         state["enonce1"] = en
@@ -190,6 +204,7 @@ def on_message(o):
             on_submit(o["params"])
         elif isinstance(res, list) and len(res) >= 2 and isinstance(res[1], str):
             state["enonce1"] = res[1].lower()
+            state["search_pause"] = 0
             event(f"Miner angemeldet, extranonce1 = {res[1]}")
 
 
