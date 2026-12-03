@@ -32,6 +32,9 @@ hailmary-sharewatch/
   app/sharewatch.py               Mitschnitt, Stratum-Parser, Hash-Berechnung, Web-Server (nur Standardbibliothek)
   app/index.html                  Oberfläche (pollt /api/state alle 2 s)
 tests/fixtures/                   echte Mitschnitte mit bekannten Ergebnissen (siehe Abschnitt 7)
+tests/test_sharewatch.py          Unit-Tests (nur Standardbibliothek): python -m unittest discover -s tests
+Dockerfile                        Image der App (python:3.13-alpine, Healthcheck auf /api/state)
+.github/workflows/build.yml       Tests, dann Multi-Arch-Image (amd64/arm64) nach ghcr.io/croemer-alt/share-watch
 ```
 
 ### Technik
@@ -177,6 +180,8 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 ## 8. Reihenfolge
 
 1. **Grundlage:** eigenes Code-Repo, Tests aus den Fixtures, Dockerfile, GitHub Actions (amd64/arm64 → ghcr.io)
+   - erledigt (v1.0.4): Tests, Dockerfile, Workflow, Mitschnitt in `parse_packet`/`Reassembler` aufgeteilt
+   - offen: eigenes Code-Repo, `docker-compose.yml` auf das Image mit `@sha256:`-Digest umstellen (Paket auf ghcr.io öffentlich schalten)
 2. **Aufbau:** sniffer und web trennen, SQLite, app_proxy, nicht als root
 3. **Funktionen:** mehrere Miner, Auto-Ports, Prüfung der Auszahlungsadresse, Rejected/Stale, Einstellungsseite
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots
