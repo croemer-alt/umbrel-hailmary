@@ -155,7 +155,7 @@ block?      = int(hash) <= target(nbits)
 - Multi-Arch-Image mit festem Digest
 - App-ID ohne Präfix: `share-watch`
 - `umbrel-app.yml`: Englische Beschreibung, `category: bitcoin`, `developer`, `website`, `repo`, `support`, `releaseNotes`, `submitter`, `submission`
-- **Icon 256×256 SVG** und **3 Galerie-Screenshots 1440×900**
+- **Icon 256×256 SVG** und **3 Galerie-Screenshots 1440×900**: liegen in `assets/` (Icon ohne Text und ohne runde Ecken, Screenshots englisch/dunkel mit Demo-Daten aus den Fixtures)
 - Testen auf amd64 (dein Fujitsu-Server) und, wenn möglich, arm64 (Raspberry Pi)
 - Pull Request mit Beschreibung, Begründung der Rechte und Screenshots
 
