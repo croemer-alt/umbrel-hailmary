@@ -11,13 +11,21 @@
     --acc:#f7931a; --chart:#ea7a12; --ok:#3fb950; --bad:#f85149; --badbg:rgba(248,81,73,.15); --badtxt:#ffb3ad;
     --best:rgba(247,147,26,.08); --block:rgba(63,185,80,.25); --grid:#262c36; --tip:#232a35;
   }
+  /* Darstellung: auto folgt dem System, light/dark erzwingt (data-theme auf <html>) */
   @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme="dark"]) {
       --bg:#f5f6f8; --card:#ffffff; --line:#e1e4e8; --txt:#1f2328; --dim:#5d6672;
       --acc:#c2570c; --chart:#c2410c; --ok:#1a7f37; --bad:#cf222e; --badbg:#ffebe9; --badtxt:#82071e;
       --best:rgba(194,87,12,.08); --block:rgba(26,127,55,.18); --grid:#eaecef; --tip:#ffffff;
     }
   }
+  :root[data-theme="light"] {
+    --bg:#f5f6f8; --card:#ffffff; --line:#e1e4e8; --txt:#1f2328; --dim:#5d6672;
+    --acc:#c2570c; --chart:#c2410c; --ok:#1a7f37; --bad:#cf222e; --badbg:#ffebe9; --badtxt:#82071e;
+    --best:rgba(194,87,12,.08); --block:rgba(26,127,55,.18); --grid:#eaecef; --tip:#ffffff;
+    color-scheme:light;
+  }
+  :root[data-theme="dark"] { color-scheme:dark; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   header { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -110,6 +118,8 @@
       <div class="hint" data-i="s_ignore_hint"></div>
       <label for="slang" data-i="s_lang"></label>
       <select id="slang"><option value="auto" data-i="s_lang_auto"></option><option value="en">English</option><option value="de">Deutsch</option></select>
+      <label for="stheme" data-i="s_theme"></label>
+      <select id="stheme"><option value="auto" data-i="s_theme_auto"></option><option value="light" data-i="s_theme_light"></option><option value="dark" data-i="s_theme_dark"></option></select>
       <label for="sshort" data-i="s_short"></label><div><input type="checkbox" id="sshort"></div>
       <h2 style="grid-column:1/-1;margin:10px 0 0" data-i="n_title"></h2>
       <label for="nntfy" data-i="n_ntfy"></label><input type="text" id="nntfy" placeholder="https://ntfy.sh/my-secret-topic">
@@ -193,7 +203,7 @@ const T = {
     connecting:"connecting …", settings:"Settings", s_watched:"Watched pool ports", s_ports:"Extra pool ports",
     s_ports_hint:"In addition to the fixed ports, comma separated.", s_days:"Keep history (days)",
     s_ignore:"Ignore miners", s_ignore_hint:"These miners are not evaluated. IP, worker or address, comma separated.",
-    s_lang:"Language", s_lang_auto:"Automatic (browser)", s_short:"Shorten addresses", save:"Save",
+    s_lang:"Language", s_lang_auto:"Automatic (browser)", s_theme:"Appearance", s_theme_auto:"Automatic (system)", s_theme_light:"Light", s_theme_dark:"Dark", s_short:"Shorten addresses", save:"Save",
     s_note:"Changes take effect within a few seconds, no restart needed.", saving:"saving …", saved:"saved",
     s_unreadable:"Settings could not be loaded", error:"Error",
     c_height:"Block height", c_sdiff:"Share difficulty", c_hashrate:"Hashrate (estimated)", c_btoday:"Best share (today)",
@@ -227,7 +237,7 @@ const T = {
     },
     err: { port_nan:"Port '{port}' is not a number", port_range:"Port {port} is not between 1 and 65535",
       port_count:"At most 16 extra ports", days_nan:"History must be a number", days_range:"History must be between 1 and 365 days",
-      ignore_long:"Ignore list is too long", language:"Unknown language", invalid:"Invalid data", too_big:"Too much data",
+      ignore_long:"Ignore list is too long", language:"Unknown language", theme:"Unknown appearance", invalid:"Invalid data", too_big:"Too much data",
       ntfy_url:"The ntfy address must start with http:// or https://", tg_token:"The Telegram token does not look right (number:characters)",
       tg_chat:"The Telegram chat ID must be a number or @channel", tg_both:"Telegram needs both token and chat ID",
       nan:"A number is expected", zeros_range:"Zeros must be between 0 and 64", offline_range:"Minutes must be between 0 and 1440" },
@@ -242,7 +252,7 @@ const T = {
     connecting:"verbinde …", settings:"Einstellungen", s_watched:"Beobachtete Pool-Ports", s_ports:"Eigene Pool-Ports",
     s_ports_hint:"Zusätzlich zu den festen Ports, mit Komma getrennt.", s_days:"Historie behalten (Tage)",
     s_ignore:"Miner ignorieren", s_ignore_hint:"Diese Miner werden nicht ausgewertet. IP, Worker oder Adresse, mit Komma getrennt.",
-    s_lang:"Sprache", s_lang_auto:"Automatisch (Browser)", s_short:"Adressen kürzen", save:"Speichern",
+    s_lang:"Sprache", s_lang_auto:"Automatisch (Browser)", s_theme:"Darstellung", s_theme_auto:"Automatisch (System)", s_theme_light:"Hell", s_theme_dark:"Dunkel", s_short:"Adressen kürzen", save:"Speichern",
     s_note:"Änderungen gelten nach wenigen Sekunden, ohne Neustart.", saving:"speichere …", saved:"gespeichert",
     s_unreadable:"Einstellungen nicht lesbar", error:"Fehler",
     c_height:"Blockhöhe", c_sdiff:"Share-Schwierigkeit", c_hashrate:"Hashrate (geschätzt)", c_btoday:"Bester Share (heute)",
@@ -276,7 +286,7 @@ const T = {
     },
     err: { port_nan:"Port '{port}' ist keine Zahl", port_range:"Port {port} liegt nicht zwischen 1 und 65535",
       port_count:"Höchstens 16 eigene Ports", days_nan:"Historie muss eine Zahl sein", days_range:"Historie muss zwischen 1 und 365 Tagen liegen",
-      ignore_long:"Ignorierliste ist zu lang", language:"Unbekannte Sprache", invalid:"Ungültige Daten", too_big:"Zu viele Daten",
+      ignore_long:"Ignorierliste ist zu lang", language:"Unbekannte Sprache", theme:"Unbekannte Darstellung", invalid:"Ungültige Daten", too_big:"Zu viele Daten",
       ntfy_url:"Die ntfy-Adresse muss mit http:// oder https:// beginnen", tg_token:"Der Telegram-Token sieht nicht richtig aus (Zahl:Zeichen)",
       tg_chat:"Die Telegram-Chat-ID muss eine Zahl oder @kanal sein", tg_both:"Für Telegram braucht es Token und Chat-ID",
       nan:"Zahl erwartet", zeros_range:"Nullen müssen zwischen 0 und 64 liegen", offline_range:"Minuten müssen zwischen 0 und 1440 liegen" },
@@ -297,6 +307,12 @@ function pickLang(setting) {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-i]").forEach(el => { el.textContent = T[LANG][el.dataset.i]; });
   $("signore").placeholder = LANG === "de" ? "IP, Worker oder Adresse" : "IP, worker or address";
+}
+function pickTheme(setting) {
+  const th = setting === "light" || setting === "dark" ? setting : "";
+  if ((document.documentElement.dataset.theme || "") === th) return;
+  if (th) document.documentElement.dataset.theme = th; else delete document.documentElement.dataset.theme;
+  lastChartKey = "";
 }
 const fill = (s, a) => s.replace(/\{(\w+)\}/g, (_, k) => a[k] == null ? "" : a[k]);
 const t = (k, a) => fill(T[LANG][k] || k, a || {});
@@ -472,7 +488,7 @@ async function tick() {
   try {
     const r = await fetch("api/state", {cache:"no-store"});
     const s = await r.json();
-    if (s.settings) { SHORTEN = s.settings.shorten !== false; pickLang(s.settings.language); }
+    if (s.settings) { SHORTEN = s.settings.shorten !== false; pickLang(s.settings.language); pickTheme(s.settings.theme); }
     const live = s.last_share && (s.now - s.last_share) < 60;
     $("dot").className = "dot" + (live ? " live" : "");
     $("sub").textContent = live ? t("live", {s:Math.round(s.now - s.last_share)})
@@ -540,7 +556,7 @@ async function loadSettings() {
     $("sdays").value = c.history_days;
     $("signore").value = c.ignore.join(", ");
     $("sshort").checked = c.shorten;
-    $("slang").value = c.language || "auto";
+    $("slang").value = c.language || "auto"; $("stheme").value = c.theme || "auto";
     $("nntfy").value = c.ntfy_url || ""; $("ntok").value = c.telegram_token || ""; $("nchat").value = c.telegram_chat || "";
     $("nblock").checked = c.n_block; $("nbest").checked = c.n_best; $("npayout").checked = c.n_payout;
     $("nzeros").value = c.n_zeros; $("noff").value = c.n_offline;
@@ -553,7 +569,7 @@ $("gear").onclick = () => {
 };
 function formData() {
   return {extra_ports:$("sports").value, history_days:$("sdays").value, ignore:$("signore").value,
-          shorten:$("sshort").checked, language:$("slang").value,
+          shorten:$("sshort").checked, language:$("slang").value, theme:$("stheme").value,
           ntfy_url:$("nntfy").value, telegram_token:$("ntok").value, telegram_chat:$("nchat").value,
           n_block:$("nblock").checked, n_best:$("nbest").checked, n_payout:$("npayout").checked,
           n_zeros:$("nzeros").value, n_offline:$("noff").value};
@@ -575,7 +591,7 @@ $("ssave").onclick = async () => {
     const r = await postJSON("api/settings", formData());
     const d = await r.json();
     if (!r.ok) throw new Error(errText(d));
-    SHORTEN = d.settings.shorten; pickLang(d.settings.language); lastChartKey = "";
+    SHORTEN = d.settings.shorten; pickLang(d.settings.language); pickTheme(d.settings.theme); lastChartKey = "";
     $("smsg").textContent = t("saved"); $("smsg").style.color = "var(--ok)";
   } catch (e) { $("smsg").textContent = t("error") + ": " + e.message; $("smsg").style.color = "var(--bad)"; }
 };
