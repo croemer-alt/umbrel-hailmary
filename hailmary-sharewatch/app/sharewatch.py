@@ -50,6 +50,7 @@ state = {
     "rejected": 0,
     "best_days": {},     # "YYYY-MM-DD" -> bester Share des Tages
     "miners_ever": {},   # Worker -> {"best", "total"} (Allzeit, gespeichert)
+    "buckets": [],       # 10-Minuten-Bloecke der letzten 24 h: [t, Arbeit (Σ Diff), bester Share, Shares, Share-Diff]
     "best_session": 0.0,
     "best_ever": 0.0,
     "best_ever_hash": None,
@@ -81,8 +82,12 @@ def target_from_bits(bits_hex):
 outbox = {"shares": [], "events": [], "updates": []}
 
 
-def event(msg):
+def event(msg, key=None, **args):
+    """Ereignis fuer Log und Oberflaeche. key + args erlauben der Oberflaeche die Uebersetzung
+    (Englisch/Deutsch), msg ist der deutsche Text fuer das Log und als Rueckfall."""
     e = {"t": time.time(), "msg": msg}
+    if key:
+        e["key"], e["args"] = key, args
     state["events"].appendleft(e)
     outbox["events"].append(e)
     print(time.strftime("%H:%M:%S"), msg, flush=True)
@@ -285,7 +290,8 @@ def check_payout(m, conn):
         m.payout = ok
         if not ok and not m.warned:
             m.warned = True
-            event(f"ACHTUNG: Die Blockvorlage fuer {m.worker} zahlt NICHT an {m.address}!")
+            event(f"ACHTUNG: Die Blockvorlage fuer {m.worker} zahlt NICHT an {m.address}!", "payout_wrong",
+                  worker=m.worker, address=m.address)
         elif ok:
             m.warned = False
 
@@ -301,11 +307,11 @@ def search_worker(conn, job_id, job, params, start):
         if not found:
             conn.search_pause = time.time() + 300
             conn.search_pending.clear()
-            event(f"extranonce1 fuer {conn.ip} nicht gefunden - neuer Versuch in 5 Minuten")
+            event(f"extranonce1 fuer {conn.ip} nicht gefunden - neuer Versuch in 5 Minuten", "en1_not_found", ip=conn.ip)
             return
         conn.enonce1 = found
         state["enonce1"] = found
-        event(f"extranonce1 fuer {conn.ip} gefunden: {found}")
+        event(f"extranonce1 fuer {conn.ip} gefunden: {found}", "en1_found", ip=conn.ip, en1=found)
         pending = list(conn.search_pending)
         conn.search_pending.clear()
         for p, sid in pending:
@@ -349,11 +355,12 @@ def on_submit(params, conn=None, sid=None, replay=False):
         en1_len = int(job[1][-2:], 16) - len(params[2]) // 2
         if en1_len != 4:
             conn.search_pause = time.time() + 300
-            event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner {conn.ip} neu verbinden lassen")
+            event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner {conn.ip} neu verbinden lassen",
+                  "en1_len", ip=conn.ip, n=en1_len)
             return
         conn.search_running = True
         conn.search_pending.append((params, sid))
-        event(f"Suche extranonce1 fuer {conn.ip} im Hintergrund ...")
+        event(f"Suche extranonce1 fuer {conn.ip} im Hintergrund ...", "en1_search", ip=conn.ip)
         threading.Thread(target=search_worker, args=(conn, params[1], job, params, known_enonce1(conn)),
                          daemon=True).start()
         return
@@ -391,11 +398,13 @@ def on_submit(params, conn=None, sid=None, replay=False):
         ever["best"] = diff
     if diff > state["best_ever"]:
         state["best_ever"], state["best_ever_hash"], state["best_ever_time"] = diff, h.hex(), now
-        event(f"Neuer Allzeit-Bestwert: {diff:,.0f} ({worker})".replace(",", "."))
+        event(f"Neuer Allzeit-Bestwert: {diff:,.0f} ({worker})".replace(",", "."), "best_ever", diff=diff, worker=worker)
     if is_block:
         state["blocks"].append({"t": now, "hash": h.hex(), "height": job[6], "worker": worker})
-        event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}  ({worker})")
+        event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}  ({worker})", "block_found",
+              height=job[6], hash=h.hex(), worker=worker)
         save_state()
+    add_to_bucket(now, conn.share_diff, diff)
     state["last_share"] = now
     state["recent"].appendleft(rec)
     outbox["shares"].append({**rec, "height": job[6]})
@@ -403,6 +412,27 @@ def on_submit(params, conn=None, sid=None, replay=False):
         conn.submits[sid] = rec
         if sid in conn.answers:
             apply_answer(conn, sid, *conn.answers.pop(sid))
+
+
+BUCKET = 600
+
+
+def add_to_bucket(now, assigned, diff):
+    """Zeitreihe fuer die Diagramme: pro 10 Minuten Arbeit (fuer die Hashrate), bester Share,
+    Anzahl Shares und zuletzt zugewiesene Share-Schwierigkeit. Haelt 24 h."""
+    t = int(now // BUCKET * BUCKET)
+    b = state["buckets"]
+    if not b or b[-1][0] != t:
+        b.append([t, 0.0, 0.0, 0, None])
+        cut = t - 86400
+        while b and b[0][0] <= cut:
+            b.pop(0)
+    cur = b[-1]
+    cur[1] += assigned or 0
+    cur[2] = max(cur[2], diff)
+    cur[3] += 1
+    if assigned:
+        cur[4] = assigned
 
 
 def error_text(err):
@@ -434,7 +464,7 @@ def apply_answer(conn, sid, ok, err):
         m.stale += 1
     m.last_error = text
     outbox["updates"].append({"hash": rec["hash"], "t": rec["t"], "status": rec["status"], "error": text})
-    event(f"Share von {rec['worker']} abgelehnt: {text}")
+    event(f"Share von {rec['worker']} abgelehnt: {text}", "rejected", worker=rec["worker"], error=text)
 
 
 def on_message(o, conn_key=None, from_pool=None):
@@ -455,7 +485,8 @@ def on_message(o, conn_key=None, from_pool=None):
             prev = state["job"]
             state["job"] = {k: v for k, v in conn.job.items() if k != "outputs"}
             if p[8] and (not prev or prev.get("height") != info["height"]) and new_height:
-                event(f"Neuer Block im Netzwerk - Miner arbeiten jetzt an Hoehe {info['height']}")
+                event(f"Neuer Block im Netzwerk - Miner arbeiten jetzt an Hoehe {info['height']}", "new_block",
+                      height=info["height"])
             if conn.worker:
                 check_payout(miner_for(conn.worker, conn), conn)
         elif meth == "mining.set_difficulty":
@@ -464,7 +495,7 @@ def on_message(o, conn_key=None, from_pool=None):
                 conn.share_diff = d
                 state["share_diff"] = d
                 who = conn.worker or conn.ip
-                event(f"Share-Schwierigkeit fuer {who} jetzt {d:,}".replace(",", "."))
+                event(f"Share-Schwierigkeit fuer {who} jetzt {d:,}".replace(",", "."), "share_diff", who=who, diff=d)
         elif meth == "mining.authorize":
             conn.worker = (o.get("params") or [None])[0]
             if conn.worker:
@@ -482,7 +513,7 @@ def on_message(o, conn_key=None, from_pool=None):
                 conn.enonce1 = res[1].lower()
                 conn.search_pause = 0
                 state["enonce1"] = conn.enonce1
-                event(f"Miner {conn.ip} angemeldet, extranonce1 = {res[1]}")
+                event(f"Miner {conn.ip} angemeldet, extranonce1 = {res[1]}", "subscribed", ip=conn.ip, en1=res[1])
             elif sid in conn.submits:
                 apply_answer(conn, sid, res is True, o.get("error"))
 
@@ -570,7 +601,7 @@ def capture():
     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
     ra = Reassembler()
     names = ", ".join(f"{p} ({KNOWN_POOLS[p]})" if p in KNOWN_POOLS else str(p) for p in sorted(STRATUM_PORTS))
-    event(f"Lausche auf Stratum-Ports {names}")
+    event(f"Lausche auf Stratum-Ports {names}", "listening", ports=names)
     while True:
         pkt, addr = s.recvfrom(262144)
         if addr[1] != 0x0800:
@@ -593,14 +624,23 @@ def capture():
 
 
 # ---------- Einstellungen (/data/settings.json, geschrieben von web, gelesen vom sniffer) ----------
+class SettingsError(ValueError):
+    """Fehler in den Einstellungen: deutscher Text plus Schluessel fuer die Uebersetzung."""
+
+    def __init__(self, msg, code, **args):
+        super().__init__(msg)
+        self.code, self.args_ = code, args
+
+
 def default_settings():
-    return {"extra_ports": [], "history_days": HISTORY_DAYS, "shorten": True, "ignore": []}
+    return {"extra_ports": [], "history_days": HISTORY_DAYS, "shorten": True, "ignore": [],
+            "language": "auto"}
 
 
 def clean_settings(raw):
     """Eingaben pruefen. Wirft ValueError mit einer verstaendlichen Meldung."""
     if not isinstance(raw, dict):
-        raise ValueError("Ungueltige Daten")
+        raise SettingsError("Ungueltige Daten", "invalid")
     out = default_settings()
     ports = raw.get("extra_ports", [])
     if isinstance(ports, str):
@@ -610,28 +650,32 @@ def clean_settings(raw):
         try:
             n = int(p)
         except (TypeError, ValueError):
-            raise ValueError(f"Port '{p}' ist keine Zahl")
+            raise SettingsError(f"Port '{p}' ist keine Zahl", "port_nan", port=str(p))
         if not 1 <= n <= 65535:
-            raise ValueError(f"Port {n} liegt nicht zwischen 1 und 65535")
+            raise SettingsError(f"Port {n} liegt nicht zwischen 1 und 65535", "port_range", port=n)
         if n not in clean:
             clean.append(n)
     if len(clean) > 16:
-        raise ValueError("Hoechstens 16 eigene Ports")
+        raise SettingsError("Hoechstens 16 eigene Ports", "port_count")
     out["extra_ports"] = sorted(clean)
     try:
         days = float(raw.get("history_days", out["history_days"]))
     except (TypeError, ValueError):
-        raise ValueError("Historie muss eine Zahl sein")
+        raise SettingsError("Historie muss eine Zahl sein", "days_nan")
     if not 1 <= days <= 365:
-        raise ValueError("Historie muss zwischen 1 und 365 Tagen liegen")
+        raise SettingsError("Historie muss zwischen 1 und 365 Tagen liegen", "days_range")
     out["history_days"] = days
     out["shorten"] = bool(raw.get("shorten", True))
     ignore = raw.get("ignore", [])
     if isinstance(ignore, str):
         ignore = [x for x in re.split(r"[,\s]+", ignore.strip()) if x]
     if not isinstance(ignore, list) or len(ignore) > 50 or any(len(str(x)) > 120 for x in ignore):
-        raise ValueError("Ignorierliste ist zu lang")
+        raise SettingsError("Ignorierliste ist zu lang", "ignore_long")
     out["ignore"] = [str(x) for x in ignore]
+    lang = raw.get("language", "auto")
+    if lang not in ("auto", "en", "de"):
+        raise SettingsError("Sprache muss auto, en oder de sein", "language")
+    out["language"] = lang
     return out
 
 
@@ -681,7 +725,8 @@ def settings_watcher(interval=5):
             with lock:
                 apply_settings(cfg)
                 if mtime is not None:
-                    event("Einstellungen uebernommen: Ports " + ", ".join(str(p) for p in sorted(STRATUM_PORTS)))
+                    ports = ", ".join(str(p) for p in sorted(STRATUM_PORTS))
+                    event("Einstellungen uebernommen: Ports " + ports, "settings", ports=ports)
         time.sleep(interval)
 
 
@@ -692,7 +737,7 @@ def save_state():
         with open(STATE_FILE + ".tmp", "w") as fh:
             json.dump({k: state[k] for k in ("best_ever", "best_ever_hash", "best_ever_time",
                                              "total_ever", "zeros", "blocks", "best_days",
-                                             "miners_ever")}, fh)
+                                             "miners_ever", "buckets")}, fh)
         os.replace(STATE_FILE + ".tmp", STATE_FILE)
     except Exception as e:
         print("Speichern fehlgeschlagen:", e, flush=True)
@@ -790,11 +835,14 @@ class Web(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > 10000:
-                raise ValueError("Zu viele Daten")
+                raise SettingsError("Zu viele Daten", "too_big")
             cfg = clean_settings(json.loads(self.rfile.read(n) or b"{}"))
             save_settings(cfg)
         except ValueError as e:
-            self.send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+            out = {"error": str(e)}
+            if isinstance(e, SettingsError):
+                out.update(code=e.code, args=e.args_)
+            self.send(400, json.dumps(out).encode(), "application/json")
             return
         except OSError as e:
             self.send(500, json.dumps({"error": f"Speichern fehlgeschlagen: {e}"}).encode(), "application/json")

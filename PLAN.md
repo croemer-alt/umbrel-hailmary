@@ -122,7 +122,7 @@ block?      = int(hash) <= target(nbits)
 - [x] **Bestwerte:** pro Tag, pro Miner und Allzeit. Verteilung der führenden Nullen.
 - [x] **Antworten auswerten:** `result:false` → Rejected/Stale mit Fehlertext.
 - [x] **Robuste extranonce1-Erkennung:** aus der Anmeldung, die ckpool-Suche und sonst ein klarer Hinweis in der Oberfläche.
-- [ ] **Englisch und Deutsch** (Englisch ist Standard für den Store).
+- [x] **Englisch und Deutsch** (Englisch ist Standard für den Store).
 - [ ] **Datenhaltung:** SQLite, Historie konfigurierbar (Standard 30 Tage), Aufräumen alter Einträge.
 
 ### Einstellungen (Seite in der App, gespeichert in `/data/settings.json`)
@@ -136,9 +136,9 @@ block?      = int(hash) <= target(nbits)
 | Benachrichtigung (ntfy-URL oder Telegram-Bot) | aus; Auslöser „Block gefunden“ und „Bestwert ab X Nullen“ |
 
 ### Optional
-- [ ] Diagramm: Share-Schwierigkeit, geschätzte Hashrate, Bestwert pro Tag
+- [x] Diagramm: Share-Schwierigkeit, geschätzte Hashrate, Bestwert pro Tag
 - [ ] CSV-Export
-- [ ] Hell/Dunkel-Modus, mobiles Layout
+- [x] Hell/Dunkel-Modus, mobiles Layout
 
 ### Bewusst nicht enthalten
 - **Änderungen an Bassin oder anderen Apps** (z. B. die Signatur setzen). Das bräuchte Docker-Socket-Zugriff und würde die Aufnahme in den offiziellen Store gefährden. Bassin kann die Signatur inzwischen selbst.
@@ -200,6 +200,9 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      `X-Share-Watch: 1`, Schutz gegen fremde Seiten), der sniffer prueft alle 5 s und uebernimmt ohne Neustart.
      Benachrichtigungen und Sprache folgen in Schritt 4.
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots
+   - umgesetzt (v1.4.0): Texte in `index.html` (Objekt `T`, en/de), Ereignisse tragen `key` + `args` und werden
+     in der Oberflaeche uebersetzt (`msg` bleibt deutsch fuers Log). Zeitreihe `buckets` (10 min, 24 h) im
+     Zustand, Diagramme als SVG ohne Bibliothek mit Tooltip und Tabellenansicht. Farben je Modus geprueft.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
 
