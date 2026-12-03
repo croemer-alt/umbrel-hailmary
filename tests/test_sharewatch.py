@@ -1,5 +1,6 @@
 """Unit-Tests fuer Share Watch auf Basis echter Mitschnitte (tests/fixtures/).
 Nur Standardbibliothek: python -m unittest discover -s tests"""
+import json
 import os
 import struct
 import sys
@@ -631,6 +632,152 @@ class SeriesAndI18nTest(unittest.TestCase):
         ev_keys |= set(_re.findall(r'^\s+"(\w+)", (?:\w+=)', src, _re.M))
         for k in ev_keys:
             self.assertIn(k + ":", html, k)
+
+
+class FakeNtfy:
+    """Kleiner HTTP-Server, der Benachrichtigungen wie ntfy annimmt und mitschreibt."""
+
+    def __enter__(self):
+        import http.server
+        import threading as th
+        got = self.got = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                got.append((self.path, dict(self.headers), self.rfile.read(n).decode()))
+                self.send_response(200)
+                self.end_headers()
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        th.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/sharewatch"
+        return self
+
+    def wait(self, n, timeout=5):
+        end = time.time() + timeout
+        while len(self.got) < n and time.time() < end:
+            time.sleep(0.05)
+        return self.got
+
+    def __exit__(self, *a):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+TOKEN = "123456789:AAEhBP0av28eBdAbcdefghijkLMNOPqrstuvw"
+
+
+class NotifyTest(unittest.TestCase):
+    def setUp(self):
+        reset()
+        sw.notify._last.clear()
+
+    def tearDown(self):
+        sw.apply_settings(sw.default_settings())
+        reset()
+
+    def test_validation(self):
+        c = sw.clean_settings({"ntfy_url": " https://ntfy.sh/x ", "telegram_token": TOKEN,
+                               "telegram_chat": "-1001234", "n_zeros": "15", "n_offline": "10"})
+        self.assertEqual((c["ntfy_url"], c["telegram_chat"], c["n_zeros"]), ("https://ntfy.sh/x", "-1001234", 15))
+        for bad, code in (({"ntfy_url": "ftp://x"}, "ntfy_url"), ({"telegram_token": "abc", "telegram_chat": "1"}, "tg_token"),
+                          ({"telegram_token": TOKEN}, "tg_both"), ({"telegram_token": TOKEN, "telegram_chat": "x y"}, "tg_chat"),
+                          ({"n_zeros": 99}, "zeros_range"), ({"n_offline": "abc"}, "nan")):
+            with self.assertRaises(sw.SettingsError, msg=bad) as cm:
+                sw.clean_settings(bad)
+            self.assertEqual(cm.exception.code, code)
+
+    def test_token_masked_and_kept(self):
+        old = sw.clean_settings({"telegram_token": TOKEN, "telegram_chat": "42"})
+        pub = sw.public_settings(old)
+        self.assertEqual(pub["telegram_token"], "***" + TOKEN[-4:])
+        self.assertNotIn(TOKEN, json.dumps(pub))
+        again = sw.clean_settings(pub, old)            # Formular schickt die Maske zurueck
+        self.assertEqual(again["telegram_token"], TOKEN)
+        sw.apply_settings(old)
+        with sw.lock:
+            self.assertNotIn(TOKEN, json.dumps(sw.snapshot()))
+
+    def test_ntfy_message(self):
+        with FakeNtfy() as f:
+            cfg = sw.clean_settings({"ntfy_url": f.url, "language": "de"})
+            self.assertTrue(sw.note("block", 5, "tada", 0, cfg=cfg, worker="w", height=1, hash="00ab"))
+            path, headers, body = f.wait(1)[0]
+            self.assertEqual(path, "/sharewatch")
+            self.assertEqual(headers["Priority"], "5")
+            self.assertIn("Block gefunden", headers["Title"])
+            self.assertIn("00ab", body)
+
+    def test_rate_limit(self):
+        with FakeNtfy() as f:
+            cfg = sw.clean_settings({"ntfy_url": f.url})
+            self.assertTrue(sw.note("best", cfg=cfg, min_gap=300, worker="w", diff=1.0, zeros=8))
+            self.assertFalse(sw.note("best", cfg=cfg, min_gap=300, worker="w", diff=2.0, zeros=8))
+            self.assertEqual(len(f.wait(1)), 1)
+
+    def test_nothing_configured(self):
+        self.assertFalse(sw.note("block", cfg=sw.default_settings(), worker="w", height=1, hash="x"))
+
+    def test_zeros_trigger_from_share(self):
+        with FakeNtfy() as f:
+            sw.apply_settings(sw.clean_settings({"ntfy_url": f.url, "n_zeros": 12, "n_best": False}))
+            feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b")
+            got = f.wait(1)
+            self.assertEqual(len(got), 1)                 # zweiter Share mit 12 Nullen: gebremst
+            self.assertIn("12 zeros", got[0][1]["Title"])
+
+    def test_offline_and_back(self):
+        with FakeNtfy() as f:
+            sw.apply_settings(sw.clean_settings({"ntfy_url": f.url, "n_offline": 10, "n_best": False}))
+            feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b")
+            m = sw.miners[ADDR + ".192"]
+            sw.check_offline(m.last_share + 300)
+            self.assertFalse(m.offline_sent)
+            sw.check_offline(m.last_share + 601)
+            sw.check_offline(m.last_share + 900)          # nur einmal melden
+            self.assertTrue(m.offline_sent)
+            got = f.wait(1)
+            self.assertEqual(len(got), 1)
+            self.assertIn("offline", got[0][1]["Title"])
+
+    def test_web_test_endpoint(self):
+        import http.client
+        with FakeNtfy() as f:
+            srv = sw.ThreadingHTTPServer(("127.0.0.1", 0), sw.Web)
+            import threading as th
+            th.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+                hdr = {"Content-Type": "application/json", "X-Share-Watch": "1"}
+                c.request("POST", "/api/notify-test", body=json.dumps({"ntfy_url": f.url}), headers=hdr)
+                r = c.getresponse()
+                self.assertEqual((r.status, json.loads(r.read())["ok"]), (200, True))
+                self.assertIn("test", f.wait(1)[0][1]["Title"].lower())
+                c.request("POST", "/api/notify-test", body=json.dumps({}), headers=hdr)
+                r = c.getresponse()
+                self.assertEqual(r.status, 502)
+                r.read()
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_telegram_error_hides_token(self):
+        cfg = {"telegram_token": TOKEN, "telegram_chat": "1"}
+        orig = sw.notify._post
+
+        def boom(url, data, headers):
+            raise OSError(f"failed for {url}")
+        sw.notify._post = boom
+        try:
+            errs = sw.notify.send_now(cfg, "t", "x")
+        finally:
+            sw.notify._post = orig
+        self.assertEqual(len(errs), 1)
+        self.assertNotIn(TOKEN, errs[0])
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import address
+import notify
 import store
 
 # Bekannte Pool-Ports auf dem Umbrel. Eigene Ports per STRATUM_PORTS="3456,2018,4000".
@@ -251,6 +252,7 @@ class Miner:
         self.script = address.script_for(self.address)
         self.payout = None           # None = unbekannt, True = passt, False = falsch
         self.warned = False
+        self.offline_sent = False
 
     def hashrate(self, now, window=600):
         while self.work and now - self.work[0][0] > window:
@@ -292,6 +294,8 @@ def check_payout(m, conn):
             m.warned = True
             event(f"ACHTUNG: Die Blockvorlage fuer {m.worker} zahlt NICHT an {m.address}!", "payout_wrong",
                   worker=m.worker, address=m.address)
+            if (state.get("settings") or {}).get("n_payout", True):
+                note("payout", 5, "warning", 3600, worker=m.worker, address=m.address)
         elif ok:
             m.warned = False
 
@@ -398,7 +402,17 @@ def on_submit(params, conn=None, sid=None, replay=False):
         ever["best"] = diff
     if diff > state["best_ever"]:
         state["best_ever"], state["best_ever_hash"], state["best_ever_time"] = diff, h.hex(), now
+        if (state.get("settings") or {}).get("n_best", True) and state["total_ever"] > 1:
+            note("best", 4, "trophy", 300, worker=worker, diff=diff, zeros=zeros)
         event(f"Neuer Allzeit-Bestwert: {diff:,.0f} ({worker})".replace(",", "."), "best_ever", diff=diff, worker=worker)
+    cfg = state.get("settings") or {}
+    if is_block and cfg.get("n_block", True):
+        note("block", 5, "tada", 0, worker=worker, height=job[6], hash=h.hex())
+    elif cfg.get("n_zeros") and zeros >= cfg["n_zeros"]:
+        note("zeros", 4, "zap", 60, worker=worker, zeros=zeros, diff=diff)
+    if m.offline_sent:
+        m.offline_sent = False
+        note("online", 2, "white_check_mark", 0, worker=worker)
     if is_block:
         state["blocks"].append({"t": now, "hash": h.hex(), "height": job[6], "worker": worker})
         event(f"!!! BLOCK GEFUNDEN !!! Hoehe {job[6]}  {h.hex()}  ({worker})", "block_found",
@@ -634,11 +648,26 @@ class SettingsError(ValueError):
 
 def default_settings():
     return {"extra_ports": [], "history_days": HISTORY_DAYS, "shorten": True, "ignore": [],
-            "language": "auto"}
+            "language": "auto",
+            # Benachrichtigungen
+            "ntfy_url": "", "telegram_token": "", "telegram_chat": "",
+            "n_block": True, "n_best": True, "n_zeros": 0, "n_payout": True, "n_offline": 10}
 
 
-def clean_settings(raw):
-    """Eingaben pruefen. Wirft ValueError mit einer verstaendlichen Meldung."""
+TOKEN_MASK = "***"
+
+
+def public_settings(cfg):
+    """Einstellungen ohne Geheimnisse (fuer Oberflaeche, Snapshot und Datenbank)."""
+    out = dict(cfg)
+    tok = out.get("telegram_token") or ""
+    out["telegram_token"] = (TOKEN_MASK + tok[-4:]) if tok else ""
+    return out
+
+
+def clean_settings(raw, old=None):
+    """Eingaben pruefen. Wirft ValueError mit einer verstaendlichen Meldung.
+    old: bisherige Einstellungen, damit ein maskierter Telegram-Token erhalten bleibt."""
     if not isinstance(raw, dict):
         raise SettingsError("Ungueltige Daten", "invalid")
     out = default_settings()
@@ -676,7 +705,63 @@ def clean_settings(raw):
     if lang not in ("auto", "en", "de"):
         raise SettingsError("Sprache muss auto, en oder de sein", "language")
     out["language"] = lang
+    url = str(raw.get("ntfy_url") or "").strip()
+    if url and not notify.valid_url(url):
+        raise SettingsError("Die ntfy-Adresse muss mit http:// oder https:// beginnen", "ntfy_url")
+    out["ntfy_url"] = url
+    tok = str(raw.get("telegram_token") or "").strip()
+    if tok.startswith(TOKEN_MASK):
+        tok = (old or {}).get("telegram_token", "")
+    if tok and not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,80}", tok):
+        raise SettingsError("Der Telegram-Token sieht nicht richtig aus (Zahl:Zeichen)", "tg_token")
+    out["telegram_token"] = tok
+    chat = str(raw.get("telegram_chat") or "").strip()
+    if chat and not re.fullmatch(r"-?\d{1,20}|@[A-Za-z0-9_]{4,64}", chat):
+        raise SettingsError("Die Telegram-Chat-ID muss eine Zahl oder @kanal sein", "tg_chat")
+    if bool(tok) != bool(chat):
+        raise SettingsError("Fuer Telegram braucht es Token und Chat-ID", "tg_both")
+    out["telegram_chat"] = chat
+    for k in ("n_block", "n_best", "n_payout"):
+        out[k] = bool(raw.get(k, out[k]))
+    try:
+        out["n_zeros"] = int(raw.get("n_zeros") or 0)
+        out["n_offline"] = int(raw.get("n_offline") or 0)
+    except (TypeError, ValueError):
+        raise SettingsError("Zahl erwartet", "nan")
+    if not 0 <= out["n_zeros"] <= 64:
+        raise SettingsError("Nullen muessen zwischen 0 und 64 liegen", "zeros_range")
+    if not 0 <= out["n_offline"] <= 1440:
+        raise SettingsError("Minuten muessen zwischen 0 und 1440 liegen", "offline_range")
     return out
+
+
+# Texte der Benachrichtigungen (Sprache aus den Einstellungen, "auto" = Englisch)
+NOTE = {
+    "en": {"block": ("Block found!", "{worker} found a block at height {height}. Hash {hash}"),
+           "best": ("New all-time best share", "{worker}: {diff} ({zeros} zeros)"),
+           "zeros": ("Share with {zeros} zeros", "{worker}: {diff}"),
+           "payout": ("Payout address wrong", "The block template for {worker} does not pay {address}."),
+           "offline": ("Miner offline", "{worker} has sent no share for {min} minutes."),
+           "online": ("Miner back", "{worker} is sending shares again."),
+           "test": ("Share Watch test", "Notifications work.")},
+    "de": {"block": ("Block gefunden!", "{worker} hat einen Block gefunden, Hoehe {height}. Hash {hash}"),
+           "best": ("Neuer Allzeit-Bestwert", "{worker}: {diff} ({zeros} Nullen)"),
+           "zeros": ("Share mit {zeros} Nullen", "{worker}: {diff}"),
+           "payout": ("Auszahlungsadresse falsch", "Die Blockvorlage fuer {worker} zahlt nicht an {address}."),
+           "offline": ("Miner offline", "{worker} hat seit {min} Minuten keinen Share geschickt."),
+           "online": ("Miner wieder da", "{worker} schickt wieder Shares."),
+           "test": ("Share Watch Test", "Benachrichtigungen funktionieren.")},
+}
+
+
+def note(kind, priority=3, tags="", min_gap=60, cfg=None, **args):
+    cfg = cfg or state.get("settings") or {}
+    lang = "de" if cfg.get("language") == "de" else "en"
+    title, text = NOTE[lang][kind]
+    if "diff" in args:
+        args["diff"] = f"{args['diff']:,.0f}".replace(",", "." if lang == "de" else ",")
+    return notify.send(cfg, kind if kind != "zeros" else f"zeros{args.get('zeros')}",
+                       title.format(**args), text.format(**args), priority, tags, min_gap)
 
 
 def load_settings():
@@ -704,7 +789,7 @@ def apply_settings(cfg):
     STRATUM_PORTS = set(BASE_PORTS) | set(cfg["extra_ports"])
     HISTORY_DAYS = cfg["history_days"]
     IGNORED = set(cfg["ignore"])
-    state["settings"] = cfg
+    state["settings"] = cfg   # nur im Speicher; nach aussen geht public_settings()
 
 
 def is_ignored(conn, worker=None):
@@ -769,6 +854,8 @@ def snapshot():
     out["hashrate"] = sum(rates) if rates else None
     out["best_today"] = state["best_days"].get(time.strftime("%Y-%m-%d", time.localtime(now)), 0.0)
     out["ports"] = sorted(STRATUM_PORTS)
+    if out.get("settings"):
+        out["settings"] = public_settings(out["settings"])
     out["miners"] = [v for v in out["miners"] if not (v["worker"] in IGNORED or address.from_worker(v["worker"]) in IGNORED
                                                      or any(ip in IGNORED for ip in v["ips"]))]
     out["payout_warning"] = [v["worker"] for v in out["miners"] if v["payout"] is False]
@@ -777,11 +864,23 @@ def snapshot():
     return out
 
 
+def check_offline(now):
+    """Benachrichtigen, wenn ein Miner laenger als n_offline Minuten keinen Share geschickt hat."""
+    mins = (state.get("settings") or {}).get("n_offline") or 0
+    if not mins:
+        return
+    for m in miners.values():
+        if m.last_share and not m.offline_sent and now - m.last_share > mins * 60:
+            m.offline_sent = True
+            note("offline", 4, "warning", 0, worker=m.worker, min=mins)
+
+
 def publisher(writer, interval=1.0):
     """sniffer: jede Sekunde Snapshot, neue Shares und Ereignisse in die Datenbank schreiben."""
     last_prune = 0
     while True:
         with lock:
+            check_offline(time.time())
             snap = snapshot()
             shares, events, updates = outbox["shares"], outbox["events"], outbox["updates"]
             outbox["shares"], outbox["events"], outbox["updates"] = [], [], []
@@ -823,7 +922,7 @@ class Web(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if not self.path.startswith("/api/settings"):
+        if not (self.path.startswith("/api/settings") or self.path.startswith("/api/notify-test")):
             self.send(404, b"not found", "text/plain")
             return
         # Schutz gegen fremde Seiten: nur JSON mit eigenem Header (loest im Browser einen
@@ -836,7 +935,15 @@ class Web(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             if n > 10000:
                 raise SettingsError("Zu viele Daten", "too_big")
-            cfg = clean_settings(json.loads(self.rfile.read(n) or b"{}"))
+            body = json.loads(self.rfile.read(n) or b"{}")
+            cfg = clean_settings(body, load_settings())
+            if self.path.startswith("/api/notify-test"):
+                errors = notify.send_now(cfg, *[x for x in NOTE["de" if cfg["language"] == "de" else "en"]["test"]])
+                if not notify.enabled(cfg):
+                    errors = ["nothing configured"]
+                self.send(200 if not errors else 502, json.dumps({"ok": not errors, "errors": errors}).encode(),
+                          "application/json")
+                return
             save_settings(cfg)
         except ValueError as e:
             out = {"error": str(e)}
@@ -847,11 +954,11 @@ class Web(BaseHTTPRequestHandler):
         except OSError as e:
             self.send(500, json.dumps({"error": f"Speichern fehlgeschlagen: {e}"}).encode(), "application/json")
             return
-        self.send(200, json.dumps({"ok": True, "settings": cfg}).encode(), "application/json")
+        self.send(200, json.dumps({"ok": True, "settings": public_settings(cfg)}).encode(), "application/json")
 
     def do_GET(self):
         if self.path.startswith("/api/settings"):
-            out = {"settings": load_settings(), "base_ports": sorted(BASE_PORTS),
+            out = {"settings": public_settings(load_settings()), "base_ports": sorted(BASE_PORTS),
                    "known_pools": {str(k): v for k, v in KNOWN_POOLS.items()}}
             self.send(200, json.dumps(out).encode(), "application/json")
         elif self.path.startswith("/api/state"):
