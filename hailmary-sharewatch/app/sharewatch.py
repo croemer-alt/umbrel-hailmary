@@ -724,8 +724,9 @@ def clean_settings(raw, old=None):
     for k in ("n_block", "n_best", "n_payout"):
         out[k] = bool(raw.get(k, out[k]))
     try:
-        out["n_zeros"] = int(raw.get("n_zeros") or 0)
-        out["n_offline"] = int(raw.get("n_offline") or 0)
+        for k in ("n_zeros", "n_offline"):
+            v = raw.get(k, out[k])
+            out[k] = int(v) if v not in (None, "") else 0
     except (TypeError, ValueError):
         raise SettingsError("Zahl erwartet", "nan")
     if not 0 <= out["n_zeros"] <= 64:

@@ -691,6 +691,11 @@ class NotifyTest(unittest.TestCase):
                 sw.clean_settings(bad)
             self.assertEqual(cm.exception.code, code)
 
+    def test_defaults_kept_when_missing(self):
+        c = sw.clean_settings({"ntfy_url": "https://ntfy.sh/x"})
+        self.assertEqual((c["n_offline"], c["n_zeros"], c["n_block"]), (10, 0, True))
+        self.assertEqual(sw.clean_settings({"n_offline": ""})["n_offline"], 0)
+
     def test_token_masked_and_kept(self):
         old = sw.clean_settings({"telegram_token": TOKEN, "telegram_chat": "42"})
         pub = sw.public_settings(old)
