@@ -68,6 +68,15 @@ def varint(b, i):
     return struct.unpack_from("<Q", b, i + 1)[0], i + 9
 
 
+def coinbase_en_len(cb1):
+    """Gesamtlaenge extranonce1 + extranonce2 = letzter Push-Opcode in coinb1 (z. B. 0x0c = 12)."""
+    try:
+        n = int(cb1[-2:], 16)
+        return n if 1 <= n <= 75 else 12
+    except ValueError:
+        return 12
+
+
 def parse_coinbase(cb1, cb2, en_len):
     try:
         tx = bytes.fromhex(cb1) + b"\0" * en_len + bytes.fromhex(cb2)
@@ -214,7 +223,7 @@ def on_message(o):
             p = o["params"]
             if p[0] in jobs:
                 return
-            height, reward, text = parse_coinbase(p[2], p[3], 12)
+            height, reward, text = parse_coinbase(p[2], p[3], coinbase_en_len(p[2]))
             jobs[p[0]] = (p[1], p[2], p[3], p[4], p[5], p[6], height)
             job_order.append(p[0])
             while len(job_order) > 200:
@@ -237,56 +246,94 @@ def on_message(o):
 
 
 # ---------- Mitschnitt (nur lesend) ----------
-def capture():
-    s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
-    flows = {}
-    event(f"Lausche auf Stratum-Port {STRATUM_PORT}")
-    while True:
-        pkt, addr = s.recvfrom(262144)
-        if addr[1] != 0x0800 or len(pkt) < 40 or pkt[0] >> 4 != 4:
-            continue
-        ihl = (pkt[0] & 15) * 4
-        if pkt[9] != 6:
-            continue
-        tot = struct.unpack_from("!H", pkt, 2)[0] or len(pkt)
-        t = pkt[ihl:tot]
-        if len(t) < 20:
-            continue
-        sport, dport, seq = struct.unpack_from("!HHI", t, 0)
-        if STRATUM_PORT not in (sport, dport):
-            continue
-        off = (t[12] >> 4) * 4
-        data = t[off:]
-        flags = t[13]
-        key = (addr[0], pkt[12:16], sport, pkt[16:20], dport)
+def parse_line(line):
+    """Eine Stratum-Zeile als JSON lesen. Alles vor der ersten '{' wird ignoriert
+    (z. B. Header-Reste in tcpdump-Ausgaben). Gibt None zurueck, wenn es kein JSON ist."""
+    if isinstance(line, bytes):
+        line = line.decode("utf-8", "replace")
+    i = line.find("{")
+    if i < 0:
+        return None
+    try:
+        o = json.loads(line[i:].strip())
+    except ValueError:
+        return None
+    return o if isinstance(o, dict) else None
+
+
+def parse_packet(pkt, ifindex, port):
+    """IPv4/TCP-Paket (ohne Ethernet-Header, wie bei SOCK_DGRAM) zerlegen.
+    Gibt (flow_key, seq, flags, payload) zurueck oder None, wenn es nicht zum Port gehoert."""
+    if len(pkt) < 40 or pkt[0] >> 4 != 4 or pkt[9] != 6:
+        return None
+    ihl = (pkt[0] & 15) * 4
+    tot = struct.unpack_from("!H", pkt, 2)[0] or len(pkt)
+    t = pkt[ihl:tot]
+    if len(t) < 20:
+        return None
+    sport, dport, seq = struct.unpack_from("!HHI", t, 0)
+    if port not in (sport, dport):
+        return None
+    off = (t[12] >> 4) * 4
+    key = (ifindex, pkt[12:16], sport, pkt[16:20], dport)
+    return key, seq, t[13], t[off:]
+
+
+class Reassembler:
+    """Einfache TCP-Reassemblierung pro Flow: Duplikate und Wiederholungen werden
+    verworfen, bei einer Luecke wird neu aufgesetzt. feed() liefert fertige Zeilen."""
+    MAX_FLOWS = 64
+    MAX_BUF = 1 << 20
+
+    def __init__(self):
+        self.flows = {}
+
+    def feed(self, key, seq, flags, data):
         if flags & 0x05:  # FIN oder RST
-            flows.pop(key, None)
+            self.flows.pop(key, None)
         if not data:
-            continue
-        f = flows.get(key)
+            return []
+        f = self.flows.get(key)
         if f is None:
-            f = flows[key] = {"next": seq, "buf": b""}
+            f = self.flows[key] = {"next": seq, "buf": b""}
         d = ((seq - f["next"] + 2 ** 31) % 2 ** 32) - 2 ** 31  # vorzeichenbehafteter Abstand
         if d > 0:  # Luecke im Mitschnitt -> neu aufsetzen
             f["next"], f["buf"], d = seq, b"", 0
         if d < 0:  # (teilweise) wiederholtes Paket
             if -d >= len(data):
-                continue
+                return []
             data = data[-d:]
         f["next"] = (f["next"] + len(data)) % 2 ** 32
         f["buf"] += data
-        if len(flows) > 64:
-            flows.clear()
-        if len(f["buf"]) > 1 << 20:
+        if len(self.flows) > self.MAX_FLOWS:
+            self.flows.clear()
+        if len(f["buf"]) > self.MAX_BUF:
             f["buf"] = b""
         *lines, f["buf"] = f["buf"].split(b"\n")
-        for line in lines:
+        return lines
+
+
+def capture():
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
+    ra = Reassembler()
+    event(f"Lausche auf Stratum-Port {STRATUM_PORT}")
+    while True:
+        pkt, addr = s.recvfrom(262144)
+        if addr[1] != 0x0800:
+            continue
+        p = parse_packet(pkt, addr[0], STRATUM_PORT)
+        if p is None:
+            continue
+        for line in ra.feed(*p):
             line = line.strip()
             if not line.startswith(b"{"):
                 continue
+            o = parse_line(line)
+            if o is None:
+                continue
             try:
-                on_message(json.loads(line))
+                on_message(o)
             except Exception:
                 pass
 
