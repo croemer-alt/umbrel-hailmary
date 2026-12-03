@@ -32,5 +32,8 @@ sw.save_settings(sw.clean_settings({"ntfy_url": "https://ntfy.sh/my-share-watch"
 w = sw.store.Writer(D)
 with sw.lock:
     snap = sw.snapshot()
+# Fuer die Bilder: echte Auszahlungsadresse aus den Mitschnitten durch eine Beispieladresse (BIP 173) ersetzen
+EXAMPLE = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+snap = json.loads(json.dumps(snap).replace(ADDR, EXAMPLE))
 w.write(snap)
 print("ok", len(snap["miners"]))

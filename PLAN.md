@@ -174,7 +174,7 @@ Daraus Unit-Tests bauen:
 - Parser (inklusive Müll vor dem JSON, wie in der tcpdump-Ausgabe)
 - Hash-Berechnung mit bekanntem extranonce1
 - Suche ohne extranonce1, mit falschem Startwert und mit Wert unter der Startzeit
-- Coinbase-Dekodierung: Höhe 978.609 bzw. 978.616, Belohnung, Text `ckpool /mined by Bassin on Umbrel/`, Output-Script `0014 7c3c8c53…` = `bc1q0s7gc5usdsxg2ttrtfqprjcuyjh87ecesz4aj4`
+- Coinbase-Dekodierung: Höhe 978.609 bzw. 978.616, Belohnung, Text `ckpool /mined by Bassin on Umbrel/`, Output-Script P2WPKH = Auszahlungsadresse aus dem Mitschnitt (in den Tests als `ADDR`)
 - TCP-Reassemblierung mit geteilten Paketen, Duplikaten und Wiederholungen
 
 Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bassin neu starten (Suche) und die App neu starten (Einstieg mitten in einer Sitzung).
@@ -218,7 +218,7 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 - Umbrel: Fujitsu RX1330 M2, umbrelOS, LAN `192.168.0.7`, SSH-Benutzer `umbrel`
 - Bitcoin Core v32.1 (Umbrel-App, intern `10.21.21.8`, RPC 8332, ZMQ hashblock 28334)
 - Bassin v2.1.21: Stratum `192.168.0.7:3456`, Oberfläche `:5008`
-- Miner: Antminer S19 XP Hydro, `192.168.0.20`, Stock-Firmware (2024-09-23), etwa 260 TH/s, Worker `bc1q0s7…aj4.192`
+- Miner: Antminer S19 XP Hydro, `192.168.0.20`, Stock-Firmware (2024-09-23), etwa 260 TH/s, Worker `<Auszahlungsadresse>.192`
 - Share Watch v1.0.3: `umbrel.local:5090`, Container `hailmary-sharewatch_web_1`
 - Manueller Mitschnitt zum Debuggen:
   ```
