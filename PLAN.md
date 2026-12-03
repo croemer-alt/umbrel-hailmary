@@ -196,7 +196,9 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      eigenen Jobs und eigener Share-Schwierigkeit (Solo-Pools bauen pro Miner eine eigene Coinbase).
      Zahlen pro Worker, Hashrate = Σ zugewiesene Diff × 2³² / Zeit (10 min). Antworten des Pools ueber die
      Stratum-id. Die extranonce1-Suche startet bei einem bekannten Wert einer anderen Verbindung.
-   - offen: Einstellungsseite (eigener PR)
+   - umgesetzt (v1.3.0): Einstellungsseite. web schreibt `/data/settings.json` (nur POST mit JSON und Header
+     `X-Share-Watch: 1`, Schutz gegen fremde Seiten), der sniffer prueft alle 5 s und uebernimmt ohne Neustart.
+     Benachrichtigungen und Sprache folgen in Schritt 4.
 4. **Feinschliff:** Englisch und Deutsch, Diagramme, Benachrichtigungen, Icon und Screenshots
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
