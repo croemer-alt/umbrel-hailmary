@@ -472,5 +472,101 @@ class MinersTest(unittest.TestCase):
             self.assertTrue({"ip", "status", "error"} <= cols)
 
 
+class SettingsTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        reset()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = sw.SETTINGS_FILE, sw.DATA_DIR
+        sw.DATA_DIR = self.tmp.name
+        sw.SETTINGS_FILE = os.path.join(self.tmp.name, "settings.json")
+
+    def tearDown(self):
+        sw.SETTINGS_FILE, sw.DATA_DIR = self.old
+        sw.apply_settings(sw.default_settings())
+        reset()
+        self.tmp.cleanup()
+
+    def test_clean_settings(self):
+        c = sw.clean_settings({"extra_ports": "4000, 3333 4000", "history_days": "7",
+                               "ignore": "192.168.0.99, rig9", "shorten": False})
+        self.assertEqual(c["extra_ports"], [3333, 4000])
+        self.assertEqual(c["history_days"], 7.0)
+        self.assertEqual(c["ignore"], ["192.168.0.99", "rig9"])
+        self.assertFalse(c["shorten"])
+        self.assertEqual(sw.clean_settings({})["extra_ports"], [])
+
+    def test_invalid_settings(self):
+        for bad in ({"extra_ports": "abc"}, {"extra_ports": [70000]}, {"history_days": 0},
+                    {"history_days": "x"}, {"ignore": ["x" * 200]}, []):
+            with self.assertRaises(ValueError, msg=bad):
+                sw.clean_settings(bad)
+
+    def test_load_missing_and_broken(self):
+        self.assertEqual(sw.load_settings(), sw.default_settings())
+        with open(sw.SETTINGS_FILE, "w") as fh:
+            fh.write("{kaputt")
+        self.assertEqual(sw.load_settings(), sw.default_settings())
+
+    def test_apply_ports_and_history(self):
+        sw.apply_settings(sw.clean_settings({"extra_ports": [4000], "history_days": 5}))
+        self.assertIn(4000, sw.STRATUM_PORTS)
+        self.assertTrue(sw.BASE_PORTS <= sw.STRATUM_PORTS)
+        self.assertEqual(sw.HISTORY_DAYS, 5)
+        sw.apply_settings(sw.default_settings())
+        self.assertNotIn(4000, sw.STRATUM_PORTS)
+
+    def test_ignored_miner(self):
+        sw.apply_settings(sw.clean_settings({"ignore": "192.168.0.20"}))
+        feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b")
+        self.assertEqual(sw.state["shares"], 0)
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_B, "1d3ff76a")
+        self.assertEqual(sw.state["shares"], 2)
+        sw.apply_settings(sw.clean_settings({"ignore": ADDR}))
+        with sw.lock:
+            self.assertEqual(sw.snapshot()["miners"], [])
+
+    def http(self, method, body=None, headers=None):
+        import http.client
+        import threading as th
+        srv = sw.ThreadingHTTPServer(("127.0.0.1", 0), sw.Web)
+        t = th.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+            c.request(method, "/api/settings", body=body, headers=headers or {})
+            r = c.getresponse()
+            import json
+            return r.status, json.loads(r.read() or b"{}")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_web_get_and_post(self):
+        import json
+        st, d = self.http("GET")
+        self.assertEqual(st, 200)
+        self.assertEqual(d["settings"]["extra_ports"], [])
+        self.assertIn(3456, d["base_ports"])
+        hdr = {"Content-Type": "application/json", "X-Share-Watch": "1"}
+        st, d = self.http("POST", json.dumps({"extra_ports": "4000"}), hdr)
+        self.assertEqual((st, d["settings"]["extra_ports"]), (200, [4000]))
+        with open(sw.SETTINGS_FILE) as fh:
+            self.assertEqual(json.load(fh)["extra_ports"], [4000])
+        st, d = self.http("POST", json.dumps({"extra_ports": "abc"}), hdr)
+        self.assertEqual(st, 400)
+        self.assertIn("keine Zahl", d["error"])
+
+    def test_web_post_needs_header(self):
+        import json
+        # Ein einfaches Formular einer fremden Seite kann diesen Header nicht setzen
+        st, _ = self.http("POST", json.dumps({"extra_ports": "4000"}), {"Content-Type": "application/json"})
+        self.assertEqual(st, 403)
+        st, _ = self.http("POST", "extra_ports=4000",
+                          {"Content-Type": "application/x-www-form-urlencoded", "X-Share-Watch": "1"})
+        self.assertEqual(st, 403)
+        self.assertFalse(os.path.exists(sw.SETTINGS_FILE))
+
+
 if __name__ == "__main__":
     unittest.main()

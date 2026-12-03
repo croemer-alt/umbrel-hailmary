@@ -21,13 +21,16 @@ def parse_ports(text):
     return ports
 
 
-STRATUM_PORTS = (parse_ports(os.environ.get("STRATUM_PORTS")) or set(KNOWN_POOLS)) \
+BASE_PORTS = (parse_ports(os.environ.get("STRATUM_PORTS")) or set(KNOWN_POOLS)) \
     | parse_ports(os.environ.get("STRATUM_PORT"))
+STRATUM_PORTS = set(BASE_PORTS)   # + eigene Ports aus den Einstellungen
+IGNORED = set()                   # Miner (IP oder Worker), die nicht ausgewertet werden
 WEB_PORT = int(os.environ.get("WEB_PORT", "5090"))
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 HISTORY_DAYS = float(os.environ.get("HISTORY_DAYS", "30"))
 STALE_AFTER = 30  # Sekunden ohne neuen Snapshot -> Mitleser gilt als ausgefallen
 STATE_FILE = os.path.join(DATA_DIR, "state.json")
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("TZ", "Europe/Berlin")
 try:
@@ -334,7 +337,7 @@ def on_submit(params, conn=None, sid=None, replay=False):
                 conn.submits.pop(old, None)
                 conn.answers.pop(old, None)
     job = conn.jobs.get(params[1])
-    if job is None:
+    if job is None or is_ignored(conn, params[0]):
         return
     if conn.search_running:
         conn.search_pending.append((params, sid))
@@ -589,6 +592,99 @@ def capture():
                 print("Fehler bei Nachricht:", repr(e), flush=True)
 
 
+# ---------- Einstellungen (/data/settings.json, geschrieben von web, gelesen vom sniffer) ----------
+def default_settings():
+    return {"extra_ports": [], "history_days": HISTORY_DAYS, "shorten": True, "ignore": []}
+
+
+def clean_settings(raw):
+    """Eingaben pruefen. Wirft ValueError mit einer verstaendlichen Meldung."""
+    if not isinstance(raw, dict):
+        raise ValueError("Ungueltige Daten")
+    out = default_settings()
+    ports = raw.get("extra_ports", [])
+    if isinstance(ports, str):
+        ports = re.split(r"[,\s]+", ports.strip()) if ports.strip() else []
+    clean = []
+    for p in ports:
+        try:
+            n = int(p)
+        except (TypeError, ValueError):
+            raise ValueError(f"Port '{p}' ist keine Zahl")
+        if not 1 <= n <= 65535:
+            raise ValueError(f"Port {n} liegt nicht zwischen 1 und 65535")
+        if n not in clean:
+            clean.append(n)
+    if len(clean) > 16:
+        raise ValueError("Hoechstens 16 eigene Ports")
+    out["extra_ports"] = sorted(clean)
+    try:
+        days = float(raw.get("history_days", out["history_days"]))
+    except (TypeError, ValueError):
+        raise ValueError("Historie muss eine Zahl sein")
+    if not 1 <= days <= 365:
+        raise ValueError("Historie muss zwischen 1 und 365 Tagen liegen")
+    out["history_days"] = days
+    out["shorten"] = bool(raw.get("shorten", True))
+    ignore = raw.get("ignore", [])
+    if isinstance(ignore, str):
+        ignore = [x for x in re.split(r"[,\s]+", ignore.strip()) if x]
+    if not isinstance(ignore, list) or len(ignore) > 50 or any(len(str(x)) > 120 for x in ignore):
+        raise ValueError("Ignorierliste ist zu lang")
+    out["ignore"] = [str(x) for x in ignore]
+    return out
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_FILE) as fh:
+            return clean_settings(json.load(fh))
+    except FileNotFoundError:
+        return default_settings()
+    except Exception as e:
+        print("Einstellungen nicht lesbar, nutze Standard:", e, flush=True)
+        return default_settings()
+
+
+def save_settings(cfg):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = SETTINGS_FILE + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(cfg, fh, indent=2)
+    os.replace(tmp, SETTINGS_FILE)
+
+
+def apply_settings(cfg):
+    """sniffer: Einstellungen uebernehmen (Ports wirken sofort beim naechsten Paket)."""
+    global STRATUM_PORTS, HISTORY_DAYS, IGNORED
+    STRATUM_PORTS = set(BASE_PORTS) | set(cfg["extra_ports"])
+    HISTORY_DAYS = cfg["history_days"]
+    IGNORED = set(cfg["ignore"])
+    state["settings"] = cfg
+
+
+def is_ignored(conn, worker=None):
+    return bool(IGNORED) and (conn.ip in IGNORED or (worker or conn.worker) in IGNORED
+                              or address.from_worker(worker or conn.worker) in IGNORED)
+
+
+def settings_watcher(interval=5):
+    last = None
+    while True:
+        try:
+            mtime = os.stat(SETTINGS_FILE).st_mtime
+        except OSError:
+            mtime = None
+        if mtime != last:
+            last = mtime
+            cfg = load_settings()
+            with lock:
+                apply_settings(cfg)
+                if mtime is not None:
+                    event("Einstellungen uebernommen: Ports " + ", ".join(str(p) for p in sorted(STRATUM_PORTS)))
+        time.sleep(interval)
+
+
 # ---------- Speichern ----------
 def save_state():
     try:
@@ -628,6 +724,8 @@ def snapshot():
     out["hashrate"] = sum(rates) if rates else None
     out["best_today"] = state["best_days"].get(time.strftime("%Y-%m-%d", time.localtime(now)), 0.0)
     out["ports"] = sorted(STRATUM_PORTS)
+    out["miners"] = [v for v in out["miners"] if not (v["worker"] in IGNORED or address.from_worker(v["worker"]) in IGNORED
+                                                     or any(ip in IGNORED for ip in v["ips"]))]
     out["payout_warning"] = [v["worker"] for v in out["miners"] if v["payout"] is False]
     diffs = [r["diff"] for r in out["recent"]]
     out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
@@ -679,8 +777,36 @@ class Web(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        if not self.path.startswith("/api/settings"):
+            self.send(404, b"not found", "text/plain")
+            return
+        # Schutz gegen fremde Seiten: nur JSON mit eigenem Header (loest im Browser einen
+        # CORS-Preflight aus, den wir nicht beantworten). Die Anmeldung macht der app_proxy.
+        if self.headers.get("X-Share-Watch") != "1" or \
+                not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self.send(403, b'{"error":"forbidden"}', "application/json")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 10000:
+                raise ValueError("Zu viele Daten")
+            cfg = clean_settings(json.loads(self.rfile.read(n) or b"{}"))
+            save_settings(cfg)
+        except ValueError as e:
+            self.send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+            return
+        except OSError as e:
+            self.send(500, json.dumps({"error": f"Speichern fehlgeschlagen: {e}"}).encode(), "application/json")
+            return
+        self.send(200, json.dumps({"ok": True, "settings": cfg}).encode(), "application/json")
+
     def do_GET(self):
-        if self.path.startswith("/api/state"):
+        if self.path.startswith("/api/settings"):
+            out = {"settings": load_settings(), "base_ports": sorted(BASE_PORTS),
+                   "known_pools": {str(k): v for k, v in KNOWN_POOLS.items()}}
+            self.send(200, json.dumps(out).encode(), "application/json")
+        elif self.path.startswith("/api/state"):
             self.send(200, json.dumps(api_state()).encode(), "application/json")
         elif self.path.startswith("/healthz"):
             self.send(200, b"ok", "text/plain")
@@ -694,7 +820,9 @@ class Web(BaseHTTPRequestHandler):
 # ---------- Start ----------
 def run_sniffer():
     load_state()
+    apply_settings(load_settings())
     writer = store.Writer(DATA_DIR)
+    threading.Thread(target=settings_watcher, daemon=True).start()
     threading.Thread(target=capture, daemon=True).start()
     threading.Thread(target=saver, daemon=True).start()
     publisher(writer)
