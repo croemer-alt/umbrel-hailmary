@@ -107,10 +107,14 @@ async function tick() {
     $("dot").className = "dot" + (live ? " live" : "");
     $("sub").textContent = live ? "live · letzter Share vor " + Math.round(s.now - s.last_share) + " s"
                                 : (s.last_share ? "kein Share seit " + Math.round(s.now - s.last_share) + " s" : "warte auf Shares …");
+    if (s.sniffer_ok === false) {
+      $("dot").className = "dot";
+      $("sub").textContent = s.snapshot_age == null ? "Mitleser startet …" : "Mitleser antwortet seit " + Math.round(s.snapshot_age) + " s nicht";
+    }
     const j = s.job || {};
     $("height").textContent = j.height ? j.height.toLocaleString("de-DE") : "–";
     $("reward").textContent = j.reward ? "Belohnung " + (j.reward/1e8).toLocaleString("de-DE",{minimumFractionDigits:8}) + " BTC" : "";
-    const mins = (s.now - s.started) / 60;
+    const mins = s.started ? (s.now - s.started) / 60 : 0;
     const rate = s.shares && mins > 0.5 ? (s.shares / (mins*60)).toFixed(2).replace(".",",") + " Shares/s" : "";
     if (s.share_diff) {
       $("sdiff").textContent = short(s.share_diff);

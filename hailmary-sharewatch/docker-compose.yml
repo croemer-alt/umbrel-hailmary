@@ -1,20 +1,75 @@
 version: "3.7"
 
+# Zwei Dienste aus einem Image (siehe PLAN.md Abschnitt 4):
+#  - sniffer liest den Stratum-Verkehr mit: host-Netz, nur CAP_NET_RAW, kein offener Port, nicht root
+#  - web zeigt die Oberflaeche hinter dem Umbrel app_proxy (mit Umbrel-Anmeldung), ohne Rechte
+# Beide tauschen sich ueber SQLite in ${APP_DATA_DIR}/data aus.
+
 services:
-  web:
-    # Eigenes Image (gebaut von .github/workflows/build.yml), fest per Digest.
-    # Damit kommt neuer Programmcode bei jedem App-Update mit.
-    image: ghcr.io/croemer-alt/share-watch:sha-4f2f851@sha256:134784076775d273f60007ecc422010baf672703709233bf149eeebd910b5ddd
-    # host-Netzwerk + NET_RAW, damit der Stratum-Verkehr zum Pool mitgelesen werden kann (nur lesend)
+  app_proxy:
+    environment:
+      APP_HOST: hailmary-sharewatch_web_1
+      APP_PORT: 5090
+
+  # Einmalig beim Start: Datenordner an den App-Benutzer (1000) geben.
+  # Bis v1.0.x lief die App als root, alte Dateien gehoeren daher root.
+  init:
+    image: ghcr.io/croemer-alt/share-watch:sha-560ef59@sha256:a922c00e7926e748ca98f454c54ddb5571d3fc367fed9807636d4ef516b9a2ac
+    user: "0:0"
+    restart: "no"
+    network_mode: none
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    command: ["chown", "-R", "1000:1000", "/data"]
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+
+  sniffer:
+    image: ghcr.io/croemer-alt/share-watch:sha-560ef59@sha256:a922c00e7926e748ca98f454c54ddb5571d3fc367fed9807636d4ef516b9a2ac
+    user: "1000:1000"
     network_mode: host
+    cap_drop:
+      - ALL
     cap_add:
       - NET_RAW
     restart: on-failure
     stop_grace_period: 5s
+    depends_on:
+      init:
+        condition: service_completed_successfully
     environment:
       STRATUM_PORT: "3456"
+      DATA_DIR: /data
+      HISTORY_DAYS: "30"
+      TZ: Europe/Berlin
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    command: ["python-sniffer", "-u", "/app/sharewatch.py", "sniffer"]
+    healthcheck:
+      test: ["CMD", "python", "/app/sharewatch.py", "health-sniffer"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  web:
+    image: ghcr.io/croemer-alt/share-watch:sha-560ef59@sha256:a922c00e7926e748ca98f454c54ddb5571d3fc367fed9807636d4ef516b9a2ac
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 5s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
       WEB_PORT: "5090"
       DATA_DIR: /data
       TZ: Europe/Berlin
     volumes:
       - ${APP_DATA_DIR}/data:/data
+    command: ["python", "-u", "/app/sharewatch.py", "web"]

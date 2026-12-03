@@ -219,5 +219,66 @@ class ReassemblyTest(unittest.TestCase):
         self.assertEqual(sw.state["job"]["height"], 978616)
 
 
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_reader_without_db(self):
+        self.assertEqual(sw.store.Reader(self.dir).snapshot(), (None, None))
+
+    def test_write_read_prune(self):
+        import sqlite3
+        w = sw.store.Writer(self.dir)
+        old = time.time() - 40 * 86400
+        share = {"t": old, "hash": "00" * 32, "diff": 1.5, "zeros": 8, "nonce": "01",
+                 "worker": "w", "height": 1, "best": True, "block": False}
+        w.write({"shares": 1}, [share, {**share, "t": time.time()}], [{"t": old, "msg": "x"}])
+        t, snap = sw.store.Reader(self.dir).snapshot()
+        self.assertEqual(snap, {"shares": 1})
+        self.assertLess(time.time() - t, 5)
+        w.prune(30)
+        db = sqlite3.connect(sw.store.db_path(self.dir))
+        self.assertEqual(db.execute("SELECT count(*) FROM shares").fetchone()[0], 1)
+        self.assertEqual(db.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_reader_is_read_only(self):
+        import sqlite3
+        sw.store.Writer(self.dir).write({})
+        db = sw.store.Reader(self.dir)._connect()
+        with self.assertRaises(sqlite3.OperationalError):
+            db.execute("DELETE FROM snapshot")
+
+    def test_api_state_from_sniffer_snapshot(self):
+        """Weg sniffer -> Datenbank -> web, inklusive Ausfall-Erkennung."""
+        w = sw.store.Writer(self.dir)
+        with sw.lock:
+            snap = sw.snapshot()
+        w.write(snap)
+        sw.reader = sw.store.Reader(self.dir)
+        try:
+            out = sw.api_state()
+            self.assertTrue(out["sniffer_ok"])
+            self.assertIn("recent", out)
+            w.db.execute("UPDATE snapshot SET t = t - 600")
+            w.db.commit()
+            self.assertFalse(sw.api_state()["sniffer_ok"])
+        finally:
+            sw.reader = None
+
+    def test_api_state_before_first_snapshot(self):
+        sw.reader = sw.store.Reader(self.dir)
+        try:
+            out = sw.api_state()
+            self.assertFalse(out["sniffer_ok"])
+            self.assertIsNone(out["snapshot_age"])
+        finally:
+            sw.reader = None
+
+
 if __name__ == "__main__":
     unittest.main()
