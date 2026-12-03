@@ -111,6 +111,23 @@
       <label for="slang" data-i="s_lang"></label>
       <select id="slang"><option value="auto" data-i="s_lang_auto"></option><option value="en">English</option><option value="de">Deutsch</option></select>
       <label for="sshort" data-i="s_short"></label><div><input type="checkbox" id="sshort"></div>
+      <h2 style="grid-column:1/-1;margin:10px 0 0" data-i="n_title"></h2>
+      <label for="nntfy" data-i="n_ntfy"></label><input type="text" id="nntfy" placeholder="https://ntfy.sh/my-secret-topic">
+      <div class="hint" data-i="n_ntfy_hint"></div>
+      <label for="ntok" data-i="n_tgtoken"></label><input type="text" id="ntok" placeholder="123456789:AA…" autocomplete="off">
+      <label for="nchat" data-i="n_tgchat"></label><input type="text" id="nchat" placeholder="123456789">
+      <div class="hint" data-i="n_tg_hint"></div>
+      <label data-i="n_when"></label>
+      <div>
+        <label><input type="checkbox" id="nblock"> <span data-i="n_block"></span></label><br>
+        <label><input type="checkbox" id="nbest"> <span data-i="n_best"></span></label><br>
+        <label><input type="checkbox" id="npayout"> <span data-i="n_payout"></span></label>
+      </div>
+      <label for="nzeros" data-i="n_zeros"></label><input type="number" id="nzeros" min="0" max="64" step="1">
+      <div class="hint" data-i="n_zeros_hint"></div>
+      <label for="noff" data-i="n_offline"></label><input type="number" id="noff" min="0" max="1440" step="1">
+      <div class="hint" data-i="n_offline_hint"></div>
+      <span></span><div><button class="gear" id="ntest" data-i="n_test"></button><span id="nmsg" style="margin-left:12px;font-size:13px"></span></div>
       <span></span><div><button class="btn" id="ssave" data-i="save"></button><span id="smsg"></span></div>
     </div>
     <div class="note" data-i="s_note"></div>
@@ -210,7 +227,16 @@ const T = {
     },
     err: { port_nan:"Port '{port}' is not a number", port_range:"Port {port} is not between 1 and 65535",
       port_count:"At most 16 extra ports", days_nan:"History must be a number", days_range:"History must be between 1 and 365 days",
-      ignore_long:"Ignore list is too long", language:"Unknown language", invalid:"Invalid data", too_big:"Too much data" },
+      ignore_long:"Ignore list is too long", language:"Unknown language", invalid:"Invalid data", too_big:"Too much data",
+      ntfy_url:"The ntfy address must start with http:// or https://", tg_token:"The Telegram token does not look right (number:characters)",
+      tg_chat:"The Telegram chat ID must be a number or @channel", tg_both:"Telegram needs both token and chat ID",
+      nan:"A number is expected", zeros_range:"Zeros must be between 0 and 64", offline_range:"Minutes must be between 0 and 1440" },
+    n_title:"Notifications", n_ntfy:"ntfy address", n_ntfy_hint:"e.g. https://ntfy.sh/a-secret-topic or your own ntfy server. Subscribe to the topic in the ntfy app.",
+    n_tgtoken:"Telegram bot token", n_tgchat:"Telegram chat ID", n_tg_hint:"Create a bot with @BotFather and send it a message once. Leave both empty to not use Telegram.",
+    n_when:"Notify on", n_block:"Block found", n_best:"New all-time best share", n_payout:"Wrong payout address",
+    n_zeros:"Shares from … zeros", n_zeros_hint:"0 = off. Example: 15 notifies for every share with at least 15 leading zeros.",
+    n_offline:"Miner offline after (minutes)", n_offline_hint:"0 = off. Notifies once when a miner has sent no share for this long.",
+    n_test:"Send test message", n_testing:"sending …", n_sent:"test message sent", n_fail:"Sending failed",
   },
   de: {
     connecting:"verbinde …", settings:"Einstellungen", s_watched:"Beobachtete Pool-Ports", s_ports:"Eigene Pool-Ports",
@@ -250,7 +276,16 @@ const T = {
     },
     err: { port_nan:"Port '{port}' ist keine Zahl", port_range:"Port {port} liegt nicht zwischen 1 und 65535",
       port_count:"Höchstens 16 eigene Ports", days_nan:"Historie muss eine Zahl sein", days_range:"Historie muss zwischen 1 und 365 Tagen liegen",
-      ignore_long:"Ignorierliste ist zu lang", language:"Unbekannte Sprache", invalid:"Ungültige Daten", too_big:"Zu viele Daten" },
+      ignore_long:"Ignorierliste ist zu lang", language:"Unbekannte Sprache", invalid:"Ungültige Daten", too_big:"Zu viele Daten",
+      ntfy_url:"Die ntfy-Adresse muss mit http:// oder https:// beginnen", tg_token:"Der Telegram-Token sieht nicht richtig aus (Zahl:Zeichen)",
+      tg_chat:"Die Telegram-Chat-ID muss eine Zahl oder @kanal sein", tg_both:"Für Telegram braucht es Token und Chat-ID",
+      nan:"Zahl erwartet", zeros_range:"Nullen müssen zwischen 0 und 64 liegen", offline_range:"Minuten müssen zwischen 0 und 1440 liegen" },
+    n_title:"Benachrichtigungen", n_ntfy:"ntfy-Adresse", n_ntfy_hint:"z. B. https://ntfy.sh/ein-geheimes-thema oder dein eigener ntfy-Server. Das Thema in der ntfy-App abonnieren.",
+    n_tgtoken:"Telegram-Bot-Token", n_tgchat:"Telegram-Chat-ID", n_tg_hint:"Bot bei @BotFather anlegen und ihm einmal schreiben. Beide Felder leer lassen, wenn du Telegram nicht nutzt.",
+    n_when:"Benachrichtigen bei", n_block:"Block gefunden", n_best:"Neuer Allzeit-Bestwert", n_payout:"Falsche Auszahlungsadresse",
+    n_zeros:"Shares ab … Nullen", n_zeros_hint:"0 = aus. Beispiel: 15 meldet jeden Share mit mindestens 15 führenden Nullen.",
+    n_offline:"Miner offline nach (Minuten)", n_offline_hint:"0 = aus. Meldet einmal, wenn ein Miner so lange keinen Share geschickt hat.",
+    n_test:"Testnachricht senden", n_testing:"sende …", n_sent:"Testnachricht gesendet", n_fail:"Senden fehlgeschlagen",
   },
 };
 let LANG = "en", LOC = "en-US", SHORTEN = true, LANGSET = "auto", APPLIED = false;
@@ -506,6 +541,9 @@ async function loadSettings() {
     $("signore").value = c.ignore.join(", ");
     $("sshort").checked = c.shorten;
     $("slang").value = c.language || "auto";
+    $("nntfy").value = c.ntfy_url || ""; $("ntok").value = c.telegram_token || ""; $("nchat").value = c.telegram_chat || "";
+    $("nblock").checked = c.n_block; $("nbest").checked = c.n_best; $("npayout").checked = c.n_payout;
+    $("nzeros").value = c.n_zeros; $("noff").value = c.n_offline;
   } catch (e) { $("smsg").textContent = t("s_unreadable"); }
 }
 $("gear").onclick = () => {
@@ -513,14 +551,30 @@ $("gear").onclick = () => {
   $("settings").className = "card" + (on ? " on" : "");
   if (on) { $("smsg").textContent = ""; loadSettings(); }
 };
+function formData() {
+  return {extra_ports:$("sports").value, history_days:$("sdays").value, ignore:$("signore").value,
+          shorten:$("sshort").checked, language:$("slang").value,
+          ntfy_url:$("nntfy").value, telegram_token:$("ntok").value, telegram_chat:$("nchat").value,
+          n_block:$("nblock").checked, n_best:$("nbest").checked, n_payout:$("npayout").checked,
+          n_zeros:$("nzeros").value, n_offline:$("noff").value};
+}
+const postJSON = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json","X-Share-Watch":"1"}, body:JSON.stringify(body)});
+const errText = d => d.code && T[LANG].err[d.code] ? fill(T[LANG].err[d.code], d.args || {}) : (d.error || "?");
+$("ntest").onclick = async () => {
+  $("nmsg").textContent = t("n_testing"); $("nmsg").style.color = "";
+  try {
+    const r = await postJSON("api/notify-test", formData()), d = await r.json();
+    if (d.code) throw new Error(errText(d));
+    if (!d.ok) throw new Error((d.errors || []).join("; "));
+    $("nmsg").textContent = t("n_sent"); $("nmsg").style.color = "var(--ok)";
+  } catch (e) { $("nmsg").textContent = t("n_fail") + ": " + e.message; $("nmsg").style.color = "var(--bad)"; }
+};
 $("ssave").onclick = async () => {
   $("smsg").textContent = t("saving"); $("smsg").style.color = "";
   try {
-    const r = await fetch("api/settings", {method:"POST", headers:{"Content-Type":"application/json","X-Share-Watch":"1"},
-      body: JSON.stringify({extra_ports:$("sports").value, history_days:$("sdays").value, ignore:$("signore").value,
-                            shorten:$("sshort").checked, language:$("slang").value})});
+    const r = await postJSON("api/settings", formData());
     const d = await r.json();
-    if (!r.ok) throw new Error(d.code && T[LANG].err[d.code] ? fill(T[LANG].err[d.code], d.args || {}) : (d.error || r.status));
+    if (!r.ok) throw new Error(errText(d));
     SHORTEN = d.settings.shorten; pickLang(d.settings.language); lastChartKey = "";
     $("smsg").textContent = t("saved"); $("smsg").style.color = "var(--ok)";
   } catch (e) { $("smsg").textContent = t("error") + ": " + e.message; $("smsg").style.color = "var(--bad)"; }

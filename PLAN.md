@@ -32,6 +32,7 @@ hailmary-sharewatch/
   app/sharewatch.py               Mitschnitt, Stratum-Parser, Hash-Berechnung, Web-Server (nur Standardbibliothek)
                                   Modi: sniffer | web | health-sniffer | all
   app/store.py                    SQLite (WAL) zwischen sniffer und web: snapshot, shares (mit status/error/ip), events
+  app/notify.py                   Benachrichtigungen (ntfy, Telegram), Testnachricht ueber web
   app/address.py                  Adresse (Base58, Bech32/Bech32m) -> Output-Script fuer die Auszahlungspruefung
   app/index.html                  Oberfläche (pollt /api/state alle 2 s)
 tests/fixtures/                   echte Mitschnitte mit bekannten Ergebnissen (siehe Abschnitt 7)
@@ -203,6 +204,9 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
    - umgesetzt (v1.4.0): Texte in `index.html` (Objekt `T`, en/de), Ereignisse tragen `key` + `args` und werden
      in der Oberflaeche uebersetzt (`msg` bleibt deutsch fuers Log). Zeitreihe `buckets` (10 min, 24 h) im
      Zustand, Diagramme als SVG ohne Bibliothek mit Tooltip und Tabellenansicht. Farben je Modus geprueft.
+   - umgesetzt (v1.5.0): Benachrichtigungen. Der sniffer sendet (host-Netz), web nur die Testnachricht.
+     Telegram-Token wird nie an die Oberflaeche, in den Snapshot oder in Fehlermeldungen gegeben (Maske ***1234).
+     Bremse pro Art (z. B. Bestwert hoechstens alle 5 min), Block immer sofort.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
 

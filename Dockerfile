@@ -25,7 +25,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HISTORY_DAYS=30
 
 WORKDIR /app
-COPY hailmary-sharewatch/app/sharewatch.py hailmary-sharewatch/app/store.py hailmary-sharewatch/app/address.py hailmary-sharewatch/app/index.html /app/
+COPY hailmary-sharewatch/app/*.py hailmary-sharewatch/app/index.html /app/
 
 USER 1000:1000
 VOLUME ["/data"]
