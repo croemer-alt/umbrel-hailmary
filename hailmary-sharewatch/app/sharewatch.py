@@ -111,50 +111,78 @@ def share_hash(job, en1, params):
     return dsha(hdr)[::-1]
 
 
-def find_enonce1(job_id, job, params, start):
-    """ckpool vergibt Sitzungsnummern ab dem Startzeitpunkt des Pools; dieser steht
-    vorne in der Job-ID. extranonce1 ist die Sitzungsnummer in umgekehrter Bytefolge."""
-    def ok(c):
-        en = struct.pack("<I", c & 0xffffffff).hex()
-        return en if share_hash(job, en, params)[:4] == b"\0\0\0\0" else None
+def candidates(job_id, start):
+    """ckpool startet den extranonce1-Zaehler mit der Startzeit des Pools (Unix-Sekunden)
+    und zaehlt pro Verbindung hoch. Die Startzeit steht vorne in der Job-ID, kann aber
+    ein paar Sekunden spaeter liegen. extranonce1 = Zaehler in umgekehrter Bytefolge."""
     base = int(job_id[:8], 16)
-    for k in range(0, 0x40000):          # ab Pool-Start hochzaehlen
-        en = ok(base + k)
-        if en:
-            return en
-    if start:                             # rund um den zuletzt bekannten Wert
+    seen = set()
+    order = [base + k for k in range(-0x1000, 0x1000)]
+    order += [base + k for k in range(0x1000, 0x40000)]
+    if start:
         last = struct.unpack("<I", bytes.fromhex(start))[0]
-        for k in range(0, 0x10000):
-            for c in (last + k, last - k):
-                en = ok(c)
-                if en:
-                    return en
-    return None
+        order += [last + k for k in range(-0x2000, 0x2000)]
+    for c in order:
+        c &= 0xffffffff
+        if c not in seen:
+            seen.add(c)
+            yield struct.pack("<I", c).hex()
 
 
-def on_submit(params):
+search = {"running": False, "pending": deque(maxlen=200)}
+
+
+def search_worker(job_id, job, params, start):
+    found = None
+    for en in candidates(job_id, start):
+        if share_hash(job, en, params)[:4] == b"\0\0\0\0":
+            found = en
+            break
+    with lock:
+        search["running"] = False
+        if not found:
+            state["search_pause"] = time.time() + 300
+            search["pending"].clear()
+            event("extranonce1 nicht gefunden - neuer Versuch in 5 Minuten")
+            return
+        state["enonce1"] = found
+        event(f"extranonce1 gefunden: {found}")
+        pending = list(search["pending"])
+        search["pending"].clear()
+        for p in pending:
+            on_submit(p, replay=True)
+
+
+def on_submit(params, replay=False):
     key = tuple(params[1:6])
-    if key in seen_set:
-        return
-    if len(seen_submits) == seen_submits.maxlen:
-        seen_set.discard(seen_submits[0])
-    seen_submits.append(key)
-    seen_set.add(key)
+    if not replay:
+        if key in seen_set:
+            return
+        if len(seen_submits) == seen_submits.maxlen:
+            seen_set.discard(seen_submits[0])
+        seen_submits.append(key)
+        seen_set.add(key)
     job = jobs.get(params[1])
     if job is None:
         return
+    if search["running"]:
+        search["pending"].append(params)
+        return
     h = share_hash(job, state["enonce1"] or "00000000", params)
     if h[:4] != b"\0\0\0\0":
-        if time.time() < state.get("search_pause", 0):
+        if replay or time.time() < state.get("search_pause", 0):
             return
-        en = find_enonce1(params[1], job, params, state["enonce1"])
-        if not en:
+        en1_len = int(job[1][-2:], 16) - len(params[2]) // 2
+        if en1_len != 4:
             state["search_pause"] = time.time() + 300
-            event("extranonce1 nicht gefunden - bitte Miner neu verbinden lassen")
+            event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner neu verbinden lassen")
             return
-        state["enonce1"] = en
-        event(f"extranonce1 gefunden: {en}")
-        h = share_hash(job, en, params)
+        search["running"] = True
+        search["pending"].append(params)
+        event("Suche extranonce1 im Hintergrund ...")
+        threading.Thread(target=search_worker, args=(params[1], job, params, state["enonce1"]),
+                         daemon=True).start()
+        return
     hv = int.from_bytes(h, "big")
     diff = DIFF1 / hv if hv else float("inf")
     zeros = len(h.hex()) - len(h.hex().lstrip("0"))

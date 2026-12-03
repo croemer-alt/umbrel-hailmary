@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.0.2"
+version: "1.0.3"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -23,6 +23,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Findet die Verbindung zum Miner nach einem Bassin-Neustart oder -Update jetzt selbst wieder."
+releaseNotes: "extranonce1-Suche laeuft im Hintergrund, sucht auch knapp vor dem Pool-Start und holt die Shares danach nach."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
