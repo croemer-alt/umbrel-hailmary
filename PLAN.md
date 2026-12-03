@@ -186,7 +186,7 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
 1. **Grundlage:** eigenes Code-Repo, Tests aus den Fixtures, Dockerfile, GitHub Actions (amd64/arm64 → ghcr.io)
    - erledigt (v1.0.4): Tests, Dockerfile, Workflow, Mitschnitt in `parse_packet`/`Reassembler` aufgeteilt
    - erledigt (v1.0.5): `docker-compose.yml` nutzt `ghcr.io/croemer-alt/share-watch` mit `@sha256:`-Digest (Paket ist öffentlich). Schwäche 1 ist damit behoben.
-   - offen: eigenes Code-Repo
+   - entschieden (2026-12-03): kein eigenes Code-Repo, `umbrel-hailmary` bleibt Code-Repo (README, MIT-Lizenz, Changelog ergänzt)
 2. **Aufbau:** sniffer und web trennen, SQLite, app_proxy, nicht als root
    - umgesetzt (v1.1.0): zwei Dienste aus einem Image, `init` gibt `/data` einmalig an Benutzer 1000.
      Der sniffer nutzt `python-sniffer`, eine Kopie des Interpreters mit CAP_NET_RAW als Datei-Capability
@@ -209,6 +209,8 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      Bremse pro Art (z. B. Bestwert hoechstens alle 5 min), Block immer sofort.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
+   - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
+     Lokal mit gebautem Image und Fixture-Replay geprüft. Offen: arm64-Test, Port 5090 auf Eindeutigkeit prüfen, Spendenlink.
 
 ---
 
