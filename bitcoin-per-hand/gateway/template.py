@@ -346,3 +346,34 @@ class NodeSession:
                 "fee_percent": s.fee_percent if s.fee_script else 0, "fee_address": s.fee_address if s.fee_script else None,
                 "height": s.tpl.height if s.tpl else None,
                 "mask": f"{self.mask:08x}", "demo": False}
+
+
+# ---------- Netzwerk live (Seite netz.html) ----------
+EPOCH = 2016
+
+
+async def network_info(node, recent=6):
+    """Letzte Bloecke, Schwierigkeit, Hashrate und Stand der naechsten Anpassung, alles vom eigenen Node."""
+    mi = await node.acall("getmininginfo", timeout=15)
+    height = mi["blocks"]
+    best = await node.acall("getbestblockhash", timeout=15)
+    blocks, h = [], best
+    for _ in range(min(recent, height + 1)):
+        b = await node.acall("getblockheader", h, timeout=15)
+        blocks.append({"height": b["height"], "hash": b["hash"], "time": b["time"], "ntx": b.get("nTx")})
+        h = b.get("previousblockhash")
+        if not h:
+            break
+    start_h = height - height % EPOCH
+    start = await node.acall("getblockheader", await node.acall("getblockhash", start_h, timeout=15), timeout=15)
+    done = height - start_h
+    elapsed = blocks[0]["time"] - start["time"] if blocks else 0
+    # Schaetzung wie bei Block-Explorern: Zielzeit / tatsaechliche Zeit (Bitcoin begrenzt auf Faktor 4)
+    change = None
+    if done >= 1 and elapsed > 0:
+        change = max(0.25, min(4.0, done * 600 / elapsed)) - 1
+    return {"available": True, "chain": mi.get("chain"), "height": height, "difficulty": mi["difficulty"],
+            "hashrate": mi.get("networkhashps"), "blocks": blocks,
+            "epoch": {"start_height": start_h, "start_time": start["time"], "done": done, "left": EPOCH - done,
+                      "avg_block_seconds": elapsed / done if done else None, "change_estimate": change},
+            "server_time": time.time()}

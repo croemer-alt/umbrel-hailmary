@@ -132,7 +132,7 @@ let toastBox;
 function toast(html) {
   if (!toastBox) {
     toastBox = document.createElement("div");
-    toastBox.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none";
+    toastBox.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none";
     document.body.appendChild(toastBox);
   }
   const t = document.createElement("div");
@@ -141,3 +141,99 @@ function toast(html) {
   toastBox.appendChild(t);
   setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 500); }, 4000);
 }
+
+// ---------- Verzahnung Werkbank <-> Lernpfad ----------
+// Welche Lektion welches Feld der Werkbank freischaltet.
+const UNLOCKS = {version: {field: "f-ver", name: "Versionsbits"}, coinbase: {field: "f-en2", name: "extranonce2"}, time: {field: "f-time", name: "Zeit (ntime)"}};
+const LESSON_NAMES = {header: "Der Block-Header", nonce: "Nonce und Hash", version: "Versionsbits", coinbase: "Coinbase und extranonce",
+                      merkle: "Merkle-Baum", time: "Die Zeit im Header", target: "Schwierigkeit und Ziel", submit: "Einen Block einreichen"};
+const LESSON_NO = {header: 1, nonce: 2, version: 3, coinbase: 4, merkle: 5, time: 6, target: 7, submit: 8};
+const progress = {
+  seen() { return store.get("bph-seen", {}); },
+  // Film bis zum Ende gesehen oder Aufgabe geloest
+  lessonSeen(id) { return !!this.seen()[id] || badges.has("l-" + id); },
+  markSeen(id) {
+    const s = this.seen(); if (s[id]) return false;
+    s[id] = Date.now(); store.set("bph-seen", s);
+    if (UNLOCKS[id] && !this.expert()) toast("🔓 Freigeschaltet: <b>" + esc(UNLOCKS[id].name) + "</b> in der Werkbank");
+    return true;
+  },
+  expert() { return store.get("bph-expert", false); },
+  setExpert(v) { store.set("bph-expert", !!v); },
+  unlocked(lesson) { return this.expert() || this.lessonSeen(lesson); },
+  hintsOff() { return store.get("bph-hints-off", false); },
+  setHintsOff(v) { store.set("bph-hints-off", !!v); },
+  hintDone(id) { return !!store.get("bph-hints", {})[id]; },
+  setHintDone(id) { const h = store.get("bph-hints", {}); h[id] = Date.now(); store.set("bph-hints", h); }
+};
+
+// ---------- Einstellungen ----------
+const settings = {
+  nick() { return store.get("bph-nick", ""); },
+  vibrate() { return store.get("bph-vibrate", true); },
+  verify() { return store.get("bph-verify", true); },
+  sound() { return store.get("bph-sound-fx", true); },
+};
+function buzz(pattern) { if (settings.vibrate() && navigator.vibrate) try { navigator.vibrate(pattern); } catch (e) {} }
+
+// ---------- Verlauf ----------
+function loadHist() {
+  const h = store.get("bph-hist", {count: 0, best: null, rows: []});
+  if (!h.dist) { h.dist = {}; for (const r of h.rows) h.dist[r.zb] = (h.dist[r.zb] || 0) + 1; h.distCount = h.rows.length; }
+  return h;
+}
+
+// ---------- Navigation oben auf allen Seiten ----------
+function navBar(active) {
+  const st = document.createElement("style");
+  st.textContent = ".nav{display:flex;gap:4px;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}" +
+    ".nav a{flex:1;text-align:center;text-decoration:none;color:var(--mute);padding:7px 2px;border-radius:8px;font-size:.85rem;line-height:1.2}" +
+    ".nav a span{display:block;font-size:1.15rem}.nav a.on{background:var(--accent);color:#fff;font-weight:700}";
+  document.head.appendChild(st);
+  const items = [["./", "🛠️", "Werkbank", "werkbank"], ["lernen.html", "🎬", "Lernen", "lernen"], ["netz.html", "🌐", "Netzwerk", "netz"], ["du.html", "👤", "Du", "du"]];
+  const n = document.createElement("nav"); n.className = "nav";
+  n.innerHTML = items.map(([h, i, t, k]) => '<a href="' + h + '"' + (k === active ? ' class="on"' : "") + "><span>" + i + "</span>" + t + "</a>").join("");
+  document.querySelector("main").prepend(n);
+}
+
+// ---------- Toene (WebAudio, ohne Dateien) ----------
+let _ac = null;
+function tone(freq, ms = 60, vol = .06, type = "sine") {
+  if (!settings.sound()) return;
+  try {
+    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = _ac.createOscillator(), g = _ac.createGain(), t = _ac.currentTime;
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + ms / 1000);
+    o.connect(g).connect(_ac.destination); o.start(t); o.stop(t + ms / 1000 + .02);
+  } catch (e) {}
+}
+function fanfare() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 180, .07, "triangle"), i * 110)); }
+
+// ---------- Konfetti ----------
+function confetti(n = 120) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = document.createElement("canvas"), W = c.width = innerWidth, H = c.height = innerHeight, g = c.getContext("2d");
+  c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:60";
+  document.body.appendChild(c);
+  const cols = ["#e8850c", "#4ccb7e", "#4cc3e6", "#ff6fa8", "#b39dff", "#ffd34d"];
+  const ps = Array.from({length: n}, () => ({x: W / 2 + (Math.random() - .5) * 80, y: H * .45, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
+    r: Math.random() * 6 + 4, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6, va: (Math.random() - .5) * .4}));
+  let t0 = performance.now();
+  (function f(t) {
+    g.clearRect(0, 0, W, H);
+    for (const p of ps) { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += p.va; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore(); }
+    if (t - t0 < 2600) requestAnimationFrame(f); else c.remove();
+  })(t0);
+}
+
+// ---------- Stufen: steigen mit dem Lernen, nicht mit Glueck ----------
+const LEVELS = [[0, "Neugierig"], [3, "Hash-Lehrling"], [8, "Header-Bauer"], [14, "Merkle-Gärtner"], [21, "Nonce-Profi"], [28, "Mining-Versteher"], [36, "Meister der Werkbank"]];
+function level() {
+  const b = badges.all(), lessons = Object.keys(b).filter(k => k.startsWith("l-") && k !== "l-all").length;
+  const daily = store.get("bph-daily-done", 0);
+  const pts = lessons * 3 + Object.keys(b).length + Math.min(daily, 14);
+  let i = 0; while (i + 1 < LEVELS.length && pts >= LEVELS[i + 1][0]) i++;
+  const next = LEVELS[i + 1];
+  return {n: i + 1, name: LEVELS[i][1], pts, next: next ? next[0] : null, nextName: next ? next[1] : null, from: LEVELS[i][0]};
+}
+const today = () => new Date().toLocaleDateString("sv-SE");   // JJJJ-MM-TT, lokale Zeit

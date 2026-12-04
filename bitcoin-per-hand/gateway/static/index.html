@@ -72,6 +72,22 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 td.mono{overflow-wrap:anywhere;word-break:break-all}
 .learn{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin:0 0 14px}
 .learn span{font-size:1.8rem}.learn b{display:block}.learn small{color:var(--mute)}
+.hint{position:relative;display:flex;gap:12px;align-items:flex-start;background:#fff8e6;border:2px solid var(--accent);border-radius:12px;padding:12px 40px 12px 14px;margin:0 0 14px;animation:hintin .4s both}
+@media (prefers-color-scheme:dark){.hint{background:#2e2410}}
+@keyframes hintin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hint .hi{font-size:1.6rem}.hint p{margin:.2rem 0 .5rem;font-size:.93rem}
+.hint-go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:7px 12px;border-radius:8px;margin-right:6px}
+.hint-x{padding:6px 10px;font-size:.9rem}
+.hint-close{position:absolute;top:6px;right:6px;border:0;background:none;padding:4px 8px;color:var(--mute)}
+.field.locked>*:not(label):not(.lockbox){display:none}
+.field.locked label{color:var(--mute)}
+.lockbox{display:flex;gap:10px;align-items:center;background:var(--code);border-radius:10px;padding:7px 12px;font-size:.9rem}
+.lockbox span:nth-child(2){flex:1}
+.lockbox a{white-space:nowrap;font-weight:700;color:var(--accent)}
+.field:not(.locked) .lockbox{display:none}
+.field.fresh{animation:fresh 2s 2}
+@keyframes fresh{50%{background:color-mix(in srgb,var(--accent) 18%,transparent)}}
+a.film{font-size:.8rem;font-weight:600;color:var(--accent);margin-left:6px;text-decoration:none;white-space:nowrap}
 footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </style>
 </head>
@@ -118,7 +134,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   <section id="fieldcard" class="card hidden">
     <h2>3. Deine Felder</h2>
 
-    <div class="field">
+    <div class="field" data-lesson="nonce">
       <label for="nonce">Nonce <span class="c-nonce">(4 Byte)</span></label>
       <div class="row">
         <input id="nonce" type="number" min="0" max="4294967295" value="0" class="mono">
@@ -130,7 +146,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
       </details>
     </div>
 
-    <div class="field">
+    <div class="field" id="f-ver" data-lesson="version">
       <label>Versionsbits <span class="c-ver">(16 Schalter)</span></label>
       <div id="bits" class="bits"></div>
       <div class="sub mono" style="margin:0">Version: <span id="verval"></span></div>
@@ -139,7 +155,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
       </details>
     </div>
 
-    <div class="field">
+    <div class="field" id="f-en2" data-lesson="coinbase">
       <label for="en2">extranonce2 <span class="c-en2" id="en2len"></span></label>
       <div class="row">
         <input id="en2" type="text" class="mono" spellcheck="false" autocomplete="off">
@@ -151,7 +167,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
       </details>
     </div>
 
-    <div class="field">
+    <div class="field" id="f-time" data-lesson="time">
       <label for="ntime">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
       <input id="ntime" type="range" min="0" max="600" value="0" style="width:100%">
       <details><summary>Was ist das?</summary>
@@ -161,14 +177,17 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 
     <button id="go" class="main">Hash berechnen</button>
     <p id="limit" class="sub" style="margin:.5rem 0 0;text-align:center"></p>
+    <p id="expert" class="sub" style="margin:.6rem 0 0;text-align:center;font-size:.85rem"></p>
   </section>
+
+  <div id="hint" class="hint hidden"><span class="hi">💡</span><div><b id="hint-q"></b><p id="hint-t"></p><a id="hint-go" class="hint-go"></a> <button id="hint-x" class="hint-x">Später</button></div><button id="hint-close" class="hint-close" title="Tipp ausblenden">✕</button></div>
 
   <section id="flow" class="card hidden">
     <h2>4. Was gerade passiert ist</h2>
     <div id="verdict"></div>
 
     <div class="step">
-      <h3>① Coinbase zusammensetzen</h3>
+      <h3>① Coinbase zusammensetzen <a class="film" href="lernen.html#coinbase">▶ Film</a></h3>
       <p>coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
       <div id="f-cb" class="hex"></div>
       <p>Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
@@ -176,7 +195,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
     </div>
 
     <div class="step">
-      <h3>② Merkle-Baum hochrechnen</h3>
+      <h3>② Merkle-Baum hochrechnen <a class="film" href="lernen.html#merkle">▶ Film</a></h3>
       <p id="f-mtext"></p>
       <details><summary>Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
       <p>Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
@@ -184,7 +203,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
     </div>
 
     <div class="step">
-      <h3>③ Block-Header bauen: genau 80 Bytes</h3>
+      <h3>③ Block-Header bauen: genau 80 Bytes <a class="film" href="lernen.html#header">▶ Film</a></h3>
       <div class="legend"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
       <div id="f-header" class="hex"></div>
       <p>Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
@@ -198,7 +217,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
     </div>
 
     <div class="step">
-      <h3>⑥ Umdrehen und vergleichen</h3>
+      <h3>⑥ Umdrehen und vergleichen <a class="film" href="lernen.html#target">▶ Film</a></h3>
       <p>Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
       <div id="f-hash" class="hex"></div>
       <div class="grid">
@@ -212,7 +231,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section id="histcard" class="card hidden">
-    <h2>Dein Verlauf</h2>
+    <h2>Dein Verlauf <a class="film" href="du.html">Statistik, Teilen, Einstellungen →</a></h2>
     <div class="grid">
       <div class="kv"><b>Hashes berechnet</b><span id="h-count"></span></div>
       <div class="kv"><b>Bester Hash</b><span id="h-best"></span></div>
@@ -232,9 +251,10 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 <script src="bph.js"></script>
 <script>
 "use strict";
+navBar("werkbank");
 // ---------- Zustand ----------
 let fetchedAt = 0, data = null, job = null, mask = 0, busy = false, vbits = 0;
-let hist = store.get("bph-hist", {count: 0, best: null, rows: []});
+let hist = loadHist();
 $("addr").value = store.get("bph-addr", "");
 
 function setStatus(t, cls) { $("status").className = "sub " + (cls || ""); $("status").textContent = t; }
@@ -260,11 +280,13 @@ async function loadJob(first) {
   data = out; job = out.job; fetchedAt = Date.now(); mask = parseInt(out.mask, 16);
   if (old && old.prevhash !== job.prevhash) {
     badges.award("w-template");
+    pendingTemplateHint = true;
     showBanner("<b>Neuer Block im Netz!</b> Jemand hat gerade Block " + fmt(job.height - 1) + " gefunden. Deine alte Vorlage baute auf dem vorherigen Block auf und ist damit wertlos. Der Pool hat dir sofort eine neue für Block " + fmt(job.height) + " geschickt.");
   } else if (old && old.job_id !== job.job_id) {
     showBanner("Neue Vorlage für denselben Block: Der Pool hat inzwischen neue Transaktionen aufgenommen. Deshalb hat sich der Merkle-Baum geändert.", 8000);
   }
   renderJob(first || !old);
+  if (typeof game !== "undefined") game.onJob(job, old);
 }
 
 // ---------- Anzeige: Verbindung zum Pool ----------
@@ -320,6 +342,7 @@ function renderJob(init) {
   const en2 = $("en2");
   if (init || en2.value.length !== data.en2_size * 2) en2.value = "0".repeat(data.en2_size * 2);
   renderBits(); renderTime(); tickAge();
+  if (init) { applyLocks(); flashField(); showHint(); }
 }
 
 function renderBits() {
@@ -389,6 +412,7 @@ const NAMES = {version: ["c-ver", "Version"], prevhash: ["c-prev", "Vorgänger"]
 function short(h, n) { return h.length > n * 2 ? h.slice(0, n) + "…" + h.slice(-n) : h; }
 
 function renderResult(r) {
+  const prevBest = hist.best ? hist.best.zb : -1;
   $("flow").classList.remove("hidden");
   $("limit").textContent = r.left_today != null ? "Heute noch " + fmt(r.left_today) + " Hashes übrig." : "";
   const c = r.coinbase;
@@ -414,8 +438,9 @@ function renderResult(r) {
   if (shareBits) $("f-mshare").style.left = pct(shareBits) + "%";
   $("f-barnote").textContent = "Dein Hash hat " + r.zero_bits + " Null-Bits. Für einen Block braucht es etwa " + r.network_bits + (shareBits ? ", für einen Share bei deinem Pool etwa " + Math.round(shareBits) : "") + ". Jedes Bit mehr ist doppelt so schwer.";
   // Im Browser nachrechnen
-  const again = toHex(sha256(sha256(fromHex(r.header))).reverse());
-  $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
+  const again = settings.verify() ? toHex(sha256(sha256(fromHex(r.header))).reverse()) : null;
+  if (again === null) $("f-check").innerHTML = '<span class="sub">Nachrechnen im Gerät ist ausgeschaltet (Einstellungen unter „Du“).</span>';
+  else $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
                                             : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
   let v;
   if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel. Der Block wurde eingereicht und angenommen.</p>';
@@ -429,12 +454,16 @@ function renderResult(r) {
   $("verdict").innerHTML = v;
   // Verlauf
   hist.count++;
+  hist.dist[r.zero_bits] = (hist.dist[r.zero_bits] || 0) + 1; hist.distCount = (hist.distCount || 0) + 1;
+  buzz(!hist.best || r.zero_bits > hist.best.zb ? [40, 60, 140] : 25);
+  setTimeout(() => showHint(), 900);
   badges.afterHash(r, hist.count, {verified: again === r.hash, vbits: parseInt(r.inputs.vbits_hex, 16) !== 0,
                                    en2changed: /[^0]/.test(r.inputs.en2)});
   const row = {t: Date.now(), zb: r.zero_bits, hash: r.hash};
   if (!hist.best || r.zero_bits > hist.best.zb) hist.best = row;
   hist.rows.unshift(row); hist.rows = hist.rows.slice(0, 10);
   store.set("bph-hist", hist);
+  if (typeof game !== "undefined") game.onHash(r, prevBest);
   renderHist();
 }
 
@@ -445,13 +474,85 @@ function renderHist() {
   $("h-best").textContent = hist.best ? hist.best.zb + " Null-Bits" : "–";
   $("h-rows").innerHTML = hist.rows.map(x => "<tr><td>" + new Date(x.t).toLocaleTimeString("de-DE") + "</td><td>" + x.zb + '</td><td class="mono">' + short(x.hash, 10) + "</td></tr>").join("");
 }
+
+// ---------- Verzahnung mit dem Lernpfad: Freischalten und Tipps ----------
+let pendingTemplateHint = false;
+function applyLocks() {
+  document.querySelectorAll(".field[data-lesson]").forEach(f => {
+    const les = f.dataset.lesson, det = f.querySelector("details");
+    if (det && !det.querySelector(".film")) det.insertAdjacentHTML("beforeend", '<p><a class="film" style="margin:0" href="lernen.html#' + les + '">▶ Erklärfilm „' + LESSON_NAMES[les] + '“ ansehen (etwa 1 Minute)</a></p>');
+    if (!UNLOCKS[les]) return;
+    if (!f.querySelector(".lockbox")) f.querySelector("label").insertAdjacentHTML("afterend", '<div class="lockbox"><span>🔒</span><span>Gesperrt, bis du Lektion ' + LESSON_NO[les] + ' gesehen hast.</span><a href="lernen.html#' + les + '">▶ Film, 1 Min.</a></div>');
+    f.classList.toggle("locked", !progress.unlocked(les));
+  });
+  // gesperrte Felder bleiben auf dem Ausgangswert
+  if (!progress.unlocked("version")) { vbits = 0; if (job) renderBits(); }
+  if (!progress.unlocked("coinbase") && data) $("en2").value = "0".repeat(data.en2_size * 2);
+  if (!progress.unlocked("time")) { $("ntime").value = 0; if (job) renderTime(); }
+  const locked = Object.keys(UNLOCKS).filter(k => !progress.unlocked(k)).length;
+  $("expert").innerHTML = progress.expert() ? 'Alles freigeschaltet. <a href="#" id="exp-t">Wieder Schritt für Schritt</a>'
+    : locked ? 'Kennst du dich schon aus? <a href="#" id="exp-t">Alles freischalten</a>' : "";
+  const t = $("exp-t");
+  if (t) t.onclick = e => { e.preventDefault(); progress.setExpert(!progress.expert()); applyLocks(); };
+}
+
+// Tipps in fester Reihenfolge; jeder erscheint einmal, nur wenn seine Lektion noch nicht gesehen ist.
+const HINTS = [
+  {id: "nonce", after: 1, lesson: "nonce", q: "Was ist eigentlich eine Nonce?", t: "Du hast gerade eine Zahl in den Header gesteckt und einen Hash bekommen. Der Film zeigt, warum schon die nächste Nonce einen völlig anderen Hash ergibt."},
+  {id: "header", after: 2, lesson: "header", q: "Was steckt in den 80 Bytes, die du gerade gehasht hast?", t: "Sechs Teile, jedes mit seiner Aufgabe. Unten bei ③ siehst du sie farbig, der Film erklärt sie nacheinander."},
+  {id: "target", after: 4, lesson: "target", q: "Warum ist das wieder kein Treffer?", t: "Für einen Block braucht dein Hash heute rund {bits} Null-Bits. Der Film zeigt, was das Ziel ist und warum jedes Bit die Chance halbiert."},
+  {id: "version", after: 6, lesson: "version", q: "Ein neues Stellrad freischalten: Versionsbits", t: "Echte Mining-Geräte verändern nicht nur die Nonce. Schau den Film zu den Versionsbits, dann kannst du hier 16 Schalter umlegen."},
+  {id: "coinbase", after: 9, lesson: "coinbase", q: "Nächstes Stellrad: extranonce2", t: "Sie steckt in der Coinbase, der Transaktion mit deiner Adresse. Nach dem Film darfst du sie hier verändern."},
+  {id: "merkle", after: 12, lesson: "merkle", q: "Wie kommt die Coinbase in den Header?", t: "Über den Merkle-Baum (Schritt ② unten). Im Film und in der Aufgabe rechnest du ihn selbst Ebene für Ebene hoch."},
+  {id: "time", after: 15, lesson: "time", q: "Letztes Stellrad: die Zeit", t: "Auch die Zeit im Header darf ein Miner ein wenig verstellen. Nach dem Film kannst du hier bis zu 10 Minuten nach vorne gehen."},
+];
+const TEMPLATE_HINT = {id: "submit", lesson: "submit", q: "Gerade hat jemand einen Block gefunden!", t: "Was ist da eben passiert, und was würde passieren, wenn dein Hash der Treffer wäre? Der Film zeigt es."};
+let hintNow = null;
+function showHint() {
+  if (progress.hintsOff() || hintNow) return;
+  let h = null;
+  if (pendingTemplateHint && !progress.hintDone("submit") && !progress.lessonSeen("submit")) h = TEMPLATE_HINT;
+  pendingTemplateHint = false;
+  if (!h) h = HINTS.find(x => hist.count >= Math.max(x.after, snooze[x.id] || 0) && !progress.hintDone(x.id) && !progress.lessonSeen(x.lesson));
+  if (!h) return;
+  hintNow = h;
+  $("hint-q").textContent = h.q;
+  $("hint-t").textContent = h.t.replace("{bits}", job ? job.network_bits : "80");
+  $("hint-go").textContent = "▶ Film ansehen (Lektion " + LESSON_NO[h.lesson] + ")";
+  $("hint-go").href = "lernen.html#" + h.lesson;
+  $("hint").classList.remove("hidden");
+}
+const snooze = {};
+function closeHint(forever, later) {
+  if (hintNow && later) snooze[hintNow.id] = hist.count + 3;
+  else if (hintNow) progress.setHintDone(hintNow.id);
+  hintNow = null; $("hint").classList.add("hidden");
+  if (forever) { progress.setHintsOff(true); toast("Keine Tipps mehr. Den Lernpfad findest du oben."); }
+}
+$("hint-go").onclick = () => { if (hintNow) progress.setHintDone(hintNow.id); };
+$("hint-x").onclick = () => closeHint(false, true);
+$("hint-close").onclick = () => closeHint(false);
+$("hint-x").insertAdjacentHTML("afterend", ' <a href="#" id="hint-off" style="font-size:.8rem;color:var(--mute);margin-left:6px">Keine Tipps mehr</a>');
+$("hint-off").onclick = e => { e.preventDefault(); closeHint(true); };
+// Zurueck aus dem Lernpfad: neu freigeschaltetes Feld zeigen
+window.addEventListener("pageshow", () => { applyLocks(); learnSub(); });
+window.addEventListener("storage", e => { if (["bph-seen", "bph-badges", "bph-expert"].includes(e.key)) { applyLocks(); learnSub(); } });
+function flashField() {
+  const m = location.hash.match(/^#try-(\w+)$/), u = m && UNLOCKS[m[1]];
+  if (!u || !progress.unlocked(m[1])) return;
+  const f = $(u.field); if (!f || !job) return setTimeout(flashField, 500);
+  f.scrollIntoView({behavior: "smooth", block: "center"}); f.classList.add("fresh");
+  history.replaceState(null, "", location.pathname);
+}
 renderHist();
-(function learnSub() {
+function learnSub() {
   const done = BADGES.filter(b => b.id.startsWith("l-") && b.id !== "l-all" && badges.has(b.id)).length;
   if (done) $("learn-sub").textContent = done + " von 8 Lektionen geschafft · " + Object.keys(badges.all()).length + " Abzeichen";
-})();
+}
+learnSub(); applyLocks(); flashField();
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id !== "addr" && job) $("go").click(); });
 if ($("addr").value) loadJob(true);
 </script>
+<script src="game.js"></script>
 </body>
 </html>
