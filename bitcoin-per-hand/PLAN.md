@@ -154,6 +154,7 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
 
 ## 9. Reihenfolge
 1. **Prototyp (Web):** Gateway gegen den eigenen Bassin (Heimnetz) und eine einfache Werkbank-Seite: Felder, Hash berechnen, Ablauf-Ansicht, Ergebnis
+   - umgesetzt (04.12.2026, v0.1.0): `gateway/` (asyncio, nur Standardbibliothek), Werkbank-Seite mit Nachrechnen im Browser, Tests aus den Share-Watch-Mitschnitten plus Mini-Pool. Läuft auf dem Umbrel als eigene Test-App `hailmary-werkbank` (Entscheidung des Nutzers, Share Watch bleibt unverändert), verbindet sich dort mit `bassin_ckpool_1:3333`. Image `ghcr.io/croemer-alt/bitcoin-per-hand`.
 2. **regtest-Ende-zu-Ende:** Hash trifft Ziel, Block einreichen, Coinbase prüfen
 3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
 4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage

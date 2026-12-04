@@ -1,0 +1,35 @@
+manifestVersion: 1
+id: hailmary-werkbank
+category: bitcoin
+name: Bitcoin per Hand (Test)
+icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-werkbank/icon.svg
+version: "0.1.0"
+tagline: Mining verstehen – einen echten Hash von Hand berechnen
+description: >-
+  Testversion der Lern-App „Bitcoin per Hand“. Die Werkbank holt eine echte,
+  aktuelle Blockvorlage von deinem Bassin-Pool. Du veränderst selbst Nonce,
+  Versionsbits, extranonce2 und Zeit und berechnest per Knopfdruck genau einen
+  doppelten SHA-256. Jeder Schritt wird gezeigt: Coinbase, Merkle-Baum,
+  80-Byte-Header, beide SHA-256-Runden und der Vergleich mit dem Ziel.
+
+
+  Die Coinbase zahlt an die Adresse, die du eingibst. Ein Hand-Hash findet
+  praktisch nie einen Block: Es geht ums Verstehen, nicht ums Gewinnen.
+
+
+  Prototyp: Bassin muss installiert sein. Höchstens 1 Hash pro Sekunde und
+  500 pro Tag.
+developer: Christian
+website: https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand
+dependencies:
+  - bassin
+repo: https://github.com/croemer-alt/umbrel-hailmary
+support: https://github.com/croemer-alt/umbrel-hailmary
+port: 5091
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: "Erster Prototyp der Werkbank: echte Vorlage von Bassin, Hash berechnen mit allen Zwischenschritten."
+submitter: Christian
+submission: https://github.com/croemer-alt/umbrel-hailmary
