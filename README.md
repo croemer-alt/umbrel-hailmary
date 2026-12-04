@@ -33,6 +33,7 @@ Share Watch only reads. It never changes traffic, the pool or other apps and doe
 - `tests/` – unit tests with real Stratum captures (`python3 -m unittest discover -s tests`)
 - `assets/` – icon and gallery screenshots, `tools/screenshots/` regenerates them
 - `PLAN.md` – roadmap (German)
+- `bitcoin-per-hand/` – separate side project (phone app + gateway, planning stage), not an Umbrel app
 
 ## Support
 Questions and bugs: [GitHub issues](https://github.com/croemer-alt/umbrel-hailmary/issues).
