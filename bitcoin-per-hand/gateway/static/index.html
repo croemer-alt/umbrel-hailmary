@@ -286,6 +286,7 @@ async function loadJob(first) {
     showBanner("Neue Vorlage für denselben Block: Der Pool hat inzwischen neue Transaktionen aufgenommen. Deshalb hat sich der Merkle-Baum geändert.", 8000);
   }
   renderJob(first || !old);
+  if (typeof game !== "undefined") game.onJob(job, old);
 }
 
 // ---------- Anzeige: Verbindung zum Pool ----------
@@ -411,6 +412,7 @@ const NAMES = {version: ["c-ver", "Version"], prevhash: ["c-prev", "Vorgänger"]
 function short(h, n) { return h.length > n * 2 ? h.slice(0, n) + "…" + h.slice(-n) : h; }
 
 function renderResult(r) {
+  const prevBest = hist.best ? hist.best.zb : -1;
   $("flow").classList.remove("hidden");
   $("limit").textContent = r.left_today != null ? "Heute noch " + fmt(r.left_today) + " Hashes übrig." : "";
   const c = r.coinbase;
@@ -461,6 +463,7 @@ function renderResult(r) {
   if (!hist.best || r.zero_bits > hist.best.zb) hist.best = row;
   hist.rows.unshift(row); hist.rows = hist.rows.slice(0, 10);
   store.set("bph-hist", hist);
+  if (typeof game !== "undefined") game.onHash(r, prevBest);
   renderHist();
 }
 
@@ -550,5 +553,6 @@ learnSub(); applyLocks(); flashField();
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id !== "addr" && job) $("go").click(); });
 if ($("addr").value) loadJob(true);
 </script>
+<script src="game.js"></script>
 </body>
 </html>

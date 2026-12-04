@@ -32,6 +32,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Werkbank und Lernpfad greifen ineinander: Am Anfang ist nur die Nonce frei, weitere Felder schaltest du mit der passenden Lektion frei, Tipps führen zum passenden Erklärfilm. Neu: Netzwerk live (letzte Blöcke, Schwierigkeit, nächste Anpassung), deine Seite mit Null-Bit-Statistik, Bild zum Teilen, Abzeichen und Einstellungen."
+releaseNotes: "Mehr Spannung: Der Hash wird Zeichen für Zeichen aufgedeckt, Rekorde mit Konfetti, Runden, die mit jedem echten Block enden, Tagesaufgaben, Serien und Stufen, die mit dem Lernen steigen. Werkbank und Lernpfad greifen ineinander: weitere Felder schaltest du mit der passenden Lektion frei. Neu: Netzwerk live und deine Seite mit Statistik, Bild zum Teilen und Einstellungen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
