@@ -61,6 +61,12 @@ details p{margin:.4rem 0;font-size:.92rem}
 @media (prefers-color-scheme:dark){.banner{background:#3a2a10;border-color:#7a5418;color:#ffe2b0}}
 .ok{color:var(--ok)}.warn{color:var(--warn)}
 .hidden{display:none}
+.conn{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.conn .dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px;background:var(--mute)}
+.conn.up .dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.conn.down .dot{background:var(--warn)}
+.conn b{display:block}
+.conn small{color:var(--mute);overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;font-size:.88rem}
 td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 td.mono{overflow-wrap:anywhere;word-break:break-all}
@@ -72,6 +78,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   <h1>Bitcoin per Hand · Werkbank</h1>
   <p class="sub">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
 
+  <div id="conn" class="conn hidden"><span class="dot"></span><div><b id="conn-title"></b><small id="conn-detail"></small></div></div>
   <div id="banner" class="banner hidden"></div>
 
   <section class="card">
@@ -275,16 +282,17 @@ async function loadJob(first) {
   if (first) setStatus("Hole Vorlage vom Pool …");
   let res, out;
   try { res = await fetch("api/job?address=" + encodeURIComponent(a)); out = await res.json(); }
-  catch (e) { setStatus("Keine Verbindung zur Werkbank.", "warn"); return; }
+  catch (e) { setStatus("Keine Verbindung zur Werkbank.", "warn"); setConn("down", "Werkbank nicht erreichbar", "Die Seite bekommt keine Antwort vom Umbrel."); if (job) return; setTimeout(() => loadJob(false), 5000); return; }
   if (!res.ok) { setStatus(out.error || "Fehler", "warn"); return; }
   store.set("bph-addr", a);
   const st = out.status;
+  renderConn(st, out.server_time);
   if (!out.job) {
     setStatus(st.error ? "Pool: " + st.error : (st.connected ? "Verbunden, warte auf die erste Vorlage …" : "Verbinde mit dem Pool " + st.pool + " …"), st.error ? "warn" : "");
     setTimeout(() => loadJob(false), 3000);
     return;
   }
-  setStatus((st.demo ? "Demo-Modus: " + st.pool : "Verbunden mit deinem Pool (" + st.pool + ")") + (st.error ? " · " + st.error : ""), st.error ? "warn" : "ok");
+  setStatus("");
   const old = job;
   data = out; job = out.job; fetchedAt = Date.now(); mask = parseInt(out.mask, 16);
   if (old && old.prevhash !== job.prevhash) {
@@ -294,6 +302,29 @@ async function loadJob(first) {
   }
   renderJob(first || !old);
 }
+
+// ---------- Anzeige: Verbindung zum Pool ----------
+let conn = null;
+function setConn(cls, title, detail) {
+  $("conn").className = "conn " + cls; $("conn-title").textContent = title; $("conn-detail").textContent = detail || "";
+}
+function renderConn(st, serverTime) {
+  conn = {st, offset: serverTime - Date.now() / 1000};
+  const name = st.pool_name || "Pool";
+  if (st.demo) return setConn("", "Demo-Modus", "Keine Verbindung zu einem Pool. Die Vorlage ist ein Mitschnitt von Block 978.609.");
+  if (st.connected && st.authorized) {
+    const now = Date.now() / 1000 + conn.offset, ago = s => s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min";
+    const parts = ["Angemeldet als " + st.worker];
+    if (st.connected_since) parts.push("verbunden seit " + new Date(st.connected_since * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}));
+    if (st.last_job) parts.push("letzte Vorlage vor " + ago(now - st.last_job));
+    if (st.share_diff) parts.push("Pool-Schwierigkeit " + fmtDiff(st.share_diff));
+    return setConn("up", "Verbindung zu " + name + " steht", parts.join(" · "));
+  }
+  if (st.connected && st.authorized === false) return setConn("down", name + " hat die Anmeldung abgelehnt", st.error || "");
+  if (st.connected) return setConn("", "Verbinde mit " + name + " …", "Anmeldung läuft.");
+  setConn("down", "Keine Verbindung zu " + name, (st.error ? st.error + ". " : "") + "Die Werkbank versucht es automatisch weiter (" + st.pool + ").");
+}
+setInterval(() => { if (conn && conn.st.connected && conn.st.authorized) renderConn(conn.st, Date.now() / 1000 + conn.offset); }, 1000);
 
 let bannerTimer;
 function showBanner(html, ms) {
@@ -415,7 +446,9 @@ function renderResult(r) {
   $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
                                             : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
   let v;
-  if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
+  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel und wurde bei deinem Pool eingereicht.</p>';
+  else if (r.block && r.pool_block === false) v = '<p class="ok">Dieser Hash erreicht das Netzwerkziel dieses Testnetzes. Der Pool (ckpool) verlangt für einen Block aber mindestens Schwierigkeit 1, darum wird er nicht eingereicht.</p>';
+  else if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
   else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.</p>';
   else if (r.submitted) v = '<p class="warn">Share erreicht, der Pool hat ihn aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
   else v = "<p>Kein Treffer, wie bei fast jedem Hash. Ändere ein Feld und rechne noch einmal: Der Hash wird ein völlig anderer.</p>";

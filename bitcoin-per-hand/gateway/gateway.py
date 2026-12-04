@@ -27,6 +27,7 @@ import header  # noqa: E402
 
 POOL_HOST = os.environ.get("POOL_HOST", "bassin_ckpool_1")
 POOL_PORT = int(os.environ.get("POOL_PORT", "3333"))
+POOL_NAME = os.environ.get("POOL_NAME", "Bassin")
 WEB_PORT = int(os.environ.get("WEB_PORT", "5091"))
 DEMO = os.environ.get("DEMO", "") not in ("", "0", "false", "no")
 RATE_PER_SEC = float(os.environ.get("RATE_PER_SEC", "1"))
@@ -34,7 +35,7 @@ DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "500"))
 IDLE_CLOSE = int(os.environ.get("IDLE_CLOSE", "900"))   # Pool-Verbindung nach 15 min ohne Besuch schliessen
 WORKER = os.environ.get("WORKER", "handhash")
 STATIC = os.path.join(HERE, "static")
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def log(*a):
@@ -58,6 +59,8 @@ class PoolSession:
         self.jobs = {}             # job_id -> Job (die letzten paar, fuer Einreichungen)
         self.job_count = 0
         self.connected = False
+        self.connected_since = None
+        self.last_job = None
         self.authorized = None
         self.error = None
         self.last_used = time.time()
@@ -97,6 +100,8 @@ class PoolSession:
                 self.error = f"{type(e).__name__}: {e}"
                 log("Pool", self.host, self.port, self.addr[:12], "Fehler:", self.error)
             self.connected = False
+            self.connected_since = None
+            self.authorized = None
             for f in self._pending.values():
                 if not f.done():
                     f.set_exception(ConnectionError("Verbindung zum Pool getrennt"))
@@ -119,6 +124,7 @@ class PoolSession:
     async def _session(self):
         reader, self._writer = await asyncio.wait_for(asyncio.open_connection(self.host, self.port), 10)
         self.connected = True
+        self.connected_since = time.time()
         self.error = None
         log("Pool verbunden:", self.host, self.port, "fuer", self.addr)
         reader_task = asyncio.ensure_future(self._read(reader))
@@ -177,11 +183,12 @@ class PoolSession:
         if job.clean:
             self.jobs.clear()
         self.jobs[job.job_id] = job
-        while len(self.jobs) > 20:
+        while len(self.jobs) > 200:   # ckpool schickt etwa alle 30 s eine neue Vorlage derselben Hoehe
             self.jobs.pop(next(iter(self.jobs)))
         old = self.job
         self.job = job
         self.job_count += 1
+        self.last_job = job.received
         self._job_event.set()
         if old is None or old.prevhash != job.prevhash:
             log("Neue Vorlage, Hoehe", job.cb["height"], "fuer", self.addr[:12])
@@ -195,7 +202,9 @@ class PoolSession:
 
     def status(self):
         return {"connected": self.connected, "authorized": self.authorized, "error": self.error,
-                "pool": f"{self.host}:{self.port}", "mask": f"{self.mask:08x}", "demo": False}
+                "pool": f"{self.host}:{self.port}", "pool_name": POOL_NAME, "worker": f"{self.addr}.{WORKER}",
+                "connected_since": self.connected_since, "last_job": self.last_job,
+                "share_diff": self.share_diff, "mask": f"{self.mask:08x}", "demo": False}
 
 
 class DemoSession(PoolSession):
@@ -233,7 +242,7 @@ class DemoSession(PoolSession):
 
     def status(self):
         s = super().status()
-        s.update(pool="Demo (Mitschnitt Block 978.609)", demo=True)
+        s.update(pool="Demo (Mitschnitt Block 978.609)", pool_name="Demo", demo=True)
         return s
 
 
@@ -324,7 +333,9 @@ async def api_hash(body, client_ip):
         return bad("Noch keine Vorlage. Bitte Seite neu laden.", 409)
     s.last_used = time.time()
     job = s.jobs.get(req.get("job_id"))
-    stale = job is None or job is not s.job
+    # Aeltere Jobs derselben Blockhoehe gelten beim Pool weiter. Veraltet ist ein Job erst,
+    # wenn ein neuer Block ihn ungueltig gemacht hat (clean_jobs leert die Liste).
+    stale = job is None
     if job is None:
         job = s.job
     ok, why, left = limits.check((f"ip:{client_ip}", f"addr:{addr}"))
@@ -340,12 +351,16 @@ async def api_hash(body, client_ip):
     res["share_diff"] = s.share_diff
     res["left_today"] = left
     res["submitted"] = None
-    if res["share_ok"] and not stale and not isinstance(s, DemoSession):
+    # ckpool rechnet mit mindestens Schwierigkeit 1, auch wenn das Netzwerkziel leichter ist
+    # (regtest). Ein Block zaehlt beim Pool also erst ab Schwierigkeit 1.
+    res["pool_block"] = res["block"] and res["diff"] >= 1
+    if (res["share_ok"] or res["pool_block"]) and not stale and not isinstance(s, DemoSession):
         i = res["inputs"]
         try:
             accepted, err = await s.submit(job.job_id, i["en2"], i["ntime_hex"], i["nonce_hex"], i["vbits_hex"])
             res["submitted"] = {"accepted": accepted, "error": err}
-            log("Eingereicht:", res["hash"], "angenommen" if accepted else f"abgelehnt {err}")
+            log("BLOCK eingereicht:" if res["block"] else "Eingereicht:", res["hash"],
+                "angenommen" if accepted else f"abgelehnt {err}")
         except Exception as e:
             res["submitted"] = {"accepted": False, "error": str(e)}
     return 200, res
