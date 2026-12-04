@@ -7,3 +7,6 @@ Umbrel Community App Store von Christian (croemer-alt) mit der App **Share Watch
 - Testdaten mit bekannten Ergebnissen: `tests/fixtures/` (siehe PLAN.md, Abschnitt 7).
 - Jede Änderung an der Community-Version: `version` in `hailmary-sharewatch/umbrel-app.yml` erhöhen und `releaseNotes` anpassen.
 - Die App darf nur lesen. Keine Änderungen an anderen Apps, kein Docker-Socket.
+
+## Zweites Projekt: bitcoin-per-hand/
+- Handy-App (PWA) + Gateway „Bitcoin per Hand“ (Arbeitstitel), Plan in `bitcoin-per-hand/PLAN.md`. Keine Umbrel-App: dort kein `umbrel-app.yml` anlegen und die Share-Watch-Version nicht wegen Änderungen in diesem Ordner erhöhen.
