@@ -33,6 +33,9 @@ button.main{background:var(--accent);color:var(--accent-ink);border:0;font-weigh
 .lesson .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--code)}
 .lesson.done .n{background:var(--ok);color:#fff}
 .lesson b{display:block}.lesson small{color:var(--mute)}
+.unlock{background:color-mix(in srgb,var(--ok) 14%,transparent);border:1px solid var(--ok);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.unlock a{font-weight:700;color:var(--ok);white-space:nowrap}
+.lesson .tag{display:inline-block;font-size:.75rem;background:var(--code);border-radius:999px;padding:1px 8px;margin-top:3px}
 .lesson .go{margin-left:auto;color:var(--mute);font-size:1.4rem}
 /* Film */
 .stage{position:relative;aspect-ratio:16/9;background:#12110d;color:#f3efe6;border-radius:12px 12px 0 0;overflow:hidden;container-type:inline-size;
@@ -137,6 +140,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
     </div>
     <div class="card">
       <h2>Deine Aufgabe</h2>
+      <div id="v-unlock" class="unlock hidden"></div>
       <div id="task"></div>
       <div id="v-done" class="hidden">
         <p class="ok"><b id="v-badge"></b></p>
@@ -462,7 +466,7 @@ if (!("speechSynthesis" in window)) $("c-sound").classList.add("hidden");
 else speechSynthesis.getVoices();
 soundBtn();
 let filmSeen = false;
-function filmDone() { filmSeen = true; }
+function filmDone() { filmSeen = true; markLesson(P.lesson); }
 
 // ---------- Aufgabe ----------
 function renderTask(L) {
@@ -501,7 +505,16 @@ function renderTask(L) {
     };
   }
 }
+function markLesson(L) {
+  progress.markSeen(L.id);
+  const u = UNLOCKS[L.id];
+  if (u) {
+    $("v-unlock").innerHTML = '🔓 <b>Freigeschaltet: ' + esc(u.name) + '</b> kannst du jetzt in der Werkbank selbst verändern. <a class="go-wb" href="./#try-' + L.id + '">Jetzt ausprobieren →</a>';
+    $("v-unlock").classList.remove("hidden");
+  }
+}
 function lessonDone(L) {
+  markLesson(L);
   const id = "l-" + L.id, d = BADGES.find(b => b.id === id);
   badges.award(id);
   if (LESSONS.every(x => badges.has("l-" + x.id))) badges.award("l-all");
@@ -519,7 +532,7 @@ function renderList() {
   $("progress").innerHTML = "<b>" + done + " von " + LESSONS.length + " Lektionen geschafft</b>" + '<div class="prog" style="margin-top:8px;cursor:default;background:var(--code)"><div style="width:' + (done / LESSONS.length * 100) + '%"></div></div>';
   $("lessons").innerHTML = LESSONS.map((L, i) => {
     const ok = badges.has("l-" + L.id), mins = Math.max(1, Math.round(L.scenes(C).reduce((a, s) => a + sceneMs(s), 0) / 60000));
-    return '<button class="lesson' + (ok ? " done" : "") + '" data-i="' + i + '"><span class="n">' + (ok ? "✓" : i + 1) + "</span><div><b>" + esc(L.title) + "</b><small>" + esc(L.short) + " · Film ca. " + mins + " min</small></div><span class=\"go\">▶</span></button>";
+    return '<button class="lesson' + (ok ? " done" : "") + '" data-i="' + i + '"><span class="n">' + (ok ? "✓" : i + 1) + "</span><div><b>" + esc(L.title) + "</b><small>" + esc(L.short) + " · Film ca. " + mins + " min</small>" + (UNLOCKS[L.id] ? '<br><span class="tag">' + (progress.unlocked(L.id) ? "🔓 " : "🔒 schaltet frei: ") + esc(UNLOCKS[L.id].name) + "</span>" : "") + "</div><span class=\"go\">▶</span></button>";
   }).join("");
   $("lessons").querySelectorAll("button").forEach(b => b.onclick = () => openLesson(+b.dataset.i));
 }
@@ -533,7 +546,8 @@ async function openLesson(i) {
   await loadCtx();
   P.lesson = L; P.scenes = L.scenes(C);
   $("v-title").textContent = (i + 1) + ". " + L.title;
-  $("list").classList.add("hidden"); $("view").classList.remove("hidden"); $("v-done").classList.add("hidden");
+  $("list").classList.add("hidden"); $("view").classList.remove("hidden"); $("v-done").classList.add("hidden"); $("v-unlock").classList.add("hidden");
+  if (UNLOCKS[L.id] && progress.lessonSeen(L.id)) markLesson(L);
   history.replaceState(null, "", "#" + L.id);
   showScene(0, false);
   renderTask(L);

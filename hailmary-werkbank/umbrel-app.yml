@@ -3,7 +3,7 @@ id: hailmary-werkbank
 category: bitcoin
 name: Bitcoin per Hand (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-werkbank/icon.svg
-version: "0.4.0"
+version: "0.5.0"
 tagline: Mining verstehen – einen echten Hash von Hand berechnen
 description: >-
   Testversion der Lern-App „Bitcoin per Hand“. Die Werkbank baut aus der
@@ -32,6 +32,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu: Lernpfad mit 8 Erklärfilmen (Header, Nonce, Versionsbits, Coinbase, Merkle-Baum, Zeit, Schwierigkeit, Block einreichen), gerechnet mit deiner echten Vorlage, auf Wunsch vorgelesen. Dazu Aufgaben und Abzeichen."
+releaseNotes: "Werkbank und Lernpfad greifen jetzt ineinander: Am Anfang ist nur die Nonce frei, Versionsbits, extranonce2 und Zeit schaltest du mit der passenden Lektion frei. Tipps zur richtigen Zeit führen dich zum passenden Erklärfilm. Für Erfahrene: alles freischalten."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

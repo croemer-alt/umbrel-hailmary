@@ -141,3 +141,28 @@ function toast(html) {
   toastBox.appendChild(t);
   setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 500); }, 4000);
 }
+
+// ---------- Verzahnung Werkbank <-> Lernpfad ----------
+// Welche Lektion welches Feld der Werkbank freischaltet.
+const UNLOCKS = {version: {field: "f-ver", name: "Versionsbits"}, coinbase: {field: "f-en2", name: "extranonce2"}, time: {field: "f-time", name: "Zeit (ntime)"}};
+const LESSON_NAMES = {header: "Der Block-Header", nonce: "Nonce und Hash", version: "Versionsbits", coinbase: "Coinbase und extranonce",
+                      merkle: "Merkle-Baum", time: "Die Zeit im Header", target: "Schwierigkeit und Ziel", submit: "Einen Block einreichen"};
+const LESSON_NO = {header: 1, nonce: 2, version: 3, coinbase: 4, merkle: 5, time: 6, target: 7, submit: 8};
+const progress = {
+  seen() { return store.get("bph-seen", {}); },
+  // Film bis zum Ende gesehen oder Aufgabe geloest
+  lessonSeen(id) { return !!this.seen()[id] || badges.has("l-" + id); },
+  markSeen(id) {
+    const s = this.seen(); if (s[id]) return false;
+    s[id] = Date.now(); store.set("bph-seen", s);
+    if (UNLOCKS[id] && !this.expert()) toast("🔓 Freigeschaltet: <b>" + esc(UNLOCKS[id].name) + "</b> in der Werkbank");
+    return true;
+  },
+  expert() { return store.get("bph-expert", false); },
+  setExpert(v) { store.set("bph-expert", !!v); },
+  unlocked(lesson) { return this.expert() || this.lessonSeen(lesson); },
+  hintsOff() { return store.get("bph-hints-off", false); },
+  setHintsOff(v) { store.set("bph-hints-off", !!v); },
+  hintDone(id) { return !!store.get("bph-hints", {})[id]; },
+  setHintDone(id) { const h = store.get("bph-hints", {}); h[id] = Date.now(); store.set("bph-hints", h); }
+};
