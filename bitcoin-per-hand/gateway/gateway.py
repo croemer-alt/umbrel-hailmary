@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Bitcoin per Hand - Gateway (Prototyp).
 
-Holt echte Blockvorlagen per Stratum V1 von einem Solo-Pool (Bassin/ckpool), zeigt sie
-auf der Werkbank-Seite und berechnet auf Knopfdruck genau einen doppelten SHA-256.
-Erreicht ein Hash die Share-Schwierigkeit des Pools, wird er beim Pool eingereicht
-(beim Netzwerkziel waere das ein echter Block).
+Holt echte Blockvorlagen, zeigt sie auf der Werkbank-Seite und berechnet auf Knopfdruck
+genau einen doppelten SHA-256. Zwei Betriebsarten:
+  MODE=node  eigene Vorlagen direkt vom Bitcoin-Node (getblocktemplate), Coinbase pro Nutzer
+             mit FEE_PERCENT Gebuehr an FEE_ADDRESS; ein Treffer wird per submitblock eingereicht
+             (siehe template.py)
+  MODE=pool  Stratum V1 an einen Solo-Pool (Bassin/ckpool), eine Verbindung pro Adresse;
+             Hashes ab der Pool-Schwierigkeit werden beim Pool eingereicht
 
 Nur Python-Standardbibliothek (asyncio). Einstellungen per Umgebungsvariablen:
+  MODE        node oder pool           (Standard: node, wenn RPC_URL gesetzt ist, sonst pool)
+  RPC_URL, RPC_USER, RPC_PASS          Bitcoin Core RPC (MODE=node)
+  FEE_ADDRESS, FEE_PERCENT             Gebuehr in der Coinbase (Standard: Spendenadresse, 2 %)
   POOL_HOST   Pool-Rechner             (Standard: bassin_ckpool_1, der ckpool-Container auf dem Umbrel)
   POOL_PORT   Stratum-Port             (Standard: 3333; vom Heimnetz aus ist es umbrel.local:3456)
   WEB_PORT    Port der Werkbank-Seite  (Standard: 5091)
@@ -24,6 +30,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import address  # noqa: E402
 import header  # noqa: E402
+import template  # noqa: E402
+
+RPC_URL = os.environ.get("RPC_URL", "")
+MODE = os.environ.get("MODE") or ("node" if RPC_URL else "pool")
+FEE_ADDRESS = os.environ.get("FEE_ADDRESS", "bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662")
+FEE_PERCENT = int(os.environ.get("FEE_PERCENT", "2"))
+NODE_NAME = os.environ.get("NODE_NAME", "deinem Bitcoin-Node")
 
 POOL_HOST = os.environ.get("POOL_HOST", "bassin_ckpool_1")
 POOL_PORT = int(os.environ.get("POOL_PORT", "3333"))
@@ -35,7 +48,7 @@ DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "500"))
 IDLE_CLOSE = int(os.environ.get("IDLE_CLOSE", "900"))   # Pool-Verbindung nach 15 min ohne Besuch schliessen
 WORKER = os.environ.get("WORKER", "handhash")
 STATIC = os.path.join(HERE, "static")
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def log(*a):
@@ -247,12 +260,30 @@ class DemoSession(PoolSession):
 
 
 sessions = {}
+source = None   # template.TemplateSource (nur MODE=node)
+
+
+def get_source():
+    global source
+    if source is None:
+        node = template.Node(RPC_URL, os.environ.get("RPC_USER", ""), os.environ.get("RPC_PASS", ""))
+        source = template.TemplateSource(node, FEE_ADDRESS, FEE_PERCENT, log)
+        source.start()
+    return source
+
+
+def new_session(addr):
+    if DEMO:
+        return DemoSession(addr)
+    if MODE == "node":
+        return template.NodeSession(addr, get_source(), NODE_NAME)
+    return PoolSession(addr)
 
 
 def session_for(addr):
     s = sessions.get(addr)
     if s is None:
-        s = sessions[addr] = (DemoSession if DEMO else PoolSession)(addr)
+        s = sessions[addr] = new_session(addr)
         s.start()
     s.last_used = time.time()
     return s
@@ -353,7 +384,7 @@ async def api_hash(body, client_ip):
     res["submitted"] = None
     # ckpool rechnet mit mindestens Schwierigkeit 1, auch wenn das Netzwerkziel leichter ist
     # (regtest). Ein Block zaehlt beim Pool also erst ab Schwierigkeit 1.
-    res["pool_block"] = res["block"] and res["diff"] >= 1
+    res["pool_block"] = res["block"] and res["diff"] >= getattr(s, "min_block_diff", 1)
     if (res["share_ok"] or res["pool_block"]) and not stale and not isinstance(s, DemoSession):
         i = res["inputs"]
         try:
@@ -367,7 +398,8 @@ async def api_hash(body, client_ip):
 
 
 def api_status():
-    return 200, {"version": VERSION, "demo": DEMO, "pool": f"{POOL_HOST}:{POOL_PORT}",
+    return 200, {"version": VERSION, "demo": DEMO, "mode": MODE,
+                 "pool": RPC_URL.split("@")[-1] if MODE == "node" else f"{POOL_HOST}:{POOL_PORT}",
                  "sessions": len(sessions)}
 
 
@@ -437,7 +469,11 @@ async def handle(reader, writer):
 async def main():
     server = await asyncio.start_server(handle, "0.0.0.0", WEB_PORT)
     log(f"Werkbank laeuft auf Port {WEB_PORT}.",
-        "DEMO-Modus (ohne Pool)." if DEMO else f"Pool: {POOL_HOST}:{POOL_PORT}")
+        "DEMO-Modus (ohne Pool)." if DEMO else
+        f"Eigene Vorlagen vom Node {RPC_URL}, Gebuehr {FEE_PERCENT} % an {FEE_ADDRESS}" if MODE == "node" else
+        f"Pool: {POOL_HOST}:{POOL_PORT}")
+    if MODE == "node" and not DEMO:
+        get_source()
     asyncio.ensure_future(reaper())
     async with server:
         await server.serve_forever()

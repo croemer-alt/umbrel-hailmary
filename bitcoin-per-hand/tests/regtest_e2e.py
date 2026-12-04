@@ -84,10 +84,73 @@ def prepare():
     rpc("createwallet", "miner")
     rpc("createwallet", "hand")
     rpc("generatetoaddress", 101, rpc("getnewaddress", wallet="miner"))
+    rpc("createwallet", "operator")
     addr = rpc("getnewaddress", "werkbank", "bech32", wallet="hand")
+    fee = rpc("getnewaddress", "gebuehr", "bech32", wallet="operator")
     with open(ADDR_FILE, "w") as fh:
         fh.write(addr)
-    print("Nutzeradresse:", addr, "· Hoehe:", rpc("getblockcount"))
+    with open(ADDR_FILE + ".fee", "w") as fh:
+        fh.write(fee)
+    print("Nutzeradresse:", addr, "· Gebuehren-Adresse:", fee, "· Hoehe:", rpc("getblockcount"))
+
+
+def run_node():
+    """MODE=node: eigene Vorlagen vom Node, fast jeder Hand-Hash ist ein Block."""
+    addr = open(ADDR_FILE).read().strip()
+    fee_addr = open(ADDR_FILE + ".fee").read().strip()
+    start_height = rpc("getblockcount")
+    # Eine echte (SegWit-)Transaktion in den Mempool, damit Merkle-Baum und Witness-Commitment
+    # mit Inhalt geprueft werden
+    txid = rpc("sendtoaddress", rpc("getnewaddress", wallet="miner"), 1.5, wallet="miner")
+    env = dict(os.environ, MODE="node", RPC_URL=RPC_URL, RPC_USER=os.environ.get("RPC_USER", "u"),
+               RPC_PASS=os.environ.get("RPC_PASS", "p"), FEE_ADDRESS=fee_addr, FEE_PERCENT="2",
+               WEB_PORT=WEB_PORT, RATE_PER_SEC="0", DAILY_LIMIT="100000", NODE_NAME="Bitcoin Core (regtest)")
+    gw = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "..", "gateway", "gateway.py")], env=env)
+    try:
+        wait("Werkbank laeuft", lambda: http("/healthz").get("version"), 20)
+        job = wait("eigene Vorlage", lambda: http(f"/api/job?address={addr}").get("job"), 60, 1)
+        status = http(f"/api/job?address={addr}")["status"]
+        print("Status:", json.dumps(status))
+        assert status["connected"] and status["authorized"] and status["fee_percent"] == 2, status
+        assert job["height"] == start_height + 1 and job["pays_you"], job
+        assert job["tx_count"] == 1, job["tx_count"]
+        print(f"Vorlage fuer Block {job['height']} mit {job['tx_count']} Transaktion, Gebuehr {job['fee_value']} sat")
+
+        found = None
+        for nonce in range(64):
+            r = hand_hash(addr, job, "00" * job["en2_size"], nonce)
+            if r["block"]:
+                found = r
+                break
+            assert r["submitted"] is None
+        assert found, "In 64 Versuchen kein Block (statistisch fast unmoeglich)"
+        assert found["submitted"] == {"accepted": True, "error": None}, found["submitted"]
+
+        wait("Bitcoin Core nimmt den Block an", lambda: rpc("getblockcount") == start_height + 1, 30)
+        best = rpc("getbestblockhash")
+        block = rpc("getblock", best, 2)
+        assert best == found["hash"], (best, found["hash"])
+        assert [t["txid"] for t in block["tx"][1:]] == [txid], block["tx"]
+        cb = block["tx"][0]
+        total = sum(round(o["value"] * 1e8) for o in cb["vout"])
+        by_addr = {o["scriptPubKey"].get("address"): round(o["value"] * 1e8) for o in cb["vout"]}
+        assert by_addr[fee_addr] == total * 2 // 100, (by_addr, total)
+        assert by_addr[addr] == total - total * 2 // 100, (by_addr, total)
+        assert any(o["scriptPubKey"]["hex"].startswith("6a24aa21a9ed") for o in cb["vout"]), "kein Witness-Commitment"
+        assert rpc("gettransaction", txid, wallet="miner")["confirmations"] == 1
+        bal = rpc("getbalances", wallet="hand")["mine"]["immature"]
+        print(f"Block {block['height']} angenommen: {best} ({len(block['tx'])} Transaktionen)")
+        print(f"Coinbase: {by_addr[addr] / 1e8} BTC an die Nutzeradresse (98 %), {by_addr[fee_addr] / 1e8} BTC Gebuehr (2 %)")
+        print(f"Wallet des Nutzers sieht unreif {bal} BTC")
+
+        nxt = wait("neue Vorlage nach dem Block",
+                   lambda: (lambda j: j if j and j["height"] == start_height + 2 else None)(
+                       http(f"/api/job?address={addr}").get("job")), 30)
+        print(f"Neue Vorlage fuer Block {nxt['height']} ist da.")
+        print("OK: eigene Vorlage -> Hand-Hash -> Block -> 98 % an den Nutzer, 2 % Gebuehr")
+    finally:
+        gw.terminate()
+        gw.wait(10)
 
 
 def run():
@@ -154,4 +217,4 @@ def run():
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "run": run}[sys.argv[1]]()
+    {"prepare": prepare, "run": run, "run-node": run_node}[sys.argv[1]]()

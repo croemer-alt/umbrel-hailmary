@@ -92,20 +92,22 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section id="jobcard" class="card hidden">
-    <h2>2. Die Vorlage vom Pool</h2>
+    <h2>2. Die Vorlage</h2>
     <div class="grid">
       <div class="kv"><b>Blockhöhe</b><span id="j-height"></span></div>
       <div class="kv"><b>Alter der Vorlage</b><span id="j-age"></span></div>
       <div class="kv"><b>Belohnung</b><span id="j-reward"></span></div>
       <div class="kv"><b>Zahlt an deine Adresse</b><span id="j-pays"></span></div>
       <div class="kv"><b>Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
-      <div class="kv"><b>Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
+      <div class="kv"><b id="j-sdiff-l">Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
+      <div class="kv hidden" id="j-fee-box"><b id="j-fee-l">Gebühr</b><span id="j-fee"></span></div>
     </div>
     <div class="kv" style="margin-top:10px"><b>Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
     <div class="kv" style="margin-top:10px"><b>Text in der Coinbase</b><span id="j-text"></span></div>
     <details>
       <summary>Was ist eine Vorlage?</summary>
-      <p>Der Pool (hier dein Bassin) sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Diese Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und der Pool schickt eine neue.</p>
+      <p>Dein Bitcoin-Node sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Die Werkbank baut daraus deine eigene Coinbase und den Merkle-Baum. Die Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und es gibt eine neue.</p>
+      <p>Die Belohnung wird aufgeteilt: der größte Teil an deine Adresse, ein kleiner Teil als Gebühr an den Betreiber der Werkbank. Beides steht offen in der Coinbase und ist auf jedem Block-Explorer nachprüfbar.</p>
       <p>Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
     </details>
   </section>
@@ -164,7 +166,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 
     <div class="step">
       <h3>① Coinbase zusammensetzen</h3>
-      <p>coinb1 vom Pool + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2.</p>
+      <p>coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
       <div id="f-cb" class="hex"></div>
       <p>Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
       <div id="f-txid" class="hex"></div>
@@ -279,7 +281,7 @@ function setStatus(t, cls) { $("status").className = "sub " + (cls || ""); $("st
 async function loadJob(first) {
   const a = $("addr").value.trim();
   if (!a) { setStatus("Bitte zuerst eine Adresse eingeben."); return; }
-  if (first) setStatus("Hole Vorlage vom Pool …");
+  if (first) setStatus("Hole Vorlage …");
   let res, out;
   try { res = await fetch("api/job?address=" + encodeURIComponent(a)); out = await res.json(); }
   catch (e) { setStatus("Keine Verbindung zur Werkbank.", "warn"); setConn("down", "Werkbank nicht erreichbar", "Die Seite bekommt keine Antwort vom Umbrel."); if (job) return; setTimeout(() => loadJob(false), 5000); return; }
@@ -314,13 +316,14 @@ function renderConn(st, serverTime) {
   if (st.demo) return setConn("", "Demo-Modus", "Keine Verbindung zu einem Pool. Die Vorlage ist ein Mitschnitt von Block 978.609.");
   if (st.connected && st.authorized) {
     const now = Date.now() / 1000 + conn.offset, ago = s => s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min";
-    const parts = ["Angemeldet als " + st.worker];
+    const parts = [st.mode === "node" ? "Eigene Vorlage für " + st.worker + (st.chain && st.chain !== "main" ? " (Netz: " + st.chain + ")" : "") : "Angemeldet als " + st.worker];
     if (st.connected_since) parts.push("verbunden seit " + new Date(st.connected_since * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}));
     if (st.last_job) parts.push("letzte Vorlage vor " + ago(now - st.last_job));
     if (st.share_diff) parts.push("Pool-Schwierigkeit " + fmtDiff(st.share_diff));
+    if (st.height) parts.push("Block " + fmt(st.height));
     return setConn("up", "Verbindung zu " + name + " steht", parts.join(" · "));
   }
-  if (st.connected && st.authorized === false) return setConn("down", name + " hat die Anmeldung abgelehnt", st.error || "");
+  if (st.connected && st.authorized === false) return setConn("down", st.mode === "node" ? name + " kennt diese Adresse nicht" : name + " hat die Anmeldung abgelehnt", st.error || "");
   if (st.connected) return setConn("", "Verbinde mit " + name + " …", "Anmeldung läuft.");
   setConn("down", "Keine Verbindung zu " + name, (st.error ? st.error + ". " : "") + "Die Werkbank versucht es automatisch weiter (" + st.pool + ").");
 }
@@ -336,9 +339,16 @@ function renderJob(init) {
   ["jobcard", "fieldcard"].forEach(id => $(id).classList.remove("hidden"));
   $("j-height").textContent = fmt(job.height);
   $("j-reward").textContent = fmt(job.reward / 1e8, 8) + " BTC";
-  $("j-pays").innerHTML = job.pays_you ? '<span class="ok">Ja ✓</span>' : '<span class="warn">Nein</span>';
+  const feePct = data.status && data.status.fee_percent;
+  $("j-pays").innerHTML = job.pays_you ? '<span class="ok">Ja ✓' + (feePct ? " (" + (100 - feePct) + " %)" : "") + "</span>" : '<span class="warn">Nein</span>';
+  $("j-fee-box").classList.toggle("hidden", !job.fee_value);
+  if (job.fee_value) {
+    $("j-fee-l").textContent = "Gebühr für den Betreiber (" + feePct + " %)";
+    $("j-fee").innerHTML = fmt(job.fee_value / 1e8, 8) + ' BTC<br><small class="mono">' + esc(data.status.fee_address || "") + "</small>";
+  }
+  if (job.source === "node") $("j-sdiff-l").textContent = "Transaktionen im Block";
   $("j-ndiff").textContent = fmtDiff(job.network_diff);
-  $("j-sdiff").textContent = job.share_diff ? fmtDiff(job.share_diff) : "–";
+  $("j-sdiff").textContent = job.source === "node" ? fmt(job.tx_count) + " + Coinbase" : (job.share_diff ? fmtDiff(job.share_diff) : "–");
   $("j-prev").textContent = job.prevhash;
   $("j-text").textContent = job.text || "–";
   const odds = job.network_diff * 2 ** 32;
@@ -446,7 +456,8 @@ function renderResult(r) {
   $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
                                             : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
   let v;
-  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel und wurde bei deinem Pool eingereicht.</p>';
+  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel. Der Block wurde eingereicht und angenommen.</p>';
+  else if (r.block && r.submitted) v = '<p class="warn">Dein Hash erreicht das Netzwerkziel, der Block wurde aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
   else if (r.block && r.pool_block === false) v = '<p class="ok">Dieser Hash erreicht das Netzwerkziel dieses Testnetzes. Der Pool (ckpool) verlangt für einen Block aber mindestens Schwierigkeit 1, darum wird er nicht eingereicht.</p>';
   else if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
   else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.</p>';

@@ -3,26 +3,28 @@ id: hailmary-werkbank
 category: bitcoin
 name: Bitcoin per Hand (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-werkbank/icon.svg
-version: "0.2.0"
+version: "0.3.0"
 tagline: Mining verstehen – einen echten Hash von Hand berechnen
 description: >-
-  Testversion der Lern-App „Bitcoin per Hand“. Die Werkbank holt eine echte,
-  aktuelle Blockvorlage von deinem Bassin-Pool. Du veränderst selbst Nonce,
-  Versionsbits, extranonce2 und Zeit und berechnest per Knopfdruck genau einen
-  doppelten SHA-256. Jeder Schritt wird gezeigt: Coinbase, Merkle-Baum,
-  80-Byte-Header, beide SHA-256-Runden und der Vergleich mit dem Ziel.
+  Testversion der Lern-App „Bitcoin per Hand“. Die Werkbank baut aus der
+  aktuellen Blockvorlage deines Bitcoin-Nodes einen echten Block-Header. Du
+  veränderst selbst Nonce, Versionsbits, extranonce2 und Zeit und berechnest
+  per Knopfdruck genau einen doppelten SHA-256. Jeder Schritt wird gezeigt:
+  Coinbase, Merkle-Baum, 80-Byte-Header, beide SHA-256-Runden und der
+  Vergleich mit dem Ziel.
 
 
-  Die Coinbase zahlt an die Adresse, die du eingibst. Ein Hand-Hash findet
-  praktisch nie einen Block: Es geht ums Verstehen, nicht ums Gewinnen.
+  Die Coinbase zahlt an die Adresse, die du eingibst: 98 % der Belohnung an
+  dich, 2 % als Gebühr an den Entwickler. Ein Hand-Hash findet praktisch nie
+  einen Block: Es geht ums Verstehen, nicht ums Gewinnen.
 
 
-  Prototyp: Bassin muss installiert sein. Höchstens 1 Hash pro Sekunde und
+  Prototyp: braucht die Bitcoin-Node-App. Höchstens 1 Hash pro Sekunde und
   500 pro Tag.
 developer: Christian
 website: https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand
 dependencies:
-  - bassin
+  - bitcoin
 repo: https://github.com/croemer-alt/umbrel-hailmary
 support: https://github.com/croemer-alt/umbrel-hailmary
 port: 5091
@@ -30,6 +32,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Anzeige, ob die Verbindung zu Bassin steht. Im Testnetz (regtest) geprüft: Ein Hash aus der Werkbank wird als Block angenommen und zahlt an deine Adresse."
+releaseNotes: "Eigene Blockvorlagen direkt von deinem Bitcoin-Node, Bassin wird nicht mehr gebraucht. Ein gefundener Block geht direkt an deinen Node: 98 % an deine Adresse, 2 % Gebühr."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

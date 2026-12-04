@@ -118,7 +118,7 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
 ## 6. Finanzierung
 - **Kostenlos.** Kein Kauf, keine Werbung zum Start.
 - **Freiwillige Spenden** (Lightning und On-Chain) sind die eigentliche Finanzierung.
-- **Keine Pool-Gebühr als Einnahme einplanen.** Per Hand berechnete Hashes treffen praktisch nie einen Block, eine Gebühr bringt also realistisch nichts. Optional als Ausgang in der Coinbase, nur um den Aufbau zu zeigen, aber nicht als Geschäftsmodell.
+- **Gebühr in der Coinbase: 2 %** (Entscheidung des Nutzers am 04.12.2026). Findet ein Hash einen Block, gehen 98 % der Belohnung an den Nutzer und 2 % an die Spendenadresse von Share Watch (`bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662`). Offen sichtbar in der Werkbank und in der Coinbase. Realistisch kommt dabei fast nie etwas zusammen, Spenden bleiben die eigentliche Finanzierung.
 - **Später, nach rechtlicher Prüfung:** bezahlte Extras ohne jeden Einfluss auf Ergebnisse (Themes, zusätzliche Lektionen) oder ein Kaufpreis für die App.
 - **Nie:** gekaufte Hashes, gekaufte Chancen, Lootboxen.
 
@@ -159,6 +159,7 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
    - umgesetzt (04.12.2026, v0.2.0): CI-Job `regtest` mit Bitcoin Core und dem ckpool-Image von Bassin. Ein über die Werkbank eingegebener Hash wird als Block 102 angenommen, die Coinbase zahlt 50 BTC (regtest) an die Nutzeradresse, danach kommt die Vorlage für 103.
    - **Erkenntnis:** ckpool rechnet mit mindestens Schwierigkeit 1, auch wenn das Netzwerkziel leichter ist („Network diff set to 1.0“). Ein Block über ckpool braucht also auch auf regtest etwa 4 Mrd. Versuche. Der Test sucht die Nonce deshalb mit `tests/nonce_search.c` (SHA-NI) und gibt sie dann über die Werkbank ein. „Fast jeder Hand-Hash ist ein Block“ geht erst mit dem eigenen Vorlagen-Bau (Schritt 3), der direkt an Bitcoin Core einreicht.
 3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
+   - umgesetzt (04.12.2026, v0.3.0): `gateway/template.py`. Eine Vorlage vom Node für alle, pro Nutzer eigene Coinbase (Höhe nach BIP 34, extranonce, Tag `/Bitcoin per Hand/`, 98 % Nutzer, 2 % Gebühr, Witness-Commitment), Merkle-Zweige wie bei Stratum, neuer Block per Abfrage alle 2 s, sonst neue Vorlage alle 30 s. Treffer → ganzer Block mit Witness-Reserve-Wert → `submitblock`. Adressen prüft der Node (`validateaddress`, richtiges Netz). Betriebsart `MODE=node` (Standard in der Umbrel-App, braucht nur noch die Bitcoin-App), `MODE=pool` bleibt für Bassin. CI-Job `regtest-node`: Block mit echter SegWit-Transaktion, Aufteilung 98/2 geprüft.
 4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage
 5. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), Gateway, TLS
 6. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, PWA-Installation, Bestenliste mit Tageslimit
