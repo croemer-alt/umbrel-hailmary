@@ -1,0 +1,29 @@
+version: "3.7"
+
+# Bitcoin per Hand (Test): ein Dienst hinter dem Umbrel app_proxy (mit Umbrel-Anmeldung).
+# Er verbindet sich als Stratum-Client mit dem ckpool-Container von Bassin
+# (bassin_ckpool_1:3333 im Umbrel-Netz, nach aussen Port 3456). Keine Rechte, kein Docker-Socket.
+# Code und Plan: bitcoin-per-hand/
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: hailmary-werkbank_web_1
+      APP_PORT: 5091
+
+  web:
+    image: ghcr.io/croemer-alt/bitcoin-per-hand:sha-4c51349@sha256:816e8e37bee7092a5765eafa664f417a4927fa9bc86a0d332090429ae4535282
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 5s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      WEB_PORT: "5091"
+      POOL_HOST: bassin_ckpool_1
+      POOL_PORT: "3333"
+      RATE_PER_SEC: "1"
+      DAILY_LIMIT: "500"
+      TZ: Europe/Berlin

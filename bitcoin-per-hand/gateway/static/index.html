@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitcoin per Hand · Werkbank</title>
+<style>
+:root{
+  --bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mute:#6b665d;--line:#e4dfd4;--accent:#e8850c;--accent-ink:#fff;
+  --ok:#1f8a4c;--warn:#b5480e;--code:#f1ede4;
+  --c-ver:#7c4dff;--c-prev:#0b7fa3;--c-mrk:#1f8a4c;--c-time:#c2410c;--c-bits:#6b665d;--c-nonce:#d61f69;
+  --c-en1:#0b7fa3;--c-en2:#d61f69;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15140f;--card:#201e18;--ink:#eeeae0;--mute:#a39d90;--line:#36332a;--code:#2a2720;
+  --c-ver:#b39dff;--c-prev:#4cc3e6;--c-mrk:#4ccb7e;--c-time:#f59e5b;--c-bits:#a39d90;--c-nonce:#ff6fa8;
+  --c-en1:#4cc3e6;--c-en2:#ff6fa8;--ok:#4ccb7e;--warn:#f59e5b;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2rem 0}
+h2{font-size:1.1rem;margin:0 0 .6rem}
+.sub{color:var(--mute);margin:0 0 1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+label{font-weight:600;display:block;margin:.2rem 0}
+input[type=text],input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.mono,code,input.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9rem}
+button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--code);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--accent);color:var(--accent-ink);border:0;font-weight:700;font-size:1.15rem;padding:14px;width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{flex:1;min-width:160px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kv{background:var(--code);border-radius:8px;padding:8px 10px;min-width:0}
+.kv b{display:block;font-size:.8rem;color:var(--mute);font-weight:600}
+.kv span{overflow-wrap:anywhere}
+.hex{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.85rem;overflow-wrap:anywhere;word-break:break-all;background:var(--code);border-radius:8px;padding:8px 10px;margin:.3rem 0}
+details{margin:.3rem 0}
+summary{cursor:pointer;color:var(--mute);font-size:.9rem}
+details p{margin:.4rem 0;font-size:.92rem}
+.field{border-top:1px solid var(--line);padding:12px 0}
+.field:first-of-type{border-top:0;padding-top:0}
+.bits{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:.3rem 0}
+.bits button{padding:6px 0;font-family:ui-monospace,Consolas,monospace;font-size:.8rem}
+.bits button.on{background:var(--c-ver);color:#fff;border-color:transparent}
+.step{border-left:3px solid var(--line);padding:2px 0 8px 12px;margin-left:4px}
+.step h3{font-size:.98rem;margin:.4rem 0 .2rem}
+.step p{margin:.2rem 0;font-size:.92rem;color:var(--mute)}
+.c-ver{color:var(--c-ver)}.c-prev{color:var(--c-prev)}.c-mrk{color:var(--c-mrk)}.c-time{color:var(--c-time)}.c-bits{color:var(--c-bits)}.c-nonce{color:var(--c-nonce)}
+.c-en1{color:var(--c-en1);font-weight:700}.c-en2{color:var(--c-en2);font-weight:700}
+.legend span{display:inline-block;margin-right:10px;font-size:.85rem}
+.zero{color:var(--ok);font-weight:800}
+.big{font-size:1.6rem;font-weight:800}
+.bar{position:relative;height:22px;background:var(--code);border-radius:6px;margin:1.6rem 0 1.8rem}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:6px}
+.bar .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.bar .mark i{position:absolute;top:-1.3rem;font-style:normal;font-size:.75rem;white-space:nowrap;transform:translateX(-50%)}
+.bar .mark i.low{top:auto;bottom:-1.3rem}
+.banner{background:#fff4e0;border:1px solid #f2c57c;color:#5b3700;border-radius:10px;padding:10px 12px;margin:0 0 14px}
+@media (prefers-color-scheme:dark){.banner{background:#3a2a10;border-color:#7a5418;color:#ffe2b0}}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.mono{overflow-wrap:anywhere;word-break:break-all}
+footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Bitcoin per Hand · Werkbank</h1>
+  <p class="sub">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <section class="card">
+    <h2>1. Deine Bitcoin-Adresse</h2>
+    <div class="row">
+      <input id="addr" type="text" class="mono" placeholder="bc1q..." autocomplete="off" spellcheck="false">
+      <button id="load">Vorlage holen</button>
+    </div>
+    <p class="sub" style="margin:.5rem 0 0">Nur eine Adresse, deren Schlüssel du besitzt. Sie kommt in die Coinbase der Vorlage: Der Header, den du baust, gehört damit wirklich dir.</p>
+    <p id="status" class="sub" style="margin:.4rem 0 0"></p>
+  </section>
+
+  <section id="jobcard" class="card hidden">
+    <h2>2. Die Vorlage vom Pool</h2>
+    <div class="grid">
+      <div class="kv"><b>Blockhöhe</b><span id="j-height"></span></div>
+      <div class="kv"><b>Alter der Vorlage</b><span id="j-age"></span></div>
+      <div class="kv"><b>Belohnung</b><span id="j-reward"></span></div>
+      <div class="kv"><b>Zahlt an deine Adresse</b><span id="j-pays"></span></div>
+      <div class="kv"><b>Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
+      <div class="kv"><b>Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
+    </div>
+    <div class="kv" style="margin-top:10px"><b>Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
+    <div class="kv" style="margin-top:10px"><b>Text in der Coinbase</b><span id="j-text"></span></div>
+    <details>
+      <summary>Was ist eine Vorlage?</summary>
+      <p>Der Pool (hier dein Bassin) sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Diese Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und der Pool schickt eine neue.</p>
+      <p>Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
+    </details>
+  </section>
+
+  <section id="fieldcard" class="card hidden">
+    <h2>3. Deine Felder</h2>
+
+    <div class="field">
+      <label for="nonce">Nonce <span class="c-nonce">(4 Byte)</span></label>
+      <div class="row">
+        <input id="nonce" type="number" min="0" max="4294967295" value="0" class="mono">
+        <button data-nonce="1">+1</button>
+        <button data-nonce="r">Zufall</button>
+      </div>
+      <details><summary>Was ist das?</summary>
+        <p>Die Nonce ist eine Zahl von 0 bis 4.294.967.295, die nur dazu da ist, verändert zu werden. Jede neue Nonce ergibt einen völlig anderen Hash. Ein Mining-Gerät probiert alle 4,3 Milliarden Werte in Bruchteilen einer Sekunde durch.</p>
+      </details>
+    </div>
+
+    <div class="field">
+      <label>Versionsbits <span class="c-ver">(16 Schalter)</span></label>
+      <div id="bits" class="bits"></div>
+      <div class="sub mono" style="margin:0">Version: <span id="verval"></span></div>
+      <details><summary>Was ist das?</summary>
+        <p>Im Versionsfeld des Headers dürfen 16 Bits frei verändert werden (BIP 320, „Version Rolling“). Jede Kombination ergibt neue Hashes, ohne dass die Coinbase neu gebaut werden muss. So bekommt ein schnelles Gerät 65.536-mal mehr Platz zum Ausprobieren.</p>
+      </details>
+    </div>
+
+    <div class="field">
+      <label for="en2">extranonce2 <span class="c-en2" id="en2len"></span></label>
+      <div class="row">
+        <input id="en2" type="text" class="mono" spellcheck="false" autocomplete="off">
+        <button data-en2="1">+1</button>
+        <button data-en2="r">Zufall</button>
+      </div>
+      <details><summary>Was ist das?</summary>
+        <p>Die extranonce2 steckt in der Coinbase-Transaktion. Änderst du sie, ändert sich der Hash der Coinbase und damit über den Merkle-Baum die Merkle-Root im Header. Unten siehst du, wie sich der ganze Baum neu berechnet.</p>
+      </details>
+    </div>
+
+    <div class="field">
+      <label for="ntime">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
+      <input id="ntime" type="range" min="0" max="600" value="0" style="width:100%">
+      <details><summary>Was ist das?</summary>
+        <p>Jeder Block trägt eine Zeit. Sie darf etwas vom tatsächlichen Moment abweichen, deshalb können Miner auch sie verstellen. Hier geht das bis zu 10 Minuten nach vorne, nicht vor die Zeit der Vorlage.</p>
+      </details>
+    </div>
+
+    <button id="go" class="main">Hash berechnen</button>
+    <p id="limit" class="sub" style="margin:.5rem 0 0;text-align:center"></p>
+  </section>
+
+  <section id="flow" class="card hidden">
+    <h2>4. Was gerade passiert ist</h2>
+    <div id="verdict"></div>
+
+    <div class="step">
+      <h3>① Coinbase zusammensetzen</h3>
+      <p>coinb1 vom Pool + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2.</p>
+      <div id="f-cb" class="hex"></div>
+      <p>Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
+      <div id="f-txid" class="hex"></div>
+    </div>
+
+    <div class="step">
+      <h3>② Merkle-Baum hochrechnen</h3>
+      <p id="f-mtext"></p>
+      <details><summary>Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
+      <p>Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
+      <div id="f-mroot" class="hex"></div>
+    </div>
+
+    <div class="step">
+      <h3>③ Block-Header bauen: genau 80 Bytes</h3>
+      <div class="legend"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
+      <div id="f-header" class="hex"></div>
+      <p>Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
+    </div>
+
+    <div class="step">
+      <h3>④ SHA-256, erste Runde</h3>
+      <div id="f-sha1" class="hex"></div>
+      <h3>⑤ SHA-256, zweite Runde (über das Ergebnis der ersten)</h3>
+      <div id="f-sha2" class="hex"></div>
+    </div>
+
+    <div class="step">
+      <h3>⑥ Umdrehen und vergleichen</h3>
+      <p>Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
+      <div id="f-hash" class="hex"></div>
+      <div class="grid">
+        <div class="kv"><b>Führende Null-Bits</b><span id="f-zb" class="big"></span></div>
+        <div class="kv"><b>Schwierigkeit dieses Hashs</b><span id="f-diff" class="big"></span></div>
+      </div>
+      <div class="bar"><div id="f-fill" class="fill"></div><div id="f-mshare" class="mark"><i class="low">Pool-Share</i></div><div id="f-mnet" class="mark"><i>Block</i></div></div>
+      <p id="f-barnote"></p>
+      <p id="f-check"></p>
+    </div>
+  </section>
+
+  <section id="histcard" class="card hidden">
+    <h2>Dein Verlauf</h2>
+    <div class="grid">
+      <div class="kv"><b>Hashes berechnet</b><span id="h-count"></span></div>
+      <div class="kv"><b>Bester Hash</b><span id="h-best"></span></div>
+    </div>
+    <table><thead><tr><th>Zeit</th><th>Null-Bits</th><th>Hash</th></tr></thead><tbody id="h-rows"></tbody></table>
+  </section>
+
+  <section class="card">
+    <h2>Ehrlich eingeordnet</h2>
+    <p>Jeder Hash hier ist ein gültiger Versuch im echten Bitcoin-Netz. Dass er einen Block findet, ist aber praktisch ausgeschlossen: bei der heutigen Schwierigkeit etwa 1 zu <span id="odds">10²³</span>. Ein modernes Mining-Gerät rechnet rund 260 Billionen Hashes pro Sekunde. Hier geht es ums Verstehen, nicht ums Gewinnen.</p>
+    <p>Jedes zusätzliche Null-Bit halbiert die Chance: 8 Null-Bits schafft etwa jeder 256. Hash, 12 Null-Bits etwa jeder 4.096.</p>
+  </section>
+
+  <footer>Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 0) => Number(n).toLocaleString("de-DE", {maximumFractionDigits: d});
+function fmtDiff(d) {
+  if (!isFinite(d)) return "∞";
+  const u = [["T", 1e12], ["G", 1e9], ["M", 1e6], ["k", 1e3]];
+  for (const [s, v] of u) if (d >= v) return fmt(d / v, 2) + " " + s;
+  return d >= 1 ? fmt(d, 2) : d.toExponential(2).replace(".", ",");
+}
+
+// ---------- SHA-256 im Browser (zum Nachrechnen, ohne Bibliothek) ----------
+const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(bytes) {
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n);
+  m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(n - 4, l * 8); dv.setUint32(n - 8, Math.floor(l / 0x20000000));
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const W = new Uint32Array(64), r = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3), s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  const out = new Uint8Array(32), ov = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) ov.setUint32(i * 4, H[i]);
+  return out;
+}
+const fromHex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const toHex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+
+// ---------- Zustand ----------
+let fetchedAt = 0, data = null, job = null, mask = 0, busy = false, vbits = 0;
+let hist = store.get("bph-hist", {count: 0, best: null, rows: []});
+$("addr").value = store.get("bph-addr", "");
+
+function setStatus(t, cls) { $("status").className = "sub " + (cls || ""); $("status").textContent = t; }
+
+async function loadJob(first) {
+  const a = $("addr").value.trim();
+  if (!a) { setStatus("Bitte zuerst eine Adresse eingeben."); return; }
+  if (first) setStatus("Hole Vorlage vom Pool …");
+  let res, out;
+  try { res = await fetch("api/job?address=" + encodeURIComponent(a)); out = await res.json(); }
+  catch (e) { setStatus("Keine Verbindung zur Werkbank.", "warn"); return; }
+  if (!res.ok) { setStatus(out.error || "Fehler", "warn"); return; }
+  store.set("bph-addr", a);
+  const st = out.status;
+  if (!out.job) {
+    setStatus(st.error ? "Pool: " + st.error : (st.connected ? "Verbunden, warte auf die erste Vorlage …" : "Verbinde mit dem Pool " + st.pool + " …"), st.error ? "warn" : "");
+    setTimeout(() => loadJob(false), 3000);
+    return;
+  }
+  setStatus((st.demo ? "Demo-Modus: " + st.pool : "Verbunden mit deinem Pool (" + st.pool + ")") + (st.error ? " · " + st.error : ""), st.error ? "warn" : "ok");
+  const old = job;
+  data = out; job = out.job; fetchedAt = Date.now(); mask = parseInt(out.mask, 16);
+  if (old && old.prevhash !== job.prevhash) {
+    showBanner("<b>Neuer Block im Netz!</b> Jemand hat gerade Block " + fmt(job.height - 1) + " gefunden. Deine alte Vorlage baute auf dem vorherigen Block auf und ist damit wertlos. Der Pool hat dir sofort eine neue für Block " + fmt(job.height) + " geschickt.");
+  } else if (old && old.job_id !== job.job_id) {
+    showBanner("Neue Vorlage für denselben Block: Der Pool hat inzwischen neue Transaktionen aufgenommen. Deshalb hat sich der Merkle-Baum geändert.", 8000);
+  }
+  renderJob(first || !old);
+}
+
+let bannerTimer;
+function showBanner(html, ms) {
+  $("banner").innerHTML = html; $("banner").classList.remove("hidden");
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $("banner").classList.add("hidden"), ms || 20000);
+}
+
+function renderJob(init) {
+  ["jobcard", "fieldcard"].forEach(id => $(id).classList.remove("hidden"));
+  $("j-height").textContent = fmt(job.height);
+  $("j-reward").textContent = fmt(job.reward / 1e8, 8) + " BTC";
+  $("j-pays").innerHTML = job.pays_you ? '<span class="ok">Ja ✓</span>' : '<span class="warn">Nein</span>';
+  $("j-ndiff").textContent = fmtDiff(job.network_diff);
+  $("j-sdiff").textContent = job.share_diff ? fmtDiff(job.share_diff) : "–";
+  $("j-prev").textContent = job.prevhash;
+  $("j-text").textContent = job.text || "–";
+  const odds = job.network_diff * 2 ** 32;
+  $("odds").textContent = odds.toExponential(1).replace(".", ",").replace("e+", " · 10^");
+  $("ntime").max = data.ntime_max_ahead;
+  $("en2len").textContent = "(" + data.en2_size + " Byte = " + data.en2_size * 2 + " Hex-Zeichen)";
+  const en2 = $("en2");
+  if (init || en2.value.length !== data.en2_size * 2) en2.value = "0".repeat(data.en2_size * 2);
+  renderBits(); renderTime(); tickAge();
+}
+
+function renderBits() {
+  const box = $("bits");
+  box.innerHTML = "";
+  for (let b = 28; b >= 13; b--) {
+    const btn = document.createElement("button");
+    const bit = 1 << b;
+    btn.textContent = b;
+    btn.title = "Bit " + b;
+    btn.disabled = !(mask & bit);
+    if (vbits & bit) btn.classList.add("on");
+    btn.onclick = () => { vbits ^= bit; renderBits(); };
+    box.appendChild(btn);
+  }
+  vbits &= mask;
+  const v = ((parseInt(job.version, 16) & ~0x1fffe000) | vbits) >>> 0;
+  $("verval").textContent = v.toString(16).padStart(8, "0") + (mask ? "" : " (der Pool erlaubt kein Version Rolling)");
+}
+
+function renderTime() {
+  const t = job.ntime + Number($("ntime").value);
+  $("ntimeval").textContent = new Date(t * 1000).toLocaleString("de-DE") + " (+" + $("ntime").value + " s)";
+}
+function tickAge() {
+  if (!job || !data) return;
+  const s = Math.max(0, Math.round(data.server_time - job.received + (Date.now() - fetchedAt) / 1000));
+  $("j-age").textContent = s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s";
+}
+setInterval(tickAge, 1000);
+setInterval(() => { if (job && !busy) loadJob(false); }, 5000);
+
+$("load").onclick = () => { job = null; loadJob(true); };
+$("addr").addEventListener("keydown", e => { if (e.key === "Enter") $("load").click(); });
+$("ntime").oninput = renderTime;
+document.querySelectorAll("[data-nonce]").forEach(b => b.onclick = () => {
+  const n = $("nonce");
+  n.value = b.dataset.nonce === "r" ? Math.floor(Math.random() * 4294967296) : (Number(n.value || 0) + 1) % 4294967296;
+});
+document.querySelectorAll("[data-en2]").forEach(b => b.onclick = () => {
+  const e = $("en2"), len = data.en2_size * 2;
+  if (b.dataset.en2 === "r") e.value = toHex(crypto.getRandomValues(new Uint8Array(data.en2_size)));
+  else {
+    let v = BigInt("0x" + (e.value || "0")) + 1n;
+    if (v >= 1n << BigInt(len * 4)) v = 0n;
+    e.value = v.toString(16).padStart(len, "0");
+  }
+});
+
+// ---------- Hash berechnen ----------
+$("go").onclick = async () => {
+  if (busy || !job) return;
+  busy = true; $("go").disabled = true;
+  const body = {address: $("addr").value.trim(), job_id: job.job_id, en2: $("en2").value.trim().toLowerCase(),
+                ntime: job.ntime + Number($("ntime").value), nonce: Number($("nonce").value || 0), vbits};
+  try {
+    const res = await fetch("api/hash", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const out = await res.json();
+    if (!res.ok) { $("limit").innerHTML = '<span class="warn">' + esc(out.error || "Fehler") + "</span>"; }
+    else { renderResult(out); }
+  } catch (e) { $("limit").innerHTML = '<span class="warn">Keine Verbindung zur Werkbank.</span>'; }
+  setTimeout(() => { busy = false; $("go").disabled = false; }, 1000);
+};
+
+const NAMES = {version: ["c-ver", "Version"], prevhash: ["c-prev", "Vorgänger"], merkle_root: ["c-mrk", "Merkle-Root"],
+               ntime: ["c-time", "Zeit"], nbits: ["c-bits", "Ziel"], nonce: ["c-nonce", "Nonce"]};
+function short(h, n) { return h.length > n * 2 ? h.slice(0, n) + "…" + h.slice(-n) : h; }
+
+function renderResult(r) {
+  $("flow").classList.remove("hidden");
+  $("limit").textContent = r.left_today != null ? "Heute noch " + fmt(r.left_today) + " Hashes übrig." : "";
+  const c = r.coinbase;
+  $("f-cb").innerHTML = esc(short(c.cb1, 24)) + '<span class="c-en1">' + c.en1 + '</span><span class="c-en2">' + c.en2 + "</span>" + esc(short(c.cb2, 24));
+  $("f-txid").textContent = c.txid;
+  const n = r.merkle_steps.length;
+  $("f-mtext").textContent = "Der Block hat " + n + " Ebenen im Merkle-Baum (Platz für bis zu " + fmt(2 ** n) + " Transaktionen). Der Pool schickt nur die " + n + " Nachbar-Hashes, die du für den Weg nach oben brauchst. Bei jedem Schritt wird dein bisheriges Ergebnis mit dem nächsten Nachbarn zusammengeklebt und doppelt gehasht.";
+  $("f-msteps").innerHTML = r.merkle_steps.map((s, i) => '<div class="hex">' + (i + 1) + ". " + short(s.left, 8) + " + " + short(s.right, 8) + " → <b>" + short(s.result, 8) + "</b></div>").join("");
+  $("f-mroot").innerHTML = '<span class="c-mrk">' + r.merkle_root + "</span>";
+  $("f-header").innerHTML = r.header_parts.map(p => '<span class="' + NAMES[p.name][0] + '" title="' + NAMES[p.name][1] + '">' + p.hex + "</span>").join("");
+  $("f-sha1").textContent = r.sha1;
+  $("f-sha2").textContent = r.sha2;
+  const lead = r.hash.match(/^0*/)[0].length;
+  $("f-hash").innerHTML = '<span class="zero">' + r.hash.slice(0, lead) + "</span>" + r.hash.slice(lead);
+  $("f-zb").textContent = r.zero_bits;
+  $("f-diff").textContent = fmtDiff(r.diff);
+  // Balken: 0 bis Netzwerkziel + 4 Bits
+  const maxb = r.network_bits + 4, pct = b => Math.min(100, b / maxb * 100);
+  const shareBits = r.share_diff ? 32 + Math.log2(r.share_diff) : null;
+  $("f-fill").style.width = pct(r.zero_bits) + "%";
+  $("f-mnet").style.left = pct(r.network_bits) + "%";
+  $("f-mshare").style.display = shareBits ? "" : "none";
+  if (shareBits) $("f-mshare").style.left = pct(shareBits) + "%";
+  $("f-barnote").textContent = "Dein Hash hat " + r.zero_bits + " Null-Bits. Für einen Block braucht es etwa " + r.network_bits + (shareBits ? ", für einen Share bei deinem Pool etwa " + Math.round(shareBits) : "") + ". Jedes Bit mehr ist doppelt so schwer.";
+  // Im Browser nachrechnen
+  const again = toHex(sha256(sha256(fromHex(r.header))).reverse());
+  $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
+                                            : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
+  let v;
+  if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
+  else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.</p>';
+  else if (r.submitted) v = '<p class="warn">Share erreicht, der Pool hat ihn aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
+  else v = "<p>Kein Treffer, wie bei fast jedem Hash. Ändere ein Feld und rechne noch einmal: Der Hash wird ein völlig anderer.</p>";
+  if (r.stale) v += '<p class="warn">Hinweis: Die Vorlage war beim Rechnen schon veraltet. Gerechnet wurde trotzdem, eingereicht wird so etwas nicht.</p>';
+  $("verdict").innerHTML = v;
+  // Verlauf
+  hist.count++;
+  const row = {t: Date.now(), zb: r.zero_bits, hash: r.hash};
+  if (!hist.best || r.zero_bits > hist.best.zb) hist.best = row;
+  hist.rows.unshift(row); hist.rows = hist.rows.slice(0, 10);
+  store.set("bph-hist", hist);
+  renderHist();
+}
+
+function renderHist() {
+  if (!hist.count) return;
+  $("histcard").classList.remove("hidden");
+  $("h-count").textContent = fmt(hist.count);
+  $("h-best").textContent = hist.best ? hist.best.zb + " Null-Bits" : "–";
+  $("h-rows").innerHTML = hist.rows.map(x => "<tr><td>" + new Date(x.t).toLocaleTimeString("de-DE") + "</td><td>" + x.zb + '</td><td class="mono">' + short(x.hash, 10) + "</td></tr>").join("");
+}
+renderHist();
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id !== "addr" && job) $("go").click(); });
+if ($("addr").value) loadJob(true);
+</script>
+</body>
+</html>
