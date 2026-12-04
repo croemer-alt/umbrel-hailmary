@@ -231,7 +231,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section id="histcard" class="card hidden">
-    <h2>Dein Verlauf</h2>
+    <h2>Dein Verlauf <a class="film" href="du.html">Statistik, Teilen, Einstellungen →</a></h2>
     <div class="grid">
       <div class="kv"><b>Hashes berechnet</b><span id="h-count"></span></div>
       <div class="kv"><b>Bester Hash</b><span id="h-best"></span></div>
@@ -251,9 +251,10 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 <script src="bph.js"></script>
 <script>
 "use strict";
+navBar("werkbank");
 // ---------- Zustand ----------
 let fetchedAt = 0, data = null, job = null, mask = 0, busy = false, vbits = 0;
-let hist = store.get("bph-hist", {count: 0, best: null, rows: []});
+let hist = loadHist();
 $("addr").value = store.get("bph-addr", "");
 
 function setStatus(t, cls) { $("status").className = "sub " + (cls || ""); $("status").textContent = t; }
@@ -435,8 +436,9 @@ function renderResult(r) {
   if (shareBits) $("f-mshare").style.left = pct(shareBits) + "%";
   $("f-barnote").textContent = "Dein Hash hat " + r.zero_bits + " Null-Bits. Für einen Block braucht es etwa " + r.network_bits + (shareBits ? ", für einen Share bei deinem Pool etwa " + Math.round(shareBits) : "") + ". Jedes Bit mehr ist doppelt so schwer.";
   // Im Browser nachrechnen
-  const again = toHex(sha256(sha256(fromHex(r.header))).reverse());
-  $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
+  const again = settings.verify() ? toHex(sha256(sha256(fromHex(r.header))).reverse()) : null;
+  if (again === null) $("f-check").innerHTML = '<span class="sub">Nachrechnen im Gerät ist ausgeschaltet (Einstellungen unter „Du“).</span>';
+  else $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
                                             : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
   let v;
   if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel. Der Block wurde eingereicht und angenommen.</p>';
@@ -450,6 +452,8 @@ function renderResult(r) {
   $("verdict").innerHTML = v;
   // Verlauf
   hist.count++;
+  hist.dist[r.zero_bits] = (hist.dist[r.zero_bits] || 0) + 1; hist.distCount = (hist.distCount || 0) + 1;
+  buzz(!hist.best || r.zero_bits > hist.best.zb ? [40, 60, 140] : 25);
   setTimeout(() => showHint(), 900);
   badges.afterHash(r, hist.count, {verified: again === r.hash, vbits: parseInt(r.inputs.vbits_hex, 16) !== 0,
                                    en2changed: /[^0]/.test(r.inputs.en2)});

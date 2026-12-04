@@ -397,6 +397,34 @@ async def api_hash(body, client_ip):
     return 200, res
 
 
+_net_cache = {"t": 0, "out": None}
+DEMO_NETWORK = {"available": True, "demo": True, "chain": "main", "height": 978608, "difficulty": 145088938867954.28,
+                "hashrate": 1.04e21, "blocks": [{"height": 978608 - i, "hash": None, "time": 1796295000 - i * 590, "ntx": 3100 - i * 170} for i in range(6)],
+                "epoch": {"start_height": 977760, "start_time": 1796295000 - 848 * 585, "done": 848, "left": 1168,
+                          "avg_block_seconds": 585.0, "change_estimate": 600 / 585 - 1}}
+
+
+async def api_network():
+    if DEMO:
+        now = time.time()   # Beispiel-Bloecke so verschieben, dass der letzte vor 4 Minuten kam
+        shift = now - 240 - DEMO_NETWORK["blocks"][0]["time"]
+        out = json.loads(json.dumps(DEMO_NETWORK))
+        for b in out["blocks"]:
+            b["time"] = int(b["time"] + shift)
+        out["epoch"]["start_time"] = int(out["epoch"]["start_time"] + shift)
+        return 200, dict(out, server_time=now)
+    if MODE != "node":
+        return 200, {"available": False, "reason": "Netzwerk-Daten gibt es nur mit eigenem Node (MODE=node)."}
+    now = time.time()
+    if _net_cache["out"] is None or now - _net_cache["t"] > 15:
+        try:
+            _net_cache["out"] = await template.network_info(get_source().node)
+            _net_cache["t"] = now
+        except Exception as e:
+            return 200, {"available": False, "reason": f"Node nicht erreichbar: {type(e).__name__}"}
+    return 200, _net_cache["out"]
+
+
 def api_status():
     return 200, {"version": VERSION, "demo": DEMO, "mode": MODE,
                  "pool": RPC_URL.split("@")[-1] if MODE == "node" else f"{POOL_HOST}:{POOL_PORT}",
@@ -439,6 +467,8 @@ async def handle(reader, writer):
             code, out = await api_job(q)
         elif method == "POST" and url.path == "/api/hash":
             code, out = await api_hash(body, client_ip)
+        elif method == "GET" and url.path == "/api/network":
+            code, out = await api_network()
         elif method == "GET" and url.path in ("/api/status", "/healthz"):
             code, out = api_status()
         elif method == "GET":

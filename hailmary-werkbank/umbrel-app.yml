@@ -32,6 +32,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Werkbank und Lernpfad greifen jetzt ineinander: Am Anfang ist nur die Nonce frei, Versionsbits, extranonce2 und Zeit schaltest du mit der passenden Lektion frei. Tipps zur richtigen Zeit führen dich zum passenden Erklärfilm. Für Erfahrene: alles freischalten."
+releaseNotes: "Werkbank und Lernpfad greifen ineinander: Am Anfang ist nur die Nonce frei, weitere Felder schaltest du mit der passenden Lektion frei, Tipps führen zum passenden Erklärfilm. Neu: Netzwerk live (letzte Blöcke, Schwierigkeit, nächste Anpassung), deine Seite mit Null-Bit-Statistik, Bild zum Teilen, Abzeichen und Einstellungen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

@@ -109,10 +109,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </head>
 <body>
 <main>
-  <div class="top">
-    <h1>🎬 Lernpfad</h1>
-    <a href="./">← zur Werkbank</a>
-  </div>
+  <h1>🎬 Lernpfad</h1>
   <p class="sub">Acht kurze Erklärfilme von etwa einer Minute, dazu eine kleine Aufgabe. Die Filme rechnen mit den echten Werten deiner aktuellen Vorlage.</p>
   <p id="live" class="live"></p>
 
@@ -161,6 +158,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 <script src="bph.js"></script>
 <script>
 "use strict";
+navBar("lernen");
 // Beispielvorlage (Mitschnitt Block 978.609), falls noch keine eigene Adresse eingegeben ist.
 const SAMPLE = {height: 978609, reward: 319600768, version: "20000000", nbits: "1701f0a3", ntime: 1796295583,
   prevhash: "00000000000000000000be166c1441bc152d3a893ab20d43121f158e41ab538d",

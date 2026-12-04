@@ -166,3 +166,31 @@ const progress = {
   hintDone(id) { return !!store.get("bph-hints", {})[id]; },
   setHintDone(id) { const h = store.get("bph-hints", {}); h[id] = Date.now(); store.set("bph-hints", h); }
 };
+
+// ---------- Einstellungen ----------
+const settings = {
+  nick() { return store.get("bph-nick", ""); },
+  vibrate() { return store.get("bph-vibrate", true); },
+  verify() { return store.get("bph-verify", true); },
+};
+function buzz(pattern) { if (settings.vibrate() && navigator.vibrate) try { navigator.vibrate(pattern); } catch (e) {} }
+
+// ---------- Verlauf ----------
+function loadHist() {
+  const h = store.get("bph-hist", {count: 0, best: null, rows: []});
+  if (!h.dist) { h.dist = {}; for (const r of h.rows) h.dist[r.zb] = (h.dist[r.zb] || 0) + 1; h.distCount = h.rows.length; }
+  return h;
+}
+
+// ---------- Navigation oben auf allen Seiten ----------
+function navBar(active) {
+  const st = document.createElement("style");
+  st.textContent = ".nav{display:flex;gap:4px;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}" +
+    ".nav a{flex:1;text-align:center;text-decoration:none;color:var(--mute);padding:7px 2px;border-radius:8px;font-size:.85rem;line-height:1.2}" +
+    ".nav a span{display:block;font-size:1.15rem}.nav a.on{background:var(--accent);color:#fff;font-weight:700}";
+  document.head.appendChild(st);
+  const items = [["./", "🛠️", "Werkbank", "werkbank"], ["lernen.html", "🎬", "Lernen", "lernen"], ["netz.html", "🌐", "Netzwerk", "netz"], ["du.html", "👤", "Du", "du"]];
+  const n = document.createElement("nav"); n.className = "nav";
+  n.innerHTML = items.map(([h, i, t, k]) => '<a href="' + h + '"' + (k === active ? ' class="on"' : "") + "><span>" + i + "</span>" + t + "</a>").join("");
+  document.querySelector("main").prepend(n);
+}
