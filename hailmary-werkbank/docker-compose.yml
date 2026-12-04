@@ -1,8 +1,9 @@
 version: "3.7"
 
 # Bitcoin per Hand (Test): ein Dienst hinter dem Umbrel app_proxy (mit Umbrel-Anmeldung).
-# Er verbindet sich als Stratum-Client mit dem ckpool-Container von Bassin
-# (bassin_ckpool_1:3333 im Umbrel-Netz, nach aussen Port 3456). Keine Rechte, kein Docker-Socket.
+# Er holt eigene Blockvorlagen per RPC von der Bitcoin-App (getblocktemplate) und reicht
+# gefundene Bloecke per submitblock ein. Coinbase: 98 % an den Nutzer, 2 % Gebuehr an die
+# Spendenadresse (FEE_ADDRESS, Standard im Code). Keine Rechte, kein Docker-Socket.
 # Code und Plan: bitcoin-per-hand/
 
 services:
@@ -12,7 +13,7 @@ services:
       APP_PORT: 5091
 
   web:
-    image: ghcr.io/croemer-alt/bitcoin-per-hand:sha-2887b24@sha256:be6a5fa6edc4dd2628f4fdf6d4b69606cce8cc10ca268d5be75cf28abfcfff81
+    image: ghcr.io/croemer-alt/bitcoin-per-hand:sha-df4cf3b@sha256:f048b60fc5363b398f25a72fe6e7da3b2156cf0deffbbf1888e84139c5a9754d
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 5s
@@ -22,8 +23,12 @@ services:
       - no-new-privileges:true
     environment:
       WEB_PORT: "5091"
-      POOL_HOST: bassin_ckpool_1
-      POOL_PORT: "3333"
+      MODE: node
+      RPC_URL: http://${APP_BITCOIN_NODE_IP}:${APP_BITCOIN_RPC_PORT}
+      RPC_USER: ${APP_BITCOIN_RPC_USER}
+      RPC_PASS: ${APP_BITCOIN_RPC_PASS}
+      FEE_PERCENT: "2"
+      NODE_NAME: deinem Bitcoin-Node
       RATE_PER_SEC: "1"
       DAILY_LIMIT: "500"
       TZ: Europe/Berlin
