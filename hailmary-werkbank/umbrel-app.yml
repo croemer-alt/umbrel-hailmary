@@ -3,7 +3,7 @@ id: hailmary-werkbank
 category: bitcoin
 name: Bitcoin per Hand (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-werkbank/icon.svg
-version: "0.1.0"
+version: "0.2.0"
 tagline: Mining verstehen – einen echten Hash von Hand berechnen
 description: >-
   Testversion der Lern-App „Bitcoin per Hand“. Die Werkbank holt eine echte,
@@ -30,6 +30,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Erster Prototyp der Werkbank: echte Vorlage von Bassin, Hash berechnen mit allen Zwischenschritten."
+releaseNotes: "Anzeige, ob die Verbindung zu Bassin steht. Im Testnetz (regtest) geprüft: Ein Hash aus der Werkbank wird als Block angenommen und zahlt an deine Adresse."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

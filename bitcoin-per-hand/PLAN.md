@@ -156,6 +156,8 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
 1. **Prototyp (Web):** Gateway gegen den eigenen Bassin (Heimnetz) und eine einfache Werkbank-Seite: Felder, Hash berechnen, Ablauf-Ansicht, Ergebnis
    - umgesetzt (04.12.2026, v0.1.0): `gateway/` (asyncio, nur Standardbibliothek), Werkbank-Seite mit Nachrechnen im Browser, Tests aus den Share-Watch-Mitschnitten plus Mini-Pool. Läuft auf dem Umbrel als eigene Test-App `hailmary-werkbank` (Entscheidung des Nutzers, Share Watch bleibt unverändert), verbindet sich dort mit `bassin_ckpool_1:3333`. Image `ghcr.io/croemer-alt/bitcoin-per-hand`.
 2. **regtest-Ende-zu-Ende:** Hash trifft Ziel, Block einreichen, Coinbase prüfen
+   - umgesetzt (04.12.2026, v0.2.0): CI-Job `regtest` mit Bitcoin Core und dem ckpool-Image von Bassin. Ein über die Werkbank eingegebener Hash wird als Block 102 angenommen, die Coinbase zahlt 50 BTC (regtest) an die Nutzeradresse, danach kommt die Vorlage für 103.
+   - **Erkenntnis:** ckpool rechnet mit mindestens Schwierigkeit 1, auch wenn das Netzwerkziel leichter ist („Network diff set to 1.0“). Ein Block über ckpool braucht also auch auf regtest etwa 4 Mrd. Versuche. Der Test sucht die Nonce deshalb mit `tests/nonce_search.c` (SHA-NI) und gibt sie dann über die Werkbank ein. „Fast jeder Hand-Hash ist ein Block“ geht erst mit dem eigenen Vorlagen-Bau (Schritt 3), der direkt an Bitcoin Core einreicht.
 3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
 4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage
 5. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), Gateway, TLS
