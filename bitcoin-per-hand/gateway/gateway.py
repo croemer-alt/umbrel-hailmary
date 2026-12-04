@@ -183,7 +183,7 @@ class PoolSession:
         if job.clean:
             self.jobs.clear()
         self.jobs[job.job_id] = job
-        while len(self.jobs) > 20:
+        while len(self.jobs) > 200:   # ckpool schickt etwa alle 30 s eine neue Vorlage derselben Hoehe
             self.jobs.pop(next(iter(self.jobs)))
         old = self.job
         self.job = job

@@ -40,7 +40,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Nonce-Suche bauen
-        run: gcc -O3 -pthread bitcoin-per-hand/tests/nonce_search.c -lcrypto -o /tmp/nonce_search
+        run: gcc -O3 -msha -msse4.1 -pthread bitcoin-per-hand/tests/nonce_search.c -lcrypto -o /tmp/nonce_search
       - name: Bitcoin Core (regtest) starten
         run: |
           docker run -d --name btc --network host "$BITCOIN_IMAGE" \
