@@ -25,9 +25,35 @@ jobs:
       - name: Unit-Tests
         run: python -m unittest discover -s bitcoin-per-hand/tests -v
 
-  # Ende-zu-Ende auf regtest: Bitcoin Core + ckpool (Image von Bassin) + Gateway.
+  # Ende-zu-Ende auf regtest mit eigenen Vorlagen: Gateway direkt an Bitcoin Core.
+  # Fast jeder Hand-Hash ist ein Block; Coinbase 98 % an den Nutzer, 2 % Gebuehr.
+  regtest-node:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BITCOIN_IMAGE: bitcoin/bitcoin:30.5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Bitcoin Core (regtest) starten
+        run: |
+          docker run -d --name btc --network host "$BITCOIN_IMAGE" \
+            -regtest -server -rpcuser=u -rpcpassword=p -rpcbind=127.0.0.1 -rpcallowip=127.0.0.1 \
+            -fallbackfee=0.0002 -printtoconsole
+      - name: Wallets und 101 Bloecke
+        run: python bitcoin-per-hand/tests/regtest_e2e.py prepare
+      - name: Per Hand hashen bis zum Block (eigene Vorlage)
+        run: python bitcoin-per-hand/tests/regtest_e2e.py run-node
+      - name: Logs
+        if: always()
+        run: docker logs btc 2>&1 | grep -iE "UpdateTip|error|warn|submitblock|accepted|rejected" | tail -40
+
+  # Ende-zu-Ende auf regtest ueber einen Pool: Bitcoin Core + ckpool (Image von Bassin) + Gateway.
   # Ein Hand-Hash findet einen Block, die Coinbase zahlt an die Nutzeradresse.
-  regtest:
+  regtest-pool:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 40

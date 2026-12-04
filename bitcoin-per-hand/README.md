@@ -7,21 +7,24 @@ Because the templates are real, a hash that meets the network target would be su
 Status: first prototype (plan step 1). The full plan (German) is in [PLAN.md](PLAN.md).
 
 ## Prototype: gateway + workbench page
-- `gateway/gateway.py`: Python asyncio, standard library only. Opens one Stratum V1 connection per payout address to a solo pool (Bassin/ckpool; username = the user's address), serves the workbench page and computes exactly one double SHA-256 per click. A hash that meets the pool's share difficulty is submitted to the pool. Limits: 1 hash per second and 500 per day per visitor and address.
+- `gateway/gateway.py`: Python asyncio, standard library only. Serves the workbench page and computes exactly one double SHA-256 per click. Limits: 1 hash per second and 500 per day per visitor and address. Two modes:
+  - `MODE=node` (default when `RPC_URL` is set): own block templates from Bitcoin Core via `getblocktemplate` (`gateway/template.py`). One template for everyone, a per-user coinbase paying 98% to the user and 2% (`FEE_PERCENT`) to `FEE_ADDRESS`, plus the witness commitment. A hash that meets the network target is assembled into a full block and sent with `submitblock`.
+  - `MODE=pool`: one Stratum V1 connection per payout address to a solo pool (Bassin/ckpool). Hashes that meet the pool's share difficulty are submitted to the pool. Note: ckpool never accepts a block below difficulty 1, even on regtest.
 - `gateway/header.py`: header building and hashing with every intermediate step (coinbase, merkle branch, 80-byte header, both SHA-256 rounds). Same rules as Share Watch.
 - `gateway/static/index.html`: the workbench (German). The browser re-computes the hash itself as a check.
-- `tests/`: unit and end-to-end tests against the real Bassin captures in `../tests/fixtures/` and a small fake pool: `python -m unittest discover -s bitcoin-per-hand/tests -v`
+- `tests/`: unit tests, CI end-to-end runs on regtest (`regtest_e2e.py`: own templates against Bitcoin Core, and via ckpool), and tests against the real Bassin captures in `../tests/fixtures/` and a small fake pool: `python -m unittest discover -s bitcoin-per-hand/tests -v`
 
 Run it locally:
 
 ```
 cd bitcoin-per-hand/gateway
 DEMO=1 python3 gateway.py                         # without a pool: a captured real template (block 978,609)
-POOL_HOST=umbrel.local POOL_PORT=3456 python3 gateway.py   # against Bassin from the home network
+RPC_URL=http://127.0.0.1:8332 RPC_USER=... RPC_PASS=... python3 gateway.py   # own templates from your node
+MODE=pool POOL_HOST=umbrel.local POOL_PORT=3456 python3 gateway.py        # against Bassin from the home network
 ```
 
 Then open http://localhost:5091.
 
-On Umbrel it runs as the test app **Bitcoin per Hand (Test)** (`../hailmary-werkbank/`, needs Bassin). The image is `ghcr.io/croemer-alt/bitcoin-per-hand`.
+On Umbrel it runs as the test app **Bitcoin per Hand (Test)** (`../hailmary-werkbank/`, needs the Bitcoin Node app). The image is `ghcr.io/croemer-alt/bitcoin-per-hand`.
 
 This folder is **not** an Umbrel app (it has no `umbrel-app.yml`), so the community app store ignores it. The Umbrel test package lives in `../hailmary-werkbank/`. It reuses ideas and code from Share Watch (`../hailmary-sharewatch/`).
