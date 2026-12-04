@@ -1,6 +1,8 @@
 # Bitcoin per Hand (working title)
 
-A phone app (PWA, later Capacitor) plus a small gateway: players roll real Bitcoin header hashes by hand on live solo-pool block templates. The gateway builds the header and hashes on the server; if a hash ever meets the network target, a real block is submitted and pays the player's address.
+A learning app (PWA, later Capacitor) plus a small gateway that shows how Bitcoin mining really works: users build a real block header from a live block template, change nonce, version bits, extranonce2 and ntime themselves, and compute one real double SHA-256 at a time, with every step explained. Hashing runs on the gateway; the app can verify the result locally.
+
+Because the templates are real, a hash that meets the network target would be submitted as a real block paying the user's address. That is an honest property of the app, not its selling point.
 
 Status: planning. The full plan (German) is in [PLAN.md](PLAN.md).
 
