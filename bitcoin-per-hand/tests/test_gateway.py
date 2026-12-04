@@ -194,6 +194,44 @@ class EndToEndTest(unittest.TestCase):
             await srv.wait_closed()
         asyncio.run(run())
 
+    def test_block_below_share_diff_is_submitted(self):
+        """regtest: Das Netzwerkziel ist leichter als die kleinste Pool-Schwierigkeit (1).
+        Ein Hash, der das Netzwerkziel trifft, muss trotzdem eingereicht werden."""
+        async def run():
+            pool = FakePool(diff=1)
+            pool.notify = list(pool.notify)
+            pool.notify[6] = "207fffff"   # regtest-Ziel
+            srv = await asyncio.start_server(pool.handle, "127.0.0.1", 0)
+            s = gw.PoolSession(ADDR, "127.0.0.1", srv.sockets[0].getsockname()[1])
+            gw.sessions[ADDR] = s
+            s.start()
+            job = await s.wait_job(5)
+            gw.limits = gw.Limits(per_sec=0, daily=1000)
+            found = None
+            for nonce in range(64):
+                body = json.dumps({"address": ADDR, "job_id": job.job_id, "en2": "00" * 8,
+                                   "ntime": int(job.ntime, 16), "nonce": nonce, "vbits": 0}).encode()
+                code, r = await gw.api_hash(body, "1.2.3.4")
+                self.assertEqual(code, 200)
+                self.assertFalse(r["share_ok"])
+                if r["block"]:
+                    found = r
+                    break
+                self.assertIsNone(r["submitted"])
+            self.assertIsNotNone(found)
+            self.assertEqual(found["submitted"], {"accepted": True, "error": None})
+            self.assertEqual(len(pool.submits), 1)
+            st = s.status()
+            self.assertTrue(st["connected"] and st["authorized"])
+            self.assertEqual(st["worker"], ADDR + "." + gw.WORKER)
+            self.assertIsNotNone(st["connected_since"])
+            self.assertIsNotNone(st["last_job"])
+            await s.close()
+            gw.sessions.clear()
+            srv.close()
+            await srv.wait_closed()
+        asyncio.run(run())
+
     def test_http_server_serves_page(self):
         async def run():
             srv = await asyncio.start_server(gw.handle, "127.0.0.1", 0)

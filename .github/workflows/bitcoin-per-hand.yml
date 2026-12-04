@@ -25,6 +25,52 @@ jobs:
       - name: Unit-Tests
         run: python -m unittest discover -s bitcoin-per-hand/tests -v
 
+  # Ende-zu-Ende auf regtest: Bitcoin Core + ckpool (Image von Bassin) + Gateway.
+  # Ein Hand-Hash findet einen Block, die Coinbase zahlt an die Nutzeradresse.
+  regtest:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BITCOIN_IMAGE: bitcoin/bitcoin:30.5
+      CKPOOL_IMAGE: ghcr.io/blockdyor/docker-ckpool-solo:v1.2.0-5@sha256:ac7d8ebec5f0916329399fc9d97634b660602c622fb59234f9723a1fed65b869
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Bitcoin Core (regtest) starten
+        run: |
+          docker run -d --name btc --network host "$BITCOIN_IMAGE" \
+            -regtest -server -rpcuser=u -rpcpassword=p -rpcbind=127.0.0.1 -rpcallowip=127.0.0.1 \
+            -zmqpubhashblock=tcp://127.0.0.1:28332 -fallbackfee=0.0002 -printtoconsole
+      - name: Wallets und 101 Bloecke
+        run: python bitcoin-per-hand/tests/regtest_e2e.py prepare
+      - name: ckpool starten (wie in Bassin)
+        run: |
+          mkdir -p /tmp/ck/config /tmp/ck/www && chmod -R 777 /tmp/ck
+          cat > /tmp/ck/config/ckpool.conf <<'CONF'
+          {
+            "btcd": [{"url": "127.0.0.1:18443", "auth": "u", "pass": "p", "notify": true}],
+            "btcsig": "/mined by Bassin on Umbrel/",
+            "mindiff": 1,
+            "startdiff": 1,
+            "maxdiff": 0,
+            "logdir": "/www",
+            "serverurl": ["0.0.0.0:3333"],
+            "zmqblock": "tcp://127.0.0.1:28332"
+          }
+          CONF
+          docker run -d --name ckpool --network host --user 1000:1000 \
+            -v /tmp/ck/config:/config:ro -v /tmp/ck/www:/www "$CKPOOL_IMAGE" -k -B -c /config/ckpool.conf
+      - name: Per Hand hashen bis zum Block
+        run: python bitcoin-per-hand/tests/regtest_e2e.py run
+      - name: Logs
+        if: always()
+        run: |
+          echo "::group::ckpool"; docker logs ckpool 2>&1 | tail -80; echo "::endgroup::"
+          echo "::group::bitcoind"; docker logs btc 2>&1 | grep -iE "UpdateTip|error|warn|submitblock|accepted" | tail -40; echo "::endgroup::"
+
   image:
     needs: test
     runs-on: ubuntu-latest
