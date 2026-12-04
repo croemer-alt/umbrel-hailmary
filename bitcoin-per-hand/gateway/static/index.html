@@ -70,6 +70,8 @@ details p{margin:.4rem 0;font-size:.92rem}
 table{width:100%;border-collapse:collapse;font-size:.88rem}
 td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 td.mono{overflow-wrap:anywhere;word-break:break-all}
+.learn{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.learn span{font-size:1.8rem}.learn b{display:block}.learn small{color:var(--mute)}
 footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </style>
 </head>
@@ -77,6 +79,7 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 <main>
   <h1>Bitcoin per Hand · Werkbank</h1>
   <p class="sub">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
+  <a class="learn" href="lernen.html"><span>🎬</span><div><b>Lernpfad mit Erklärfilmen</b><small id="learn-sub">8 kurze Lektionen zu jedem Teil des Headers, mit deinen echten Werten.</small></div></a>
 
   <div id="conn" class="conn hidden"><span class="dot"></span><div><b id="conn-title"></b><small id="conn-detail"></small></div></div>
   <div id="banner" class="banner hidden"></div>
@@ -226,51 +229,9 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   <footer>Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
 </main>
 
+<script src="bph.js"></script>
 <script>
 "use strict";
-const $ = id => document.getElementById(id);
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-};
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = (n, d = 0) => Number(n).toLocaleString("de-DE", {maximumFractionDigits: d});
-function fmtDiff(d) {
-  if (!isFinite(d)) return "∞";
-  const u = [["T", 1e12], ["G", 1e9], ["M", 1e6], ["k", 1e3]];
-  for (const [s, v] of u) if (d >= v) return fmt(d / v, 2) + " " + s;
-  return d >= 1 ? fmt(d, 2) : d.toExponential(2).replace(".", ",");
-}
-
-// ---------- SHA-256 im Browser (zum Nachrechnen, ohne Bibliothek) ----------
-const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-function sha256(bytes) {
-  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n);
-  m.set(bytes); m[l] = 0x80;
-  const dv = new DataView(m.buffer); dv.setUint32(n - 4, l * 8); dv.setUint32(n - 8, Math.floor(l / 0x20000000));
-  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
-  const W = new Uint32Array(64), r = (x, k) => (x >>> k) | (x << (32 - k));
-  for (let o = 0; o < n; o += 64) {
-    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
-    for (let i = 16; i < 64; i++) {
-      const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3), s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10);
-      W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
-    }
-    let [a, b, c, d, e, f, g, h] = H;
-    for (let i = 0; i < 64; i++) {
-      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
-      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-    }
-    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
-  }
-  const out = new Uint8Array(32), ov = new DataView(out.buffer);
-  for (let i = 0; i < 8; i++) ov.setUint32(i * 4, H[i]);
-  return out;
-}
-const fromHex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
-const toHex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
-
 // ---------- Zustand ----------
 let fetchedAt = 0, data = null, job = null, mask = 0, busy = false, vbits = 0;
 let hist = store.get("bph-hist", {count: 0, best: null, rows: []});
@@ -298,6 +259,7 @@ async function loadJob(first) {
   const old = job;
   data = out; job = out.job; fetchedAt = Date.now(); mask = parseInt(out.mask, 16);
   if (old && old.prevhash !== job.prevhash) {
+    badges.award("w-template");
     showBanner("<b>Neuer Block im Netz!</b> Jemand hat gerade Block " + fmt(job.height - 1) + " gefunden. Deine alte Vorlage baute auf dem vorherigen Block auf und ist damit wertlos. Der Pool hat dir sofort eine neue für Block " + fmt(job.height) + " geschickt.");
   } else if (old && old.job_id !== job.job_id) {
     showBanner("Neue Vorlage für denselben Block: Der Pool hat inzwischen neue Transaktionen aufgenommen. Deshalb hat sich der Merkle-Baum geändert.", 8000);
@@ -467,6 +429,8 @@ function renderResult(r) {
   $("verdict").innerHTML = v;
   // Verlauf
   hist.count++;
+  badges.afterHash(r, hist.count, {verified: again === r.hash, vbits: parseInt(r.inputs.vbits_hex, 16) !== 0,
+                                   en2changed: /[^0]/.test(r.inputs.en2)});
   const row = {t: Date.now(), zb: r.zero_bits, hash: r.hash};
   if (!hist.best || r.zero_bits > hist.best.zb) hist.best = row;
   hist.rows.unshift(row); hist.rows = hist.rows.slice(0, 10);
@@ -482,6 +446,10 @@ function renderHist() {
   $("h-rows").innerHTML = hist.rows.map(x => "<tr><td>" + new Date(x.t).toLocaleTimeString("de-DE") + "</td><td>" + x.zb + '</td><td class="mono">' + short(x.hash, 10) + "</td></tr>").join("");
 }
 renderHist();
+(function learnSub() {
+  const done = BADGES.filter(b => b.id.startsWith("l-") && b.id !== "l-all" && badges.has(b.id)).length;
+  if (done) $("learn-sub").textContent = done + " von 8 Lektionen geschafft · " + Object.keys(badges.all()).length + " Abzeichen";
+})();
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id !== "addr" && job) $("go").click(); });
 if ($("addr").value) loadJob(true);
 </script>

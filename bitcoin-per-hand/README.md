@@ -12,6 +12,7 @@ Status: first prototype (plan step 1). The full plan (German) is in [PLAN.md](PL
   - `MODE=pool`: one Stratum V1 connection per payout address to a solo pool (Bassin/ckpool). Hashes that meet the pool's share difficulty are submitted to the pool. Note: ckpool never accepts a block below difficulty 1, even on regtest.
 - `gateway/header.py`: header building and hashing with every intermediate step (coinbase, merkle branch, 80-byte header, both SHA-256 rounds). Same rules as Share Watch.
 - `gateway/static/index.html`: the workbench (German). The browser re-computes the hash itself as a check.
+- `gateway/static/lernen.html`: learning path (German) with 8 lessons. Each has an animated explainer film (captions, optional narration via the device's speech synthesis) built from the live template values, a short task, and badges. Shared browser code (SHA-256, header building, badges) is in `gateway/static/bph.js`.
 - `tests/`: unit tests, CI end-to-end runs on regtest (`regtest_e2e.py`: own templates against Bitcoin Core, and via ckpool), and tests against the real Bassin captures in `../tests/fixtures/` and a small fake pool: `python -m unittest discover -s bitcoin-per-hand/tests -v`
 
 Run it locally:
