@@ -74,7 +74,7 @@ Bitcoin Core (eigener Node, gepruned möglich)
   - Einreichen per `submitblock` direkt an Bitcoin Core. Witness-Commitment und Merkle-Zweige sind Mehrarbeit, aber gut testbar (regtest).
   - Nebeneffekt: Der Code dafür ist selbst Lernstoff (Coinbase-Aufbau, Merkle-Baum).
 - **Header und Hash** wie in Share Watch (siehe dort PLAN.md, Abschnitt 3).
-- **Rate-Limit** pro Gerät/IP/Adresse, z. B. 5 Hashes pro Sekunde und ein Tageslimit. Gegen Skripte, die das Gateway als Gratis-Hasher nutzen.
+- **Rate- und Tageslimit** pro Gerät, IP und Adresse (Vorschlag: 1 Hash pro Sekunde, 500 pro Tag). Verhindert, dass Skripte das Gateway als Gratis-Hasher nutzen oder die Bestenliste kapern (siehe 5b).
 - **Speicherung:** SQLite (Prototyp, zu Hause) oder Postgres (zentral) für Lernfortschritt und Statistik.
 
 ### Zwei Betriebsarten
@@ -92,9 +92,10 @@ Bitcoin Core (eigener Node, gepruned möglich)
    - Anzeige „Dein Hash / Ziel“ als Balken in logarithmischer Skala, Null-Bits gezählt
 3. **Lernpfad:** kurze Lektionen in fester Reihenfolge, jede mit einer Aufgabe an der echten Vorlage (siehe Abschnitt 5a)
 4. **Verlauf:** letzte Hashes, bester Wert (in Null-Bits), Verteilung der Null-Bits im Vergleich zur Theorie (jedes Bit halbiert die Häufigkeit)
-5. **Netzwerk live:** letzter Block, Netzwerk-Schwierigkeit, Hashrate, wie die Schwierigkeit angepasst wird
-6. **Teilen:** Bildkarte „Ich habe verstanden, wie ein Block-Header gebaut wird“ oder „Mein bester Hash: 14 Null-Bits“
-7. **Einstellungen:** Adresse, Sprache (DE/EN), Haptik, Nachrechnen im Gerät an/aus, Server (zentral / eigener Umbrel)
+5. **Bestenliste:** Woche und Allzeit, nach Null-Bits und nach Lernfortschritt, nur Spitznamen (siehe 5b)
+6. **Netzwerk live:** letzter Block, Netzwerk-Schwierigkeit, Hashrate, wie die Schwierigkeit angepasst wird
+7. **Teilen:** Bildkarte „Ich habe verstanden, wie ein Block-Header gebaut wird“ oder „Mein bester Hash: 14 Null-Bits“
+8. **Einstellungen:** Spitzname, Adresse, Sprache (DE/EN), Haptik, Nachrechnen im Gerät an/aus, Server (zentral / eigener Umbrel)
 
 ### 5a. Fortschritt statt Glücks-Abzeichen
 Ziele müssen erreichbar sein. Hex-Nullen sind dafür zu grob (4 Hex-Nullen ≈ 1 zu 65.000 Versuchen, 7 Hex-Nullen ≈ 1 zu 268 Mio.).
@@ -102,8 +103,15 @@ Ziele müssen erreichbar sein. Hex-Nullen sind dafür zu grob (4 Hex-Nullen ≈ 
 - **Null-Bits in kleinen Schritten (Nebensache):** Jedes Bit halbiert die Chance, das lässt sich gut zeigen. Stufen z. B. 4, 6, 8, 10, 12 Bits (1 zu 16 bis 1 zu 4.096 Versuche). Darüber nur Anzeige des persönlichen Bestwerts, ohne Abzeichen.
 - **Übung:** 100 / 1.000 Hashes berechnet.
 
-### 5b. Keine öffentliche Bestenliste (vorerst)
-Eine Bestenliste nach Hash-Schwierigkeit lässt sich leicht austricksen: viele Adressen, viele Geräte, Skripte. Außerdem rückt sie das Glück in den Vordergrund. Stattdessen: persönlicher Fortschritt und Teilen. Falls später doch, dann nur nach Lernfortschritt und mit Schutz gegen Mehrfach-Konten.
+### 5b. Öffentliche Bestenliste mit festem Tageslimit
+Problem: Auch ohne App kann jeder das Gateway direkt ansprechen (das Protokoll ist offen, der Code MIT). Ein Skript könnte so in Sekunden mehr Hashes rechnen als ein Mensch in einem Jahr und die Bestenliste anführen.
+
+Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade erreicht, aber nicht überschreitet (Vorschlag: 500 Hashes pro Tag, dazu höchstens 1 Hash pro Sekunde).
+- Das Limit gilt **gleichzeitig pro Gerät, pro IP-Adresse und pro BTC-Adresse**. Wer viele BTC-Adressen anlegt, landet trotzdem am Limit seiner IP; wer viele IPs nutzt, braucht viele Geräte-Kennungen und Adressen.
+- Weil jeder höchstens gleich viele Versuche hat, misst die Bestenliste Ausdauer und ein wenig Glück, aber **kein Rechenzentrum**.
+- Einträge nur mit **Spitznamen**, BTC-Adressen werden nie gezeigt.
+- Wertung: bester Hash (in Null-Bits) der Woche und Allzeit, daneben Lernfortschritt (Lektionen, Abzeichen), damit die Liste nicht nur Glück belohnt.
+- Auffällige Muster (viele Adressen aus einem Netz, gleichmäßige Taktung wie ein Skript) markieren und notfalls aus der Wertung nehmen.
 
 ---
 
@@ -150,7 +158,7 @@ Eine Bestenliste nach Hash-Schwierigkeit lässt sich leicht austricksen: viele A
 3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
 4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage
 5. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), Gateway, TLS
-6. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, PWA-Installation
+6. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, PWA-Installation, Bestenliste mit Tageslimit
 7. **Beta:** Freunde und Bitcoin-Community, Feedback vor allem zu den Erklärungen
 8. **Recht:** Impressum, Datenschutz
 9. **Capacitor:** iOS- und Android-Builds, Store-Einreichung mit Begründung (Lernzweck, serverseitig); sonst PWA
@@ -161,7 +169,7 @@ Eine Bestenliste nach Hash-Schwierigkeit lässt sich leicht austricksen: viele A
 ## 10. Offene Entscheidungen
 - [ ] Name der App
 - [ ] Svelte oder React
-- [ ] Rate-Limit und Tageslimit pro Nutzer
+- [ ] Genaue Höhe des Tageslimits (Vorschlag 500 Hashes pro Tag, 1 pro Sekunde)
 - [ ] Welche Lektionen zuerst (Vorschlag: Header-Aufbau, SHA-256, Schwierigkeit und Ziel, Merkle-Root, Coinbase)
 - [ ] Bezahlte Extras ja/nein (nach Anwaltsprüfung)
 
