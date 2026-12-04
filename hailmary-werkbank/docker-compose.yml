@@ -13,7 +13,7 @@ services:
       APP_PORT: 5091
 
   web:
-    image: ghcr.io/croemer-alt/bitcoin-per-hand:sha-9e8834c@sha256:78488ed89544157392fe1c0254b0c0a3ce57e1743e3e43c89f90f65658444e91
+    image: ghcr.io/croemer-alt/bitcoin-per-hand:sha-c31b89c@sha256:bcd0146f556c874bbf364ebe647a539a1f8271a1d00dc8fba847162336bfbb23
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 5s
