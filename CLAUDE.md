@@ -9,4 +9,4 @@ Umbrel Community App Store von Christian (croemer-alt) mit der App **Share Watch
 - Die App darf nur lesen. Keine Änderungen an anderen Apps, kein Docker-Socket.
 
 ## Zweites Projekt: bitcoin-per-hand/
-- Handy-App (PWA) + Gateway „Bitcoin per Hand“ (Arbeitstitel), Plan in `bitcoin-per-hand/PLAN.md`. Keine Umbrel-App: dort kein `umbrel-app.yml` anlegen und die Share-Watch-Version nicht wegen Änderungen in diesem Ordner erhöhen.
+- Lern-App (PWA) + Gateway „Bitcoin per Hand“ (Arbeitstitel): Mining verstehen durch echte Hashes auf echten Vorlagen, kein Glücksspiel-Auftritt, Plan in `bitcoin-per-hand/PLAN.md`. Keine Umbrel-App: dort kein `umbrel-app.yml` anlegen und die Share-Watch-Version nicht wegen Änderungen in diesem Ordner erhöhen.

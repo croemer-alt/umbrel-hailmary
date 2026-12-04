@@ -1,45 +1,47 @@
-# Bitcoin per Hand – Plan für die Handy-App
+# Bitcoin per Hand – Plan für die Lern-App
 
-Stand: 04.12.2026 · Arbeitstitel: **„Hail Mary – Bitcoin per Hand“** (Name noch offen, siehe Abschnitt 11)
+Stand: 04.12.2026 (überarbeitet) · Arbeitstitel: **„Bitcoin per Hand“** (Name noch offen, siehe Abschnitt 11)
 
-Eine Handy-App, mit der Nutzer **per Hand echte Bitcoin-Hashes würfeln**: auf **echten, aktuellen Blockvorlagen** eines Solo-Pools. Findet jemand mit unvorstellbarem Glück einen Hash unter dem Netzwerkziel, wird **ein echter Block eingereicht**, und die Belohnung geht an die Adresse des Nutzers.
+Eine Handy-App, mit der man **verstehen lernt, wie Bitcoin-Mining wirklich funktioniert**, indem man **selbst echte Hashes berechnet**: auf **echten, aktuellen Blockvorlagen** eines Solo-Pools. Man sieht jedes Teil eines Block-Headers, verändert es selbst und beobachtet, was mit dem Hash passiert.
+
+Weil die Vorlagen echt sind, ist jeder Hash ein gültiger Versuch im echten Netz. Erreicht einer das Netzwerkziel, wird der Block eingereicht und die Belohnung geht an die Adresse des Nutzers. Das ist eine ehrliche Eigenschaft der App, **nicht ihr Versprechen**.
 
 Vorarbeit und Erkenntnisse stammen aus **Share Watch** (https://github.com/croemer-alt/umbrel-hailmary): Stratum-Parser, Hash-Berechnung, Coinbase-Dekodierung und Test-Mitschnitte.
 
 ---
 
 ## 1. Idee in einem Satz
-Jeder Tipp ist ein echtes Los in der echten Bitcoin-Ziehung, nur eben eines statt 260 Billionen pro Sekunde wie bei einem Antminer.
+Bitcoin-Mining zum Anfassen: Du baust einen echten Block-Header aus einer echten Vorlage zusammen, berechnest den Hash und verstehst Schritt für Schritt, was ein Miner milliardenfach pro Sekunde tut.
 
 ## 2. Abgrenzung zu bestehenden Projekten (Recherche 04.12.2026)
 | Projekt | Was es macht | Unterschied zu uns |
 |---|---|---|
-| **Unaminer** (beta.unaminer.com, Web, Beta seit 10/2026) | 8 Steine wählen = Nonce eines Block-Headers, der Server hasht | Unklar, ob live und ob Blöcke eingereicht werden; eher Spiel mit eigenem Ziel; nur Web |
-| **btclotteryminer.com** | echter Browser-Miner auf Solo-Pool-Jobs (CKPool) | rechnet automatisch; per Hand nur auf historischen Blöcken |
-| **SoloPool.com** Browser-Miner | Browser als Lotterie-Miner | rechnet automatisch |
-| **notzero** (GitHub) | eigener Node baut Vorlage, ein „Los“ pro Block | Selbsthosting, keine Handy-App |
+| **Unaminer** (beta.unaminer.com, Web, Beta seit 10/2026) | Steine wählen = Nonce eines Block-Headers, der Server hasht | eher Spiel mit eigenem Ziel; unklar, ob live; nur Web |
+| **btclotteryminer.com** | Browser-Miner auf Solo-Pool-Jobs (CKPool) | rechnet automatisch, erklärt nichts |
+| **SoloPool.com** Browser-Miner | Browser als Miner | rechnet automatisch |
+| **notzero** (GitHub) | eigener Node baut Vorlage | Selbsthosting, keine Handy-App |
 | Lern-Simulatoren (Brownworth u. a.) | Nonce-Feld, SHA-256 im Browser | nicht mit dem echten Netz verbunden |
 
-**Unser Alleinstellungsmerkmal:** Handy-App, Würfeln per Hand, Live-Jobs, echtes Einreichen und Spiel-Elemente (Bestenliste, Abzeichen, Teilen).
+**Unser Alleinstellungsmerkmal:** Lernen am echten Objekt. Die Lern-Simulatoren erklären gut, rechnen aber mit Spielzeug-Daten. Die Browser-Miner rechnen echt, erklären aber nichts. Wir verbinden beides: echte Live-Vorlagen, jedes Feld sichtbar und erklärt, jeder Hash selbst ausgelöst.
 
 ---
 
-## 3. Spielprinzip
-1. Der Nutzer gibt **seine BTC-Adresse** ein. Das ist das Ziel der Belohnung. Kein Konto und kein Passwort nötig.
-2. Die App zeigt den **aktuellen Job**: Blockhöhe, Belohnung (Subsidy + Gebühren), Vorgänger-Block und „Auszahlung an deine Adresse ✓“.
-3. Der Nutzer **dreht selbst** an den Stellen, die auch ein echter Miner verändert:
-   - **Nonce** (32 Bit): würfeln, Glücksrad drehen, Wunschzahl oder Geburtsdatum eintippen
-   - **Versionsbits** (16 Bit, Maske `1fffe000`): 16 Schalter
-   - **extranonce2**: „neues Los ziehen“, ergibt eine neue Coinbase und eine neue Merkle-Root
+## 3. So funktioniert die App
+1. Der Nutzer gibt **eine eigene BTC-Adresse** ein. Sie kommt in die Coinbase der Vorlage, damit der Header wirklich „seiner“ ist. Kein Konto und kein Passwort nötig.
+2. Die App zeigt die **aktuelle Vorlage** und erklärt jedes Teil: Blockhöhe, Vorgänger-Block, Coinbase mit der eigenen Adresse, Merkle-Root, Zeit, Ziel.
+3. Der Nutzer **verändert selbst** die Felder, die auch ein echter Miner verändert, und sieht jeweils, was sich ändert:
+   - **Nonce** (32 Bit): Zahl eintippen oder schrittweise hochzählen
+   - **Versionsbits** (16 Bit, Maske `1fffe000`): 16 Schalter, mit Erklärung zu Version Rolling
+   - **extranonce2**: neue Coinbase, daraus eine neue Merkle-Root (der Merkle-Baum wird sichtbar neu berechnet)
    - **ntime**: ein paar Sekunden vor oder zurück (in den erlaubten Grenzen)
-4. **„Hashen!“** ergibt **genau einen** doppelten SHA-256 mit Animation: führende Nullen, Schwierigkeit, Vergleich zum Netzwerkziel.
-5. Erreicht ein Hash das Netzwerkziel, wird der **Block eingereicht**. Die App feiert, und der Nutzer sieht seinen Block auf mempool.space.
-6. Neuer Block im Netz (`clean_jobs`): Die Vorlage wird sofort ersetzt, alte Würfe sind wertlos, Hinweis „Neue Runde!“.
+4. **„Hash berechnen“** ergibt **genau einen** doppelten SHA-256. Die App zeigt die 80 Bytes des Headers, beide SHA-256-Runden, das Ergebnis, die führenden Null-Bits, die Schwierigkeit und den Vergleich zum Netzwerkziel.
+5. Neuer Block im Netz (`clean_jobs`): Die Vorlage wird sofort ersetzt, mit Erklärung, warum die alte nicht mehr gilt.
+6. Sollte ein Hash je das Netzwerkziel erreichen, wird der Block eingereicht und auf mempool.space verlinkt. Dafür gibt es keinen Countdown und keine Gewinn-Anzeige.
 
-### Ehrliche Chancen (müssen in der App sichtbar sein)
-- Ein Wurf: etwa **1 zu 6 · 10²³** (bei Netzwerk-Schwierigkeit ≈ 145 T)
-- Bei 1 Mio. Nutzern mit je 100 Würfen am Tag: im Schnitt ein Block in rund 17 Billionen Jahren
-- Die App spielt das nicht herunter. Der Reiz liegt im echten Los und im Spiel, nicht in einer Gewinnerwartung.
+### Ehrliche Einordnung (sichtbar im Bereich „Lernen“, nicht als Werbung)
+- Ein Hash trifft das Netzwerkziel mit etwa **1 zu 6 · 10²³** (bei Netzwerk-Schwierigkeit ≈ 145 T).
+- Ein moderner Miner rechnet rund 260 Billionen Hashes pro Sekunde. Das ist eine Lektion über Arbeitsnachweis, kein Wettbewerb.
+- Die App wirbt nie mit einer Gewinnchance.
 
 ---
 
@@ -49,10 +51,10 @@ Jeder Tipp ist ein echtes Los in der echten Bitcoin-Ziehung, nur eben eines stat
 Handy-App (PWA, später Capacitor)
    │  WebSocket (wss://)
    ▼
-Gateway (Python, asyncio)  ──  hasht serverseitig, Bestenliste, Rate-Limit
-   │  Stratum V1 (eine Verbindung pro aktivem Nutzer, Worker = Nutzeradresse)
+Gateway (Python, asyncio)  ──  baut Header, hasht serverseitig, Rate-Limit
+   │  Vorlagen: zuerst Stratum V1 an ckpool, später eigener Vorlagen-Bau
    ▼
-ckpool (Solo-Modus, eigene Instanz, Gebühr per donaddress/donation)
+ckpool (Solo-Modus)  oder  getblocktemplate/submitblock direkt
    │  RPC + ZMQ
    ▼
 Bitcoin Core (eigener Node, gepruned möglich)
@@ -62,108 +64,119 @@ Bitcoin Core (eigener Node, gepruned möglich)
 - **App-Store-Regeln:**
   - Apple 3.1.5(b)(ii): „Apps may not mine for cryptocurrencies unless the processing is performed off device.“
   - Google Play: „We don't allow apps that mine cryptocurrency on devices. We permit apps that remotely manage the mining of cryptocurrency.“
-  - → Die App schickt nur die gewählten Werte, das **Gateway baut den Header und hasht**. Die App ist damit eine Fernsteuerung.
-- Die App kann den Hash **zur Kontrolle selbst nachrechnen** (JS-SHA-256, ein Hash, vernachlässigbar). Das schafft Vertrauen und lässt sich abschaltbar machen.
+  - → Die App schickt nur die gewählten Werte, das **Gateway baut den Header und hasht**.
+- Die App kann den Hash **zur Kontrolle selbst nachrechnen** (JS-SHA-256, ein Hash). Das ist zugleich Lernstoff: „Rechne nach, ob der Server ehrlich ist.“ Abschaltbar.
 
-### Gateway
-- Pro aktivem Nutzer eine Stratum-Verbindung zu ckpool mit `username = <Nutzeradresse>`. ckpool baut dann die Coinbase mit der Nutzeradresse und der Pool-Gebühr.
-  - Die Verbindung wird beim Öffnen der App aufgebaut und nach X Minuten Inaktivität geschlossen.
-  - `mining.configure` (Versionsbits), `subscribe` (extranonce1), `authorize`; `notify` und `set_difficulty` weiterreichen.
+### Vorlagen: zwei Wege
+- **Prototyp: Stratum an ckpool.** Pro aktivem Nutzer eine Verbindung mit `username = <Nutzeradresse>`; ckpool baut die Coinbase. `mining.configure`, `subscribe`, `authorize`; `notify` und `set_difficulty` auswerten. Verbindung beim Öffnen auf, nach X Minuten Inaktivität zu. `mindiff`/`startdiff` niedrig, `dropidle` 0.
+- **Problem:** Eine Stratum-Verbindung pro Nutzer skaliert schlecht (Tausende offene Verbindungen, ckpool-Grenzen). Deshalb den **eigenen Vorlagen-Bau früh einplanen** (Schritt 3 in Abschnitt 9, nicht erst „Phase 2“):
+  - Gateway holt **eine** Vorlage per `getblocktemplate` und baut pro Nutzer nur die Coinbase (Adresse, extranonce) und die Merkle-Root neu. Das ist billig.
+  - Einreichen per `submitblock` direkt an Bitcoin Core. Witness-Commitment und Merkle-Zweige sind Mehrarbeit, aber gut testbar (regtest).
+  - Nebeneffekt: Der Code dafür ist selbst Lernstoff (Coinbase-Aufbau, Merkle-Baum).
 - **Header und Hash** wie in Share Watch (siehe dort PLAN.md, Abschnitt 3).
-- **Einreichen:** Erreicht ein Hash die Share-Schwierigkeit, geht er als `mining.submit` an ckpool. Ist er ≤ Netzwerkziel, reicht ckpool den Block selbst bei Bitcoin Core ein. Zusätzlich direkt prüfen und protokollieren.
-  - ckpool `mindiff` niedrig, `startdiff` niedrig, `dropidle` 0. Würfe per Hand erreichen praktisch nie Diff 1, das ist egal: Entscheidend ist das Netzwerkziel.
-- **Rate-Limit** pro Gerät/IP/Adresse, z. B. 5 Würfe pro Sekunde. Gegen Skripte, die das Gateway zum Gratis-Miner machen. Optional ein Tageslimit.
-- **Speicherung:** Postgres oder SQLite für Würfe (nur Statistik), Bestwerte, Bestenliste, Abzeichen.
-
-### Alternative später (Phase 2)
-Das Gateway baut die Vorlagen selbst per `getblocktemplate` und reicht per `submitblock` ein, ohne ckpool. Das bedeutet weniger Verbindungen, ist aber mehr Arbeit (Coinbase, Witness-Commitment, Merkle). Erst angehen, wenn ckpool zum Engpass wird.
+- **Rate- und Tageslimit** pro Gerät, IP und Adresse (Vorschlag: 1 Hash pro Sekunde, 500 pro Tag). Verhindert, dass Skripte das Gateway als Gratis-Hasher nutzen oder die Bestenliste kapern (siehe 5b).
+- **Speicherung:** SQLite (Prototyp, zu Hause) oder Postgres (zentral) für Lernfortschritt und Statistik.
 
 ### Zwei Betriebsarten
-1. **Zentral (Standard):** gehostetes Gateway, ckpool und Node, öffentlich für alle Nutzer.
-2. **Zu Hause:** Das Gateway läuft als Teil von Share Watch auf dem Umbrel gegen den eigenen Bassin, nur im Heimnetz oder per Tailscale. Ohne Gebühr.
+1. **Zentral (Standard):** gehostetes Gateway und Node, öffentlich für alle.
+2. **Zu Hause:** Das Gateway läuft als Teil von Share Watch auf dem Umbrel gegen den eigenen Bassin, nur im Heimnetz oder per Tailscale.
 
 ---
 
 ## 5. Bildschirme
-1. **Willkommen:** kurze Erklärung, ehrliche Chancen, Adresse eingeben (mit Prüfsumme für Bech32/Base58 und Hinweis „Nur eine Adresse, deren Schlüssel du besitzt!“)
-2. **Würfeltisch** (Hauptbildschirm)
-   - Job-Karte: Höhe, Belohnung, Gebührenaufteilung („98 % an dich · 2 % Pool“), Alter des Jobs
-   - Stellschrauben: Nonce (Würfel, Rad, Eingabe), Versionsbits (Schalter), extranonce2 („Neues Los“), ntime (Regler)
-   - Großer Knopf **Hashen!** mit Haptik und Animation: Nullen laufen ein, Schwierigkeit
-   - Anzeige „Dein Hash / Ziel“ als Balken in logarithmischer Skala
-3. **Ergebnis-Verlauf:** letzte Würfe, Bestwert heute und Allzeit, Verteilung der Nullen
-4. **Bestenliste:** weltweit, Woche und Allzeit, nach Schwierigkeit. Mit Spitznamen, Adressen werden nie öffentlich gezeigt.
-5. **Abzeichen:** erste 4/5/6/7/8 Nullen, 100/1.000/10.000 Würfe, „Bei einem neuen Block dabei“ usw.
-6. **Lernen:** Was ist Nonce, Merkle-Root, Coinbase, Schwierigkeit? Mit den interaktiven Erklärungen aus Share Watch.
-7. **Netzwerk live:** letzter Block, Netzwerk-Schwierigkeit, Vergleich „Ein Antminer würfelt in dieser Sekunde 260 Billionen Mal“
-8. **Teilen:** Bildkarte „Ich habe 7 Nullen per Hand gewürfelt!“ für Social Media
-9. **Einstellungen:** Adresse, Sprache (DE/EN), Haptik, Push (neuer Rekord, neuer Block), Server (zentral / eigener Umbrel)
+1. **Willkommen:** worum es geht (Mining verstehen), Adresse eingeben (Prüfsumme für Bech32/Base58, Hinweis „Nur eine Adresse, deren Schlüssel du besitzt!“)
+2. **Werkbank** (Hauptbildschirm)
+   - Vorlagen-Karte: Höhe, Vorgänger, Alter der Vorlage, Coinbase mit deiner Adresse
+   - Felder: Nonce, Versionsbits, extranonce2, ntime, jeweils mit „Was ist das?“
+   - Knopf **Hash berechnen** mit Ablauf-Ansicht: Header-Bytes → SHA-256 → SHA-256 → Ergebnis
+   - Anzeige „Dein Hash / Ziel“ als Balken in logarithmischer Skala, Null-Bits gezählt
+3. **Lernpfad:** kurze Lektionen in fester Reihenfolge, jede mit einer Aufgabe an der echten Vorlage (siehe Abschnitt 5a)
+4. **Verlauf:** letzte Hashes, bester Wert (in Null-Bits), Verteilung der Null-Bits im Vergleich zur Theorie (jedes Bit halbiert die Häufigkeit)
+5. **Bestenliste:** Woche und Allzeit, nach Null-Bits und nach Lernfortschritt, nur Spitznamen (siehe 5b)
+6. **Netzwerk live:** letzter Block, Netzwerk-Schwierigkeit, Hashrate, wie die Schwierigkeit angepasst wird
+7. **Teilen:** Bildkarte „Ich habe verstanden, wie ein Block-Header gebaut wird“ oder „Mein bester Hash: 14 Null-Bits“
+8. **Einstellungen:** Spitzname, Adresse, Sprache (DE/EN), Haptik, Nachrechnen im Gerät an/aus, Server (zentral / eigener Umbrel)
+
+### 5a. Fortschritt statt Glücks-Abzeichen
+Ziele müssen erreichbar sein. Hex-Nullen sind dafür zu grob (4 Hex-Nullen ≈ 1 zu 65.000 Versuchen, 7 Hex-Nullen ≈ 1 zu 268 Mio.).
+- **Lern-Abzeichen (Hauptsache):** Lektion abgeschlossen, „Merkle-Root selbst nachgerechnet“, „Header-Bytes richtig zugeordnet“, „Hash im Gerät nachgeprüft“, „Einen Vorlagenwechsel erlebt“, „Version Rolling verstanden“.
+- **Null-Bits in kleinen Schritten (Nebensache):** Jedes Bit halbiert die Chance, das lässt sich gut zeigen. Stufen z. B. 4, 6, 8, 10, 12 Bits (1 zu 16 bis 1 zu 4.096 Versuche). Darüber nur Anzeige des persönlichen Bestwerts, ohne Abzeichen.
+- **Übung:** 100 / 1.000 Hashes berechnet.
+
+### 5b. Öffentliche Bestenliste mit festem Tageslimit
+Problem: Auch ohne App kann jeder das Gateway direkt ansprechen (das Protokoll ist offen, der Code MIT). Ein Skript könnte so in Sekunden mehr Hashes rechnen als ein Mensch in einem Jahr und die Bestenliste anführen.
+
+Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade erreicht, aber nicht überschreitet (Vorschlag: 500 Hashes pro Tag, dazu höchstens 1 Hash pro Sekunde).
+- Das Limit gilt **gleichzeitig pro Gerät, pro IP-Adresse und pro BTC-Adresse**. Wer viele BTC-Adressen anlegt, landet trotzdem am Limit seiner IP; wer viele IPs nutzt, braucht viele Geräte-Kennungen und Adressen.
+- Weil jeder höchstens gleich viele Versuche hat, misst die Bestenliste Ausdauer und ein wenig Glück, aber **kein Rechenzentrum**.
+- Einträge nur mit **Spitznamen**, BTC-Adressen werden nie gezeigt.
+- Wertung: bester Hash (in Null-Bits) der Woche und Allzeit, daneben Lernfortschritt (Lektionen, Abzeichen), damit die Liste nicht nur Glück belohnt.
+- Auffällige Muster (viele Adressen aus einem Netz, gleichmäßige Taktung wie ein Skript) markieren und notfalls aus der Wertung nehmen.
 
 ---
 
-## 6. Geld verdienen
-- **Start: kostenlos.**
-- **Pool-Gebühr 2 %** über ckpool (`donaddress`/`donation`) als zweiter Ausgang in der Coinbase. Die Nutzer zahlen nie etwas, nur im Fall eines Blocks geht ein Anteil an den Betreiber. Das ist branchenüblich (solo.ckpool.org 2 %).
-- **Freiwillige Spenden** (Lightning oder On-Chain).
-- **Später, nach rechtlicher Prüfung:** bezahlte Extras **ohne Einfluss auf die Chance** (Würfel-Skins, Themes, Statistiken) oder ein Kaufpreis für die App.
-- **Nie:** gekaufte Würfe, gekaufte Chancen, Lootboxen.
-- **Option:** Echte Miner (Bitaxe & Co.) dürfen ebenfalls auf den Pool. Sie bringen echte Hashrate, und die Gebühr hat dann eine messbare Chance.
+## 6. Finanzierung
+- **Kostenlos.** Kein Kauf, keine Werbung zum Start.
+- **Freiwillige Spenden** (Lightning und On-Chain) sind die eigentliche Finanzierung.
+- **Keine Pool-Gebühr als Einnahme einplanen.** Per Hand berechnete Hashes treffen praktisch nie einen Block, eine Gebühr bringt also realistisch nichts. Optional als Ausgang in der Coinbase, nur um den Aufbau zu zeigen, aber nicht als Geschäftsmodell.
+- **Später, nach rechtlicher Prüfung:** bezahlte Extras ohne jeden Einfluss auf Ergebnisse (Themes, zusätzliche Lektionen) oder ein Kaufpreis für die App.
+- **Nie:** gekaufte Hashes, gekaufte Chancen, Lootboxen.
 
 ---
 
 ## 7. Recht und Stores
-- **Glücksspiel (GlüStV):** Kritisch ist ein Entgelt für eine Gewinnchance. Deshalb kostenlos starten, ohne Kauf von Würfen. Die App als Lern- und Mining-Spiel positionieren und bewerben, nicht als „Gewinne 3 BTC“. **Vor jeder Bezahlfunktion eine anwaltliche Einschätzung einholen** (IT- und Glücksspielrecht).
-- **Apple und Google:** Hashen serverseitig (siehe 4), keine Hintergrundarbeit, kein Akku-Verbrauch. In der Review-Notiz die Architektur erklären. Notfalls bleibt es bei der PWA.
-- **Keine Verwahrung:** Die Belohnung geht direkt aus der Coinbase an die Nutzeradresse. Der Betreiber hält nie Kundengeld.
-- **Datenschutz (DSGVO):** BTC-Adressen gelten als pseudonyme Daten → Datenschutzerklärung, Löschfunktion. Die Bestenliste zeigt nur Spitznamen. Impressum.
-- **Steuern:** Gebühren-Einnahmen im Fall eines Blocks sind Betriebseinnahmen → mit dem Steuerberater klären.
-- **Open Source** (MIT) für Gateway und App, damit jeder prüfen kann, dass die Belohnung wirklich an den Nutzer geht.
+- **Glücksspiel:** Die App ist ein Lernwerkzeug und wird so beschrieben und beworben. Kein Entgelt, keine Gewinnversprechen. Vor jeder Bezahlfunktion eine anwaltliche Einschätzung einholen.
+- **Apple und Google:** Auch mit Lern-Ausrichtung kann ein Prüfer es als Mining- oder Glücksspiel-App lesen. Darum: Hashen serverseitig, keine Hintergrundarbeit, in der Review-Notiz Architektur und Lernzweck erklären, Store-Texte ohne „gewinnen“. **Die PWA bleibt der Weg, falls ein Store ablehnt.**
+- **Keine Verwahrung:** Im seltenen Fall eines Blocks geht die Belohnung direkt aus der Coinbase an die Nutzeradresse.
+- **Datenschutz (DSGVO):** BTC-Adressen sind pseudonyme Daten → Datenschutzerklärung, Löschfunktion, Impressum.
+- **Open Source** (MIT) für Gateway und App, damit jeder prüfen kann, was gerechnet wird.
 
 ---
 
 ## 8. Technik
 | Teil | Vorschlag |
 |---|---|
-| App | TypeScript, Vite, Svelte oder React als **PWA**; später **Capacitor** für iOS und Android aus derselben Codebasis |
-| Gateway | Python 3.12+ asyncio, `websockets`; Stratum-Client und Hash-Code aus Share Watch übernehmen |
-| Datenbank | Postgres (zentral) oder SQLite (zu Hause) |
-| Pool | ckpool (Solo-Modus) |
+| App | TypeScript, Vite, Svelte oder React als **PWA**; später **Capacitor** für iOS und Android |
+| Gateway | Python 3.12+ asyncio, `websockets`; Hash- und Stratum-Code aus Share Watch |
+| Vorlagen | Prototyp über ckpool, dann eigener Bau per `getblocktemplate`/`submitblock` |
+| Datenbank | SQLite (Prototyp, zu Hause) oder Postgres (zentral) |
 | Node | Bitcoin Core, gepruned (~10–20 GB), ZMQ hashblock |
-| Hosting | ein VPS in Deutschland (z. B. Hetzner), 4 vCPU / 8 GB / 100 GB, ca. 20–40 €/Monat; Docker Compose |
+| Hosting | ein VPS in Deutschland (z. B. Hetzner), ca. 20–40 €/Monat; Docker Compose |
 | Domain/TLS | eigene Domain, Caddy oder Traefik mit Let's Encrypt |
-| Monitoring | Healthchecks, Uptime-Kuma, Alarm bei einem gefundenen Block |
+| Monitoring | Healthchecks, Uptime-Kuma |
 
 ### Testen
-- **regtest:** Dort trifft etwa jeder zweite Hash das Ziel. Damit lässt sich der komplette Ablauf „Block gefunden → einreichen → feiern“ ohne Glück testen, inklusive Coinbase-Aufteilung 98/2.
+- **regtest:** Dort erreicht etwa jeder zweite Hash das Ziel. Damit lässt sich der ganze Ablauf bis zum eingereichten Block prüfen, inklusive Coinbase mit Nutzeradresse.
 - **signet/testnet4:** realistische Abläufe mit echten Blockzeiten.
 - Unit-Tests mit den Mitschnitten aus Share Watch (`tests/fixtures/`).
 
 ---
 
 ## 9. Reihenfolge
-1. **Prototyp (Web):** Gateway gegen den eigenen Bassin (Heimnetz) und eine einfache Seite mit Würfeltisch, Hash und Ergebnis
-2. **regtest-Ende-zu-Ende:** Block finden, einreichen, Coinbase prüfen (Nutzer + Gebühr)
-3. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), ckpool mit Gebühr, Gateway, TLS
-4. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, Haptik, PWA-Installation
-5. **Spiel-Elemente:** Bestenliste, Abzeichen, Teilen, Push
-6. **Beta:** Freunde und Bitcoin-Community (z. B. Bitcointalk, Nostr), Feedback
-7. **Recht:** Impressum, Datenschutz, ggf. Anwaltsprüfung
-8. **Capacitor:** iOS- und Android-Builds, Store-Einreichung mit Architektur-Begründung
-9. **Optional:** Betriebsart „zu Hause“ in Share Watch, eigener Vorlagen-Bau (Phase 2), echte Miner auf dem Pool
+1. **Prototyp (Web):** Gateway gegen den eigenen Bassin (Heimnetz) und eine einfache Werkbank-Seite: Felder, Hash berechnen, Ablauf-Ansicht, Ergebnis
+2. **regtest-Ende-zu-Ende:** Hash trifft Ziel, Block einreichen, Coinbase prüfen
+3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
+4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage
+5. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), Gateway, TLS
+6. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, PWA-Installation, Bestenliste mit Tageslimit
+7. **Beta:** Freunde und Bitcoin-Community, Feedback vor allem zu den Erklärungen
+8. **Recht:** Impressum, Datenschutz
+9. **Capacitor:** iOS- und Android-Builds, Store-Einreichung mit Begründung (Lernzweck, serverseitig); sonst PWA
+10. **Optional:** Betriebsart „zu Hause“ in Share Watch
 
 ---
 
 ## 10. Offene Entscheidungen
 - [ ] Name der App
-- [ ] Höhe der Pool-Gebühr (1 oder 2 %)
-- [ ] Bezahlversion oder Extras ja/nein (nach Anwaltsprüfung)
-- [ ] Echte Miner auf dem Pool zulassen?
-- [ ] Rate-Limit und Tageslimit pro Nutzer
 - [ ] Svelte oder React
+- [ ] Genaue Höhe des Tageslimits (Vorschlag 500 Hashes pro Tag, 1 pro Sekunde)
+- [ ] Welche Lektionen zuerst (Vorschlag: Header-Aufbau, SHA-256, Schwierigkeit und Ziel, Merkle-Root, Coinbase)
+- [ ] Bezahlte Extras ja/nein (nach Anwaltsprüfung)
 
 ## 11. Namensideen
-- Hail Mary – Bitcoin per Hand
+Der Name sollte nach Lernen und Werkstatt klingen, nicht nach Glück oder Würfeln.
+- Bitcoin per Hand
 - Hand Hash
-- Nonce Roller
-- Satoshi's Dice (Achtung: alter Name eines Bitcoin-Glücksspiels, eher meiden)
 - Proof of Thumb
+- Hash Lab
+- Header Werkstatt
