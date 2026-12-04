@@ -4,8 +4,9 @@
 Ablauf (siehe .github/workflows/bitcoin-per-hand.yml, Job "regtest"):
   1. prepare: Wallets anlegen, 101 Bloecke erzeugen, Nutzeradresse in ADDR_FILE schreiben
   2. (ckpool wird gestartet)
-  3. run:     Gateway starten, ueber dessen HTTP-API per Hand hashen (Nonce 0, 1, 2, ...),
-              bis ein Hash das regtest-Ziel trifft. Dann pruefen:
+  3. run:     Gateway starten, ueber dessen HTTP-API per Hand hashen. ckpool verlangt fuer einen
+              Block mindestens Schwierigkeit 1 (auch auf regtest). Deshalb sucht nonce_search.c
+              eine passende Nonce, die dann ueber die Werkbank eingereicht wird. Dann pruefen:
               - Bitcoin Core hat den Block angenommen (Hoehe +1, gleicher Hash wie in der Werkbank)
               - die Coinbase zahlt an die Nutzeradresse, die Wallet sieht die (unreife) Belohnung
               - die Werkbank bekommt danach die neue Vorlage fuer den naechsten Block
@@ -66,6 +67,18 @@ def http(path, data=None):
         return json.load(e)
 
 
+NONCE_SEARCH = os.environ.get("NONCE_SEARCH", "/tmp/nonce_search")
+
+
+def hand_hash(addr, job, en2, nonce):
+    r = http("/api/hash", {"address": addr, "job_id": job["job_id"], "en2": en2,
+                           "ntime": job["ntime"], "nonce": nonce, "vbits": 0})
+    assert "hash" in r, r
+    print(f"  extranonce2 {en2} Nonce {nonce:10d}: {r['hash'][:24]}…  Null-Bits {r['zero_bits']:3d}"
+          f"  regtest-Ziel: {r['block']}  eingereicht: {r['submitted']}")
+    return r
+
+
 def prepare():
     wait("Bitcoin Core antwortet", lambda: rpc("getblockchaininfo")["chain"] == "regtest")
     rpc("createwallet", "miner")
@@ -93,17 +106,29 @@ def run():
         assert job["pays_you"], "Die Vorlage zahlt nicht an die Nutzeradresse"
         print(f"Vorlage fuer Block {job['height']}, Ziel {job['nbits']}, Pool-Schwierigkeit {status['share_diff']}")
 
+        # 1. Ein paar gewoehnliche Hand-Hashes. Etwa jeder zweite trifft das regtest-Ziel,
+        #    ckpool verlangt fuer einen Block aber mindestens Schwierigkeit 1: nichts wird eingereicht.
+        for nonce in range(8):
+            r = hand_hash(addr, job, "00" * job["en2_size"], nonce)
+            assert r["submitted"] is None, r["submitted"]
+            assert r["pool_block"] is False
+
+        # 2. Der Testrechner sucht eine Nonce mit Schwierigkeit >= 1 (etwa 4 Milliarden Versuche)
+        #    und gibt sie dann wie ein Mensch in die Werkbank ein.
         found = None
-        for nonce in range(200):
-            r = http("/api/hash", {"address": addr, "job_id": job["job_id"], "en2": "00" * job["en2_size"],
-                                   "ntime": job["ntime"], "nonce": nonce, "vbits": 0})
-            assert "hash" in r, r
-            print(f"  Nonce {nonce:3d}: {r['hash'][:24]}…  Null-Bits {r['zero_bits']:3d}  Block: {r['block']}")
-            if r["block"]:
-                found = r
+        for en2 in range(1, 6):
+            en2_hex = f"{en2:0{job['en2_size'] * 2}x}"
+            r = hand_hash(addr, job, en2_hex, 0)
+            t = time.time()
+            p = subprocess.run([NONCE_SEARCH, r["header"], str(os.cpu_count() or 2)], capture_output=True, text=True)
+            print(f"  Suche mit extranonce2 {en2_hex}: {'Nonce ' + p.stdout.strip() if p.returncode == 0 else 'nichts'}"
+                  f" nach {time.time() - t:.0f} s")
+            if p.returncode == 0:
+                found = hand_hash(addr, job, en2_hex, int(p.stdout))
                 break
-        assert found, "In 200 Versuchen kein Block (statistisch fast unmoeglich)"
+        assert found and found["pool_block"], found
         print("Antwort des Pools:", found["submitted"])
+        assert found["submitted"] and found["submitted"]["accepted"], found["submitted"]
 
         wait("Bitcoin Core nimmt den Block an", lambda: rpc("getblockcount") == start_height + 1, 30)
         best = rpc("getbestblockhash")

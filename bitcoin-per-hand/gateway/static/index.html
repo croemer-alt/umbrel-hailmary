@@ -446,7 +446,9 @@ function renderResult(r) {
   $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
                                             : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
   let v;
-  if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
+  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel und wurde bei deinem Pool eingereicht.</p>';
+  else if (r.block && r.pool_block === false) v = '<p class="ok">Dieser Hash erreicht das Netzwerkziel dieses Testnetzes. Der Pool (ckpool) verlangt für einen Block aber mindestens Schwierigkeit 1, darum wird er nicht eingereicht.</p>';
+  else if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
   else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.</p>';
   else if (r.submitted) v = '<p class="warn">Share erreicht, der Pool hat ihn aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
   else v = "<p>Kein Treffer, wie bei fast jedem Hash. Ändere ein Feld und rechne noch einmal: Der Hash wird ein völlig anderer.</p>";

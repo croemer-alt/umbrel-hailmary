@@ -333,7 +333,9 @@ async def api_hash(body, client_ip):
         return bad("Noch keine Vorlage. Bitte Seite neu laden.", 409)
     s.last_used = time.time()
     job = s.jobs.get(req.get("job_id"))
-    stale = job is None or job is not s.job
+    # Aeltere Jobs derselben Blockhoehe gelten beim Pool weiter. Veraltet ist ein Job erst,
+    # wenn ein neuer Block ihn ungueltig gemacht hat (clean_jobs leert die Liste).
+    stale = job is None
     if job is None:
         job = s.job
     ok, why, left = limits.check((f"ip:{client_ip}", f"addr:{addr}"))
@@ -349,9 +351,10 @@ async def api_hash(body, client_ip):
     res["share_diff"] = s.share_diff
     res["left_today"] = left
     res["submitted"] = None
-    # Einreichen, wenn der Hash die Pool-Schwierigkeit erreicht oder sogar das Netzwerkziel
-    # (im regtest liegt das Netzwerkziel unter der kleinsten Pool-Schwierigkeit).
-    if (res["share_ok"] or res["block"]) and not stale and not isinstance(s, DemoSession):
+    # ckpool rechnet mit mindestens Schwierigkeit 1, auch wenn das Netzwerkziel leichter ist
+    # (regtest). Ein Block zaehlt beim Pool also erst ab Schwierigkeit 1.
+    res["pool_block"] = res["block"] and res["diff"] >= 1
+    if (res["share_ok"] or res["pool_block"]) and not stale and not isinstance(s, DemoSession):
         i = res["inputs"]
         try:
             accepted, err = await s.submit(job.job_id, i["en2"], i["ntime_hex"], i["nonce_hex"], i["vbits_hex"])

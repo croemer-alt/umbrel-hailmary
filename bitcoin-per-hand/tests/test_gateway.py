@@ -164,6 +164,12 @@ class EndToEndTest(unittest.TestCase):
             self.assertTrue(out["job"]["pays_you"])
             self.assertEqual(out["job"]["height"], 978609)
 
+            # Der Pool schickt eine neue Vorlage fuer denselben Block (clean_jobs = false):
+            # Die alte gilt weiter und Shares darauf werden eingereicht.
+            newer = list(pool.notify)
+            newer[0], newer[8] = "6af73ee10000dd79", False
+            s._new_job(newer)
+            self.assertIsNot(s.job, job)
             # Bekannter echter Share aus dem Mitschnitt: Diff 552.642 >= 1000 -> wird eingereicht
             gw.limits = gw.Limits(per_sec=0, daily=10)
             body = json.dumps({"address": ADDR, "job_id": job.job_id, "en2": "0ebb000000000000",
@@ -194,9 +200,9 @@ class EndToEndTest(unittest.TestCase):
             await srv.wait_closed()
         asyncio.run(run())
 
-    def test_block_below_share_diff_is_submitted(self):
-        """regtest: Das Netzwerkziel ist leichter als die kleinste Pool-Schwierigkeit (1).
-        Ein Hash, der das Netzwerkziel trifft, muss trotzdem eingereicht werden."""
+    def test_regtest_block_below_diff1_not_submitted(self):
+        """regtest: Das Netzwerkziel ist leichter als Schwierigkeit 1. ckpool verlangt fuer einen
+        Block aber mindestens 1 ("Above target"), also wird so ein Hash nicht eingereicht."""
         async def run():
             pool = FakePool(diff=1)
             pool.notify = list(pool.notify)
@@ -214,13 +220,14 @@ class EndToEndTest(unittest.TestCase):
                 code, r = await gw.api_hash(body, "1.2.3.4")
                 self.assertEqual(code, 200)
                 self.assertFalse(r["share_ok"])
+                self.assertIsNone(r["submitted"])
                 if r["block"]:
                     found = r
                     break
-                self.assertIsNone(r["submitted"])
             self.assertIsNotNone(found)
-            self.assertEqual(found["submitted"], {"accepted": True, "error": None})
-            self.assertEqual(len(pool.submits), 1)
+            self.assertFalse(found["pool_block"])
+            self.assertIsNone(found["submitted"])
+            self.assertEqual(pool.submits, [])
             st = s.status()
             self.assertTrue(st["connected"] and st["authorized"])
             self.assertEqual(st["worker"], ADDR + "." + gw.WORKER)
