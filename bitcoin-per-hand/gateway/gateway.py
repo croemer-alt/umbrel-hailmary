@@ -48,7 +48,7 @@ DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "500"))
 IDLE_CLOSE = int(os.environ.get("IDLE_CLOSE", "900"))   # Pool-Verbindung nach 15 min ohne Besuch schliessen
 WORKER = os.environ.get("WORKER", "handhash")
 STATIC = os.path.join(HERE, "static")
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def log(*a):

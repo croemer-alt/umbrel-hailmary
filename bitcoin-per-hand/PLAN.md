@@ -161,6 +161,10 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
 3. **Eigener Vorlagen-Bau:** `getblocktemplate`, Coinbase und Merkle pro Nutzer, `submitblock`; ckpool-Verbindungen pro Nutzer ablösen
    - umgesetzt (04.12.2026, v0.3.0): `gateway/template.py`. Eine Vorlage vom Node für alle, pro Nutzer eigene Coinbase (Höhe nach BIP 34, extranonce, Tag `/Bitcoin per Hand/`, 98 % Nutzer, 2 % Gebühr, Witness-Commitment), Merkle-Zweige wie bei Stratum, neuer Block per Abfrage alle 2 s, sonst neue Vorlage alle 30 s. Treffer → ganzer Block mit Witness-Reserve-Wert → `submitblock`. Adressen prüft der Node (`validateaddress`, richtiges Netz). Betriebsart `MODE=node` (Standard in der Umbrel-App, braucht nur noch die Bitcoin-App), `MODE=pool` bleibt für Bassin. CI-Job `regtest-node`: Block mit echter SegWit-Transaktion, Aufteilung 98/2 geprüft.
 4. **Lernpfad:** erste Lektionen mit Aufgaben an der echten Vorlage
+   - umgesetzt (04.12.2026, v0.4.0): Seite `lernen.html` mit 8 Lektionen (Block-Header, Nonce und Hash, Versionsbits, Coinbase und extranonce, Merkle-Baum, Zeit, Schwierigkeit und Ziel, Block einreichen). Jede Lektion hat einen **Erklärfilm** (1 bis 2 Minuten): animierte Szenen im Browser mit Untertiteln, auf Wunsch vorgelesen von der Stimme des Geräts (Web Speech), gerechnet mit den echten Werten der aktuellen Vorlage (ohne Adresse: Mitschnitt Block 978.609). Danach eine Aufgabe (Fragen mit Live-Werten, beim Merkle-Baum selbst Ebene für Ebene hochrechnen). 21 Abzeichen: 9 für Lektionen, 12 für die Werkbank (erster Hash, nachgeprüft, Versionsbit, extranonce2, Vorlagenwechsel, 4/6/8/10/12 Null-Bits, 100/1.000 Hashes). Fortschritt nur im Gerät (localStorage).
+   - Gemeinsamer Browser-Code in `static/bph.js`; ein Test prüft, dass er denselben Header und Hash baut wie `header.py`.
+   - **Hinweis für die Store-Versionen:** Die Filme rechnen einzelne Beispiel-Hashes im Gerät (Anschauung, nichts wird eingereicht). Falls ein Store-Prüfer das beanstandet, liefert das Gateway die Beispielwerte fertig mit.
+   - Später möglich: dieselben Filme als echte MP4-Videos (z. B. Remotion) für YouTube und Teilen, englische Fassung.
 5. **Server aufsetzen:** VPS, Bitcoin Core (gepruned), Gateway, TLS
 6. **App ausbauen:** alle Bildschirme aus Abschnitt 5, DE/EN, PWA-Installation, Bestenliste mit Tageslimit
 7. **Beta:** Freunde und Bitcoin-Community, Feedback vor allem zu den Erklärungen
@@ -174,7 +178,7 @@ Lösung: **ein festes Tageslimit pro Person**, das ein fleißiger Mensch gerade 
 - [ ] Name der App
 - [ ] Svelte oder React
 - [ ] Genaue Höhe des Tageslimits (Vorschlag 500 Hashes pro Tag, 1 pro Sekunde)
-- [ ] Welche Lektionen zuerst (Vorschlag: Header-Aufbau, SHA-256, Schwierigkeit und Ziel, Merkle-Root, Coinbase)
+- [x] Welche Lektionen zuerst: alle 8 Grundlagen-Lektionen in v0.4.0 (siehe Schritt 4)
 - [ ] Bezahlte Extras ja/nein (nach Anwaltsprüfung)
 
 ## 11. Namensideen

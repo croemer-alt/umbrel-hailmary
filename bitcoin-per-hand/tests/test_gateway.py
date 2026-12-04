@@ -4,6 +4,8 @@ Grundlage sind die echten Bassin-Mitschnitte aus tests/fixtures/ (siehe PLAN.md,
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 import sys
 import unittest
 
@@ -256,9 +258,39 @@ class EndToEndTest(unittest.TestCase):
             self.assertIn(b"Hash berechnen", page)
             self.assertIn(b"404", (await get("/../gateway.py")).split(b"\r\n")[0])
             self.assertIn(b'"version"', await get("/healthz"))
+            learn = await get("/lernen.html")
+            self.assertIn(b"200 OK", learn.split(b"\r\n")[0])
+            self.assertIn(b"Lernpfad", learn)
+            js = await get("/bph.js")
+            self.assertIn(b"text/javascript", js)
+            self.assertIn(b"function buildHeader", js)
             srv.close()
             await srv.wait_closed()
         asyncio.run(run())
+
+
+@unittest.skipUnless(shutil.which("node"), "node nicht installiert")
+class BrowserCodeTest(unittest.TestCase):
+    """bph.js (Werkbank und Erklaerfilme) muss denselben Header und Hash bauen wie header.py."""
+
+    def test_js_header_matches_python(self):
+        s = gw.DemoSession("bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662")
+        s.start()
+        job = s.job
+        view = job.view()
+        cases = [("0000000000000000", 0, 0, 0), ("00000000000000ab", 5, 12345, 0x2000), ("ffffffffffffffff", 600, 4294967295, 0x1fffe000)]
+        js = os.path.join(os.path.dirname(__file__), "..", "gateway", "static", "bph.js")
+        code = ("const vm=require('vm'),fs=require('fs');const c={localStorage:{getItem:()=>null,setItem:()=>{}},document:{},console};"
+                "vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[1],'utf8')+';this.buildHeader=buildHeader',c);"
+                "const [job,cases]=JSON.parse(process.argv[2]);"
+                "console.log(JSON.stringify(cases.map(([en2,dt,nonce,vbits])=>{const h=c.buildHeader(job,{en2,ntime:job.ntime+dt,nonce,vbits});return [h.header,h.hash,h.zb,h.root]})))")
+        out = subprocess.run(["node", "-e", code, js, json.dumps([view, cases])], capture_output=True, text=True, check=True).stdout
+        for (en2, dt, nonce, vbits), (hdr, h, zb, root) in zip(cases, json.loads(out)):
+            r = header.compute(job, en2, view["ntime"] + dt, nonce, vbits)
+            self.assertEqual(hdr, r["header"])
+            self.assertEqual(h, r["hash"])
+            self.assertEqual(zb, r["zero_bits"])
+            self.assertEqual(root, r["merkle_root"])
 
 
 if __name__ == "__main__":
