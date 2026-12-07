@@ -135,6 +135,14 @@ def header_prevhash(prev_stratum):
     return b"".join(pb[i:i + 4][::-1] for i in range(0, 32, 4))
 
 
+class T(str):
+    """Deutscher Text mit englischer Fassung in .en (fuer Fehlermeldungen an die Seite)."""
+    def __new__(cls, de, en):
+        o = str.__new__(cls, de)
+        o.en = en
+        return o
+
+
 class InputError(ValueError):
     pass
 
@@ -143,18 +151,20 @@ def check_inputs(job, en2, ntime, nonce, vbits):
     """Eingaben pruefen und normalisieren. Gibt (en2_hex, ntime_int, nonce_int, vbits_int) zurueck."""
     en2 = (en2 or "").strip().lower()
     if len(en2) != job.en2_size * 2 or not re.fullmatch(r"[0-9a-f]*", en2):
-        raise InputError(f"extranonce2 muss genau {job.en2_size * 2} Hex-Zeichen haben (0-9, a-f).")
+        raise InputError(T(f"extranonce2 muss genau {job.en2_size * 2} Hex-Zeichen haben (0-9, a-f).",
+                           f"extranonce2 must be exactly {job.en2_size * 2} hex characters (0-9, a-f)."))
     try:
         ntime, nonce, vbits = int(ntime), int(nonce), int(vbits)
     except (TypeError, ValueError):
-        raise InputError("ntime, Nonce und Versionsbits muessen Zahlen sein.")
+        raise InputError(T("ntime, Nonce und Versionsbits muessen Zahlen sein.", "ntime, nonce and version bits must be numbers."))
     base = int(job.ntime, 16)
     if not base <= ntime <= base + NTIME_MAX_AHEAD:
-        raise InputError(f"ntime darf hoechstens {NTIME_MAX_AHEAD} Sekunden nach der Vorlagen-Zeit liegen und nicht davor.")
+        raise InputError(T(f"ntime darf hoechstens {NTIME_MAX_AHEAD} Sekunden nach der Vorlagen-Zeit liegen und nicht davor.",
+                           f"ntime may be at most {NTIME_MAX_AHEAD} seconds after the template time and not before it."))
     if not 0 <= nonce <= 0xffffffff:
-        raise InputError("Die Nonce muss zwischen 0 und 4.294.967.295 liegen.")
+        raise InputError(T("Die Nonce muss zwischen 0 und 4.294.967.295 liegen.", "The nonce must be between 0 and 4,294,967,295."))
     if vbits & ~MASK or vbits < 0:
-        raise InputError("Nur die 16 erlaubten Versionsbits (Maske 1fffe000) duerfen gesetzt sein.")
+        raise InputError(T("Nur die 16 erlaubten Versionsbits (Maske 1fffe000) duerfen gesetzt sein.", "Only the 16 allowed version bits (mask 1fffe000) may be set."))
     return en2, ntime, nonce, vbits
 
 
