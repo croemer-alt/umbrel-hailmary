@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitcoin per Hand · Du</title>
+<title data-en="Bitcoin by Hand · You">Bitcoin per Hand · Du</title>
 <style>
 
 :root{
@@ -60,50 +60,50 @@ canvas{width:100%;max-width:420px;border-radius:12px;display:block;margin:0 auto
 </head>
 <body>
 <main>
-  <h1 id="title">👤 Du</h1>
-  <p class="sub">Dein Fortschritt bleibt nur auf diesem Gerät gespeichert. Stufen steigen mit Lektionen, Abzeichen und Tagesaufgaben, nicht mit Glück.</p>
+  <h1 id="title" data-en="👤 You">👤 Du</h1>
+  <p class="sub" data-en="Your progress is stored only on this device. Levels rise with lessons, badges and daily challenges, never with luck.">Dein Fortschritt bleibt nur auf diesem Gerät gespeichert. Stufen steigen mit Lektionen, Abzeichen und Tagesaufgaben, nicht mit Glück.</p>
 
   <section class="card">
     <div class="grid">
-      <div class="kv"><b id="s-lvl-l">Stufe</b><span id="s-lvl"></span></div>
-      <div class="kv"><b>Tagesaufgaben</b><span id="s-daily"></span></div>
-      <div class="kv"><b>Hashes berechnet</b><span id="s-count"></span></div>
-      <div class="kv"><b>Bester Hash</b><span id="s-best"></span></div>
-      <div class="kv"><b>Lektionen</b><span id="s-les"></span></div>
-      <div class="kv"><b>Abzeichen</b><span id="s-bad"></span></div>
+      <div class="kv"><b id="s-lvl-l" data-en="Level">Stufe</b><span id="s-lvl"></span></div>
+      <div class="kv"><b data-en="Daily challenges">Tagesaufgaben</b><span id="s-daily"></span></div>
+      <div class="kv"><b data-en="Hashes computed">Hashes berechnet</b><span id="s-count"></span></div>
+      <div class="kv"><b data-en="Best hash">Bester Hash</b><span id="s-best"></span></div>
+      <div class="kv"><b data-en="Lessons">Lektionen</b><span id="s-les"></span></div>
+      <div class="kv"><b data-en="Badges">Abzeichen</b><span id="s-bad"></span></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Deine Null-Bits im Vergleich zur Theorie</h2>
+    <h2 data-en="Your zero bits compared to theory">Deine Null-Bits im Vergleich zur Theorie</h2>
     <div id="chart" class="chart"></div>
-    <p class="legend"><i></i>deine Hashes <span style="margin-left:12px"><i class="d"></i>so viele wären im Schnitt zu erwarten</span></p>
+    <p class="legend" data-en="&lt;i&gt;&lt;/i&gt;your hashes &lt;span style=&quot;margin-left:12px&quot;&gt;&lt;i class=&quot;d&quot;&gt;&lt;/i&gt;expected on average&lt;/span&gt;"><i></i>deine Hashes <span style="margin-left:12px"><i class="d"></i>so viele wären im Schnitt zu erwarten</span></p>
     <p class="sub" id="chartnote" style="margin:.4rem 0 0"></p>
   </section>
 
   <section class="card">
-    <h2>Teilen</h2>
+    <h2 data-en="Share">Teilen</h2>
     <canvas id="card" width="1080" height="1080"></canvas>
-    <div class="row"><button id="share" class="main">Bild teilen</button><button id="save">Bild speichern</button></div>
+    <div class="row"><button id="share" class="main" data-en="Share image">Bild teilen</button><button id="save" data-en="Save image">Bild speichern</button></div>
   </section>
 
   <section class="card">
-    <h2>Abzeichen</h2>
+    <h2 data-en="Badges">Abzeichen</h2>
     <div id="shelf" class="shelf"></div>
   </section>
 
   <section class="card">
-    <h2>Einstellungen</h2>
-    <div class="set"><div><b>Spitzname</b><small>Steht auf deinem Bild zum Teilen. Später auch in der Bestenliste, nie deine Adresse.</small></div><input id="nick" type="text" maxlength="24" placeholder="z. B. Satoshi"></div>
-    <div class="set"><div><b>Töne</b><small>Kurze Klänge beim Aufdecken des Hashs und bei Rekorden.</small></div><input id="snd" class="sw" type="checkbox"></div>
-    <div class="set"><div><b>Vibration</b><small>Kurzes Summen nach jedem Hash, stärker bei einem neuen Bestwert (Handy).</small></div><input id="vib" class="sw" type="checkbox"></div>
-    <div class="set"><div><b>Im Gerät nachrechnen</b><small>Dein Gerät prüft jeden Hash der Werkbank selbst nach.</small></div><input id="ver" class="sw" type="checkbox"></div>
-    <div class="set"><div><b>Tipps in der Werkbank</b><small>Hinweise auf die passende Lektion zur richtigen Zeit.</small></div><input id="tips" class="sw" type="checkbox"></div>
-    <div class="set"><div><b>Alles freischalten</b><small>Für Erfahrene: alle Felder der Werkbank ohne Lektionen.</small></div><input id="exp" class="sw" type="checkbox"></div>
-    <div class="set"><div><b>Sprache</b><small>Englisch folgt in einer späteren Version.</small></div><b>Deutsch</b></div>
-    <div class="set"><div><b>Neu anfangen</b><small>Löscht Verlauf, Abzeichen und Lernfortschritt auf diesem Gerät.</small></div><button id="reset">Zurücksetzen</button></div>
+    <h2 data-en="Settings">Einstellungen</h2>
+    <div class="set"><div><b data-en="Nickname">Spitzname</b><small data-en="Shown on your share image. Later also on the leaderboard, never your address.">Steht auf deinem Bild zum Teilen. Später auch in der Bestenliste, nie deine Adresse.</small></div><input id="nick" type="text" maxlength="24" placeholder="z. B. Satoshi" data-en-placeholder="e.g. Satoshi"></div>
+    <div class="set"><div><b data-en="Sounds">Töne</b><small data-en="Short sounds when the hash is revealed and on records.">Kurze Klänge beim Aufdecken des Hashs und bei Rekorden.</small></div><input id="snd" class="sw" type="checkbox"></div>
+    <div class="set"><div><b data-en="Vibration">Vibration</b><small data-en="A short buzz after every hash, stronger on a new record (phone).">Kurzes Summen nach jedem Hash, stärker bei einem neuen Bestwert (Handy).</small></div><input id="vib" class="sw" type="checkbox"></div>
+    <div class="set"><div><b data-en="Check on this device">Im Gerät nachrechnen</b><small data-en="Your device recomputes every hash from the workbench.">Dein Gerät prüft jeden Hash der Werkbank selbst nach.</small></div><input id="ver" class="sw" type="checkbox"></div>
+    <div class="set"><div><b data-en="Tips on the workbench">Tipps in der Werkbank</b><small data-en="Pointers to the right lesson at the right moment.">Hinweise auf die passende Lektion zur richtigen Zeit.</small></div><input id="tips" class="sw" type="checkbox"></div>
+    <div class="set"><div><b data-en="Unlock everything">Alles freischalten</b><small data-en="For experts: all workbench fields without lessons.">Für Erfahrene: alle Felder der Werkbank ohne Lektionen.</small></div><input id="exp" class="sw" type="checkbox"></div>
+    <div class="set"><div><b data-en="Language">Sprache</b><small data-en="Automatically follows your device, you can change it here.">Richtet sich nach deinem Gerät, hier umstellbar.</small></div><select id="lang" style="font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="de">Deutsch</option><option value="en">English</option></select></div>
+    <div class="set"><div><b data-en="Start over">Neu anfangen</b><small data-en="Deletes history, badges and learning progress on this device.">Löscht Verlauf, Abzeichen und Lernfortschritt auf diesem Gerät.</small></div><button id="reset" data-en="Reset">Zurücksetzen</button></div>
   </section>
-  <footer>Bitcoin per Hand · Prototyp · Open Source (MIT)</footer>
+  <footer data-en="Bitcoin by Hand · prototype · open source (MIT)">Bitcoin per Hand · Prototyp · Open Source (MIT)</footer>
 </main>
 <script src="bph.js"></script>
 <script>
@@ -114,31 +114,32 @@ const got = badges.all();
 const lessonsDone = Object.keys(LESSON_NO).filter(k => badges.has("l-" + k)).length;
 
 function stats() {
-  const L = level(), st = store.get("bph-streak", {n: 0});
-  $("s-lvl-l").textContent = "Stufe " + L.n + (L.next ? " · noch " + (L.next - L.pts) + (L.next - L.pts === 1 ? " Punkt" : " Punkte") : "");
-  $("s-lvl").textContent = L.name;
+  const lv = level(), st = store.get("bph-streak", {n: 0}), left = lv.next - lv.pts;
+  $("s-lvl-l").textContent = L("Stufe ", "Level ") + lv.n + (lv.next ? L(" · noch " + left + (left === 1 ? " Punkt" : " Punkte"), " · " + left + (left === 1 ? " point" : " points") + " to go") : "");
+  $("s-lvl").textContent = lv.name;
   $("s-daily").textContent = fmt(store.get("bph-daily-done", 0)) + (st.n ? " · 🔥 " + st.n : "");
   $("s-count").textContent = fmt(hist.count);
-  $("s-best").textContent = hist.best ? hist.best.zb + " Null-Bits" : "–";
+  $("s-best").textContent = hist.best ? hist.best.zb + L(" Null-Bits", " zero bits") : "–";
   $("s-les").textContent = lessonsDone + " / 8";
   $("s-bad").textContent = Object.keys(got).length + " / " + BADGES.length;
 }
 
 function chart() {
   const n = hist.distCount || 0, d = hist.dist;
-  if (!n) { $("chart").innerHTML = ""; $("chartnote").textContent = "Noch keine Hashes. Rechne in der Werkbank ein paar, dann siehst du hier, wie sie sich verteilen."; return; }
+  if (!n) { $("chart").innerHTML = ""; $("chartnote").textContent = L("Noch keine Hashes. Rechne in der Werkbank ein paar, dann siehst du hier, wie sie sich verteilen.", "No hashes yet. Compute a few on the workbench, then you will see how they are distributed."); return; }
   const maxZ = Math.max(10, ...Object.keys(d).map(Number));
   const exp = z => n * 2 ** -(z + 1);                     // genau z fuehrende Null-Bits
   const top = Math.max(...Object.values(d), exp(0));
   let h = "";
   for (let z = 0; z <= maxZ; z++) {
     const you = d[z] || 0;
-    h += '<div class="c" title="' + z + " Null-Bits: " + you + " von dir, " + fmt(exp(z), 1) + ' erwartet"><div class="you" style="height:' + (you / top * 100) + '%"></div>' +
+    h += '<div class="c" title="' + z + L(" Null-Bits: ", " zero bits: ") + you + L(" von dir, ", " from you, ") + fmt(exp(z), 1) + L(" erwartet", " expected") + '"><div class="you" style="height:' + (you / top * 100) + '%"></div>' +
          '<div class="th" style="bottom:' + (exp(z) / top * 100) + '%"></div><span class="n" style="bottom:calc(' + (you / top * 100) + '% + 2px)">' + (you || "") + '</span><span class="l">' + z + "</span></div>";
   }
   $("chart").innerHTML = h;
-  const seen = n < (hist.count || 0) ? " (gezählt seit diesem Update: " + fmt(n) + " Hashes)" : "";
-  $("chartnote").textContent = "Unten die Zahl der führenden Null-Bits. Etwa die Hälfte aller Hashes hat 0, ein Viertel 1, ein Achtel 2, und so weiter: Jedes Bit halbiert die Häufigkeit. Je mehr du rechnest, desto genauer folgen deine Balken der gestrichelten Linie." + seen;
+  const seen = n < (hist.count || 0) ? L(" (gezählt seit diesem Update: " + fmt(n) + " Hashes)", " (counted since this update: " + fmt(n) + " hashes)") : "";
+  $("chartnote").textContent = L("Unten die Zahl der führenden Null-Bits. Etwa die Hälfte aller Hashes hat 0, ein Viertel 1, ein Achtel 2, und so weiter: Jedes Bit halbiert die Häufigkeit. Je mehr du rechnest, desto genauer folgen deine Balken der gestrichelten Linie.",
+    "Along the bottom: the number of leading zero bits. About half of all hashes have 0, a quarter 1, an eighth 2, and so on: every bit halves the frequency. The more you compute, the closer your bars follow the dashed line.") + seen;
 }
 
 function shelf() {
@@ -151,22 +152,22 @@ function drawCard() {
   const bg = g.createLinearGradient(0, 0, W, W); bg.addColorStop(0, "#1d1b18"); bg.addColorStop(1, "#3a2a10");
   g.fillStyle = bg; g.fillRect(0, 0, W, W);
   g.fillStyle = "#e8850c"; g.fillRect(0, 0, W, 14);
-  g.textAlign = "left"; g.fillStyle = "#e8850c"; g.font = "700 44px system-ui, sans-serif"; g.fillText("BITCOIN PER HAND", 80, 130);
+  g.textAlign = "left"; g.fillStyle = "#e8850c"; g.font = "700 44px system-ui, sans-serif"; g.fillText(L("BITCOIN PER HAND", "BITCOIN BY HAND"), 80, 130);
   g.fillStyle = "#fff"; g.font = "800 76px system-ui, sans-serif";
-  const nick = settings.nick() || "Ich";
+  const nick = settings.nick() || L("Ich", "Me");
   g.fillText(nick.length > 18 ? nick.slice(0, 17) + "…" : nick, 80, 230);
   g.fillStyle = "#c9c3b6"; g.font = "400 40px system-ui, sans-serif";
-  g.fillText(lessonsDone === 8 ? "hat verstanden, wie Bitcoin-Mining funktioniert." : "lernt, wie Bitcoin-Mining funktioniert.", 80, 295);
-  const L = level(); g.fillStyle = "#ffd34d"; g.font = "700 36px system-ui, sans-serif"; g.fillText("Stufe " + L.n + ": " + L.name, 80, 345);
+  g.fillText(lessonsDone === 8 ? L("hat verstanden, wie Bitcoin-Mining funktioniert.", "understands how Bitcoin mining works.") : L("lernt, wie Bitcoin-Mining funktioniert.", "is learning how Bitcoin mining works."), 80, 295);
+  const lv = level(); g.fillStyle = "#ffd34d"; g.font = "700 36px system-ui, sans-serif"; g.fillText(L("Stufe ", "Level ") + lv.n + ": " + lv.name, 80, 345);
   const box = (x, y, big, small) => {
     g.fillStyle = "#ffffff14"; g.beginPath(); g.roundRect(x, y, 440, 210, 28); g.fill();
     g.fillStyle = "#fff"; g.font = "800 92px system-ui, sans-serif"; g.fillText(big, x + 36, y + 115);
     g.fillStyle = "#c9c3b6"; g.font = "400 34px system-ui, sans-serif"; g.fillText(small, x + 36, y + 170);
   };
-  box(80, 380, hist.best ? String(hist.best.zb) : "–", "Null-Bits, bester Hash");
-  box(560, 380, fmt(hist.count), "Hashes von Hand");
-  box(80, 615, lessonsDone + "/8", "Lektionen");
-  box(560, 615, String(Object.keys(got).length), "Abzeichen");
+  box(80, 380, hist.best ? String(hist.best.zb) : "–", L("Null-Bits, bester Hash", "zero bits, best hash"));
+  box(560, 380, fmt(hist.count), L("Hashes von Hand", "hashes by hand"));
+  box(80, 615, lessonsDone + "/8", L("Lektionen", "lessons"));
+  box(560, 615, String(Object.keys(got).length), L("Abzeichen", "badges"));
   if (hist.best) {
     g.font = "500 26px ui-monospace, Consolas, monospace"; const hh = hist.best.hash, z = hh.match(/^0*/)[0].length;
     g.fillStyle = "#4ccb7e"; g.fillText(hh.slice(0, z), 80, 875);
@@ -174,7 +175,7 @@ function drawCard() {
   }
   g.font = "48px system-ui, sans-serif";
   BADGES.filter(b => got[b.id]).slice(0, 14).forEach((b, i) => g.fillText(b.icon, 80 + i * 66, 960));
-  g.fillStyle = "#8a8478"; g.font = "400 28px system-ui, sans-serif"; g.fillText("Echte Hashes auf echten Blockvorlagen · Open Source", 80, 1030);
+  g.fillStyle = "#8a8478"; g.font = "400 28px system-ui, sans-serif"; g.fillText(L("Echte Hashes auf echten Blockvorlagen · Open Source", "Real hashes on real block templates · open source"), 80, 1030);
 }
 function cardBlob() { return new Promise(r => $("card").toBlob(r, "image/png")); }
 $("save").onclick = async () => {
@@ -183,21 +184,21 @@ $("save").onclick = async () => {
 $("share").onclick = async () => {
   const file = new File([await cardBlob()], "bitcoin-per-hand.png", {type: "image/png"});
   if (navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share({files: [file], text: "Mein bester Hash von Hand: " + (hist.best ? hist.best.zb + " Null-Bits" : "noch keiner") + ". #Bitcoin"}); } catch (e) {}
-  } else { $("save").click(); toast("Teilen geht in diesem Browser nicht, das Bild wurde gespeichert."); }
+    try { await navigator.share({files: [file], text: L("Mein bester Hash von Hand: " + (hist.best ? hist.best.zb + " Null-Bits" : "noch keiner"), "My best hash by hand: " + (hist.best ? hist.best.zb + " zero bits" : "none yet")) + ". #Bitcoin"}); } catch (e) {}
+  } else { $("save").click(); toast(L("Teilen geht in diesem Browser nicht, das Bild wurde gespeichert.", "Sharing does not work in this browser, the image was saved.")); }
 };
 
 // ---------- Einstellungen ----------
 $("nick").value = settings.nick();
+$("lang").value = LANG; $("lang").onchange = () => { store.set("bph-lang", $("lang").value); location.reload(); };
 $("nick").oninput = () => { store.set("bph-nick", $("nick").value.trim()); drawCard(); };
-$("snd").checked = settings.sound(); $("snd").onchange = () => { store.set("bph-sound-fx", $("snd").checked); tone(660, 120); };
 $("snd").checked = settings.sound(); $("snd").onchange = () => { store.set("bph-sound-fx", $("snd").checked); tone(660, 120); };
 $("vib").checked = settings.vibrate(); $("vib").onchange = () => { store.set("bph-vibrate", $("vib").checked); buzz(40); };
 $("ver").checked = settings.verify(); $("ver").onchange = () => store.set("bph-verify", $("ver").checked);
 $("tips").checked = !progress.hintsOff(); $("tips").onchange = () => progress.setHintsOff(!$("tips").checked);
 $("exp").checked = progress.expert(); $("exp").onchange = () => progress.setExpert($("exp").checked);
 $("reset").onclick = () => {
-  if (!confirm("Wirklich Verlauf, Abzeichen und Lernfortschritt auf diesem Gerät löschen? Deine Adresse und Einstellungen bleiben.")) return;
+  if (!confirm(L("Wirklich Verlauf, Abzeichen und Lernfortschritt auf diesem Gerät löschen? Deine Adresse und Einstellungen bleiben.", "Really delete history, badges and learning progress on this device? Your address and settings stay."))) return;
   ["bph-hist", "bph-badges", "bph-seen", "bph-hints", "bph-round", "bph-daily", "bph-daily-done", "bph-streak"].forEach(k => localStorage.removeItem(k));
   location.reload();
 };

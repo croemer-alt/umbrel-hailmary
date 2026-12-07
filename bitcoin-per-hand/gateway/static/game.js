@@ -33,18 +33,19 @@ const game = (() => {
   // ---------- Bausteine einhaengen ----------
   const card = $("fieldcard");
   card.querySelector("h2").insertAdjacentHTML("afterend", '<div class="gamebar"><div class="gb" id="gb-level"></div><div class="gb" id="gb-round"></div><div class="gb" id="gb-daily"></div></div>');
-  $("limit").insertAdjacentHTML("beforebegin", '<div id="reveal" class="reveal hidden"><div class="rv-hash"></div><div class="rv-row"><span class="rv-bits">0</span> Null-Bits<span class="rv-msg"></span></div>' +
-    '<div class="rv-meter"><div class="f"></div><div class="m" title="Dein Rekord"></div><div class="m r" title="Dein Bester in dieser Runde"></div></div>' +
-    '<div class="rv-legend"><i style="background:#ffd34d"></i>dein Rekord<i style="background:#ff6fa8"></i>Bester dieser Runde</div></div>');
+  $("limit").insertAdjacentHTML("beforebegin", '<div id="reveal" class="reveal hidden"><div class="rv-hash"></div><div class="rv-row"><span class="rv-bits">0</span> ' + L("Null-Bits", "zero bits") + '<span class="rv-msg"></span></div>' +
+    '<div class="rv-meter"><div class="f"></div><div class="m" title="' + L("Dein Rekord", "Your record") + '"></div><div class="m r" title="' + L("Dein Bester in dieser Runde", "Your best this round") + '"></div></div>' +
+    '<div class="rv-legend"><i style="background:#ffd34d"></i>' + L("dein Rekord", "your record") + '<i style="background:#ff6fa8"></i>' + L("Bester dieser Runde", "best this round") + '</div></div>');
 
   // ---------- Stufe ----------
   let lastLevel = level().n;
   function renderLevel() {
-    const L = level();
-    $("gb-level").innerHTML = "<small>Stufe " + L.n + "</small><b>" + esc(L.name) + "</b>" +
-      (L.next ? '<small>noch ' + (L.next - L.pts) + (L.next - L.pts === 1 ? " Punkt" : " Punkte") + " bis „" + esc(L.nextName) + '“</small><div class="pbar"><div style="width:' + ((L.pts - L.from) / (L.next - L.from) * 100) + '%"></div></div>' : "<small>höchste Stufe</small>");
-    if (L.n > lastLevel) { toast("⭐ Stufe " + L.n + ": <b>" + esc(L.name) + "</b>"); fanfare(); }
-    lastLevel = L.n;
+    const lv = level(), left = lv.next - lv.pts;
+    $("gb-level").innerHTML = "<small>" + L("Stufe ", "Level ") + lv.n + "</small><b>" + esc(lv.name) + "</b>" +
+      (lv.next ? "<small>" + L("noch " + left + (left === 1 ? " Punkt" : " Punkte") + " bis „" + esc(lv.nextName) + "“", left + (left === 1 ? " point" : " points") + " to “" + esc(lv.nextName) + "”") +
+        '</small><div class="pbar"><div style="width:' + ((lv.pts - lv.from) / (lv.next - lv.from) * 100) + '%"></div></div>' : "<small>" + L("höchste Stufe", "top level") + "</small>");
+    if (lv.n > lastLevel) { toast("⭐ " + L("Stufe ", "Level ") + lv.n + ": <b>" + esc(lv.name) + "</b>"); fanfare(); }
+    lastLevel = lv.n;
   }
 
   // ---------- Runden: ein neuer Block im Netz beendet die Runde ----------
@@ -64,8 +65,10 @@ const game = (() => {
     if (!round || round.height !== j.height) {
       if (old && round && round.count) {
         const dur = Date.now() / 1000 - round.since;
-        showBanner("<b>Runde vorbei: Block " + fmt(round.height) + " ist gefunden</b>, nach " + mmss(dur) + ". Ein anderer Miner war schneller, wie fast immer. " +
-          "Du hast in dieser Runde " + fmt(round.count) + " Hashes gerechnet, dein bester hatte " + round.best + " Null-Bits. Neue Runde: Block " + fmt(j.height) + ", alle fangen wieder bei null an.", 25000);
+        showBanner(L("<b>Runde vorbei: Block " + fmt(round.height) + " ist gefunden</b>, nach " + mmss(dur) + ". Ein anderer Miner war schneller, wie fast immer. " +
+          "Du hast in dieser Runde " + fmt(round.count) + " Hashes gerechnet, dein bester hatte " + round.best + " Null-Bits. Neue Runde: Block " + fmt(j.height) + ", alle fangen wieder bei null an.",
+          "<b>Round over: block " + fmt(round.height) + " has been found</b>, after " + mmss(dur) + ". Another miner was faster, as almost always. " +
+          "You computed " + fmt(round.count) + " hashes this round, your best had " + round.best + " zero bits. New round: block " + fmt(j.height) + ", everyone starts from zero again."), 25000);
         tone(392, 200, .06, "triangle"); setTimeout(() => tone(523, 260, .06, "triangle"), 180); buzz([60, 80, 60]);
       }
       startRound(j.height);
@@ -75,21 +78,21 @@ const game = (() => {
   function renderRound() {
     if (!round) return;
     const s = Math.max(0, Date.now() / 1000 - round.since);
-    $("gb-round").innerHTML = "<small>Runde Block " + fmt(round.height) + "</small><b>⏱ " + mmss(s) + "</b><small>" +
-      (round.exact ? "seit dem letzten Block" : "seit du dabei bist") + (round.best != null ? " · dein Bester: " + round.best + " Bits" : "") + "</small>";
+    $("gb-round").innerHTML = "<small>" + L("Runde Block ", "Round: block ") + fmt(round.height) + "</small><b>⏱ " + mmss(s) + "</b><small>" +
+      (round.exact ? L("seit dem letzten Block", "since the last block") : L("seit du dabei bist", "since you joined")) + (round.best != null ? L(" · dein Bester: ", " · your best: ") + round.best + " bits" : "") + "</small>";
   }
   setInterval(renderRound, 1000);
 
   // ---------- Tagesaufgabe und Serie ----------
   const CH = [
-    {id: "bits5", t: "Finde einen Hash mit mindestens 5 Null-Bits", s: "etwa jeder 32. Hash", goal: 1, ok: r => r.zero_bits >= 5},
-    {id: "count20", t: "Berechne 20 Hashes", s: "Übung macht den Miner", goal: 20, ok: () => true},
-    {id: "three3", t: "Schaffe dreimal mindestens 3 Null-Bits", s: "etwa jeder 8. Hash", goal: 3, ok: r => r.zero_bits >= 3},
-    {id: "bits6", t: "Finde einen Hash mit mindestens 6 Null-Bits", s: "etwa jeder 64. Hash", goal: 1, ok: r => r.zero_bits >= 6},
-    {id: "vbits", t: "Berechne 5 Hashes mit umgelegten Versionsbits", s: "Version Rolling wie ein echtes Gerät", goal: 5, need: "version", ok: r => parseInt(r.inputs.vbits_hex, 16) !== 0},
-    {id: "en2", t: "Berechne 5 Hashes mit veränderter extranonce2", s: "jedes Mal eine neue Merkle-Root", goal: 5, need: "coinbase", ok: r => /[^0]/.test(r.inputs.en2)},
-    {id: "time", t: "Berechne 5 Hashes mit vorgestellter Zeit", s: "auch die Zeit ist ein Stellrad", goal: 5, need: "time", ok: r => r.inputs.ntime !== job.ntime},
-    {id: "zero0", t: "Finde einen Hash, der mit einer 0 anfängt (4 Null-Bits)", s: "etwa jeder 16. Hash", goal: 1, ok: r => r.zero_bits >= 4},
+    {id: "bits5", t: L("Finde einen Hash mit mindestens 5 Null-Bits", "Find a hash with at least 5 zero bits"), s: L("etwa jeder 32. Hash", "about 1 in 32 hashes"), goal: 1, ok: r => r.zero_bits >= 5},
+    {id: "count20", t: L("Berechne 20 Hashes", "Compute 20 hashes"), s: L("Übung macht den Miner", "practice makes the miner"), goal: 20, ok: () => true},
+    {id: "three3", t: L("Schaffe dreimal mindestens 3 Null-Bits", "Get at least 3 zero bits three times"), s: L("etwa jeder 8. Hash", "about 1 in 8 hashes"), goal: 3, ok: r => r.zero_bits >= 3},
+    {id: "bits6", t: L("Finde einen Hash mit mindestens 6 Null-Bits", "Find a hash with at least 6 zero bits"), s: L("etwa jeder 64. Hash", "about 1 in 64 hashes"), goal: 1, ok: r => r.zero_bits >= 6},
+    {id: "vbits", t: L("Berechne 5 Hashes mit umgelegten Versionsbits", "Compute 5 hashes with flipped version bits"), s: L("Version Rolling wie ein echtes Gerät", "version rolling like a real machine"), goal: 5, need: "version", ok: r => parseInt(r.inputs.vbits_hex, 16) !== 0},
+    {id: "en2", t: L("Berechne 5 Hashes mit veränderter extranonce2", "Compute 5 hashes with a changed extranonce2"), s: L("jedes Mal eine neue Merkle-Root", "a new Merkle root every time"), goal: 5, need: "coinbase", ok: r => /[^0]/.test(r.inputs.en2)},
+    {id: "time", t: L("Berechne 5 Hashes mit vorgestellter Zeit", "Compute 5 hashes with the time moved forward"), s: L("auch die Zeit ist ein Stellrad", "time is a dial too"), goal: 5, need: "time", ok: r => r.inputs.ntime !== job.ntime},
+    {id: "zero0", t: L("Finde einen Hash, der mit einer 0 anfängt (4 Null-Bits)", "Find a hash that starts with a 0 (4 zero bits)"), s: L("etwa jeder 16. Hash", "about 1 in 16 hashes"), goal: 1, ok: r => r.zero_bits >= 4},
   ];
   function daily() {
     let d = store.get("bph-daily", null);
@@ -108,7 +111,7 @@ const game = (() => {
   function renderDaily() {
     const d = daily(), c = CH.find(x => x.id === d.id), st = streak();
     $("gb-daily").className = "gb" + (d.done ? " done" : "");
-    $("gb-daily").innerHTML = "<small>Tagesaufgabe" + (st ? " · 🔥 " + st + (st === 1 ? " Tag" : " Tage in Folge") : "") + "</small><b>" + (d.done ? "✓ " : "") + esc(c.t) + "</b><small>" + esc(c.s) +
+    $("gb-daily").innerHTML = "<small>" + L("Tagesaufgabe", "Daily challenge") + (st ? " · 🔥 " + st + L(st === 1 ? " Tag" : " Tage in Folge", st === 1 ? " day" : " days in a row") : "") + "</small><b>" + (d.done ? "✓ " : "") + esc(c.t) + "</b><small>" + esc(c.s) +
       (c.goal > 1 ? " · " + Math.min(d.prog, c.goal) + "/" + c.goal : "") + '</small><div class="pbar"><div style="width:' + Math.min(100, d.prog / c.goal * 100) + '%"></div></div>';
   }
   function dailyHash(r) {
@@ -120,7 +123,7 @@ const game = (() => {
       const s = store.get("bph-streak", {last: null, n: 0}), y = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE");
       s.n = s.last === y ? s.n + 1 : s.last === today() ? s.n : 1; s.last = today(); store.set("bph-streak", s);
       store.set("bph-daily-done", store.get("bph-daily-done", 0) + 1);
-      setTimeout(() => { toast("✅ Tagesaufgabe geschafft! 🔥 " + s.n + (s.n === 1 ? " Tag" : " Tage in Folge")); fanfare(); }, 1600);
+      setTimeout(() => { toast(L("✅ Tagesaufgabe geschafft! 🔥 ", "✅ Daily challenge done! 🔥 ") + s.n + L(s.n === 1 ? " Tag" : " Tage in Folge", s.n === 1 ? " day" : " days in a row")); fanfare(); }, 1600);
     }
     store.set("bph-daily", d);
   }
@@ -152,13 +155,14 @@ const game = (() => {
       hashEl.innerHTML = shown + '<span class="new">' + h.slice(lead) + "</span>";
       bitsEl.textContent = r.zero_bits; f.style.width = Math.min(100, r.zero_bits / maxBits * 100) + "%";
       let t, cls = "rv-msg";
-      if (r.block) { t = "🎉 Das Netzwerkziel ist erreicht!"; cls += " rec"; confetti(300); fanfare(); }
-      else if (prevBest < 0) { t = "Dein erster Hash. Jetzt hast du einen Rekord zu schlagen."; tone(660, 120); }
-      else if (r.zero_bits > prevBest) { t = "🏆 Neuer Rekord! Vorher " + prevBest + (prevBest === 1 ? " Null-Bit." : " Null-Bits."); cls += " rec"; confetti(); fanfare(); buzz([40, 60, 140]); }
-      else if (r.zero_bits === prevBest && prevBest >= 3) { t = "Rekord eingestellt! Noch ein Bit mehr …"; tone(700, 150, .06, "triangle"); }
-      else if (r.zero_bits >= prevBest - 2 && prevBest >= 4) { t = "Knapp! Nur " + (prevBest - r.zero_bits) + " Bit" + (prevBest - r.zero_bits > 1 ? "s" : "") + " unter deinem Rekord."; tone(330, 160, .05, "sawtooth"); }
-      else if (rb != null && r.zero_bits > rb) { t = "Bester Hash dieser Runde!"; tone(620, 140, .06, "triangle"); }
-      else t = ["Weiter geht's.", "Kein Treffer, wie fast immer.", "Nächster Versuch, nächste Nonce.", "Der Hash ist unvorhersehbar. Genau das ist der Witz."][hist.count % 4];
+      if (r.block) { t = L("🎉 Das Netzwerkziel ist erreicht!", "🎉 The network target is met!"); cls += " rec"; confetti(300); fanfare(); }
+      else if (prevBest < 0) { t = L("Dein erster Hash. Jetzt hast du einen Rekord zu schlagen.", "Your first hash. Now you have a record to beat."); tone(660, 120); }
+      else if (r.zero_bits > prevBest) { t = L("🏆 Neuer Rekord! Vorher " + prevBest + (prevBest === 1 ? " Null-Bit." : " Null-Bits."), "🏆 New record! Before: " + prevBest + (prevBest === 1 ? " zero bit." : " zero bits.")); cls += " rec"; confetti(); fanfare(); buzz([40, 60, 140]); }
+      else if (r.zero_bits === prevBest && prevBest >= 3) { t = L("Rekord eingestellt! Noch ein Bit mehr …", "Record equalled! Just one more bit …"); tone(700, 150, .06, "triangle"); }
+      else if (r.zero_bits >= prevBest - 2 && prevBest >= 4) { t = L("Knapp! Nur " + (prevBest - r.zero_bits) + " Bit" + (prevBest - r.zero_bits > 1 ? "s" : "") + " unter deinem Rekord.", "Close! Only " + (prevBest - r.zero_bits) + " bit" + (prevBest - r.zero_bits > 1 ? "s" : "") + " below your record."); tone(330, 160, .05, "sawtooth"); }
+      else if (rb != null && r.zero_bits > rb) { t = L("Bester Hash dieser Runde!", "Best hash this round!"); tone(620, 140, .06, "triangle"); }
+      else t = (EN ? ["Keep going.", "No hit, as almost always.", "Next try, next nonce.", "The hash is unpredictable. That is the whole point."]
+             : ["Weiter geht's.", "Kein Treffer, wie fast immer.", "Nächster Versuch, nächste Nonce.", "Der Hash ist unvorhersehbar. Genau das ist der Witz."])[hist.count % 4];
       msg.className = cls; msg.textContent = t;
     };
     hashEl.innerHTML = '<span style="opacity:.25">' + h.replace(/./g, "·") + "</span>";
