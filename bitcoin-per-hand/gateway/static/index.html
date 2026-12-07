@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitcoin per Hand · Werkbank</title>
+<title data-en="Bitcoin by Hand · Workbench">Bitcoin per Hand · Werkbank</title>
 <style>
 :root{
   --bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mute:#6b665d;--line:#e4dfd4;--accent:#e8850c;--accent-ink:#fff;
@@ -93,65 +93,65 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </head>
 <body>
 <main>
-  <h1>Bitcoin per Hand · Werkbank</h1>
-  <p class="sub">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
-  <a class="learn" href="lernen.html"><span>🎬</span><div><b>Lernpfad mit Erklärfilmen</b><small id="learn-sub">8 kurze Lektionen zu jedem Teil des Headers, mit deinen echten Werten.</small></div></a>
+  <h1 data-en="Bitcoin by Hand · Workbench">Bitcoin per Hand · Werkbank</h1>
+  <p class="sub" data-en="Build a real block header from a real template and compute one hash, step by step. &lt;span class=&quot;mute&quot;&gt;(prototype)&lt;/span&gt;">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
+  <a class="learn" href="lernen.html"><span>🎬</span><div><b data-en="Learning path with explainer films">Lernpfad mit Erklärfilmen</b><small id="learn-sub" data-en="8 short lessons on every part of the header, with your real values.">8 kurze Lektionen zu jedem Teil des Headers, mit deinen echten Werten.</small></div></a>
 
   <div id="conn" class="conn hidden"><span class="dot"></span><div><b id="conn-title"></b><small id="conn-detail"></small></div></div>
   <div id="banner" class="banner hidden"></div>
 
   <section class="card">
-    <h2>1. Deine Bitcoin-Adresse</h2>
+    <h2 data-en="1. Your Bitcoin address">1. Deine Bitcoin-Adresse</h2>
     <div class="row">
       <input id="addr" type="text" class="mono" placeholder="bc1q..." autocomplete="off" spellcheck="false">
-      <button id="load">Vorlage holen</button>
+      <button id="load" data-en="Get template">Vorlage holen</button>
     </div>
-    <p class="sub" style="margin:.5rem 0 0">Nur eine Adresse, deren Schlüssel du besitzt. Sie kommt in die Coinbase der Vorlage: Der Header, den du baust, gehört damit wirklich dir.</p>
+    <p class="sub" style="margin:.5rem 0 0" data-en="Only use an address whose keys you own. It goes into the coinbase of the template, so the header you build really is yours.">Nur eine Adresse, deren Schlüssel du besitzt. Sie kommt in die Coinbase der Vorlage: Der Header, den du baust, gehört damit wirklich dir.</p>
     <p id="status" class="sub" style="margin:.4rem 0 0"></p>
   </section>
 
   <section id="jobcard" class="card hidden">
-    <h2>2. Die Vorlage</h2>
+    <h2 data-en="2. The template">2. Die Vorlage</h2>
     <div class="grid">
-      <div class="kv"><b>Blockhöhe</b><span id="j-height"></span></div>
-      <div class="kv"><b>Alter der Vorlage</b><span id="j-age"></span></div>
-      <div class="kv"><b>Belohnung</b><span id="j-reward"></span></div>
-      <div class="kv"><b>Zahlt an deine Adresse</b><span id="j-pays"></span></div>
-      <div class="kv"><b>Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
-      <div class="kv"><b id="j-sdiff-l">Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
-      <div class="kv hidden" id="j-fee-box"><b id="j-fee-l">Gebühr</b><span id="j-fee"></span></div>
+      <div class="kv"><b data-en="Block height">Blockhöhe</b><span id="j-height"></span></div>
+      <div class="kv"><b data-en="Template age">Alter der Vorlage</b><span id="j-age"></span></div>
+      <div class="kv"><b data-en="Reward">Belohnung</b><span id="j-reward"></span></div>
+      <div class="kv"><b data-en="Pays your address">Zahlt an deine Adresse</b><span id="j-pays"></span></div>
+      <div class="kv"><b data-en="Network difficulty">Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
+      <div class="kv"><b id="j-sdiff-l" data-en="Pool difficulty (share)">Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
+      <div class="kv hidden" id="j-fee-box"><b id="j-fee-l" data-en="Fee">Gebühr</b><span id="j-fee"></span></div>
     </div>
-    <div class="kv" style="margin-top:10px"><b>Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
-    <div class="kv" style="margin-top:10px"><b>Text in der Coinbase</b><span id="j-text"></span></div>
+    <div class="kv" style="margin-top:10px"><b data-en="Previous block">Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
+    <div class="kv" style="margin-top:10px"><b data-en="Text in the coinbase">Text in der Coinbase</b><span id="j-text"></span></div>
     <details>
-      <summary>Was ist eine Vorlage?</summary>
-      <p>Dein Bitcoin-Node sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Die Werkbank baut daraus deine eigene Coinbase und den Merkle-Baum. Die Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und es gibt eine neue.</p>
-      <p>Die Belohnung wird aufgeteilt: der größte Teil an deine Adresse, ein kleiner Teil als Gebühr an den Betreiber der Werkbank. Beides steht offen in der Coinbase und ist auf jedem Block-Explorer nachprüfbar.</p>
-      <p>Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
+      <summary data-en="What is a template?">Was ist eine Vorlage?</summary>
+      <p data-en="Your Bitcoin node collects transactions from the mempool and proposes a new block. The workbench builds your own coinbase and the Merkle tree from it. The template contains everything except the parts a miner tries out. As soon as a new block appears on the network, the template is outdated and a new one arrives.">Dein Bitcoin-Node sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Die Werkbank baut daraus deine eigene Coinbase und den Merkle-Baum. Die Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und es gibt eine neue.</p>
+      <p data-en="The reward is split: most of it goes to your address, a small part is a fee for the operator of the workbench. Both are openly visible in the coinbase and can be checked on any block explorer.">Die Belohnung wird aufgeteilt: der größte Teil an deine Adresse, ein kleiner Teil als Gebühr an den Betreiber der Werkbank. Beides steht offen in der Coinbase und ist auf jedem Block-Explorer nachprüfbar.</p>
+      <p data-en="The &lt;b&gt;coinbase&lt;/b&gt; is the first transaction in the block. It creates the new bitcoin and pays them out, here to your address.">Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
     </details>
   </section>
 
   <section id="fieldcard" class="card hidden">
-    <h2>3. Deine Felder</h2>
+    <h2 data-en="3. Your fields">3. Deine Felder</h2>
 
     <div class="field" data-lesson="nonce">
       <label for="nonce">Nonce <span class="c-nonce">(4 Byte)</span></label>
       <div class="row">
         <input id="nonce" type="number" min="0" max="4294967295" value="0" class="mono">
         <button data-nonce="1">+1</button>
-        <button data-nonce="r">Zufall</button>
+        <button data-nonce="r" data-en="Random">Zufall</button>
       </div>
-      <details><summary>Was ist das?</summary>
-        <p>Die Nonce ist eine Zahl von 0 bis 4.294.967.295, die nur dazu da ist, verändert zu werden. Jede neue Nonce ergibt einen völlig anderen Hash. Ein Mining-Gerät probiert alle 4,3 Milliarden Werte in Bruchteilen einer Sekunde durch.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="The nonce is a number from 0 to 4,294,967,295 that exists only to be changed. Every new nonce gives a completely different hash. A mining machine tries all 4.3 billion values in a fraction of a second.">Die Nonce ist eine Zahl von 0 bis 4.294.967.295, die nur dazu da ist, verändert zu werden. Jede neue Nonce ergibt einen völlig anderen Hash. Ein Mining-Gerät probiert alle 4,3 Milliarden Werte in Bruchteilen einer Sekunde durch.</p>
       </details>
     </div>
 
     <div class="field" id="f-ver" data-lesson="version">
-      <label>Versionsbits <span class="c-ver">(16 Schalter)</span></label>
+      <label data-en="Version bits &lt;span class=&quot;c-ver&quot;&gt;(16 switches)&lt;/span&gt;">Versionsbits <span class="c-ver">(16 Schalter)</span></label>
       <div id="bits" class="bits"></div>
       <div class="sub mono" style="margin:0">Version: <span id="verval"></span></div>
-      <details><summary>Was ist das?</summary>
-        <p>Im Versionsfeld des Headers dürfen 16 Bits frei verändert werden (BIP 320, „Version Rolling“). Jede Kombination ergibt neue Hashes, ohne dass die Coinbase neu gebaut werden muss. So bekommt ein schnelles Gerät 65.536-mal mehr Platz zum Ausprobieren.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="In the version field of the header, 16 bits may be changed freely (BIP 320, “version rolling”). Every combination gives new hashes without rebuilding the coinbase. That gives a fast machine 65,536 times more room to try.">Im Versionsfeld des Headers dürfen 16 Bits frei verändert werden (BIP 320, „Version Rolling“). Jede Kombination ergibt neue Hashes, ohne dass die Coinbase neu gebaut werden muss. So bekommt ein schnelles Gerät 65.536-mal mehr Platz zum Ausprobieren.</p>
       </details>
     </div>
 
@@ -160,69 +160,69 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
       <div class="row">
         <input id="en2" type="text" class="mono" spellcheck="false" autocomplete="off">
         <button data-en2="1">+1</button>
-        <button data-en2="r">Zufall</button>
+        <button data-en2="r" data-en="Random">Zufall</button>
       </div>
-      <details><summary>Was ist das?</summary>
-        <p>Die extranonce2 steckt in der Coinbase-Transaktion. Änderst du sie, ändert sich der Hash der Coinbase und damit über den Merkle-Baum die Merkle-Root im Header. Unten siehst du, wie sich der ganze Baum neu berechnet.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="The extranonce2 sits inside the coinbase transaction. Change it and the hash of the coinbase changes, and through the Merkle tree so does the Merkle root in the header. Below you can see the whole tree being recomputed.">Die extranonce2 steckt in der Coinbase-Transaktion. Änderst du sie, ändert sich der Hash der Coinbase und damit über den Merkle-Baum die Merkle-Root im Header. Unten siehst du, wie sich der ganze Baum neu berechnet.</p>
       </details>
     </div>
 
     <div class="field" id="f-time" data-lesson="time">
-      <label for="ntime">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
+      <label for="ntime" data-en="Time (ntime): &lt;span id=&quot;ntimeval&quot; class=&quot;c-time&quot;&gt;&lt;/span&gt;">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
       <input id="ntime" type="range" min="0" max="600" value="0" style="width:100%">
-      <details><summary>Was ist das?</summary>
-        <p>Jeder Block trägt eine Zeit. Sie darf etwas vom tatsächlichen Moment abweichen, deshalb können Miner auch sie verstellen. Hier geht das bis zu 10 Minuten nach vorne, nicht vor die Zeit der Vorlage.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="Every block carries a time. It may differ a little from the actual moment, so miners can change it too. Here you can move it up to 10 minutes forward, but not before the template time.">Jeder Block trägt eine Zeit. Sie darf etwas vom tatsächlichen Moment abweichen, deshalb können Miner auch sie verstellen. Hier geht das bis zu 10 Minuten nach vorne, nicht vor die Zeit der Vorlage.</p>
       </details>
     </div>
 
-    <button id="go" class="main">Hash berechnen</button>
+    <button id="go" class="main" data-en="Compute hash">Hash berechnen</button>
     <p id="limit" class="sub" style="margin:.5rem 0 0;text-align:center"></p>
     <p id="expert" class="sub" style="margin:.6rem 0 0;text-align:center;font-size:.85rem"></p>
   </section>
 
-  <div id="hint" class="hint hidden"><span class="hi">💡</span><div><b id="hint-q"></b><p id="hint-t"></p><a id="hint-go" class="hint-go"></a> <button id="hint-x" class="hint-x">Später</button></div><button id="hint-close" class="hint-close" title="Tipp ausblenden">✕</button></div>
+  <div id="hint" class="hint hidden"><span class="hi">💡</span><div><b id="hint-q"></b><p id="hint-t"></p><a id="hint-go" class="hint-go"></a> <button id="hint-x" class="hint-x" data-en="Later">Später</button></div><button id="hint-close" class="hint-close" title="Tipp ausblenden" data-en-title="Hide tip">✕</button></div>
 
   <section id="flow" class="card hidden">
-    <h2>4. Was gerade passiert ist</h2>
+    <h2 data-en="4. What just happened">4. Was gerade passiert ist</h2>
     <div id="verdict"></div>
 
     <div class="step">
-      <h3>① Coinbase zusammensetzen <a class="film" href="lernen.html#coinbase">▶ Film</a></h3>
-      <p>coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
+      <h3 data-en="① Assemble the coinbase &lt;a class=&quot;film&quot; href=&quot;lernen.html#coinbase&quot;&gt;▶ Film&lt;/a&gt;">① Coinbase zusammensetzen <a class="film" href="lernen.html#coinbase">▶ Film</a></h3>
+      <p data-en="coinb1 (start of the coinbase with the block height) + &lt;span class=&quot;c-en1&quot;&gt;extranonce1&lt;/span&gt; (fixed for your connection) + &lt;span class=&quot;c-en2&quot;&gt;extranonce2&lt;/span&gt; (your field) + coinb2 (text and payouts).">coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
       <div id="f-cb" class="hex"></div>
-      <p>Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
+      <p data-en="Its double SHA-256 is the transaction ID of the coinbase:">Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
       <div id="f-txid" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>② Merkle-Baum hochrechnen <a class="film" href="lernen.html#merkle">▶ Film</a></h3>
+      <h3 data-en="② Climb the Merkle tree &lt;a class=&quot;film&quot; href=&quot;lernen.html#merkle&quot;&gt;▶ Film&lt;/a&gt;">② Merkle-Baum hochrechnen <a class="film" href="lernen.html#merkle">▶ Film</a></h3>
       <p id="f-mtext"></p>
-      <details><summary>Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
-      <p>Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
+      <details><summary data-en="Show all steps">Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
+      <p data-en="Result, the &lt;span class=&quot;c-mrk&quot;&gt;Merkle root&lt;/span&gt;:">Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
       <div id="f-mroot" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>③ Block-Header bauen: genau 80 Bytes <a class="film" href="lernen.html#header">▶ Film</a></h3>
-      <div class="legend"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
+      <h3 data-en="③ Build the block header: exactly 80 bytes &lt;a class=&quot;film&quot; href=&quot;lernen.html#header&quot;&gt;▶ Film&lt;/a&gt;">③ Block-Header bauen: genau 80 Bytes <a class="film" href="lernen.html#header">▶ Film</a></h3>
+      <div class="legend" data-en="&lt;span class=&quot;c-ver&quot;&gt;■ Version&lt;/span&gt;&lt;span class=&quot;c-prev&quot;&gt;■ Previous block&lt;/span&gt;&lt;span class=&quot;c-mrk&quot;&gt;■ Merkle root&lt;/span&gt;&lt;span class=&quot;c-time&quot;&gt;■ Time&lt;/span&gt;&lt;span class=&quot;c-bits&quot;&gt;■ Target (nbits)&lt;/span&gt;&lt;span class=&quot;c-nonce&quot;&gt;■ Nonce&lt;/span&gt;"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
       <div id="f-header" class="hex"></div>
-      <p>Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
+      <p data-en="Numbers are stored “backwards” in the header (little endian): smallest byte first.">Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
     </div>
 
     <div class="step">
-      <h3>④ SHA-256, erste Runde</h3>
+      <h3 data-en="④ SHA-256, first round">④ SHA-256, erste Runde</h3>
       <div id="f-sha1" class="hex"></div>
-      <h3>⑤ SHA-256, zweite Runde (über das Ergebnis der ersten)</h3>
+      <h3 data-en="⑤ SHA-256, second round (over the result of the first)">⑤ SHA-256, zweite Runde (über das Ergebnis der ersten)</h3>
       <div id="f-sha2" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>⑥ Umdrehen und vergleichen <a class="film" href="lernen.html#target">▶ Film</a></h3>
-      <p>Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
+      <h3 data-en="⑥ Reverse and compare &lt;a class=&quot;film&quot; href=&quot;lernen.html#target&quot;&gt;▶ Film&lt;/a&gt;">⑥ Umdrehen und vergleichen <a class="film" href="lernen.html#target">▶ Film</a></h3>
+      <p data-en="Bitcoin reads the hash as one big number, last byte first. The more zeros in front, the smaller the number.">Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
       <div id="f-hash" class="hex"></div>
       <div class="grid">
-        <div class="kv"><b>Führende Null-Bits</b><span id="f-zb" class="big"></span></div>
-        <div class="kv"><b>Schwierigkeit dieses Hashs</b><span id="f-diff" class="big"></span></div>
+        <div class="kv"><b data-en="Leading zero bits">Führende Null-Bits</b><span id="f-zb" class="big"></span></div>
+        <div class="kv"><b data-en="Difficulty of this hash">Schwierigkeit dieses Hashs</b><span id="f-diff" class="big"></span></div>
       </div>
       <div class="bar"><div id="f-fill" class="fill"></div><div id="f-mshare" class="mark"><i class="low">Pool-Share</i></div><div id="f-mnet" class="mark"><i>Block</i></div></div>
       <p id="f-barnote"></p>
@@ -231,21 +231,21 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section id="histcard" class="card hidden">
-    <h2>Dein Verlauf <a class="film" href="du.html">Statistik, Teilen, Einstellungen →</a></h2>
+    <h2 data-en="Your history &lt;a class=&quot;film&quot; href=&quot;du.html&quot;&gt;Stats, sharing, settings →&lt;/a&gt;">Dein Verlauf <a class="film" href="du.html">Statistik, Teilen, Einstellungen →</a></h2>
     <div class="grid">
-      <div class="kv"><b>Hashes berechnet</b><span id="h-count"></span></div>
-      <div class="kv"><b>Bester Hash</b><span id="h-best"></span></div>
+      <div class="kv"><b data-en="Hashes computed">Hashes berechnet</b><span id="h-count"></span></div>
+      <div class="kv"><b data-en="Best hash">Bester Hash</b><span id="h-best"></span></div>
     </div>
-    <table><thead><tr><th>Zeit</th><th>Null-Bits</th><th>Hash</th></tr></thead><tbody id="h-rows"></tbody></table>
+    <table><thead data-en="&lt;tr&gt;&lt;th&gt;Time&lt;/th&gt;&lt;th&gt;Zero bits&lt;/th&gt;&lt;th&gt;Hash&lt;/th&gt;&lt;/tr&gt;"><tr><th>Zeit</th><th>Null-Bits</th><th>Hash</th></tr></thead><tbody id="h-rows"></tbody></table>
   </section>
 
   <section class="card">
-    <h2>Ehrlich eingeordnet</h2>
-    <p>Jeder Hash hier ist ein gültiger Versuch im echten Bitcoin-Netz. Dass er einen Block findet, ist aber praktisch ausgeschlossen: bei der heutigen Schwierigkeit etwa 1 zu <span id="odds">10²³</span>. Ein modernes Mining-Gerät rechnet rund 260 Billionen Hashes pro Sekunde. Hier geht es ums Verstehen, nicht ums Gewinnen.</p>
-    <p>Jedes zusätzliche Null-Bit halbiert die Chance: 8 Null-Bits schafft etwa jeder 256. Hash, 12 Null-Bits etwa jeder 4.096.</p>
+    <h2 data-en="The honest odds">Ehrlich eingeordnet</h2>
+    <p data-en="Every hash here is a valid attempt on the real Bitcoin network. That it finds a block is practically impossible though: at today’s difficulty about 1 in &lt;span id=&quot;odds&quot;&gt;10²³&lt;/span&gt;. A modern mining machine computes about 260 trillion hashes per second. This is about understanding, not winning.">Jeder Hash hier ist ein gültiger Versuch im echten Bitcoin-Netz. Dass er einen Block findet, ist aber praktisch ausgeschlossen: bei der heutigen Schwierigkeit etwa 1 zu <span id="odds">10²³</span>. Ein modernes Mining-Gerät rechnet rund 260 Billionen Hashes pro Sekunde. Hier geht es ums Verstehen, nicht ums Gewinnen.</p>
+    <p data-en="Every additional zero bit halves the chance: about 1 in 256 hashes has 8 zero bits, about 1 in 4,096 has 12.">Jedes zusätzliche Null-Bit halbiert die Chance: 8 Null-Bits schafft etwa jeder 256. Hash, 12 Null-Bits etwa jeder 4.096.</p>
   </section>
 
-  <footer>Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
+  <footer data-en="Bitcoin by Hand · prototype · open source (MIT) · &lt;a href=&quot;https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand&quot; style=&quot;color:inherit&quot;&gt;Code&lt;/a&gt;">Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
 </main>
 
 <script src="bph.js"></script>

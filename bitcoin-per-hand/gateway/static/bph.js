@@ -7,13 +7,29 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+// ---------- Sprache: Deutsch oder Englisch (Geraetesprache, umstellbar unter "Du") ----------
+const LANG = (() => { try { const v = JSON.parse(localStorage.getItem("bph-lang")); if (v === "de" || v === "en") return v; } catch (e) {}
+  return /^de\b/i.test(navigator.language || "") ? "de" : "en"; })();
+const EN = LANG === "en";
+const L = (de, en) => EN ? en : de;
+const LOC = EN ? "en-US" : "de-DE";
+// Statischer Text: data-en="..." ersetzt den Inhalt, data-en-placeholder / data-en-title die Attribute
+function applyLang(root) {
+  document.documentElement.lang = LANG;
+  if (!EN) return;
+  const r = root || document;
+  r.querySelectorAll("[data-en]").forEach(e => { e.innerHTML = e.dataset.en; });
+  r.querySelectorAll("[data-en-placeholder]").forEach(e => { e.placeholder = e.dataset.enPlaceholder; });
+  r.querySelectorAll("[data-en-title]").forEach(e => { e.title = e.dataset.enTitle; });
+  const t = document.querySelector("title"); if (t && t.dataset.en) t.textContent = t.dataset.en;
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = (n, d = 0) => Number(n).toLocaleString("de-DE", {maximumFractionDigits: d});
+const fmt = (n, d = 0) => Number(n).toLocaleString(LOC, {maximumFractionDigits: d});
 function fmtDiff(d) {
   if (!isFinite(d)) return "∞";
   const u = [["T", 1e12], ["G", 1e9], ["M", 1e6], ["k", 1e3]];
   for (const [s, v] of u) if (d >= v) return fmt(d / v, 2) + " " + s;
-  return d >= 1 ? fmt(d, 2) : d.toExponential(2).replace(".", ",");
+  return d >= 1 ? fmt(d, 2) : EN ? d.toExponential(2) : d.toExponential(2).replace(".", ",");
 }
 // 6.2e23 -> "6,2 · 10²³"
 function fmtPow(x) {
@@ -56,8 +72,8 @@ const le32 = v => { const b = new Uint8Array(4); new DataView(b.buffer).setUint3
 const zeroBits = hashHex => { let n = 0; for (const c of hashHex) { const v = parseInt(c, 16); if (v === 0) { n += 4; continue; } return n + Math.clz32(v) - 28; } return n; };
 
 const MASK = 0x1fffe000;
-const PARTS = [["version", 4, "c-ver", "Version"], ["prevhash", 32, "c-prev", "Vorgänger"], ["merkle_root", 32, "c-mrk", "Merkle-Root"],
-               ["ntime", 4, "c-time", "Zeit"], ["nbits", 4, "c-bits", "Ziel (nbits)"], ["nonce", 4, "c-nonce", "Nonce"]];
+const PARTS = [["version", 4, "c-ver", "Version"], ["prevhash", 32, "c-prev", L("Vorgänger", "Previous block")], ["merkle_root", 32, "c-mrk", "Merkle-Root"],
+               ["ntime", 4, "c-time", L("Zeit", "Time")], ["nbits", 4, "c-bits", L("Ziel (nbits)", "Target (nbits)")], ["nonce", 4, "c-nonce", "Nonce"]];
 
 // Header so bauen wie gateway/header.py (job = Antwort von api/job -> job)
 function buildHeader(job, o = {}) {
@@ -82,28 +98,28 @@ function targetFromBits(bits) {
 // ---------- Abzeichen ----------
 const BADGES = [
   // Lernpfad
-  {id: "l-header", icon: "🧱", name: "Header-Kenner", how: "Lektion „Der Block-Header“ abgeschlossen"},
-  {id: "l-nonce", icon: "🎲", name: "Nonce-Dreher", how: "Lektion „Nonce und Hash“ abgeschlossen"},
-  {id: "l-version", icon: "🎚️", name: "Version Rolling verstanden", how: "Lektion „Versionsbits“ abgeschlossen"},
-  {id: "l-coinbase", icon: "🪙", name: "Coinbase-Bauer", how: "Lektion „Coinbase und extranonce“ abgeschlossen"},
-  {id: "l-merkle", icon: "🌳", name: "Merkle-Root selbst nachgerechnet", how: "Lektion „Merkle-Baum“ abgeschlossen"},
-  {id: "l-time", icon: "⏱️", name: "Zeitwächter", how: "Lektion „Die Zeit im Header“ abgeschlossen"},
-  {id: "l-target", icon: "🎯", name: "Ziel-Versteher", how: "Lektion „Schwierigkeit und Ziel“ abgeschlossen"},
-  {id: "l-submit", icon: "📦", name: "Block-Einreicher", how: "Lektion „Einen Block einreichen“ abgeschlossen"},
-  {id: "l-all", icon: "🎓", name: "Mining verstanden", how: "Alle Lektionen abgeschlossen"},
+  {id: "l-header", icon: "🧱", name: L("Header-Kenner", "Header expert"), how: L("Lektion „Der Block-Header“ abgeschlossen", "Finished the lesson “The block header”")},
+  {id: "l-nonce", icon: "🎲", name: L("Nonce-Dreher", "Nonce spinner"), how: L("Lektion „Nonce und Hash“ abgeschlossen", "Finished the lesson “Nonce and hash”")},
+  {id: "l-version", icon: "🎚️", name: L("Version Rolling verstanden", "Version rolling understood"), how: L("Lektion „Versionsbits“ abgeschlossen", "Finished the lesson “Version bits”")},
+  {id: "l-coinbase", icon: "🪙", name: L("Coinbase-Bauer", "Coinbase builder"), how: L("Lektion „Coinbase und extranonce“ abgeschlossen", "Finished the lesson “Coinbase and extranonce”")},
+  {id: "l-merkle", icon: "🌳", name: L("Merkle-Root selbst nachgerechnet", "Computed a Merkle root yourself"), how: L("Lektion „Merkle-Baum“ abgeschlossen", "Finished the lesson “Merkle tree”")},
+  {id: "l-time", icon: "⏱️", name: L("Zeitwächter", "Timekeeper"), how: L("Lektion „Die Zeit im Header“ abgeschlossen", "Finished the lesson “Time in the header”")},
+  {id: "l-target", icon: "🎯", name: L("Ziel-Versteher", "Target master"), how: L("Lektion „Schwierigkeit und Ziel“ abgeschlossen", "Finished the lesson “Difficulty and target”")},
+  {id: "l-submit", icon: "📦", name: L("Block-Einreicher", "Block submitter"), how: L("Lektion „Einen Block einreichen“ abgeschlossen", "Finished the lesson “Submitting a block”")},
+  {id: "l-all", icon: "🎓", name: L("Mining verstanden", "Mining understood"), how: L("Alle Lektionen abgeschlossen", "Finished all lessons")},
   // Werkbank
-  {id: "w-first", icon: "👆", name: "Erster Hash", how: "Den ersten Hash in der Werkbank berechnet"},
-  {id: "w-verified", icon: "🔍", name: "Nachgeprüft", how: "Dein Gerät hat einen Hash selbst nachgerechnet"},
-  {id: "w-version", icon: "🔀", name: "Bit umgelegt", how: "Mit umgelegtem Versionsbit gehasht"},
-  {id: "w-en2", icon: "🔁", name: "Neue Coinbase", how: "Mit veränderter extranonce2 gehasht"},
-  {id: "w-template", icon: "🆕", name: "Vorlagenwechsel erlebt", how: "Einen neuen Block im Netz miterlebt"},
-  {id: "z4", icon: "4️⃣", name: "4 Null-Bits", how: "Ein Hash mit mindestens 4 Null-Bits (etwa jeder 16.)"},
-  {id: "z6", icon: "6️⃣", name: "6 Null-Bits", how: "Ein Hash mit mindestens 6 Null-Bits (etwa jeder 64.)"},
-  {id: "z8", icon: "8️⃣", name: "8 Null-Bits", how: "Ein Hash mit mindestens 8 Null-Bits (etwa jeder 256.)"},
-  {id: "z10", icon: "🔟", name: "10 Null-Bits", how: "Ein Hash mit mindestens 10 Null-Bits (etwa jeder 1.024.)"},
-  {id: "z12", icon: "💎", name: "12 Null-Bits", how: "Ein Hash mit mindestens 12 Null-Bits (etwa jeder 4.096.)"},
-  {id: "h100", icon: "💯", name: "100 Hashes", how: "100 Hashes berechnet"},
-  {id: "h1000", icon: "🏋️", name: "1.000 Hashes", how: "1.000 Hashes berechnet"},
+  {id: "w-first", icon: "👆", name: L("Erster Hash", "First hash"), how: L("Den ersten Hash in der Werkbank berechnet", "Computed your first hash on the workbench")},
+  {id: "w-verified", icon: "🔍", name: L("Nachgeprüft", "Verified"), how: L("Dein Gerät hat einen Hash selbst nachgerechnet", "Your device recomputed a hash itself")},
+  {id: "w-version", icon: "🔀", name: L("Bit umgelegt", "Bit flipped"), how: L("Mit umgelegtem Versionsbit gehasht", "Hashed with a flipped version bit")},
+  {id: "w-en2", icon: "🔁", name: L("Neue Coinbase", "New coinbase"), how: L("Mit veränderter extranonce2 gehasht", "Hashed with a changed extranonce2")},
+  {id: "w-template", icon: "🆕", name: L("Vorlagenwechsel erlebt", "Saw a new template"), how: L("Einen neuen Block im Netz miterlebt", "Witnessed a new block on the network")},
+  {id: "z4", icon: "4️⃣", name: L("4 Null-Bits", "4 zero bits"), how: L("Ein Hash mit mindestens 4 Null-Bits (etwa jeder 16.)", "A hash with at least 4 zero bits (about 1 in 16)")},
+  {id: "z6", icon: "6️⃣", name: L("6 Null-Bits", "6 zero bits"), how: L("Ein Hash mit mindestens 6 Null-Bits (etwa jeder 64.)", "A hash with at least 6 zero bits (about 1 in 64)")},
+  {id: "z8", icon: "8️⃣", name: L("8 Null-Bits", "8 zero bits"), how: L("Ein Hash mit mindestens 8 Null-Bits (etwa jeder 256.)", "A hash with at least 8 zero bits (about 1 in 256)")},
+  {id: "z10", icon: "🔟", name: L("10 Null-Bits", "10 zero bits"), how: L("Ein Hash mit mindestens 10 Null-Bits (etwa jeder 1.024.)", "A hash with at least 10 zero bits (about 1 in 1,024)")},
+  {id: "z12", icon: "💎", name: L("12 Null-Bits", "12 zero bits"), how: L("Ein Hash mit mindestens 12 Null-Bits (etwa jeder 4.096.)", "A hash with at least 12 zero bits (about 1 in 4,096)")},
+  {id: "h100", icon: "💯", name: "100 Hashes", how: L("100 Hashes berechnet", "Computed 100 hashes")},
+  {id: "h1000", icon: "🏋️", name: L("1.000 Hashes", "1,000 hashes"), how: L("1.000 Hashes berechnet", "Computed 1,000 hashes")},
 ];
 const badges = {
   all() { return store.get("bph-badges", {}); },
@@ -113,7 +129,7 @@ const badges = {
     if (b[id]) return false;
     b[id] = Date.now(); store.set("bph-badges", b);
     const d = BADGES.find(x => x.id === id);
-    if (d) toast(d.icon + " Abzeichen: <b>" + esc(d.name) + "</b>");
+    if (d) toast(d.icon + L(" Abzeichen: <b>", " Badge: <b>") + esc(d.name) + "</b>");
     return true;
   },
   // nach jedem Hash in der Werkbank
@@ -144,9 +160,11 @@ function toast(html) {
 
 // ---------- Verzahnung Werkbank <-> Lernpfad ----------
 // Welche Lektion welches Feld der Werkbank freischaltet.
-const UNLOCKS = {version: {field: "f-ver", name: "Versionsbits"}, coinbase: {field: "f-en2", name: "extranonce2"}, time: {field: "f-time", name: "Zeit (ntime)"}};
-const LESSON_NAMES = {header: "Der Block-Header", nonce: "Nonce und Hash", version: "Versionsbits", coinbase: "Coinbase und extranonce",
-                      merkle: "Merkle-Baum", time: "Die Zeit im Header", target: "Schwierigkeit und Ziel", submit: "Einen Block einreichen"};
+const UNLOCKS = {version: {field: "f-ver", name: L("Versionsbits", "Version bits")}, coinbase: {field: "f-en2", name: "extranonce2"}, time: {field: "f-time", name: L("Zeit (ntime)", "Time (ntime)")}};
+const LESSON_NAMES = EN ? {header: "The block header", nonce: "Nonce and hash", version: "Version bits", coinbase: "Coinbase and extranonce",
+                           merkle: "Merkle tree", time: "Time in the header", target: "Difficulty and target", submit: "Submitting a block"}
+  : {header: "Der Block-Header", nonce: "Nonce und Hash", version: "Versionsbits", coinbase: "Coinbase und extranonce",
+     merkle: "Merkle-Baum", time: "Die Zeit im Header", target: "Schwierigkeit und Ziel", submit: "Einen Block einreichen"};
 const LESSON_NO = {header: 1, nonce: 2, version: 3, coinbase: 4, merkle: 5, time: 6, target: 7, submit: 8};
 const progress = {
   seen() { return store.get("bph-seen", {}); },
@@ -155,7 +173,7 @@ const progress = {
   markSeen(id) {
     const s = this.seen(); if (s[id]) return false;
     s[id] = Date.now(); store.set("bph-seen", s);
-    if (UNLOCKS[id] && !this.expert()) toast("🔓 Freigeschaltet: <b>" + esc(UNLOCKS[id].name) + "</b> in der Werkbank");
+    if (UNLOCKS[id] && !this.expert()) toast(L("🔓 Freigeschaltet: <b>", "🔓 Unlocked: <b>") + esc(UNLOCKS[id].name) + L("</b> in der Werkbank", "</b> on the workbench"));
     return true;
   },
   expert() { return store.get("bph-expert", false); },
@@ -190,7 +208,7 @@ function navBar(active) {
     ".nav a{flex:1;text-align:center;text-decoration:none;color:var(--mute);padding:7px 2px;border-radius:8px;font-size:.85rem;line-height:1.2}" +
     ".nav a span{display:block;font-size:1.15rem}.nav a.on{background:var(--accent);color:#fff;font-weight:700}";
   document.head.appendChild(st);
-  const items = [["./", "🛠️", "Werkbank", "werkbank"], ["lernen.html", "🎬", "Lernen", "lernen"], ["netz.html", "🌐", "Netzwerk", "netz"], ["du.html", "👤", "Du", "du"]];
+  const items = [["./", "🛠️", L("Werkbank", "Workbench"), "werkbank"], ["lernen.html", "🎬", L("Lernen", "Learn"), "lernen"], ["netz.html", "🌐", L("Netzwerk", "Network"), "netz"], ["du.html", "👤", L("Du", "You"), "du"]];
   const n = document.createElement("nav"); n.className = "nav";
   n.innerHTML = items.map(([h, i, t, k]) => '<a href="' + h + '"' + (k === active ? ' class="on"' : "") + "><span>" + i + "</span>" + t + "</a>").join("");
   document.querySelector("main").prepend(n);
@@ -227,7 +245,8 @@ function confetti(n = 120) {
 }
 
 // ---------- Stufen: steigen mit dem Lernen, nicht mit Glueck ----------
-const LEVELS = [[0, "Neugierig"], [3, "Hash-Lehrling"], [8, "Header-Bauer"], [14, "Merkle-Gärtner"], [21, "Nonce-Profi"], [28, "Mining-Versteher"], [36, "Meister der Werkbank"]];
+const LEVELS = EN ? [[0, "Curious"], [3, "Hash apprentice"], [8, "Header builder"], [14, "Merkle gardener"], [21, "Nonce pro"], [28, "Mining expert"], [36, "Master of the workbench"]]
+  : [[0, "Neugierig"], [3, "Hash-Lehrling"], [8, "Header-Bauer"], [14, "Merkle-Gärtner"], [21, "Nonce-Profi"], [28, "Mining-Versteher"], [36, "Meister der Werkbank"]];
 function level() {
   const b = badges.all(), lessons = Object.keys(b).filter(k => k.startsWith("l-") && k !== "l-all").length;
   const daily = store.get("bph-daily-done", 0);
@@ -237,3 +256,5 @@ function level() {
   return {n: i + 1, name: LEVELS[i][1], pts, next: next ? next[0] : null, nextName: next ? next[1] : null, from: LEVELS[i][0]};
 }
 const today = () => new Date().toLocaleDateString("sv-SE");   // JJJJ-MM-TT, lokale Zeit
+
+applyLang();
