@@ -118,7 +118,7 @@ const BADGES = [
   {id: "z8", icon: "8️⃣", name: L("8 Null-Bits", "8 zero bits"), how: L("Ein Hash mit mindestens 8 Null-Bits (etwa jeder 256.)", "A hash with at least 8 zero bits (about 1 in 256)")},
   {id: "z10", icon: "🔟", name: L("10 Null-Bits", "10 zero bits"), how: L("Ein Hash mit mindestens 10 Null-Bits (etwa jeder 1.024.)", "A hash with at least 10 zero bits (about 1 in 1,024)")},
   {id: "z12", icon: "💎", name: L("12 Null-Bits", "12 zero bits"), how: L("Ein Hash mit mindestens 12 Null-Bits (etwa jeder 4.096.)", "A hash with at least 12 zero bits (about 1 in 4,096)")},
-  {id: "h100", icon: "💯", name: "100 Hashes", how: L("100 Hashes berechnet", "Computed 100 hashes")},
+  {id: "h100", icon: "💯", name: L("100 Hashes", "100 hashes"), how: L("100 Hashes berechnet", "Computed 100 hashes")},
   {id: "h1000", icon: "🏋️", name: L("1.000 Hashes", "1,000 hashes"), how: L("1.000 Hashes berechnet", "Computed 1,000 hashes")},
 ];
 const badges = {

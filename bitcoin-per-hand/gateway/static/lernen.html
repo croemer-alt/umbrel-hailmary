@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitcoin per Hand · Lernpfad</title>
+<title data-en="Bitcoin per Hand · Learning path">Bitcoin per Hand · Lernpfad</title>
 <style>
 :root{
   --bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mute:#6b665d;--line:#e4dfd4;--accent:#e8850c;--accent-ink:#fff;
@@ -109,8 +109,8 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </head>
 <body>
 <main>
-  <h1>🎬 Lernpfad</h1>
-  <p class="sub">Acht kurze Erklärfilme von etwa einer Minute, dazu eine kleine Aufgabe. Die Filme rechnen mit den echten Werten deiner aktuellen Vorlage.</p>
+  <h1 data-en="🎬 Learning path">🎬 Lernpfad</h1>
+  <p class="sub" data-en="Eight short explainer films of about a minute each, plus a small task. The films calculate with the real values of your current template.">Acht kurze Erklärfilme von etwa einer Minute, dazu eine kleine Aufgabe. Die Filme rechnen mit den echten Werten deiner aktuellen Vorlage.</p>
   <p id="live" class="live"></p>
 
   <section id="list">
@@ -122,21 +122,21 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
     <div class="card" style="padding:0;overflow:hidden">
       <div style="padding:12px 16px 8px" class="top">
         <h2 id="v-title" style="margin:0"></h2>
-        <button id="v-back">Übersicht</button>
+        <button id="v-back" data-en="Overview">Übersicht</button>
       </div>
       <div id="stage" class="stage"></div>
       <div id="caption" class="caption"></div>
       <div class="controls">
-        <button id="c-play" title="Abspielen / Pause">▶</button>
-        <button id="c-prev" title="Szene zurück">⏮</button>
-        <button id="c-next" title="Szene vor">⏭</button>
+        <button id="c-play" title="Abspielen / Pause" data-en-title="Play / pause">▶</button>
+        <button id="c-prev" title="Szene zurück" data-en-title="Previous scene">⏮</button>
+        <button id="c-next" title="Szene vor" data-en-title="Next scene">⏭</button>
         <div id="c-prog" class="prog"><div></div></div>
         <small id="c-time"></small>
         <button id="c-sound" title="Vorlesen an/aus">🔇</button>
       </div>
     </div>
     <div class="card">
-      <h2>Deine Aufgabe</h2>
+      <h2 data-en="Your task">Deine Aufgabe</h2>
       <div id="v-unlock" class="unlock hidden"></div>
       <div id="task"></div>
       <div id="v-done" class="hidden">
@@ -147,12 +147,12 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section class="card">
-    <h2>Deine Abzeichen</h2>
+    <h2 data-en="Your badges">Deine Abzeichen</h2>
     <div id="shelf" class="shelf"></div>
-    <p class="sub" style="margin:.8rem 0 0">Lern-Abzeichen gibt es für Lektionen, die anderen für Dinge, die du in der <a href="./">Werkbank</a> tust. Die Null-Bit-Stufen sind reine Übungssache: Jedes Bit mehr braucht im Schnitt doppelt so viele Versuche.</p>
+    <p class="sub" style="margin:.8rem 0 0" data-en="Learning badges are for lessons, the others for things you do on the &lt;a href=&quot;./&quot;&gt;workbench&lt;/a&gt;. The zero-bit levels are pure practice: every extra bit takes twice as many attempts on average.">Lern-Abzeichen gibt es für Lektionen, die anderen für Dinge, die du in der <a href="./">Werkbank</a> tust. Die Null-Bit-Stufen sind reine Übungssache: Jedes Bit mehr braucht im Schnitt doppelt so viele Versuche.</p>
   </section>
 
-  <footer>Bitcoin per Hand · Prototyp · Open Source (MIT)</footer>
+  <footer data-en="Bitcoin per Hand · Prototype · Open source (MIT)">Bitcoin per Hand · Prototyp · Open Source (MIT)</footer>
 </main>
 
 <script src="bph.js"></script>
@@ -185,15 +185,17 @@ async function loadCtx() {
       const r = await fetch("api/job?address=" + encodeURIComponent(a)), out = await r.json();
       if (r.ok && out.job) {
         C = makeCtx(out.job, !out.status.demo, out.status.fee_percent);
-        $("live").innerHTML = out.status.demo ? "Demo-Modus: Die Filme zeigen den Mitschnitt von Block 978.609."
-          : "Live: Die Filme zeigen deine aktuelle Vorlage für <b>Block " + fmt(out.job.height) + "</b>. Sie wird beim Öffnen jeder Lektion neu geholt.";
+        $("live").innerHTML = out.status.demo ? L("Demo-Modus: Die Filme zeigen den Mitschnitt von Block 978.609.", "Demo mode: the films show the recording of block 978,609.")
+          : L("Live: Die Filme zeigen deine aktuelle Vorlage für <b>Block " + fmt(out.job.height) + "</b>. Sie wird beim Öffnen jeder Lektion neu geholt.",
+              "Live: the films show your current template for <b>block " + fmt(out.job.height) + "</b>. It is fetched again each time you open a lesson.");
         return;
       }
     } catch (e) {}
   }
   C = makeCtx(SAMPLE, false, 0);
-  $("live").innerHTML = a ? "Keine Verbindung zur Werkbank. Die Filme zeigen solange eine Beispielvorlage (Block 978.609)."
-    : "Noch keine Adresse: Die Filme zeigen eine Beispielvorlage (Block 978.609). Gib in der <a href=\"./\">Werkbank</a> deine Adresse ein, dann siehst du deine eigenen Werte.";
+  $("live").innerHTML = a ? L("Keine Verbindung zur Werkbank. Die Filme zeigen solange eine Beispielvorlage (Block 978.609).", "No connection to the workbench. Until then the films show a sample template (block 978,609).")
+    : L("Noch keine Adresse: Die Filme zeigen eine Beispielvorlage (Block 978.609). Gib in der <a href=\"./\">Werkbank</a> deine Adresse ein, dann siehst du deine eigenen Werte.",
+        "No address yet: the films show a sample template (block 978,609). Enter your address on the <a href=\"./\">workbench</a> to see your own values.");
 }
 
 // ---------- Bausteine fuer die Bilder ----------
@@ -220,197 +222,258 @@ function rehash(H, o) {
   return {hash, zb: zeroBits(hash)};
 }
 const btc = s => fmt(s / 1e8, 8) + " BTC";
-const dt = t => new Date(t * 1000).toLocaleString("de-DE", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const dt = t => new Date(t * 1000).toLocaleString(LOC, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const tm = t => new Date(t * 1000).toLocaleTimeString(LOC, {hour: "2-digit", minute: "2-digit", second: "2-digit"});
 const diffMark = (a, b) => a.split("").map((c, i) => c === b[i] ? c : '<span class="diff">' + c + "</span>").join("");
 
 // ---------- Die Lektionen ----------
 // Szene: {say: gesprochener Untertitel, html: Bild beim Start, upd(p, stage): Animation (p = 0..1), ms: Mindestdauer}
+// Texte zweisprachig ueber L(deutsch, englisch) aus bph.js.
 const LESSONS = [
-{id: "header", title: "Der Block-Header", short: "80 Bytes, sechs Teile: das, was ein Miner immer wieder baut", scenes: c => [
-  {say: "Ein Miner baut immer wieder dasselbe kleine Ding: einen Block-Header. Er ist genau 80 Bytes lang, nicht mehr.",
+{id: "header", title: L("Der Block-Header", "The block header"), short: L("80 Bytes, sechs Teile: das, was ein Miner immer wieder baut", "80 bytes, six parts: what a miner builds over and over"), scenes: c => [
+  {say: L("Ein Miner baut immer wieder dasselbe kleine Ding: einen Block-Header. Er ist genau 80 Bytes lang, nicht mehr.",
+          "A miner builds the same small thing over and over: a block header. It is exactly 80 bytes long, no more."),
    html: () => '<div class="t">Block ' + fmt(c.job.height) + '</div><div class="big fade">80 Bytes</div>' + g80(0),
    upd: (p, s) => { const n = Math.floor(p * 80); s.querySelectorAll(".g80 i").forEach((e, i) => e.style.background = i < n ? "#6b665d" : ""); }},
-  {say: "Vorne steht die Version: 4 Bytes. Bei dir ist das " + c.job.version + ".",
-   html: () => '<div class="t">Teil 1 von 6</div><div class="mid cv">Version · 4 Bytes</div>' + g80(1, 0) + '<div class="hx cv">' + c.job.version + "</div>"},
-  {say: "Dann der Hash des Vorgänger-Blocks, 32 Bytes. So hängt jeder Block am vorherigen: Block " + fmt(c.job.height - 1) + ".",
-   html: () => '<div class="t">Teil 2 von 6</div><div class="mid cp">Vorgänger · 32 Bytes</div>' + g80(2, 1) + '<div class="hx cp">' + zhex(c.job.prevhash) + "</div>"},
-  {say: "Die Merkle-Root, wieder 32 Bytes. Sie ist ein Fingerabdruck aller Transaktionen im Block, auch der Coinbase mit deiner Adresse.",
-   html: () => '<div class="t">Teil 3 von 6</div><div class="mid cm">Merkle-Root · 32 Bytes</div>' + g80(3, 2) + '<div class="hx cm">' + c.H.root + "</div>"},
-  {say: "Die Zeit, 4 Bytes, in Sekunden seit 1970. Hier: " + dt(c.job.ntime) + ".",
-   html: () => '<div class="t">Teil 4 von 6</div><div class="mid ct">Zeit · 4 Bytes</div>' + g80(4, 3) + '<div class="hx ct">' + fmt(c.job.ntime) + " = " + dt(c.job.ntime) + "</div>"},
-  {say: "Das Ziel in Kurzschrift, nbits genannt, 4 Bytes. Es sagt, wie klein der Hash sein muss.",
-   html: () => '<div class="t">Teil 5 von 6</div><div class="mid cb">Ziel (nbits) · 4 Bytes</div>' + g80(5, 4) + '<div class="hx cb">' + c.job.nbits + "</div>"},
-  {say: "Und zum Schluss die Nonce, 4 Bytes. Eine Zahl, die nur dazu da ist, verändert zu werden.",
-   html: () => '<div class="t">Teil 6 von 6</div><div class="mid cn">Nonce · 4 Bytes</div>' + g80(6, 5) + '<div class="hx cn">0 … 4.294.967.295</div>'},
-  {say: "Vorgänger und Ziel sind vorgegeben. Version, Merkle-Root, Zeit und Nonce darf der Miner verändern. Die 80 Bytes werden zweimal mit SHA-256 gehasht. Heraus kommt der Block-Hash.",
+  {say: L("Vorne steht die Version: 4 Bytes. Bei dir ist das " + c.job.version + ".", "First comes the version: 4 bytes. Yours is " + c.job.version + "."),
+   html: () => '<div class="t">' + L("Teil 1 von 6", "Part 1 of 6") + '</div><div class="mid cv">Version · 4 Bytes</div>' + g80(1, 0) + '<div class="hx cv">' + c.job.version + "</div>"},
+  {say: L("Dann der Hash des Vorgänger-Blocks, 32 Bytes. So hängt jeder Block am vorherigen: Block " + fmt(c.job.height - 1) + ".",
+          "Then the hash of the previous block, 32 bytes. That is how every block hangs on the one before: block " + fmt(c.job.height - 1) + "."),
+   html: () => '<div class="t">' + L("Teil 2 von 6", "Part 2 of 6") + '</div><div class="mid cp">' + L("Vorgänger", "Previous block") + ' · 32 Bytes</div>' + g80(2, 1) + '<div class="hx cp">' + zhex(c.job.prevhash) + "</div>"},
+  {say: L("Die Merkle-Root, wieder 32 Bytes. Sie ist ein Fingerabdruck aller Transaktionen im Block, auch der Coinbase mit deiner Adresse.",
+          "The Merkle root, another 32 bytes. It is a fingerprint of all transactions in the block, including the coinbase with your address."),
+   html: () => '<div class="t">' + L("Teil 3 von 6", "Part 3 of 6") + '</div><div class="mid cm">' + L("Merkle-Root", "Merkle root") + ' · 32 Bytes</div>' + g80(3, 2) + '<div class="hx cm">' + c.H.root + "</div>"},
+  {say: L("Die Zeit, 4 Bytes, in Sekunden seit 1970. Hier: " + dt(c.job.ntime) + ".", "The time, 4 bytes, in seconds since 1970. Here: " + dt(c.job.ntime) + "."),
+   html: () => '<div class="t">' + L("Teil 4 von 6", "Part 4 of 6") + '</div><div class="mid ct">' + L("Zeit", "Time") + ' · 4 Bytes</div>' + g80(4, 3) + '<div class="hx ct">' + fmt(c.job.ntime) + " = " + dt(c.job.ntime) + "</div>"},
+  {say: L("Das Ziel in Kurzschrift, nbits genannt, 4 Bytes. Es sagt, wie klein der Hash sein muss.", "The target in shorthand, called nbits, 4 bytes. It says how small the hash has to be."),
+   html: () => '<div class="t">' + L("Teil 5 von 6", "Part 5 of 6") + '</div><div class="mid cb">' + L("Ziel", "Target") + ' (nbits) · 4 Bytes</div>' + g80(5, 4) + '<div class="hx cb">' + c.job.nbits + "</div>"},
+  {say: L("Und zum Schluss die Nonce, 4 Bytes. Eine Zahl, die nur dazu da ist, verändert zu werden.", "And finally the nonce, 4 bytes. A number that exists only to be changed."),
+   html: () => '<div class="t">' + L("Teil 6 von 6", "Part 6 of 6") + '</div><div class="mid cn">Nonce · 4 Bytes</div>' + g80(6, 5) + '<div class="hx cn">0 … ' + fmt(4294967295) + '</div>'},
+  {say: L("Vorgänger und Ziel sind vorgegeben. Version, Merkle-Root, Zeit und Nonce darf der Miner verändern. Die 80 Bytes werden zweimal mit SHA-256 gehasht. Heraus kommt der Block-Hash.",
+          "The previous block and the target are fixed. Version, Merkle root, time and nonce may be changed by the miner. The 80 bytes are hashed twice with SHA-256. Out comes the block hash."),
    html: () => g80(6) + '<div class="row fade"><span class="mid">SHA-256 × 2</span><span class="mid">→</span></div><div class="hx fade" style="animation-delay:.6s">' + zhex(c.H.hash) + "</div>"},
  ], quiz: c => [
-  {q: "Welche zwei Teile des Headers kann ein Miner NICHT selbst verändern?", opts: ["Vorgänger und Ziel (nbits)", "Nonce und Zeit", "Version und Merkle-Root"], right: 0,
-   explain: "Der Vorgänger legt fest, an welchen Block angehängt wird, das Ziel gibt das Netz vor. Alles andere ist Spielraum zum Ausprobieren."},
-  {q: "Wie groß ist ein Block-Header?", opts: ["80 Bytes", "1 Megabyte", "32 Bytes"], right: 0,
-   explain: "Immer 80 Bytes, egal wie viele Transaktionen im Block stecken. Die Transaktionen stecken nur über die Merkle-Root darin."}]},
+  {q: L("Welche zwei Teile des Headers kann ein Miner NICHT selbst verändern?", "Which two parts of the header can a miner NOT change?"),
+   opts: L(["Vorgänger und Ziel (nbits)", "Nonce und Zeit", "Version und Merkle-Root"], ["Previous block and target (nbits)", "Nonce and time", "Version and Merkle root"]), right: 0,
+   explain: L("Der Vorgänger legt fest, an welchen Block angehängt wird, das Ziel gibt das Netz vor. Alles andere ist Spielraum zum Ausprobieren.",
+              "The previous block decides which block you build on, and the network sets the target. Everything else is room to try things.")},
+  {q: L("Wie groß ist ein Block-Header?", "How big is a block header?"), opts: L(["80 Bytes", "1 Megabyte", "32 Bytes"], ["80 bytes", "1 megabyte", "32 bytes"]), right: 0,
+   explain: L("Immer 80 Bytes, egal wie viele Transaktionen im Block stecken. Die Transaktionen stecken nur über die Merkle-Root darin.",
+              "Always 80 bytes, no matter how many transactions the block holds. The transactions are only in it through the Merkle root.")}]},
 
-{id: "nonce", title: "Nonce und Hash", short: "Eine Zahl ändern, einen völlig anderen Hash bekommen", scenes: c => [
-  {say: "Die Nonce sind die letzten 4 Bytes des Headers. Sie kann jeden Wert von 0 bis gut 4 Milliarden annehmen.",
+{id: "nonce", title: L("Nonce und Hash", "Nonce and hash"), short: L("Eine Zahl ändern, einen völlig anderen Hash bekommen", "Change one number, get a completely different hash"), scenes: c => [
+  {say: L("Die Nonce sind die letzten 4 Bytes des Headers. Sie kann jeden Wert von 0 bis gut 4 Milliarden annehmen.",
+          "The nonce is the last 4 bytes of the header. It can take any value from 0 to just over 4 billion."),
    html: () => '<div class="mid cn">Nonce</div>' + g80(6, 5) + '<div class="big cn" id="n">0</div>',
    upd: (p, s) => { s.querySelector("#n").textContent = fmt(Math.floor(p ** 3 * 4294967295)); }},
-  {say: "Schau zu: Wir zählen die Nonce in deinem echten Header hoch und hashen jedes Mal neu. Achte auf die grünen Nullen vorne.",
-   html: () => '<div class="t">Dein Header, nur die Nonce ändert sich</div><div id="rows" style="width:90cqw;text-align:left"></div>', ms: 9000,
+  {say: L("Schau zu: Wir zählen die Nonce in deinem echten Header hoch und hashen jedes Mal neu. Achte auf die grünen Nullen vorne.",
+          "Watch: we count up the nonce in your real header and hash it again each time. Look at the green zeros at the front."),
+   html: () => '<div class="t">' + L("Dein Header, nur die Nonce ändert sich", "Your header, only the nonce changes") + '</div><div id="rows" style="width:90cqw;text-align:left"></div>', ms: 9000,
    upd: (p, s) => {
      const k = Math.min(10, Math.floor(p * 11)); if (s._k === k) return; s._k = k;
      let h = ""; for (let i = Math.max(0, k - 5); i < k; i++) { const r = rehash(c.H, {nonce: i}); h += '<div class="hx sm fade"><span class="cn">' + String(i).padStart(2) + "</span>  " + zhex(r.hash) + "</div>"; }
      s.querySelector("#rows").innerHTML = h; }},
-  {say: "Eine Zahl mehr, und der Hash ist ein völlig anderer. Gelb sind die Stellen, die sich geändert haben: fast alle. Vorhersagen kann man das nicht, nur ausprobieren.",
+  {say: L("Eine Zahl mehr, und der Hash ist ein völlig anderer. Gelb sind die Stellen, die sich geändert haben: fast alle. Vorhersagen kann man das nicht, nur ausprobieren.",
+          "One more, and the hash is completely different. Yellow marks the characters that changed: almost all of them. You cannot predict it, only try."),
    html: () => { const a = rehash(c.H, {nonce: 41}).hash, b = rehash(c.H, {nonce: 42}).hash;
      return '<div class="hx"><span class="cn">Nonce 41</span><br>' + a + '</div><div class="mid" style="margin:1cqw">↓ +1</div><div class="hx fade"><span class="cn">Nonce 42</span><br>' + diffMark(b, a) + "</div>"; }},
-  {say: "Ein modernes Mining-Gerät rechnet etwa 260 Billionen Hashes pro Sekunde. Alle 4,3 Milliarden Nonces schafft es in weniger als einer Zehntausendstel Sekunde. Du schaffst in der Werkbank einen pro Sekunde.",
-   html: () => '<div class="row"><div class="box"><div class="small">Mining-Gerät</div><div class="mid">260 Billionen/s</div><div class="small">alle Nonces in 0,017 ms</div></div><div class="box"><div class="small">Du</div><div class="mid">1/s</div><div class="small">alle Nonces in 136 Jahren</div></div></div>'},
+  {say: L("Ein modernes Mining-Gerät rechnet etwa 260 Billionen Hashes pro Sekunde. Alle 4,3 Milliarden Nonces schafft es in weniger als einer Zehntausendstel Sekunde. Du schaffst in der Werkbank einen pro Sekunde.",
+          "A modern mining machine computes about 260 trillion hashes per second. It gets through all 4.3 billion nonces in less than a ten-thousandth of a second. On the workbench you manage one per second."),
+   html: () => '<div class="row"><div class="box"><div class="small">' + L("Mining-Gerät", "Mining machine") + '</div><div class="mid">' + L("260 Billionen/s", "260 trillion/s") + '</div><div class="small">' + L("alle Nonces in 0,017 ms", "all nonces in 0.017 ms") + '</div></div><div class="box"><div class="small">' + L("Du", "You") + '</div><div class="mid">1/s</div><div class="small">' + L("alle Nonces in 136 Jahren", "all nonces in 136 years") + '</div></div></div>'},
  ], quiz: c => { const a = rehash(c.H, {nonce: 7}).hash; return [
-  {q: "Nonce 7 ergibt bei dir " + short(a, 6) + ". Was kommt bei Nonce 8 heraus?", opts: ["Ein völlig anderer Hash", "Fast derselbe Hash", "Derselbe Hash plus 1"], right: 0,
-   explain: "Richtig, mit Nonce 8 ergibt sich " + short(rehash(c.H, {nonce: 8}).hash, 6) + ". SHA-256 verwürfelt jede kleine Änderung komplett."},
-  {q: "Warum zählt ein Miner die Nonce einfach hoch, statt eine gute Nonce auszurechnen?", opts: ["Weil man den Hash nicht vorhersagen kann, nur ausprobieren", "Weil kleine Nonces bessere Hashes geben", "Weil das Netz es so vorschreibt"], right: 0,
-   explain: "Genau darin liegt der Arbeitsnachweis: Es gibt keine Abkürzung, nur Versuche."}]; }},
+  {q: L("Nonce 7 ergibt bei dir " + short(a, 6) + ". Was kommt bei Nonce 8 heraus?", "For you, nonce 7 gives " + short(a, 6) + ". What does nonce 8 give?"),
+   opts: L(["Ein völlig anderer Hash", "Fast derselbe Hash", "Derselbe Hash plus 1"], ["A completely different hash", "Almost the same hash", "The same hash plus 1"]), right: 0,
+   explain: L("Richtig, mit Nonce 8 ergibt sich " + short(rehash(c.H, {nonce: 8}).hash, 6) + ". SHA-256 verwürfelt jede kleine Änderung komplett.",
+              "Nonce 8 gives " + short(rehash(c.H, {nonce: 8}).hash, 6) + ". SHA-256 completely scrambles every small change.")},
+  {q: L("Warum zählt ein Miner die Nonce einfach hoch, statt eine gute Nonce auszurechnen?", "Why does a miner simply count up the nonce instead of calculating a good one?"),
+   opts: L(["Weil man den Hash nicht vorhersagen kann, nur ausprobieren", "Weil kleine Nonces bessere Hashes geben", "Weil das Netz es so vorschreibt"],
+           ["Because the hash cannot be predicted, only tried", "Because small nonces give better hashes", "Because the network requires it"]), right: 0,
+   explain: L("Genau darin liegt der Arbeitsnachweis: Es gibt keine Abkürzung, nur Versuche.", "That is exactly the proof of work: there is no shortcut, only attempts.")}]; }},
 
-{id: "version", title: "Versionsbits", short: "16 Schalter im Versionsfeld: Version Rolling", scenes: c => {
+{id: "version", title: L("Versionsbits", "Version bits"), short: L("16 Schalter im Versionsfeld: Version Rolling", "16 switches in the version field: version rolling"), scenes: c => {
   const v0 = parseInt(c.job.version, 16) & ~MASK;
   const bits = v => { let h = '<div class="bits32">'; for (let b = 31; b >= 0; b--) { const m = MASK >>> b & 1, on = v >>> b & 1; h += '<i class="' + (m ? "m " : "") + (m && on ? "on" : "") + '">' + on + "</i>"; } return h + "</div>"; };
   return [
-  {say: "Das Versionsfeld hat 32 Bits. 16 davon, hier lila, darf ein Miner frei umschalten. Das regelt BIP 320.",
-   html: () => '<div class="mid cv">Version ' + c.job.version + "</div>" + bits(v0) + '<div class="small">Maske 1fffe000: Bits 13 bis 28</div>'},
-  {say: "Jede Kombination ist ein neuer Header und damit ein neuer Hash. Die Coinbase und der Merkle-Baum bleiben dabei, wie sie sind.",
+  {say: L("Das Versionsfeld hat 32 Bits. 16 davon, hier lila, darf ein Miner frei umschalten. Das regelt BIP 320.",
+          "The version field has 32 bits. A miner may freely flip 16 of them, shown in purple. BIP 320 defines this."),
+   html: () => '<div class="mid cv">Version ' + c.job.version + "</div>" + bits(v0) + '<div class="small">' + L("Maske 1fffe000: Bits 13 bis 28", "Mask 1fffe000: bits 13 to 28") + '</div>'},
+  {say: L("Jede Kombination ist ein neuer Header und damit ein neuer Hash. Die Coinbase und der Merkle-Baum bleiben dabei, wie sie sind.",
+          "Every combination is a new header and so a new hash. The coinbase and the Merkle tree stay as they are."),
    html: () => '<div id="vb"></div><div class="hx" id="vh"></div>', ms: 8000,
    upd: (p, s) => { const k = Math.floor(p * 8); if (s._k === k) return; s._k = k;
      const v = (v0 | (((k * 2654435761) >>> 0) & MASK)) >>> 0, r = rehash(c.H, {version: v});
      s.querySelector("#vb").innerHTML = '<div class="mid cv">Version ' + v.toString(16).padStart(8, "0") + "</div>" + bits(v);
      s.querySelector("#vh").innerHTML = zhex(r.hash); }},
-  {say: "16 Bits ergeben 65.536 Kombinationen. Mal 4,3 Milliarden Nonces sind das rund 281 Billionen Versuche, ohne irgendetwas anderes anzufassen.",
-   html: () => '<div class="row"><div class="box pop"><div class="mid cv">65.536</div><div class="small">Versionen</div></div><div class="mid">×</div><div class="box pop" style="animation-delay:.4s"><div class="mid cn">4,3 Mrd.</div><div class="small">Nonces</div></div><div class="mid">=</div><div class="box pop" style="animation-delay:.8s"><div class="mid">281 Billionen</div><div class="small">Versuche</div></div></div>'},
-  {say: "Das nennt man Version Rolling. Schnelle Geräte brauchen es, sonst wären sie mit allen Nonces in einer Sekunde viele tausend Mal fertig und müssten ständig eine neue Coinbase bauen.",
-   html: () => '<div class="big cv">Version Rolling</div><div class="small fade">BIP 320 · in der Werkbank: die 16 Schalter</div>'},
+  {say: L("16 Bits ergeben 65.536 Kombinationen. Mal 4,3 Milliarden Nonces sind das rund 281 Billionen Versuche, ohne irgendetwas anderes anzufassen.",
+          "16 bits give 65,536 combinations. Times 4.3 billion nonces, that is about 281 trillion attempts without touching anything else."),
+   html: () => '<div class="row"><div class="box pop"><div class="mid cv">' + fmt(65536) + '</div><div class="small">' + L("Versionen", "versions") + '</div></div><div class="mid">×</div><div class="box pop" style="animation-delay:.4s"><div class="mid cn">' + L("4,3 Mrd.", "4.3 billion") + '</div><div class="small">Nonces</div></div><div class="mid">=</div><div class="box pop" style="animation-delay:.8s"><div class="mid">' + L("281 Billionen", "281 trillion") + '</div><div class="small">' + L("Versuche", "attempts") + '</div></div></div>'},
+  {say: L("Das nennt man Version Rolling. Schnelle Geräte brauchen es, sonst wären sie mit allen Nonces in einer Sekunde viele tausend Mal fertig und müssten ständig eine neue Coinbase bauen.",
+          "This is called version rolling. Fast machines need it, otherwise they would run through all nonces many thousands of times per second and would have to build a new coinbase all the time."),
+   html: () => '<div class="big cv">Version Rolling</div><div class="small fade">' + L("BIP 320 · in der Werkbank: die 16 Schalter", "BIP 320 · on the workbench: the 16 switches") + '</div>'},
  ]; }, quiz: c => [
-  {q: "Wie viele Kombinationen geben die 16 erlaubten Versionsbits?", opts: ["65.536", "16", "4,3 Milliarden"], right: 0, explain: "2 hoch 16 sind 65.536."},
-  {q: "Was muss NICHT neu berechnet werden, wenn du ein Versionsbit umlegst?", opts: ["Die Merkle-Root", "Der Hash", "Der Header"], right: 0,
-   explain: "Die Version steckt nur im Header, nicht in einer Transaktion. Darum ist Version Rolling so billig."}]},
+  {q: L("Wie viele Kombinationen geben die 16 erlaubten Versionsbits?", "How many combinations do the 16 allowed version bits give?"),
+   opts: L(["65.536", "16", "4,3 Milliarden"], ["65,536", "16", "4.3 billion"]), right: 0, explain: L("2 hoch 16 sind 65.536.", "2 to the power of 16 is 65,536.")},
+  {q: L("Was muss NICHT neu berechnet werden, wenn du ein Versionsbit umlegst?", "What does NOT need to be recomputed when you flip a version bit?"),
+   opts: L(["Die Merkle-Root", "Der Hash", "Der Header"], ["The Merkle root", "The hash", "The header"]), right: 0,
+   explain: L("Die Version steckt nur im Header, nicht in einer Transaktion. Darum ist Version Rolling so billig.",
+              "The version is only in the header, not in any transaction. That is why version rolling is so cheap.")}]},
 
-{id: "coinbase", title: "Coinbase und extranonce", short: "Die Transaktion, die neue Bitcoin erschafft, und dein zweites Stellrad", scenes: c => {
+{id: "coinbase", title: L("Coinbase und extranonce", "Coinbase and extranonce"), short: L("Die Transaktion, die neue Bitcoin erschafft, und dein zweites Stellrad", "The transaction that creates new bitcoin, and your second dial"), scenes: c => {
   const en2s = k => k.toString(16).padStart(c.job.en2_size * 2, "0");
   return [
-  {say: "Die erste Transaktion in jedem Block heißt Coinbase. Sie erschafft die neuen Bitcoin. In Block " + fmt(c.job.height) + " sind das mit den Gebühren " + fmt(c.job.reward / 1e8, 4) + " Bitcoin.",
-   html: () => '<div class="t">Coinbase · Block ' + fmt(c.job.height) + '</div><div class="big pop">' + btc(c.job.reward) + '</div><div class="small fade">Neue Bitcoin plus Gebühren aller Transaktionen</div>'},
-  {say: "Sie wird aus vier Stücken zusammengesetzt. Coinb1 mit der Blockhöhe, extranonce1, die für deine Verbindung fest ist, extranonce2, die du ändern darfst, und coinb2 mit Text und Auszahlungen.",
+  {say: L("Die erste Transaktion in jedem Block heißt Coinbase. Sie erschafft die neuen Bitcoin. In Block " + fmt(c.job.height) + " sind das mit den Gebühren " + fmt(c.job.reward / 1e8, 4) + " Bitcoin.",
+          "The first transaction in every block is called the coinbase. It creates the new bitcoin. In block " + fmt(c.job.height) + " that is " + fmt(c.job.reward / 1e8, 4) + " bitcoin including fees."),
+   html: () => '<div class="t">Coinbase · Block ' + fmt(c.job.height) + '</div><div class="big pop">' + btc(c.job.reward) + '</div><div class="small fade">' + L("Neue Bitcoin plus Gebühren aller Transaktionen", "New bitcoin plus the fees of all transactions") + '</div>'},
+  {say: L("Sie wird aus vier Stücken zusammengesetzt. Coinb1 mit der Blockhöhe, extranonce1, die für deine Verbindung fest ist, extranonce2, die du ändern darfst, und coinb2 mit Text und Auszahlungen.",
+          "It is put together from four pieces. Coinb1 with the block height, extranonce1, which is fixed for your connection, extranonce2, which you may change, and coinb2 with text and payouts."),
    html: () => '<div class="hx" style="text-align:left">' + short(c.job.cb1, 14) + '<span class="ce1"> ' + c.job.en1 + ' </span><span class="ce2">' + en2s(0) + " </span>" + short(c.job.cb2, 14) + '</div><div class="row small" style="margin-top:2cqw"><span>coinb1</span><span class="ce1">extranonce1</span><span class="ce2">extranonce2</span><span>coinb2</span></div>'},
-  {say: c.pct ? "Darin stehen die Auszahlungen: " + (100 - c.pct) + " Prozent an deine Adresse, " + c.pct + " Prozent Gebühr an den Betreiber der Werkbank. Jeder kann das im Block nachlesen."
-               : "Darin stehen die Auszahlungen, hier alles an eine Adresse. Jeder kann das im Block nachlesen.",
-   html: () => '<div class="t">Auszahlungen</div><div class="hbar"><div style="width:' + (100 - c.pct) + '%;background:#4ccb7e">' + (100 - c.pct) + ' %</div>' + (c.pct ? '<div style="width:' + Math.max(c.pct, 6) + '%;background:#ffd34d">' + c.pct + " %</div>" : "") + "</div>" +
-     '<div class="row"><div class="box"><div class="small">Deine Adresse</div><div class="mid">' + btc(c.user) + "</div></div>" + (c.fee ? '<div class="box"><div class="small">Gebühr</div><div class="mid">' + btc(c.fee) + "</div></div>" : "") + "</div>"},
-  {say: "Jetzt ändern wir die extranonce2. Jedes Mal entsteht eine andere Coinbase mit einer anderen Transaktions-ID.",
-   html: () => '<div class="t">extranonce2 → Transaktions-ID der Coinbase</div><div id="rows" style="width:90cqw;text-align:left"></div>', ms: 8000,
+  {say: c.pct ? L("Darin stehen die Auszahlungen: " + (100 - c.pct) + " Prozent an deine Adresse, " + c.pct + " Prozent Gebühr an den Betreiber der Werkbank. Jeder kann das im Block nachlesen.",
+                  "It contains the payouts: " + (100 - c.pct) + " percent to your address, " + c.pct + " percent fee to the operator of the workbench. Anyone can read this in the block.")
+              : L("Darin stehen die Auszahlungen, hier alles an eine Adresse. Jeder kann das im Block nachlesen.", "It contains the payouts, here everything to one address. Anyone can read this in the block."),
+   html: () => '<div class="t">' + L("Auszahlungen", "Payouts") + '</div><div class="hbar"><div style="width:' + (100 - c.pct) + '%;background:#4ccb7e">' + (100 - c.pct) + ' %</div>' + (c.pct ? '<div style="width:' + Math.max(c.pct, 6) + '%;background:#ffd34d">' + c.pct + " %</div>" : "") + "</div>" +
+     '<div class="row"><div class="box"><div class="small">' + L("Deine Adresse", "Your address") + '</div><div class="mid">' + btc(c.user) + "</div></div>" + (c.fee ? '<div class="box"><div class="small">' + L("Gebühr", "Fee") + '</div><div class="mid">' + btc(c.fee) + "</div></div>" : "") + "</div>"},
+  {say: L("Jetzt ändern wir die extranonce2. Jedes Mal entsteht eine andere Coinbase mit einer anderen Transaktions-ID.",
+          "Now we change extranonce2. Each time we get a different coinbase with a different transaction ID."),
+   html: () => '<div class="t">' + L("extranonce2 → Transaktions-ID der Coinbase", "extranonce2 → transaction ID of the coinbase") + '</div><div id="rows" style="width:90cqw;text-align:left"></div>', ms: 8000,
    upd: (p, s) => { const k = Math.min(5, Math.floor(p * 6)); if (s._k === k) return; s._k = k;
      let h = ""; for (let i = 0; i < k; i++) { const t = toHex(dsha(fromHex(c.job.cb1 + c.job.en1 + en2s(i) + c.job.cb2)).reverse());
        h += '<div class="hx fade"><span class="ce2">' + en2s(i) + "</span> → " + short(t, 14) + "</div>"; }
      s.querySelector("#rows").innerHTML = h; }},
-  {say: "Und weil die Coinbase im Merkle-Baum steckt, ändert sich damit auch die Merkle-Root im Header. Eine neue Merkle-Root heißt: wieder 281 Billionen frische Versuche.",
+  {say: L("Und weil die Coinbase im Merkle-Baum steckt, ändert sich damit auch die Merkle-Root im Header. Eine neue Merkle-Root heißt: wieder 281 Billionen frische Versuche.",
+          "And because the coinbase is part of the Merkle tree, the Merkle root in the header changes too. A new Merkle root means another 281 trillion fresh attempts."),
    html: () => { const r = buildHeader(c.job, {en2: en2s(1)}).root;
-     return '<div class="row"><span class="ce2 mid">extranonce2</span><span class="mid">→</span><span class="mid">Coinbase</span><span class="mid">→</span><span class="cm mid">Merkle-Root</span></div>' + g80(6, 2) + '<div class="hx cm">' + diffMark(r, c.H.root) + "</div>"; }},
+     return '<div class="row"><span class="ce2 mid">extranonce2</span><span class="mid">→</span><span class="mid">Coinbase</span><span class="mid">→</span><span class="cm mid">' + L("Merkle-Root", "Merkle root") + '</span></div>' + g80(6, 2) + '<div class="hx cm">' + diffMark(r, c.H.root) + "</div>"; }},
  ]; }, quiz: c => [
-  {q: "Die Coinbase in deiner Vorlage zahlt " + btc(c.job.reward) + ". Wie viel davon geht an die Adresse des Miners?",
+  {q: L("Die Coinbase in deiner Vorlage zahlt " + btc(c.job.reward) + ". Wie viel davon geht an die Adresse des Miners?",
+        "The coinbase in your template pays " + btc(c.job.reward) + ". How much of it goes to the miner's address?"),
    opts: [btc(c.user), btc(c.job.reward + (c.fee || c.job.reward * .02)), btc(Math.round(c.job.reward / 2))], right: 0,
-   explain: c.fee ? "Der Rest (" + btc(c.fee) + ") ist die Gebühr von " + c.pct + " %. Beides steht offen in der Coinbase." : "In dieser Vorlage gibt es keine Gebühr: alles geht an eine Adresse."},
-  {q: "Was passiert, wenn du die extranonce2 änderst?", opts: ["Coinbase und Merkle-Root ändern sich, der Header auch", "Nur die Nonce springt auf 0", "Nichts, sie ist nur Schmuck"], right: 0,
-   explain: "Darum ist die extranonce2 das große Stellrad: Jeder neue Wert öffnet einen ganz neuen Raum für Nonce und Versionsbits."}]},
+   explain: c.fee ? L("Der Rest (" + btc(c.fee) + ") ist die Gebühr von " + c.pct + " %. Beides steht offen in der Coinbase.", "The rest (" + btc(c.fee) + ") is the " + c.pct + " % fee. Both are openly visible in the coinbase.")
+                  : L("In dieser Vorlage gibt es keine Gebühr: alles geht an eine Adresse.", "This template has no fee: everything goes to one address.")},
+  {q: L("Was passiert, wenn du die extranonce2 änderst?", "What happens when you change extranonce2?"),
+   opts: L(["Coinbase und Merkle-Root ändern sich, der Header auch", "Nur die Nonce springt auf 0", "Nichts, sie ist nur Schmuck"],
+           ["The coinbase and Merkle root change, and so does the header", "Only the nonce jumps back to 0", "Nothing, it is just decoration"]), right: 0,
+   explain: L("Darum ist die extranonce2 das große Stellrad: Jeder neue Wert öffnet einen ganz neuen Raum für Nonce und Versionsbits.",
+              "That is why extranonce2 is the big dial: every new value opens a whole new space for nonce and version bits.")}]},
 
-{id: "merkle", title: "Merkle-Baum", short: "Wie tausende Transaktionen in 32 Bytes passen", scenes: c => {
-  const L = Math.min(c.levels, 5);
-  const tree = (lit, path) => { let h = '<div class="tree">'; for (let l = 0; l <= L; l++) { const n = 2 ** (L - l); h += '<div class="lv">';
-    for (let i = 0; i < n; i++) { const isPath = i === 0, isNb = i === 1 && l < L; let cls = l < lit ? "on" : "";
+{id: "merkle", title: L("Merkle-Baum", "Merkle tree"), short: L("Wie tausende Transaktionen in 32 Bytes passen", "How thousands of transactions fit into 32 bytes"), scenes: c => {
+  const D = Math.min(c.levels, 5);
+  const tree = (lit, path) => { let h = '<div class="tree">'; for (let l = 0; l <= D; l++) { const n = 2 ** (D - l); h += '<div class="lv">';
+    for (let i = 0; i < n; i++) { const isPath = i === 0, isNb = i === 1 && l < D; let cls = l < lit ? "on" : "";
       if (path && l < lit) cls += isPath ? (l === 0 ? " cb" : " path") : isNb ? " nb" : "";
       h += '<i class="' + cls + '" style="width:' + Math.min(7, 70 / n) + 'cqw"></i>'; } h += "</div>"; } return h + "</div>"; };
   return [
-  {say: "Ein Block enthält " + (c.tx != null ? fmt(c.tx) + " Transaktionen plus die Coinbase" : "tausende Transaktionen") + ". Im Header ist aber nur Platz für 32 Bytes: die Merkle-Root.",
-   html: () => '<div class="big">' + (c.tx != null ? fmt(c.tx + 1) : "Tausende") + '</div><div class="small">Transaktionen</div><div class="mid" style="margin:1cqw">↓</div><div class="mid cm">32 Bytes Merkle-Root</div>'},
-  {say: "Der Trick: Je zwei Hashes werden aneinandergeklebt und wieder doppelt gehasht. Ebene für Ebene, bis nur noch einer übrig ist.",
-   html: () => tree(0), ms: 7000, upd: (p, s) => { const k = Math.floor(p * (L + 2)); if (s._k === k) return; s._k = k; s.innerHTML = tree(k); }},
-  {say: "Für deine Coinbase, ganz links in Pink, brauchst du nicht alle Transaktionen. Nur einen Nachbar-Hash pro Ebene, in Grau. Bei dir sind das " + c.levels + " Stück.",
-   html: () => tree(L + 1, true) + '<div class="small" style="margin-top:1.5cqw">' + c.levels + " Ebenen" + (c.levels > L ? " (hier " + L + " gezeigt)" : "") + "</div>"},
-  {say: "So läuft es mit deinen echten Werten: aktueller Hash plus Nachbar, zweimal SHA-256, nächste Ebene.",
+  {say: L("Ein Block enthält " + (c.tx != null ? fmt(c.tx) + " Transaktionen plus die Coinbase" : "tausende Transaktionen") + ". Im Header ist aber nur Platz für 32 Bytes: die Merkle-Root.",
+          "A block contains " + (c.tx != null ? fmt(c.tx) + " transactions plus the coinbase" : "thousands of transactions") + ". But the header only has room for 32 bytes: the Merkle root."),
+   html: () => '<div class="big">' + (c.tx != null ? fmt(c.tx + 1) : L("Tausende", "Thousands")) + '</div><div class="small">' + L("Transaktionen", "transactions") + '</div><div class="mid" style="margin:1cqw">↓</div><div class="mid cm">' + L("32 Bytes Merkle-Root", "32-byte Merkle root") + '</div>'},
+  {say: L("Der Trick: Je zwei Hashes werden aneinandergeklebt und wieder doppelt gehasht. Ebene für Ebene, bis nur noch einer übrig ist.",
+          "The trick: two hashes at a time are glued together and hashed twice again. Level by level, until only one is left."),
+   html: () => tree(0), ms: 7000, upd: (p, s) => { const k = Math.floor(p * (D + 2)); if (s._k === k) return; s._k = k; s.innerHTML = tree(k); }},
+  {say: L("Für deine Coinbase, ganz links in Pink, brauchst du nicht alle Transaktionen. Nur einen Nachbar-Hash pro Ebene, in Grau. Bei dir sind das " + c.levels + " Stück.",
+          "For your coinbase, far left in pink, you do not need all transactions. Just one neighbour hash per level, in grey. For you that is " + c.levels + " of them."),
+   html: () => tree(D + 1, true) + '<div class="small" style="margin-top:1.5cqw">' + c.levels + L(" Ebenen", " levels") + (c.levels > D ? L(" (hier " + D + " gezeigt)", " (" + D + " shown here)") : "") + "</div>"},
+  {say: L("So läuft es mit deinen echten Werten: aktueller Hash plus Nachbar, zweimal SHA-256, nächste Ebene.",
+          "Here it is with your real values: current hash plus neighbour, SHA-256 twice, next level."),
    html: () => '<div id="rows" style="width:92cqw;text-align:left"></div>', ms: 9000,
    upd: (p, s) => { const k = Math.min(c.H.steps.length, Math.floor(p * (c.H.steps.length + 1))); if (s._k === k) return; s._k = k;
      let h = '<div class="hx"><span class="ce2">Coinbase</span> ' + short(c.H.txid, 10) + "</div>";
      for (let i = Math.max(0, k - 4); i < k; i++) { const st = c.H.steps[i]; h += '<div class="hx fade">' + (i + 1) + ". " + short(st.left, 6) + " + " + short(st.right, 6) + ' → <span class="cm">' + short(st.result, 6) + "</span></div>"; }
      s.querySelector("#rows").innerHTML = h; }},
-  {say: "Oben kommt die Merkle-Root heraus und landet im Header. Ändert sich irgendeine Transaktion, ändert sich die Root, und der Header passt nicht mehr.",
-   html: () => '<div class="mid cm">Merkle-Root</div><div class="hx cm pop">' + c.H.root + "</div>" + g80(6, 2)},
+  {say: L("Oben kommt die Merkle-Root heraus und landet im Header. Ändert sich irgendeine Transaktion, ändert sich die Root, und der Header passt nicht mehr.",
+          "At the top the Merkle root comes out and goes into the header. If any transaction changes, the root changes, and the header no longer fits."),
+   html: () => '<div class="mid cm">' + L("Merkle-Root", "Merkle root") + '</div><div class="hx cm pop">' + c.H.root + "</div>" + g80(6, 2)},
  ]; }, interactive: true, quiz: c => [
-  {q: "Deine Vorlage braucht " + c.levels + " Nachbar-Hashes. Für wie viele Transaktionen (mit Coinbase) reicht ein Baum mit " + c.levels + " Ebenen höchstens?",
-   opts: [fmt(2 ** c.levels), fmt(c.levels * 2), fmt(c.levels)], right: 0, explain: "Jede Ebene verdoppelt den Platz: 2 hoch " + c.levels + " = " + fmt(2 ** c.levels) + "."}]},
+  {q: L("Deine Vorlage braucht " + c.levels + " Nachbar-Hashes. Für wie viele Transaktionen (mit Coinbase) reicht ein Baum mit " + c.levels + " Ebenen höchstens?",
+        "Your template needs " + c.levels + " neighbour hashes. How many transactions (including the coinbase) can a tree with " + c.levels + " levels hold at most?"),
+   opts: [fmt(2 ** c.levels), fmt(c.levels * 2), fmt(c.levels)], right: 0,
+   explain: L("Jede Ebene verdoppelt den Platz: 2 hoch " + c.levels + " = " + fmt(2 ** c.levels) + ".", "Every level doubles the room: 2 to the power of " + c.levels + " = " + fmt(2 ** c.levels) + ".")}]},
 
-{id: "time", title: "Die Zeit im Header", short: "Warum ein Block nicht sekundengenau sein muss", scenes: c => {
+{id: "time", title: L("Die Zeit im Header", "Time in the header"), short: L("Warum ein Block nicht sekundengenau sein muss", "Why a block does not need to be accurate to the second"), scenes: c => {
   const t = c.job.ntime;
   return [
-  {say: "Jeder Header trägt eine Zeit, als Zahl der Sekunden seit dem 1. Januar 1970. In deiner Vorlage: " + dt(t) + ".",
+  {say: L("Jeder Header trägt eine Zeit, als Zahl der Sekunden seit dem 1. Januar 1970. In deiner Vorlage: " + dt(t) + ".",
+          "Every header carries a time, as the number of seconds since 1 January 1970. In your template: " + dt(t) + "."),
    html: () => '<div class="big ct">' + fmt(t) + '</div><div class="mid fade">= ' + dt(t) + "</div>"},
-  {say: "Sie muss nicht sekundengenau stimmen. Sie muss nur später sein als der Mittelwert der letzten 11 Blöcke und darf höchstens zwei Stunden in der Zukunft liegen.",
-   html: () => '<div class="timeline"><div class="ax"></div><div class="win" style="left:18%;right:6%"></div><span class="pin" style="left:18%">Median 11 Blöcke</span><span class="pin ct" style="left:52%">deine Vorlage</span><span class="pin" style="left:94%">+2 h</span></div><div class="small">Grün: erlaubter Bereich</div>'},
-  {say: "Darum ist auch die Zeit ein Feld zum Ausprobieren. Eine Sekunde weiter, und schon ist der Hash ein anderer. Die Werkbank lässt dich bis zu 10 Minuten nach vorne gehen.",
+  {say: L("Sie muss nicht sekundengenau stimmen. Sie muss nur später sein als der Mittelwert der letzten 11 Blöcke und darf höchstens zwei Stunden in der Zukunft liegen.",
+          "It does not have to be accurate to the second. It only has to be later than the median of the last 11 blocks and may be at most two hours in the future."),
+   html: () => '<div class="timeline"><div class="ax"></div><div class="win" style="left:18%;right:6%"></div><span class="pin" style="left:18%">' + L("Median 11 Blöcke", "median of 11 blocks") + '</span><span class="pin ct" style="left:52%">' + L("deine Vorlage", "your template") + '</span><span class="pin" style="left:94%">+2 h</span></div><div class="small">' + L("Grün: erlaubter Bereich", "Green: allowed range") + '</div>'},
+  {say: L("Darum ist auch die Zeit ein Feld zum Ausprobieren. Eine Sekunde weiter, und schon ist der Hash ein anderer. Die Werkbank lässt dich bis zu 10 Minuten nach vorne gehen.",
+          "So the time is another field to play with. One second later, and the hash is different. The workbench lets you move up to 10 minutes ahead."),
    html: () => '<div id="tt"></div>', ms: 8000,
    upd: (p, s) => { const k = Math.floor(p * 6); if (s._k === k) return; s._k = k; const r = rehash(c.H, {ntime: t + k});
-     s.querySelector("#tt").innerHTML = '<div class="mid ct">+' + k + " s · " + dt(t + k).slice(-8) + '</div><div class="hx">' + zhex(r.hash) + "</div>"; }},
-  {say: "Auch für die Schwierigkeit ist die Zeit wichtig: Das Netz vergleicht die Zeiten von je 2016 Blöcken, um das Ziel anzupassen.",
-   html: () => '<div class="mid">2016 Blöcke</div><div class="small">≈ 2 Wochen bei 10 Minuten pro Block</div>'},
+     s.querySelector("#tt").innerHTML = '<div class="mid ct">+' + k + " s · " + tm(t + k) + '</div><div class="hx">' + zhex(r.hash) + "</div>"; }},
+  {say: L("Auch für die Schwierigkeit ist die Zeit wichtig: Das Netz vergleicht die Zeiten von je 2016 Blöcken, um das Ziel anzupassen.",
+          "Time also matters for the difficulty: the network compares the times of every 2016 blocks to adjust the target."),
+   html: () => '<div class="mid">' + L("2016 Blöcke", "2016 blocks") + '</div><div class="small">' + L("≈ 2 Wochen bei 10 Minuten pro Block", "≈ 2 weeks at 10 minutes per block") + '</div>'},
  ]; }, quiz: c => [
-  {q: "Darf ein Miner die Zeit seines Blocks auf gestern stellen?", opts: ["Nein, sie muss nach dem Median der letzten 11 Blöcke liegen", "Ja, beliebig", "Nur auf volle Stunden"], right: 0,
-   explain: "Ein bisschen Spielraum gibt es, aber nicht beliebig zurück und höchstens 2 Stunden nach vorne."}]},
+  {q: L("Darf ein Miner die Zeit seines Blocks auf gestern stellen?", "May a miner set the time of their block to yesterday?"),
+   opts: L(["Nein, sie muss nach dem Median der letzten 11 Blöcke liegen", "Ja, beliebig", "Nur auf volle Stunden"], ["No, it must be after the median of the last 11 blocks", "Yes, anything goes", "Only to full hours"]), right: 0,
+   explain: L("Ein bisschen Spielraum gibt es, aber nicht beliebig zurück und höchstens 2 Stunden nach vorne.", "There is some leeway, but not arbitrarily far back and at most 2 hours ahead.")}]},
 
-{id: "target", title: "Schwierigkeit und Ziel", short: "Wann ein Hash gut genug für einen Block ist", scenes: c => [
-  {say: "Das Feld nbits, bei dir " + c.job.nbits + ", ist eine Kurzschrift. Ausgeschrieben ergibt es das Ziel, eine 256-Bit-Zahl mit vielen Nullen vorne.",
-   html: () => '<div class="mid cb">nbits ' + c.job.nbits + '</div><div class="mid">↓</div><div class="hx fade">' + zhex(c.target) + '</div><div class="small">das Ziel</div>'},
-  {say: "Ein Hash ist auch nur eine riesige Zahl. Ist er kleiner als das Ziel oder gleich, ist der Block gültig. Dein Beispiel-Hash ist viel zu groß.",
-   html: () => '<div style="text-align:left"><div class="small">Ziel</div><div class="hx">' + zhex(c.target) + '</div><div class="small" style="margin-top:1.5cqw">Dein Hash (Nonce 0)</div><div class="hx">' + zhex(c.H.hash) + '</div></div><div class="mid warn" style="margin-top:1.5cqw">größer als das Ziel ✗</div>'},
-  {say: "Jedes Null-Bit vorne halbiert die Chance. Ein Null-Bit hat etwa jeder zweite Hash, zwei jeder vierte, acht nur jeder 256., zwölf nur jeder 4.096.",
-   html: () => { let h = '<div class="halving">'; for (let b = 0; b <= 12; b++) h += '<div style="height:0"><span>' + b + "</span></div>"; return h + '</div><div class="small" style="margin-top:4cqw">Anteil der Hashes mit mindestens so vielen Null-Bits</div>'; }, ms: 8000,
+{id: "target", title: L("Schwierigkeit und Ziel", "Difficulty and target"), short: L("Wann ein Hash gut genug für einen Block ist", "When a hash is good enough for a block"), scenes: c => [
+  {say: L("Das Feld nbits, bei dir " + c.job.nbits + ", ist eine Kurzschrift. Ausgeschrieben ergibt es das Ziel, eine 256-Bit-Zahl mit vielen Nullen vorne.",
+          "The nbits field, " + c.job.nbits + " for you, is a shorthand. Written out, it gives the target, a 256-bit number with many zeros at the front."),
+   html: () => '<div class="mid cb">nbits ' + c.job.nbits + '</div><div class="mid">↓</div><div class="hx fade">' + zhex(c.target) + '</div><div class="small">' + L("das Ziel", "the target") + '</div>'},
+  {say: L("Ein Hash ist auch nur eine riesige Zahl. Ist er kleiner als das Ziel oder gleich, ist der Block gültig. Dein Beispiel-Hash ist viel zu groß.",
+          "A hash is also just a huge number. If it is less than or equal to the target, the block is valid. Your example hash is far too big."),
+   html: () => '<div style="text-align:left"><div class="small">' + L("Ziel", "Target") + '</div><div class="hx">' + zhex(c.target) + '</div><div class="small" style="margin-top:1.5cqw">' + L("Dein Hash (Nonce 0)", "Your hash (nonce 0)") + '</div><div class="hx">' + zhex(c.H.hash) + '</div></div><div class="mid warn" style="margin-top:1.5cqw">' + L("größer als das Ziel ✗", "bigger than the target ✗") + '</div>'},
+  {say: L("Jedes Null-Bit vorne halbiert die Chance. Ein Null-Bit hat etwa jeder zweite Hash, zwei jeder vierte, acht nur jeder 256., zwölf nur jeder 4.096.",
+          "Every leading zero bit halves the chance. About every second hash has one zero bit, every fourth has two, only 1 in 256 has eight, and only 1 in 4,096 has twelve."),
+   html: () => { let h = '<div class="halving">'; for (let b = 0; b <= 12; b++) h += '<div style="height:0"><span>' + b + "</span></div>"; return h + '</div><div class="small" style="margin-top:4cqw">' + L("Anteil der Hashes mit mindestens so vielen Null-Bits", "Share of hashes with at least this many zero bits") + '</div>'; }, ms: 8000,
    upd: (p, s) => s.querySelectorAll(".halving div").forEach((d, b) => { d.style.height = (p > b / 14 ? 100 / 2 ** b : 0) + "%"; })},
-  {say: "Für einen Block braucht dein Hash heute etwa " + c.job.network_bits + " Null-Bits. Die Chance pro Hash ist damit ungefähr 1 zu " + fmtPow(c.odds).replace(" · 10", " mal 10 hoch ") + ".",
-   html: () => '<div class="t">Für einen Block</div><div class="big">' + c.job.network_bits + ' Null-Bits</div><div class="mid fade">Chance 1 zu ' + fmtPow(c.odds) + "</div>"},
-  {say: "Alle 2016 Blöcke passt das Netz das Ziel an: Kamen die Blöcke zu schnell, wird es schwerer, sonst leichter. So kommt im Schnitt alle 10 Minuten ein Block, egal wie viele mitrechnen.",
-   html: () => '<div class="row"><div class="box"><div class="small">zu schnell</div><div class="mid">Ziel kleiner ↓</div></div><div class="box"><div class="small">zu langsam</div><div class="mid">Ziel größer ↑</div></div></div><div class="mid" style="margin-top:2cqw">⌀ 10 Minuten pro Block</div>'},
+  {say: L("Für einen Block braucht dein Hash heute etwa " + c.job.network_bits + " Null-Bits. Die Chance pro Hash ist damit ungefähr 1 zu " + fmtPow(c.odds).replace(" · 10", " mal 10 hoch ") + ".",
+          "For a block, your hash needs about " + c.job.network_bits + " zero bits today. So the chance per hash is roughly 1 in " + fmtPow(c.odds).replace(" · 10", " times 10 to the power of ") + "."),
+   html: () => '<div class="t">' + L("Für einen Block", "For a block") + '</div><div class="big">' + c.job.network_bits + L(" Null-Bits", " zero bits") + '</div><div class="mid fade">' + L("Chance 1 zu ", "Chance 1 in ") + fmtPow(c.odds) + "</div>"},
+  {say: L("Alle 2016 Blöcke passt das Netz das Ziel an: Kamen die Blöcke zu schnell, wird es schwerer, sonst leichter. So kommt im Schnitt alle 10 Minuten ein Block, egal wie viele mitrechnen.",
+          "Every 2016 blocks the network adjusts the target: if blocks came too fast, it gets harder, otherwise easier. That way a block comes about every 10 minutes on average, no matter how many are mining."),
+   html: () => '<div class="row"><div class="box"><div class="small">' + L("zu schnell", "too fast") + '</div><div class="mid">' + L("Ziel kleiner ↓", "target smaller ↓") + '</div></div><div class="box"><div class="small">' + L("zu langsam", "too slow") + '</div><div class="mid">' + L("Ziel größer ↑", "target bigger ↑") + '</div></div></div><div class="mid" style="margin-top:2cqw">' + L("⌀ 10 Minuten pro Block", "⌀ 10 minutes per block") + '</div>'},
  ], quiz: c => [
-  {q: "Wie viel schwerer ist ein Hash mit 9 Null-Bits als einer mit 8?", opts: ["Doppelt so schwer", "Ein Achtel schwerer", "Zehnmal so schwer"], right: 0,
-   explain: "Jedes Bit halbiert die Chance, also verdoppelt es die nötigen Versuche."},
-  {q: "Wann ist ein Hash gut genug für einen Block?", opts: ["Wenn er kleiner oder gleich dem Ziel ist", "Wenn er mit einer 0 anfängt", "Wenn er größer als das Ziel ist"], right: 0,
-   explain: "Genau. Heute heißt das etwa " + c.job.network_bits + " Null-Bits vorne."}]},
+  {q: L("Wie viel schwerer ist ein Hash mit 9 Null-Bits als einer mit 8?", "How much harder is a hash with 9 zero bits than one with 8?"),
+   opts: L(["Doppelt so schwer", "Ein Achtel schwerer", "Zehnmal so schwer"], ["Twice as hard", "One eighth harder", "Ten times as hard"]), right: 0,
+   explain: L("Jedes Bit halbiert die Chance, also verdoppelt es die nötigen Versuche.", "Every bit halves the chance, so it doubles the attempts needed.")},
+  {q: L("Wann ist ein Hash gut genug für einen Block?", "When is a hash good enough for a block?"),
+   opts: L(["Wenn er kleiner oder gleich dem Ziel ist", "Wenn er mit einer 0 anfängt", "Wenn er größer als das Ziel ist"], ["When it is less than or equal to the target", "When it starts with a 0", "When it is bigger than the target"]), right: 0,
+   explain: L("Genau. Heute heißt das etwa " + c.job.network_bits + " Null-Bits vorne.", "Exactly. Today that means about " + c.job.network_bits + " leading zero bits.")}]},
 
-{id: "submit", title: "Einen Block einreichen", short: "Was passiert, wenn ein Hash das Ziel trifft", scenes: c => {
+{id: "submit", title: L("Einen Block einreichen", "Submitting a block"), short: L("Was passiert, wenn ein Hash das Ziel trifft", "What happens when a hash hits the target"), scenes: c => {
   const pos = [[50, 50], [20, 20], [80, 22], [15, 75], [85, 78], [38, 88], [62, 10], [5, 45], [95, 50], [50, 15], [30, 50], [70, 55]];
   return [
-  {say: "Angenommen, dein Hash liegt unter dem Ziel. Dann wird aus dem Header ein ganzer Block: der Header, die Coinbase mit deiner Adresse und alle Transaktionen aus der Vorlage.",
-   html: () => '<div style="display:grid;gap:1cqw;width:60cqw"><div class="box pop" style="border-color:var(--c-nonce)">Header · 80 Bytes</div><div class="box pop" style="animation-delay:.4s;border-color:var(--c-en2)">Coinbase · deine Adresse</div><div class="box pop" style="animation-delay:.8s">' + (c.tx != null ? fmt(c.tx) : "alle") + " Transaktionen</div></div>"},
-  {say: "Die Werkbank schickt den Block mit dem Befehl submitblock an deinen Bitcoin-Node. Der prüft alles selbst nach: den Hash, das Ziel, jede Transaktion, die Belohnung.",
-   html: () => '<div class="row"><div class="box">Werkbank</div><div class="mid fade">→ submitblock →</div><div class="box pop" style="animation-delay:.6s">dein Bitcoin-Node ✓</div></div>'},
-  {say: "Ist alles gültig, gibt dein Node den Block an seine Nachbarn weiter, die wieder an ihre. In wenigen Sekunden kennt ihn das ganze Netz.",
+  {say: L("Angenommen, dein Hash liegt unter dem Ziel. Dann wird aus dem Header ein ganzer Block: der Header, die Coinbase mit deiner Adresse und alle Transaktionen aus der Vorlage.",
+          "Suppose your hash is below the target. Then the header becomes a whole block: the header, the coinbase with your address and all transactions from the template."),
+   html: () => '<div style="display:grid;gap:1cqw;width:60cqw"><div class="box pop" style="border-color:var(--c-nonce)">Header · 80 Bytes</div><div class="box pop" style="animation-delay:.4s;border-color:var(--c-en2)">Coinbase · ' + L("deine Adresse", "your address") + '</div><div class="box pop" style="animation-delay:.8s">' + (c.tx != null ? fmt(c.tx) : L("alle", "all")) + L(" Transaktionen", " transactions") + "</div></div>"},
+  {say: L("Die Werkbank schickt den Block mit dem Befehl submitblock an deinen Bitcoin-Node. Der prüft alles selbst nach: den Hash, das Ziel, jede Transaktion, die Belohnung.",
+          "The workbench sends the block to your Bitcoin node with the submitblock command. The node checks everything itself: the hash, the target, every transaction, the reward."),
+   html: () => '<div class="row"><div class="box">' + L("Werkbank", "Workbench") + '</div><div class="mid fade">→ submitblock →</div><div class="box pop" style="animation-delay:.6s">' + L("dein Bitcoin-Node ✓", "your Bitcoin node ✓") + '</div></div>'},
+  {say: L("Ist alles gültig, gibt dein Node den Block an seine Nachbarn weiter, die wieder an ihre. In wenigen Sekunden kennt ihn das ganze Netz.",
+          "If everything is valid, your node passes the block on to its neighbours, and they pass it to theirs. Within a few seconds the whole network knows it."),
    html: () => '<div class="net">' + pos.map((q, i) => '<i class="' + (i ? "" : "me") + '" style="left:' + q[0] + "%;top:" + q[1] + '%"></i>').join("") + "</div>", ms: 6000,
    upd: (p, s) => s.querySelectorAll(".net i").forEach((e, i) => { const d = Math.hypot(pos[i][0] - 50, pos[i][1] - 50) / 60; e.classList.toggle("lit", i > 0 && p > d); })},
-  {say: "Ab jetzt bauen alle auf Block " + fmt(c.job.height) + " auf. Jede andere Vorlage für diese Höhe ist wertlos, und es gibt sofort neue für Block " + fmt(c.job.height + 1) + ". Das erlebst du auch in der Werkbank, wenn jemand anderes einen Block findet.",
-   html: () => '<div class="row"><div class="box">Block ' + fmt(c.job.height - 1) + '</div><div class="mid">←</div><div class="box" style="border-color:#4ccb7e">Block ' + fmt(c.job.height) + '</div><div class="mid">←</div><div class="box pop" style="animation-delay:.8s;border-style:dashed">Vorlage ' + fmt(c.job.height + 1) + "</div></div>"},
-  {say: "Die Belohnung steht schon in der Coinbase: " + fmt(c.user / 1e8, 4) + " Bitcoin an deine Adresse" + (c.fee ? ", " + fmt(c.fee / 1e8, 4) + " als Gebühr" : "") + ". Ausgeben darf man sie erst nach 100 weiteren Blöcken. Ehrlich gesagt: Von Hand passiert das praktisch nie. Aber jetzt weißt du genau, wie es ginge.",
-   html: () => '<div class="mid">' + btc(c.user) + '</div><div class="small">an deine Adresse · ausgebbar nach 100 Blöcken</div><div class="small fade" style="margin-top:2cqw;animation-delay:1s">Chance pro Hand-Hash: 1 zu ' + fmtPow(c.odds) + "</div>"},
+  {say: L("Ab jetzt bauen alle auf Block " + fmt(c.job.height) + " auf. Jede andere Vorlage für diese Höhe ist wertlos, und es gibt sofort neue für Block " + fmt(c.job.height + 1) + ". Das erlebst du auch in der Werkbank, wenn jemand anderes einen Block findet.",
+          "From now on everyone builds on block " + fmt(c.job.height) + ". Every other template for this height is worthless, and new ones for block " + fmt(c.job.height + 1) + " appear right away. You see this on the workbench too whenever someone else finds a block."),
+   html: () => '<div class="row"><div class="box">Block ' + fmt(c.job.height - 1) + '</div><div class="mid">←</div><div class="box" style="border-color:#4ccb7e">Block ' + fmt(c.job.height) + '</div><div class="mid">←</div><div class="box pop" style="animation-delay:.8s;border-style:dashed">' + L("Vorlage ", "Template ") + fmt(c.job.height + 1) + "</div></div>"},
+  {say: L("Die Belohnung steht schon in der Coinbase: " + fmt(c.user / 1e8, 4) + " Bitcoin an deine Adresse" + (c.fee ? ", " + fmt(c.fee / 1e8, 4) + " als Gebühr" : "") + ". Ausgeben darf man sie erst nach 100 weiteren Blöcken. Ehrlich gesagt: Von Hand passiert das praktisch nie. Aber jetzt weißt du genau, wie es ginge.",
+          "The reward is already in the coinbase: " + fmt(c.user / 1e8, 4) + " bitcoin to your address" + (c.fee ? ", " + fmt(c.fee / 1e8, 4) + " as a fee" : "") + ". It can only be spent after 100 more blocks. To be honest: by hand this practically never happens. But now you know exactly how it would work."),
+   html: () => '<div class="mid">' + btc(c.user) + '</div><div class="small">' + L("an deine Adresse · ausgebbar nach 100 Blöcken", "to your address · spendable after 100 blocks") + '</div><div class="small fade" style="margin-top:2cqw;animation-delay:1s">' + L("Chance pro Hand-Hash: 1 zu ", "Chance per hand hash: 1 in ") + fmtPow(c.odds) + "</div>"},
  ]; }, quiz: c => [
-  {q: "Jemand anderes findet Block " + fmt(c.job.height) + ". Was passiert mit deiner Vorlage?", opts: ["Sie ist wertlos, es gibt sofort eine neue für den nächsten Block", "Sie gilt weiter", "Du bekommst einen Teil der Belohnung"], right: 0,
-   explain: "Deine Vorlage baut auf dem alten Vorgänger auf. Nach einem neuen Block passt der nicht mehr."},
-  {q: "Wer prüft, ob dein Block gültig ist?", opts: ["Jeder Node selbst, angefangen bei deinem", "Eine zentrale Stelle", "Niemand, Miner vertraut man"], right: 0,
-   explain: "Jeder Node prüft jeden Block selbst. Darum braucht Bitcoin keine zentrale Stelle."}]},
+  {q: L("Jemand anderes findet Block " + fmt(c.job.height) + ". Was passiert mit deiner Vorlage?", "Someone else finds block " + fmt(c.job.height) + ". What happens to your template?"),
+   opts: L(["Sie ist wertlos, es gibt sofort eine neue für den nächsten Block", "Sie gilt weiter", "Du bekommst einen Teil der Belohnung"],
+           ["It becomes worthless, and you get a new one for the next block right away", "It stays valid", "You get part of the reward"]), right: 0,
+   explain: L("Deine Vorlage baut auf dem alten Vorgänger auf. Nach einem neuen Block passt der nicht mehr.", "Your template builds on the old previous block. After a new block, that no longer fits.")},
+  {q: L("Wer prüft, ob dein Block gültig ist?", "Who checks whether your block is valid?"),
+   opts: L(["Jeder Node selbst, angefangen bei deinem", "Eine zentrale Stelle", "Niemand, Miner vertraut man"], ["Every node itself, starting with yours", "A central authority", "Nobody, miners are trusted"]), right: 0,
+   explain: L("Jeder Node prüft jeden Block selbst. Darum braucht Bitcoin keine zentrale Stelle.", "Every node checks every block itself. That is why Bitcoin needs no central authority.")}]},
 ];
 
 // ---------- Filmspieler ----------
 const P = {lesson: null, scenes: [], i: 0, el: 0, last: 0, playing: false, spoke: true, sound: store.get("bph-sound", false), raf: 0};
 const sceneMs = s => Math.max(s.ms || 0, 2500 + s.say.split(/\s+/).length * 330);
 function voice() {
-  const v = speechSynthesis.getVoices().filter(x => x.lang && x.lang.toLowerCase().startsWith("de"));
+  const v = speechSynthesis.getVoices().filter(x => x.lang && x.lang.toLowerCase().startsWith(EN ? "en" : "de"));
   return v.find(x => /natural|premium|enhanced|google/i.test(x.name)) || v[0] || null;
 }
 function speak(text) {
   if (!P.sound || !("speechSynthesis" in window)) { P.spoke = true; return; }
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.0; const v = voice(); if (v) u.voice = v;
+  const u = new SpeechSynthesisUtterance(text); u.lang = LOC; u.rate = 1.0; const v = voice(); if (v) u.voice = v;
   P.spoke = false; const me = u; P.utt = u;
   u.onend = u.onerror = () => { if (P.utt === me) P.spoke = true; };
   speechSynthesis.speak(u);
@@ -458,7 +521,7 @@ $("c-prev").onclick = () => showScene(P.i - 1, P.playing);
 $("c-next").onclick = () => showScene(P.i + 1, P.playing);
 $("c-prog").onclick = e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * total();
   let a = 0; for (let k = 0; k < P.scenes.length; k++) { a += sceneMs(P.scenes[k]); if (x < a) return showScene(k, P.playing); } };
-function soundBtn() { $("c-sound").textContent = P.sound ? "🔊" : "🔇"; $("c-sound").title = P.sound ? "Vorlesen aus" : "Vorlesen an (Stimme deines Geräts)"; }
+function soundBtn() { $("c-sound").textContent = P.sound ? "🔊" : "🔇"; $("c-sound").title = P.sound ? L("Vorlesen aus", "Narration off") : L("Vorlesen an (Stimme deines Geräts)", "Narration on (your device's voice)"); }
 $("c-sound").onclick = () => { P.sound = !P.sound; store.set("bph-sound", P.sound); soundBtn(); if (P.playing) speak(P.scenes[P.i].say); else if ("speechSynthesis" in window) speechSynthesis.cancel(); };
 if (!("speechSynthesis" in window)) $("c-sound").classList.add("hidden");
 else speechSynthesis.getVoices();
@@ -467,58 +530,62 @@ let filmSeen = false;
 function filmDone() { filmSeen = true; markLesson(P.lesson); }
 
 // ---------- Aufgabe ----------
-function renderTask(L) {
-  const box = $("task"), qs = L.quiz(C);
+const nextLv = n => L("Nächste Ebene (" + n + " von " + C.levels + ")", "Next level (" + n + " of " + C.levels + ")");
+function renderTask(ls) {
+  const box = $("task"), qs = ls.quiz(C);
   let solved = 0, html = "";
-  if (L.interactive) html += '<div class="q" id="mk"><p>Rechne den Merkle-Baum selbst hoch: Tippe für jede Ebene auf „Nächste Ebene“. Dein Gerät klebt deinen Hash und den Nachbarn zusammen und hasht zweimal.</p><div class="steps" id="mk-steps"><div class="st">Start, Coinbase: ' + C.H.txid + '</div></div><button id="mk-go">Nächste Ebene (1 von ' + C.levels + ")</button></div>";
+  if (ls.interactive) html += '<div class="q" id="mk"><p>' + L("Rechne den Merkle-Baum selbst hoch: Tippe für jede Ebene auf „Nächste Ebene“. Dein Gerät klebt deinen Hash und den Nachbarn zusammen und hasht zweimal.",
+    "Work your way up the Merkle tree yourself: tap “Next level” for each level. Your device glues your hash and the neighbour together and hashes twice.") + '</p><div class="steps" id="mk-steps"><div class="st">' + L("Start, Coinbase: ", "Start, coinbase: ") + C.H.txid + '</div></div><button id="mk-go">' + nextLv(1) + "</button></div>";
   qs.forEach((q, i) => {
     const order = q.opts.map((_, k) => k).sort(() => Math.random() - .5);
     html += '<div class="q" data-q="' + i + '"><p>' + esc(q.q) + '</p><div class="opts">' + order.map(k => '<button data-k="' + k + '">' + esc(q.opts[k]) + "</button>").join("") + '</div><p class="explain hidden"></p></div>';
   });
   box.innerHTML = html;
-  const need = qs.length + (L.interactive ? 1 : 0);
-  const check = () => { if (++solved >= need) lessonDone(L); };
+  const need = qs.length + (ls.interactive ? 1 : 0);
+  const check = () => { if (++solved >= need) lessonDone(ls); };
   box.querySelectorAll(".q[data-q]").forEach(el => {
     const q = qs[+el.dataset.q]; let done = false;
     el.querySelectorAll("button").forEach(b => b.onclick = () => {
       if (done) return;
-      if (+b.dataset.k === q.right) { done = true; b.classList.add("right"); const ex = el.querySelector(".explain"); ex.textContent = "Richtig! " + q.explain; ex.classList.remove("hidden"); check(); }
+      if (+b.dataset.k === q.right) { done = true; b.classList.add("right"); const ex = el.querySelector(".explain"); ex.textContent = L("Richtig! ", "Correct! ") + q.explain; ex.classList.remove("hidden"); check(); }
       else { b.classList.add("wrong"); b.disabled = true; }
     });
   });
-  if (L.interactive) {
+  if (ls.interactive) {
     let k = 0, m = fromHex(C.H.txid).reverse();
     $("mk-go").onclick = () => {
       if (k >= C.levels) return;
       const br = C.job.branches[k], left = toHex(m);
       m = dsha(concat(m, fromHex(br))); k++;
       $("mk-steps").insertAdjacentHTML("beforeend", '<div class="st">' + k + ". " + short(left, 6) + " + " + short(br, 6) + " → <b>" + toHex(m) + "</b></div>");
-      if (k < C.levels) $("mk-go").textContent = "Nächste Ebene (" + (k + 1) + " von " + C.levels + ")";
+      if (k < C.levels) $("mk-go").textContent = nextLv(k + 1);
       else {
         $("mk-go").remove();
         const same = toHex(m) === C.H.root;
-        $("mk-steps").insertAdjacentHTML("beforeend", same ? '<p class="ok"><b>Geschafft: Das ist die Merkle-Root deines Headers.</b> Genau diese 32 Bytes stehen im Header, den die Werkbank baut (extranonce2 = 0).</p>' : '<p class="warn">Komisch, die Root weicht ab.</p>');
+        $("mk-steps").insertAdjacentHTML("beforeend", same ? '<p class="ok">' + L("<b>Geschafft: Das ist die Merkle-Root deines Headers.</b> Genau diese 32 Bytes stehen im Header, den die Werkbank baut (extranonce2 = 0).",
+      "<b>Done: this is the Merkle root of your header.</b> Exactly these 32 bytes are in the header the workbench builds (extranonce2 = 0).") + '</p>' : '<p class="warn">' + L("Komisch, die Root weicht ab.", "Strange, the root does not match.") + '</p>');
         if (same) check();
       }
     };
   }
 }
-function markLesson(L) {
-  progress.markSeen(L.id);
-  const u = UNLOCKS[L.id];
+function markLesson(ls) {
+  progress.markSeen(ls.id);
+  const u = UNLOCKS[ls.id];
   if (u) {
-    $("v-unlock").innerHTML = '🔓 <b>Freigeschaltet: ' + esc(u.name) + '</b> kannst du jetzt in der Werkbank selbst verändern. <a class="go-wb" href="./#try-' + L.id + '">Jetzt ausprobieren →</a>';
+    $("v-unlock").innerHTML = L('🔓 <b>Freigeschaltet: ' + esc(u.name) + '</b> kannst du jetzt in der Werkbank selbst verändern. <a class="go-wb" href="./#try-' + ls.id + '">Jetzt ausprobieren →</a>',
+      '🔓 <b>Unlocked: ' + esc(u.name) + '</b> can now be changed by you on the workbench. <a class="go-wb" href="./#try-' + ls.id + '">Try it now →</a>');
     $("v-unlock").classList.remove("hidden");
   }
 }
-function lessonDone(L) {
-  markLesson(L);
-  const id = "l-" + L.id, d = BADGES.find(b => b.id === id);
+function lessonDone(ls) {
+  markLesson(ls);
+  const id = "l-" + ls.id, d = BADGES.find(b => b.id === id);
   badges.award(id);
   if (LESSONS.every(x => badges.has("l-" + x.id))) badges.award("l-all");
-  $("v-badge").textContent = "Lektion geschafft! Abzeichen: " + d.icon + " " + d.name;
-  const n = LESSONS.indexOf(L) + 1;
-  $("v-nextlesson").textContent = n < LESSONS.length ? "Weiter: " + LESSONS[n].title + " →" : "Zur Werkbank: jetzt selbst hashen →";
+  $("v-badge").textContent = L("Lektion geschafft! Abzeichen: ", "Lesson done! Badge: ") + d.icon + " " + d.name;
+  const n = LESSONS.indexOf(ls) + 1;
+  $("v-nextlesson").textContent = n < LESSONS.length ? L("Weiter: ", "Next: ") + LESSONS[n].title + " →" : L("Zur Werkbank: jetzt selbst hashen →", "To the workbench: hash it yourself now →");
   $("v-nextlesson").onclick = () => n < LESSONS.length ? openLesson(n) : (location.href = "./");
   $("v-done").classList.remove("hidden");
   renderShelf();
@@ -526,11 +593,11 @@ function lessonDone(L) {
 
 // ---------- Uebersicht ----------
 function renderList() {
-  const done = LESSONS.filter(L => badges.has("l-" + L.id)).length;
-  $("progress").innerHTML = "<b>" + done + " von " + LESSONS.length + " Lektionen geschafft</b>" + '<div class="prog" style="margin-top:8px;cursor:default;background:var(--code)"><div style="width:' + (done / LESSONS.length * 100) + '%"></div></div>';
-  $("lessons").innerHTML = LESSONS.map((L, i) => {
-    const ok = badges.has("l-" + L.id), mins = Math.max(1, Math.round(L.scenes(C).reduce((a, s) => a + sceneMs(s), 0) / 60000));
-    return '<button class="lesson' + (ok ? " done" : "") + '" data-i="' + i + '"><span class="n">' + (ok ? "✓" : i + 1) + "</span><div><b>" + esc(L.title) + "</b><small>" + esc(L.short) + " · Film ca. " + mins + " min</small>" + (UNLOCKS[L.id] ? '<br><span class="tag">' + (progress.unlocked(L.id) ? "🔓 " : "🔒 schaltet frei: ") + esc(UNLOCKS[L.id].name) + "</span>" : "") + "</div><span class=\"go\">▶</span></button>";
+  const done = LESSONS.filter(x => badges.has("l-" + x.id)).length;
+  $("progress").innerHTML = "<b>" + L(done + " von " + LESSONS.length + " Lektionen geschafft", done + " of " + LESSONS.length + " lessons done") + "</b>" + '<div class="prog" style="margin-top:8px;cursor:default;background:var(--code)"><div style="width:' + (done / LESSONS.length * 100) + '%"></div></div>';
+  $("lessons").innerHTML = LESSONS.map((ls, i) => {
+    const ok = badges.has("l-" + ls.id), mins = Math.max(1, Math.round(ls.scenes(C).reduce((a, s) => a + sceneMs(s), 0) / 60000));
+    return '<button class="lesson' + (ok ? " done" : "") + '" data-i="' + i + '"><span class="n">' + (ok ? "✓" : i + 1) + "</span><div><b>" + esc(ls.title) + "</b><small>" + esc(ls.short) + L(" · Film ca. ", " · film approx. ") + mins + " min</small>" + (UNLOCKS[ls.id] ? '<br><span class="tag">' + (progress.unlocked(ls.id) ? "🔓 " : L("🔒 schaltet frei: ", "🔒 unlocks: ")) + esc(UNLOCKS[ls.id].name) + "</span>" : "") + "</div><span class=\"go\">▶</span></button>";
   }).join("");
   $("lessons").querySelectorAll("button").forEach(b => b.onclick = () => openLesson(+b.dataset.i));
 }
@@ -540,15 +607,15 @@ function renderShelf() {
 }
 async function openLesson(i) {
   pause();
-  const L = LESSONS[i];
+  const ls = LESSONS[i];
   await loadCtx();
-  P.lesson = L; P.scenes = L.scenes(C);
-  $("v-title").textContent = (i + 1) + ". " + L.title;
+  P.lesson = ls; P.scenes = ls.scenes(C);
+  $("v-title").textContent = (i + 1) + ". " + ls.title;
   $("list").classList.add("hidden"); $("view").classList.remove("hidden"); $("v-done").classList.add("hidden"); $("v-unlock").classList.add("hidden");
-  if (UNLOCKS[L.id] && progress.lessonSeen(L.id)) markLesson(L);
-  history.replaceState(null, "", "#" + L.id);
+  if (UNLOCKS[ls.id] && progress.lessonSeen(ls.id)) markLesson(ls);
+  history.replaceState(null, "", "#" + ls.id);
   showScene(0, false);
-  renderTask(L);
+  renderTask(ls);
   window.scrollTo({top: 0});
 }
 $("v-back").onclick = () => { pause(); $("view").classList.add("hidden"); $("list").classList.remove("hidden"); history.replaceState(null, "", location.pathname); renderList(); };
@@ -556,7 +623,7 @@ $("v-back").onclick = () => { pause(); $("view").classList.add("hidden"); $("lis
 (async () => {
   await loadCtx();
   renderList(); renderShelf();
-  const k = LESSONS.findIndex(L => "#" + L.id === location.hash);
+  const k = LESSONS.findIndex(x => "#" + x.id === location.hash);
   if (k >= 0) openLesson(k);
 })();
 </script>
