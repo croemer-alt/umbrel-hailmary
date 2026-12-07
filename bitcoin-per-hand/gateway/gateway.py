@@ -48,7 +48,7 @@ DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "500"))
 IDLE_CLOSE = int(os.environ.get("IDLE_CLOSE", "900"))   # Pool-Verbindung nach 15 min ohne Besuch schliessen
 WORKER = os.environ.get("WORKER", "handhash")
 STATIC = os.path.join(HERE, "static")
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 def log(*a):
@@ -313,9 +313,10 @@ class Limits:
         day = time.strftime("%Y-%m-%d", time.localtime(now))
         for k in keys:
             if self.per_sec and now - self.last.get(k, 0) < 1 / self.per_sec:
-                return False, "Langsam: hoechstens ein Hash pro Sekunde.", None
+                return False, header.T("Langsam: hoechstens ein Hash pro Sekunde.", "Slow down: at most one hash per second."), None
             if self.count.get((k, day), 0) >= self.daily:
-                return False, f"Tageslimit erreicht ({self.daily} Hashes). Morgen geht es weiter.", 0
+                return False, header.T(f"Tageslimit erreicht ({self.daily} Hashes). Morgen geht es weiter.",
+                                      f"Daily limit reached ({self.daily} hashes). See you tomorrow."), 0
         for k in keys:
             self.last[k] = now
             self.count[(k, day)] = self.count.get((k, day), 0) + 1
@@ -329,7 +330,7 @@ limits = Limits()
 
 # ---------- API ----------
 def bad(msg, code=400):
-    return code, {"error": msg}
+    return code, {"error": str(msg), "error_en": getattr(msg, "en", None)}
 
 
 def valid_address(addr):
@@ -340,7 +341,7 @@ def valid_address(addr):
 async def api_job(query):
     addr, script = valid_address(query.get("address", [""])[0])
     if not script:
-        return bad("Das ist keine gueltige Bitcoin-Adresse.")
+        return bad(header.T("Das ist keine gueltige Bitcoin-Adresse.", "That is not a valid Bitcoin address."))
     s = session_for(addr)
     job = await s.wait_job(8)
     out = {"status": s.status(), "job": job.view(script) if job else None,
@@ -355,13 +356,13 @@ async def api_hash(body, client_ip):
     try:
         req = json.loads(body or b"{}")
     except ValueError:
-        return bad("Ungueltige Anfrage.")
+        return bad(header.T("Ungueltige Anfrage.", "Invalid request."))
     addr, script = valid_address(req.get("address"))
     if not script:
-        return bad("Das ist keine gueltige Bitcoin-Adresse.")
+        return bad(header.T("Das ist keine gueltige Bitcoin-Adresse.", "That is not a valid Bitcoin address."))
     s = sessions.get(addr)
     if s is None or s.job is None:
-        return bad("Noch keine Vorlage. Bitte Seite neu laden.", 409)
+        return bad(header.T("Noch keine Vorlage. Bitte Seite neu laden.", "No template yet. Please reload the page."), 409)
     s.last_used = time.time()
     job = s.jobs.get(req.get("job_id"))
     # Aeltere Jobs derselben Blockhoehe gelten beim Pool weiter. Veraltet ist ein Job erst,
@@ -377,7 +378,7 @@ async def api_hash(body, client_ip):
     try:
         res = header.compute(job, req.get("en2"), req.get("ntime"), req.get("nonce"), vbits)
     except header.InputError as e:
-        return bad(str(e))
+        return bad(e.args[0])
     res["stale"] = stale
     res["share_diff"] = s.share_diff
     res["left_today"] = left
@@ -395,6 +396,36 @@ async def api_hash(body, client_ip):
         except Exception as e:
             res["submitted"] = {"accepted": False, "error": str(e)}
     return 200, res
+
+
+_net_cache = {"t": 0, "out": None}
+DEMO_NETWORK = {"available": True, "demo": True, "chain": "main", "height": 978608, "difficulty": 145088938867954.28,
+                "hashrate": 1.04e21, "blocks": [{"height": 978608 - i, "hash": None, "time": 1796295000 - i * 590, "ntx": 3100 - i * 170} for i in range(6)],
+                "epoch": {"start_height": 977760, "start_time": 1796295000 - 848 * 585, "done": 848, "left": 1168,
+                          "avg_block_seconds": 585.0, "change_estimate": 600 / 585 - 1}}
+
+
+async def api_network():
+    if DEMO:
+        now = time.time()   # Beispiel-Bloecke so verschieben, dass der letzte vor 4 Minuten kam
+        shift = now - 240 - DEMO_NETWORK["blocks"][0]["time"]
+        out = json.loads(json.dumps(DEMO_NETWORK))
+        for b in out["blocks"]:
+            b["time"] = int(b["time"] + shift)
+        out["epoch"]["start_time"] = int(out["epoch"]["start_time"] + shift)
+        return 200, dict(out, server_time=now)
+    if MODE != "node":
+        return 200, {"available": False, "reason": "Netzwerk-Daten gibt es nur mit eigenem Node (MODE=node).",
+                     "reason_en": "Network data is only available with your own node (MODE=node)."}
+    now = time.time()
+    if _net_cache["out"] is None or now - _net_cache["t"] > 15:
+        try:
+            _net_cache["out"] = await template.network_info(get_source().node)
+            _net_cache["t"] = now
+        except Exception as e:
+            return 200, {"available": False, "reason": f"Node nicht erreichbar: {type(e).__name__}",
+                         "reason_en": f"Node unreachable: {type(e).__name__}"}
+    return 200, _net_cache["out"]
 
 
 def api_status():
@@ -439,6 +470,8 @@ async def handle(reader, writer):
             code, out = await api_job(q)
         elif method == "POST" and url.path == "/api/hash":
             code, out = await api_hash(body, client_ip)
+        elif method == "GET" and url.path == "/api/network":
+            code, out = await api_network()
         elif method == "GET" and url.path in ("/api/status", "/healthz"):
             code, out = api_status()
         elif method == "GET":

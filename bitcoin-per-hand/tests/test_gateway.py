@@ -280,7 +280,7 @@ class BrowserCodeTest(unittest.TestCase):
         view = job.view()
         cases = [("0000000000000000", 0, 0, 0), ("00000000000000ab", 5, 12345, 0x2000), ("ffffffffffffffff", 600, 4294967295, 0x1fffe000)]
         js = os.path.join(os.path.dirname(__file__), "..", "gateway", "static", "bph.js")
-        code = ("const vm=require('vm'),fs=require('fs');const c={localStorage:{getItem:()=>null,setItem:()=>{}},document:{},console};"
+        code = ("const vm=require('vm'),fs=require('fs');const c={localStorage:{getItem:()=>null,setItem:()=>{}},navigator:{language:'de'},document:{documentElement:{},querySelectorAll:()=>[],querySelector:()=>null},console};"
                 "vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[1],'utf8')+';this.buildHeader=buildHeader',c);"
                 "const [job,cases]=JSON.parse(process.argv[2]);"
                 "console.log(JSON.stringify(cases.map(([en2,dt,nonce,vbits])=>{const h=c.buildHeader(job,{en2,ntime:job.ntime+dt,nonce,vbits});return [h.header,h.hash,h.zb,h.root]})))")

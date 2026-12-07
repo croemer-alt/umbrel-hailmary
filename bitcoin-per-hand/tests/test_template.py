@@ -55,6 +55,29 @@ class FakeNode:
         raise AssertionError(method)
 
 
+class NetworkInfoTest(unittest.TestCase):
+    def test_epoch_and_recent_blocks(self):
+        hdr = {}
+        for h in range(4030, 4040):
+            hdr[f"h{h}"] = {"height": h, "hash": f"h{h}", "time": 1000 + (h - 4032) * 500, "nTx": h, "previousblockhash": f"h{h - 1}"}
+
+        class N:
+            async def acall(self, method, *params, timeout=60):
+                if method == "getmininginfo":
+                    return {"blocks": 4039, "difficulty": 2.5, "networkhashps": 1e9, "chain": "regtest"}
+                if method == "getbestblockhash":
+                    return "h4039"
+                if method == "getblockhash":
+                    return f"h{params[0]}"
+                return hdr[params[0]]
+        out = asyncio.run(tp.network_info(N(), recent=3))
+        self.assertEqual([b["height"] for b in out["blocks"]], [4039, 4038, 4037])
+        e = out["epoch"]
+        self.assertEqual((e["start_height"], e["done"], e["left"]), (4032, 7, 2016 - 7))
+        self.assertEqual(e["avg_block_seconds"], 500)
+        self.assertAlmostEqual(e["change_estimate"], 600 / 500 - 1)
+
+
 class MerkleTest(unittest.TestCase):
     def test_branches_match_full_root(self):
         cb = tp.dsha(b"coinbase")

@@ -147,6 +147,9 @@ def run_node():
                    lambda: (lambda j: j if j and j["height"] == start_height + 2 else None)(
                        http(f"/api/job?address={addr}").get("job")), 30)
         print(f"Neue Vorlage fuer Block {nxt['height']} ist da.")
+        net = wait("Netzwerk live", lambda: (lambda n: n if n.get("available") and n["height"] == start_height + 1 else None)(http("/api/network")), 30)
+        assert net["blocks"][0]["hash"] == best and net["epoch"]["done"] == (start_height + 1) % 2016, net
+        print(f"Netzwerk live: Hoehe {net['height']}, Schwierigkeit {net['difficulty']}, {net['epoch']['left']} Bloecke bis zur Anpassung")
         print("OK: eigene Vorlage -> Hand-Hash -> Block -> 98 % an den Nutzer, 2 % Gebuehr")
     finally:
         gw.terminate()
@@ -210,6 +213,8 @@ def run():
                    lambda: (lambda j: j if j and j["height"] == start_height + 2 else None)(
                        http(f"/api/job?address={addr}").get("job")), 30)
         print(f"Neue Vorlage fuer Block {nxt['height']} ist da.")
+        net = http("/api/network")
+        assert net["available"] is False, net   # Netzwerk live gibt es nur mit eigenem Node
         print("OK: Hand-Hash -> Block -> Belohnung an die Nutzeradresse")
     finally:
         gw.terminate()

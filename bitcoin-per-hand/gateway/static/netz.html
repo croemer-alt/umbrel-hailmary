@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Bitcoin by Hand · Network live">Bitcoin per Hand · Netzwerk live</title>
+<style>
+
+:root{
+  --bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mute:#6b665d;--line:#e4dfd4;--accent:#e8850c;--accent-ink:#fff;
+  --ok:#1f8a4c;--warn:#b5480e;--code:#f1ede4;
+  --c-ver:#b39dff;--c-prev:#4cc3e6;--c-mrk:#4ccb7e;--c-time:#f59e5b;--c-bits:#c9c3b6;--c-nonce:#ff6fa8;--c-en1:#4cc3e6;--c-en2:#ff6fa8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15140f;--card:#201e18;--ink:#eeeae0;--mute:#a39d90;--line:#36332a;--code:#2a2720;--ok:#4ccb7e;--warn:#f59e5b;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2rem 0}
+h2{font-size:1.15rem;margin:0 0 .6rem}
+a{color:inherit}
+.sub{color:var(--mute);margin:0 0 1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--code);color:var(--ink);cursor:pointer}
+button.main{background:var(--accent);color:var(--accent-ink);border:0;font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hidden{display:none!important}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kv{background:var(--code);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:.8rem;color:var(--mute);font-weight:600}
+.kv span{font-size:1.25rem;font-weight:800}
+.kv small{display:block;color:var(--mute);font-size:.8rem}
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.head .big{font-size:2rem;font-weight:800}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.epoch{height:14px;background:var(--code);border-radius:7px;overflow:hidden;margin:.6rem 0 .3rem}
+.epoch div{height:100%;background:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:600;font-size:.8rem}
+tr.new td{animation:newb 3s}
+@keyframes newb{from{background:color-mix(in srgb,var(--ok) 30%,transparent)}}
+a.film{font-size:.85rem;font-weight:600;color:var(--accent);text-decoration:none}
+.cmp{display:grid;gap:6px;margin-top:.4rem}
+.cmp div{display:flex;justify-content:space-between;gap:10px;background:var(--code);border-radius:8px;padding:8px 10px}
+</style>
+</head>
+<body>
+<main>
+  <h1 data-en="🌐 Network live">🌐 Netzwerk live</h1>
+  <p class="sub" data-en="What is happening on the real Bitcoin network right now, read from your own node.">Was gerade im echten Bitcoin-Netz passiert, gelesen von deinem eigenen Node.</p>
+  <p id="msg" class="sub"></p>
+
+  <section id="main" class="hidden">
+    <div class="card">
+      <div class="head"><span class="dot"></span><span class="big" id="height"></span><span id="ago" class="sub" style="margin:0"></span></div>
+      <p class="sub" style="margin:.2rem 0 0" id="headnote"></p>
+    </div>
+
+    <div class="card">
+      <h2 data-en="The numbers">Die Zahlen</h2>
+      <div class="grid">
+        <div class="kv"><b data-en="Difficulty">Schwierigkeit</b><span id="diff"></span><small data-en="this many times harder than the very first block">so viel schwerer als der allererste Block</small></div>
+        <div class="kv"><b data-en="Network hashrate">Rechenleistung des Netzes</b><span id="hr"></span><small id="hr2"></small></div>
+        <div class="kv"><b data-en="Needed for a block">Für einen Block nötig</b><span id="bits"></span><small data-en="leading zero bits in the hash">führende Null-Bits im Hash</small></div>
+        <div class="kv"><b data-en="Ø block time since the last adjustment">Ø Blockzeit seit der letzten Anpassung</b><span id="avg"></span><small data-en="target: 10 minutes">Ziel: 10 Minuten</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-en="Next difficulty adjustment &lt;a class=&quot;film&quot; href=&quot;lernen.html#target&quot;&gt;▶ Film&lt;/a&gt;">Nächste Anpassung der Schwierigkeit <a class="film" href="lernen.html#target">▶ Film</a></h2>
+      <div class="epoch"><div id="ep"></div></div>
+      <p class="sub" id="eptext" style="margin:0"></p>
+      <div class="grid" style="margin-top:10px">
+        <div class="kv"><b data-en="Blocks left">Noch Blöcke</b><span id="left"></span><small id="when"></small></div>
+        <div class="kv"><b data-en="Expected change">Voraussichtliche Änderung</b><span id="chg"></span><small id="chg2"></small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-en="Latest blocks">Die letzten Blöcke</h2>
+      <table><thead data-en="&lt;tr&gt;&lt;th&gt;Block&lt;/th&gt;&lt;th&gt;Time&lt;/th&gt;&lt;th&gt;Gap&lt;/th&gt;&lt;th&gt;Transactions&lt;/th&gt;&lt;/tr&gt;"><tr><th>Block</th><th>Zeit</th><th>Abstand</th><th>Transaktionen</th></tr></thead><tbody id="rows"></tbody></table>
+      <p class="sub" style="margin:.6rem 0 0" data-en="The gaps vary a lot: blocks arrive at random, only on average every 10 minutes. Sometimes two in one minute, sometimes none for an hour.">Die Abstände schwanken stark: Blöcke kommen zufällig, nur im Schnitt alle 10 Minuten. Mal zwei in einer Minute, mal eine Stunde gar keiner.</p>
+    </div>
+
+    <div class="card">
+      <h2 data-en="You in comparison">Du im Vergleich</h2>
+      <div class="cmp" id="cmp"></div>
+    </div>
+  </section>
+  <footer data-en="Bitcoin by Hand · prototype · open source (MIT)">Bitcoin per Hand · Prototyp · Open Source (MIT)</footer>
+</main>
+<script src="bph.js"></script>
+<script>
+"use strict";
+navBar("netz");
+let N = null, lastHeight = null, fetched = 0;
+const ago = s => s < 60 ? Math.round(s) + L(" Sekunden", " seconds") : s < 3600 ? Math.floor(s / 60) + " min " + Math.floor(s % 60) + " s" : fmt(s / 3600, 1) + L(" Stunden", " hours");
+const found = s => L("gefunden vor " + ago(s), "found " + ago(s) + " ago");
+function fmtRate(h) {
+  const u = [["EH/s", 1e18], ["PH/s", 1e15], ["TH/s", 1e12], ["GH/s", 1e9], ["MH/s", 1e6], ["kH/s", 1e3]];
+  for (const [s, v] of u) if (h >= v) return fmt(h / v, 1) + " " + s;
+  return fmt(h, 1) + " H/s";
+}
+const words = n => EN ? (n >= 1e21 ? fmt(n / 1e21, 1) + " sextillion" : n >= 1e18 ? fmt(n / 1e18, 1) + " quintillion" : n >= 1e15 ? fmt(n / 1e15, 1) + " quadrillion" : n >= 1e12 ? fmt(n / 1e12, 1) + " trillion" : n >= 1e9 ? fmt(n / 1e9, 1) + " billion" : n >= 1e6 ? fmt(n / 1e6, 1) + " million" : fmt(n))
+  : n >= 1e21 ? fmt(n / 1e21, 1) + " Trilliarden" : n >= 1e18 ? fmt(n / 1e18, 1) + " Trillionen" : n >= 1e15 ? fmt(n / 1e15, 1) + " Billiarden" : n >= 1e12 ? fmt(n / 1e12, 1) + " Billionen" : n >= 1e9 ? fmt(n / 1e9, 1) + " Milliarden" : n >= 1e6 ? fmt(n / 1e6, 1) + " Millionen" : fmt(n);
+const tm = t => new Date(t * 1000).toLocaleTimeString(LOC, {hour: "2-digit", minute: "2-digit"});
+
+async function load() {
+  let out;
+  try { out = await (await fetch("api/network")).json(); } catch (e) { $("msg").textContent = L("Keine Verbindung zur Werkbank.", "No connection to the workbench."); return; }
+  if (!out.available) { $("msg").textContent = (EN && out.reason_en) || out.reason || L("Keine Netzwerk-Daten.", "No network data."); return; }
+  N = out; fetched = Date.now();
+  $("msg").textContent = out.demo ? L("Demo-Modus: Beispielwerte rund um Block 978.608.", "Demo mode: sample values around block 978,608.") : out.chain && out.chain !== "main" ? L("Netz: ", "Network: ") + out.chain : "";
+  $("main").classList.remove("hidden");
+  const isNew = lastHeight !== null && out.height > lastHeight;
+  if (isNew) { toast(L("🧱 Neuer Block ", "🧱 New block ") + fmt(out.height) + "!"); buzz([30, 50, 30]); }
+  lastHeight = out.height;
+  render(isNew);
+}
+function render(isNew) {
+  const n = N, e = n.epoch, now = n.server_time + (Date.now() - fetched) / 1000;
+  $("height").textContent = "Block " + fmt(n.height);
+  const sinceLast = Math.max(0, now - n.blocks[0].time);
+  $("ago").textContent = found(sinceLast);
+  $("headnote").textContent = sinceLast > 600 ? L("Schon länger als 10 Minuten kein Block. Das ist normal: Blöcke kommen zufällig.", "No block for more than 10 minutes. That is normal: blocks arrive at random.") : L("Gerade rechnen alle Miner der Welt an Vorlagen für Block " + fmt(n.height + 1) + ", du auch.", "Right now every miner in the world is working on templates for block " + fmt(n.height + 1) + ", and so are you.");
+  $("diff").textContent = fmtDiff(n.difficulty);
+  $("hr").textContent = n.hashrate ? fmtRate(n.hashrate) : "–";
+  $("hr2").textContent = n.hashrate ? words(n.hashrate) + L(" Hashes pro Sekunde", " hashes per second") : "";
+  $("bits").textContent = Math.round(32 + Math.log2(n.difficulty));
+  $("avg").textContent = e.avg_block_seconds ? fmt(e.avg_block_seconds / 60, 1) + " min" : "–";
+  $("ep").style.width = (e.done / 2016 * 100) + "%";
+  $("eptext").textContent = L("Alle 2016 Blöcke vergleicht jeder Node, wie lange sie gedauert haben. Seit Block " + fmt(e.start_height) + " sind " + fmt(e.done) + " von 2016 geschafft.", "Every 2016 blocks, each node compares how long they took. Since block " + fmt(e.start_height) + ", " + fmt(e.done) + " of 2016 are done.");
+  $("left").textContent = fmt(e.left);
+  const eta = e.avg_block_seconds ? n.blocks[0].time + e.left * e.avg_block_seconds : null;
+  $("when").textContent = eta ? L("etwa am ", "around ") + new Date(eta * 1000).toLocaleDateString(LOC, {weekday: "short", day: "2-digit", month: "2-digit"}) : "";
+  const c = e.change_estimate;
+  $("chg").textContent = c == null ? "–" : (c >= 0 ? "+" : "") + fmt(c * 100, 1) + " %";
+  $("chg2").textContent = c == null ? "" : c >= 0 ? L("Blöcke kommen zu schnell: es wird schwerer", "Blocks are coming too fast: it gets harder") : L("Blöcke kommen zu langsam: es wird leichter", "Blocks are coming too slowly: it gets easier");
+  const main = n.chain === "main" && !n.demo;
+  $("rows").innerHTML = n.blocks.map((b, i) => {
+    const gap = n.blocks[i + 1] ? b.time - n.blocks[i + 1].time : null;
+    const h = main && b.hash ? '<a href="https://mempool.space/block/' + b.hash + '" target="_blank" rel="noopener">' + fmt(b.height) + "</a>" : fmt(b.height);
+    return '<tr class="' + (isNew && i === 0 ? "new" : "") + '"><td>' + h + "</td><td>" + tm(b.time) + "</td><td>" + (gap == null ? "" : gap < 0 ? "–" : Math.round(gap / 60) + " min") + "</td><td>" + (b.ntx != null ? fmt(b.ntx) : "–") + "</td></tr>";
+  }).join("");
+  const hr = n.hashrate || n.difficulty * 2 ** 32 / 600, mine = 1;
+  const yrs = hr / mine / 31557600;
+  $("cmp").innerHTML = L("<div><span>Du in der Werkbank</span><b>1 Hash pro Sekunde</b></div>" +
+    "<div><span>Ein modernes Mining-Gerät</span><b>≈ 260 Billionen pro Sekunde</b></div>" +
+    "<div><span>Das ganze Netz</span><b>" + words(hr) + " pro Sekunde</b></div>" +
+    '<p class="sub" style="margin:.3rem 0 0">Was das Netz in einer Sekunde rechnet, würdest du von Hand in etwa ' + fmtPow(yrs) + " Jahren schaffen. Das Universum ist rund 1,4 · 10¹⁰ Jahre alt.</p>",
+    "<div><span>You on the workbench</span><b>1 hash per second</b></div>" +
+    "<div><span>A modern mining machine</span><b>≈ 260 trillion per second</b></div>" +
+    "<div><span>The whole network</span><b>" + words(hr) + " per second</b></div>" +
+    '<p class="sub" style="margin:.3rem 0 0">What the network computes in one second would take you about ' + fmtPow(yrs) + " years by hand. The universe is about 1.4 · 10¹⁰ years old.</p>");
+}
+load();
+setInterval(load, 15000);
+setInterval(() => { if (N) $("ago").textContent = found(Math.max(0, N.server_time + (Date.now() - fetched) / 1000 - N.blocks[0].time)); }, 1000);
+</script>
+</body>
+</html>

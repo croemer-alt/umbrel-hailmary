@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitcoin per Hand · Werkbank</title>
+<title data-en="Bitcoin by Hand · Workbench">Bitcoin per Hand · Werkbank</title>
 <style>
 :root{
   --bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mute:#6b665d;--line:#e4dfd4;--accent:#e8850c;--accent-ink:#fff;
@@ -72,138 +72,157 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 td.mono{overflow-wrap:anywhere;word-break:break-all}
 .learn{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin:0 0 14px}
 .learn span{font-size:1.8rem}.learn b{display:block}.learn small{color:var(--mute)}
+.hint{position:relative;display:flex;gap:12px;align-items:flex-start;background:#fff8e6;border:2px solid var(--accent);border-radius:12px;padding:12px 40px 12px 14px;margin:0 0 14px;animation:hintin .4s both}
+@media (prefers-color-scheme:dark){.hint{background:#2e2410}}
+@keyframes hintin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hint .hi{font-size:1.6rem}.hint p{margin:.2rem 0 .5rem;font-size:.93rem}
+.hint-go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:7px 12px;border-radius:8px;margin-right:6px}
+.hint-x{padding:6px 10px;font-size:.9rem}
+.hint-close{position:absolute;top:6px;right:6px;border:0;background:none;padding:4px 8px;color:var(--mute)}
+.field.locked>*:not(label):not(.lockbox){display:none}
+.field.locked label{color:var(--mute)}
+.lockbox{display:flex;gap:10px;align-items:center;background:var(--code);border-radius:10px;padding:7px 12px;font-size:.9rem}
+.lockbox span:nth-child(2){flex:1}
+.lockbox a{white-space:nowrap;font-weight:700;color:var(--accent)}
+.field:not(.locked) .lockbox{display:none}
+.field.fresh{animation:fresh 2s 2}
+@keyframes fresh{50%{background:color-mix(in srgb,var(--accent) 18%,transparent)}}
+a.film{font-size:.8rem;font-weight:600;color:var(--accent);margin-left:6px;text-decoration:none;white-space:nowrap}
 footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
 </style>
 </head>
 <body>
 <main>
-  <h1>Bitcoin per Hand · Werkbank</h1>
-  <p class="sub">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
-  <a class="learn" href="lernen.html"><span>🎬</span><div><b>Lernpfad mit Erklärfilmen</b><small id="learn-sub">8 kurze Lektionen zu jedem Teil des Headers, mit deinen echten Werten.</small></div></a>
+  <h1 data-en="Bitcoin by Hand · Workbench">Bitcoin per Hand · Werkbank</h1>
+  <p class="sub" data-en="Build a real block header from a real template and compute one hash, step by step. &lt;span class=&quot;mute&quot;&gt;(prototype)&lt;/span&gt;">Baue einen echten Block-Header aus einer echten Vorlage und berechne einen Hash, Schritt für Schritt. <span class="mute">(Prototyp)</span></p>
+  <a class="learn" href="lernen.html"><span>🎬</span><div><b data-en="Learning path with explainer films">Lernpfad mit Erklärfilmen</b><small id="learn-sub" data-en="8 short lessons on every part of the header, with your real values.">8 kurze Lektionen zu jedem Teil des Headers, mit deinen echten Werten.</small></div></a>
 
   <div id="conn" class="conn hidden"><span class="dot"></span><div><b id="conn-title"></b><small id="conn-detail"></small></div></div>
   <div id="banner" class="banner hidden"></div>
 
   <section class="card">
-    <h2>1. Deine Bitcoin-Adresse</h2>
+    <h2 data-en="1. Your Bitcoin address">1. Deine Bitcoin-Adresse</h2>
     <div class="row">
       <input id="addr" type="text" class="mono" placeholder="bc1q..." autocomplete="off" spellcheck="false">
-      <button id="load">Vorlage holen</button>
+      <button id="load" data-en="Get template">Vorlage holen</button>
     </div>
-    <p class="sub" style="margin:.5rem 0 0">Nur eine Adresse, deren Schlüssel du besitzt. Sie kommt in die Coinbase der Vorlage: Der Header, den du baust, gehört damit wirklich dir.</p>
+    <p class="sub" style="margin:.5rem 0 0" data-en="Only use an address whose keys you own. It goes into the coinbase of the template, so the header you build really is yours.">Nur eine Adresse, deren Schlüssel du besitzt. Sie kommt in die Coinbase der Vorlage: Der Header, den du baust, gehört damit wirklich dir.</p>
     <p id="status" class="sub" style="margin:.4rem 0 0"></p>
   </section>
 
   <section id="jobcard" class="card hidden">
-    <h2>2. Die Vorlage</h2>
+    <h2 data-en="2. The template">2. Die Vorlage</h2>
     <div class="grid">
-      <div class="kv"><b>Blockhöhe</b><span id="j-height"></span></div>
-      <div class="kv"><b>Alter der Vorlage</b><span id="j-age"></span></div>
-      <div class="kv"><b>Belohnung</b><span id="j-reward"></span></div>
-      <div class="kv"><b>Zahlt an deine Adresse</b><span id="j-pays"></span></div>
-      <div class="kv"><b>Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
-      <div class="kv"><b id="j-sdiff-l">Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
-      <div class="kv hidden" id="j-fee-box"><b id="j-fee-l">Gebühr</b><span id="j-fee"></span></div>
+      <div class="kv"><b data-en="Block height">Blockhöhe</b><span id="j-height"></span></div>
+      <div class="kv"><b data-en="Template age">Alter der Vorlage</b><span id="j-age"></span></div>
+      <div class="kv"><b data-en="Reward">Belohnung</b><span id="j-reward"></span></div>
+      <div class="kv"><b data-en="Pays your address">Zahlt an deine Adresse</b><span id="j-pays"></span></div>
+      <div class="kv"><b data-en="Network difficulty">Netzwerk-Schwierigkeit</b><span id="j-ndiff"></span></div>
+      <div class="kv"><b id="j-sdiff-l" data-en="Pool difficulty (share)">Pool-Schwierigkeit (Share)</b><span id="j-sdiff"></span></div>
+      <div class="kv hidden" id="j-fee-box"><b id="j-fee-l" data-en="Fee">Gebühr</b><span id="j-fee"></span></div>
     </div>
-    <div class="kv" style="margin-top:10px"><b>Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
-    <div class="kv" style="margin-top:10px"><b>Text in der Coinbase</b><span id="j-text"></span></div>
+    <div class="kv" style="margin-top:10px"><b data-en="Previous block">Vorgänger-Block</b><span id="j-prev" class="mono"></span></div>
+    <div class="kv" style="margin-top:10px"><b data-en="Text in the coinbase">Text in der Coinbase</b><span id="j-text"></span></div>
     <details>
-      <summary>Was ist eine Vorlage?</summary>
-      <p>Dein Bitcoin-Node sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Die Werkbank baut daraus deine eigene Coinbase und den Merkle-Baum. Die Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und es gibt eine neue.</p>
-      <p>Die Belohnung wird aufgeteilt: der größte Teil an deine Adresse, ein kleiner Teil als Gebühr an den Betreiber der Werkbank. Beides steht offen in der Coinbase und ist auf jedem Block-Explorer nachprüfbar.</p>
-      <p>Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
+      <summary data-en="What is a template?">Was ist eine Vorlage?</summary>
+      <p data-en="Your Bitcoin node collects transactions from the mempool and proposes a new block. The workbench builds your own coinbase and the Merkle tree from it. The template contains everything except the parts a miner tries out. As soon as a new block appears on the network, the template is outdated and a new one arrives.">Dein Bitcoin-Node sammelt Transaktionen aus dem Mempool und schlägt einen neuen Block vor. Die Werkbank baut daraus deine eigene Coinbase und den Merkle-Baum. Die Vorlage enthält alles außer den Teilen, die ein Miner selbst ausprobiert. Kommt ein neuer Block ins Netz, ist die Vorlage sofort veraltet und es gibt eine neue.</p>
+      <p data-en="The reward is split: most of it goes to your address, a small part is a fee for the operator of the workbench. Both are openly visible in the coinbase and can be checked on any block explorer.">Die Belohnung wird aufgeteilt: der größte Teil an deine Adresse, ein kleiner Teil als Gebühr an den Betreiber der Werkbank. Beides steht offen in der Coinbase und ist auf jedem Block-Explorer nachprüfbar.</p>
+      <p data-en="The &lt;b&gt;coinbase&lt;/b&gt; is the first transaction in the block. It creates the new bitcoin and pays them out, here to your address.">Die <b>Coinbase</b> ist die erste Transaktion im Block. Sie erzeugt die neuen Bitcoin und zahlt sie aus, hier an deine Adresse.</p>
     </details>
   </section>
 
   <section id="fieldcard" class="card hidden">
-    <h2>3. Deine Felder</h2>
+    <h2 data-en="3. Your fields">3. Deine Felder</h2>
 
-    <div class="field">
+    <div class="field" data-lesson="nonce">
       <label for="nonce">Nonce <span class="c-nonce">(4 Byte)</span></label>
       <div class="row">
         <input id="nonce" type="number" min="0" max="4294967295" value="0" class="mono">
         <button data-nonce="1">+1</button>
-        <button data-nonce="r">Zufall</button>
+        <button data-nonce="r" data-en="Random">Zufall</button>
       </div>
-      <details><summary>Was ist das?</summary>
-        <p>Die Nonce ist eine Zahl von 0 bis 4.294.967.295, die nur dazu da ist, verändert zu werden. Jede neue Nonce ergibt einen völlig anderen Hash. Ein Mining-Gerät probiert alle 4,3 Milliarden Werte in Bruchteilen einer Sekunde durch.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="The nonce is a number from 0 to 4,294,967,295 that exists only to be changed. Every new nonce gives a completely different hash. A mining machine tries all 4.3 billion values in a fraction of a second.">Die Nonce ist eine Zahl von 0 bis 4.294.967.295, die nur dazu da ist, verändert zu werden. Jede neue Nonce ergibt einen völlig anderen Hash. Ein Mining-Gerät probiert alle 4,3 Milliarden Werte in Bruchteilen einer Sekunde durch.</p>
       </details>
     </div>
 
-    <div class="field">
-      <label>Versionsbits <span class="c-ver">(16 Schalter)</span></label>
+    <div class="field" id="f-ver" data-lesson="version">
+      <label data-en="Version bits &lt;span class=&quot;c-ver&quot;&gt;(16 switches)&lt;/span&gt;">Versionsbits <span class="c-ver">(16 Schalter)</span></label>
       <div id="bits" class="bits"></div>
       <div class="sub mono" style="margin:0">Version: <span id="verval"></span></div>
-      <details><summary>Was ist das?</summary>
-        <p>Im Versionsfeld des Headers dürfen 16 Bits frei verändert werden (BIP 320, „Version Rolling“). Jede Kombination ergibt neue Hashes, ohne dass die Coinbase neu gebaut werden muss. So bekommt ein schnelles Gerät 65.536-mal mehr Platz zum Ausprobieren.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="In the version field of the header, 16 bits may be changed freely (BIP 320, “version rolling”). Every combination gives new hashes without rebuilding the coinbase. That gives a fast machine 65,536 times more room to try.">Im Versionsfeld des Headers dürfen 16 Bits frei verändert werden (BIP 320, „Version Rolling“). Jede Kombination ergibt neue Hashes, ohne dass die Coinbase neu gebaut werden muss. So bekommt ein schnelles Gerät 65.536-mal mehr Platz zum Ausprobieren.</p>
       </details>
     </div>
 
-    <div class="field">
+    <div class="field" id="f-en2" data-lesson="coinbase">
       <label for="en2">extranonce2 <span class="c-en2" id="en2len"></span></label>
       <div class="row">
         <input id="en2" type="text" class="mono" spellcheck="false" autocomplete="off">
         <button data-en2="1">+1</button>
-        <button data-en2="r">Zufall</button>
+        <button data-en2="r" data-en="Random">Zufall</button>
       </div>
-      <details><summary>Was ist das?</summary>
-        <p>Die extranonce2 steckt in der Coinbase-Transaktion. Änderst du sie, ändert sich der Hash der Coinbase und damit über den Merkle-Baum die Merkle-Root im Header. Unten siehst du, wie sich der ganze Baum neu berechnet.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="The extranonce2 sits inside the coinbase transaction. Change it and the hash of the coinbase changes, and through the Merkle tree so does the Merkle root in the header. Below you can see the whole tree being recomputed.">Die extranonce2 steckt in der Coinbase-Transaktion. Änderst du sie, ändert sich der Hash der Coinbase und damit über den Merkle-Baum die Merkle-Root im Header. Unten siehst du, wie sich der ganze Baum neu berechnet.</p>
       </details>
     </div>
 
-    <div class="field">
-      <label for="ntime">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
+    <div class="field" id="f-time" data-lesson="time">
+      <label for="ntime" data-en="Time (ntime): &lt;span id=&quot;ntimeval&quot; class=&quot;c-time&quot;&gt;&lt;/span&gt;">Zeit (ntime): <span id="ntimeval" class="c-time"></span></label>
       <input id="ntime" type="range" min="0" max="600" value="0" style="width:100%">
-      <details><summary>Was ist das?</summary>
-        <p>Jeder Block trägt eine Zeit. Sie darf etwas vom tatsächlichen Moment abweichen, deshalb können Miner auch sie verstellen. Hier geht das bis zu 10 Minuten nach vorne, nicht vor die Zeit der Vorlage.</p>
+      <details><summary data-en="What is this?">Was ist das?</summary>
+        <p data-en="Every block carries a time. It may differ a little from the actual moment, so miners can change it too. Here you can move it up to 10 minutes forward, but not before the template time.">Jeder Block trägt eine Zeit. Sie darf etwas vom tatsächlichen Moment abweichen, deshalb können Miner auch sie verstellen. Hier geht das bis zu 10 Minuten nach vorne, nicht vor die Zeit der Vorlage.</p>
       </details>
     </div>
 
-    <button id="go" class="main">Hash berechnen</button>
+    <button id="go" class="main" data-en="Compute hash">Hash berechnen</button>
     <p id="limit" class="sub" style="margin:.5rem 0 0;text-align:center"></p>
+    <p id="expert" class="sub" style="margin:.6rem 0 0;text-align:center;font-size:.85rem"></p>
   </section>
 
+  <div id="hint" class="hint hidden"><span class="hi">💡</span><div><b id="hint-q"></b><p id="hint-t"></p><a id="hint-go" class="hint-go"></a> <button id="hint-x" class="hint-x" data-en="Later">Später</button></div><button id="hint-close" class="hint-close" title="Tipp ausblenden" data-en-title="Hide tip">✕</button></div>
+
   <section id="flow" class="card hidden">
-    <h2>4. Was gerade passiert ist</h2>
+    <h2 data-en="4. What just happened">4. Was gerade passiert ist</h2>
     <div id="verdict"></div>
 
     <div class="step">
-      <h3>① Coinbase zusammensetzen</h3>
-      <p>coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
+      <h3 data-en="① Assemble the coinbase &lt;a class=&quot;film&quot; href=&quot;lernen.html#coinbase&quot;&gt;▶ Film&lt;/a&gt;">① Coinbase zusammensetzen <a class="film" href="lernen.html#coinbase">▶ Film</a></h3>
+      <p data-en="coinb1 (start of the coinbase with the block height) + &lt;span class=&quot;c-en1&quot;&gt;extranonce1&lt;/span&gt; (fixed for your connection) + &lt;span class=&quot;c-en2&quot;&gt;extranonce2&lt;/span&gt; (your field) + coinb2 (text and payouts).">coinb1 (Anfang der Coinbase mit der Blockhöhe) + <span class="c-en1">extranonce1</span> (fest für deine Verbindung) + <span class="c-en2">extranonce2</span> (dein Feld) + coinb2 (Text und Auszahlungen).</p>
       <div id="f-cb" class="hex"></div>
-      <p>Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
+      <p data-en="Its double SHA-256 is the transaction ID of the coinbase:">Doppelter SHA-256 davon ist die Transaktions-ID der Coinbase:</p>
       <div id="f-txid" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>② Merkle-Baum hochrechnen</h3>
+      <h3 data-en="② Climb the Merkle tree &lt;a class=&quot;film&quot; href=&quot;lernen.html#merkle&quot;&gt;▶ Film&lt;/a&gt;">② Merkle-Baum hochrechnen <a class="film" href="lernen.html#merkle">▶ Film</a></h3>
       <p id="f-mtext"></p>
-      <details><summary>Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
-      <p>Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
+      <details><summary data-en="Show all steps">Alle Schritte zeigen</summary><div id="f-msteps"></div></details>
+      <p data-en="Result, the &lt;span class=&quot;c-mrk&quot;&gt;Merkle root&lt;/span&gt;:">Ergebnis, die <span class="c-mrk">Merkle-Root</span>:</p>
       <div id="f-mroot" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>③ Block-Header bauen: genau 80 Bytes</h3>
-      <div class="legend"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
+      <h3 data-en="③ Build the block header: exactly 80 bytes &lt;a class=&quot;film&quot; href=&quot;lernen.html#header&quot;&gt;▶ Film&lt;/a&gt;">③ Block-Header bauen: genau 80 Bytes <a class="film" href="lernen.html#header">▶ Film</a></h3>
+      <div class="legend" data-en="&lt;span class=&quot;c-ver&quot;&gt;■ Version&lt;/span&gt;&lt;span class=&quot;c-prev&quot;&gt;■ Previous block&lt;/span&gt;&lt;span class=&quot;c-mrk&quot;&gt;■ Merkle root&lt;/span&gt;&lt;span class=&quot;c-time&quot;&gt;■ Time&lt;/span&gt;&lt;span class=&quot;c-bits&quot;&gt;■ Target (nbits)&lt;/span&gt;&lt;span class=&quot;c-nonce&quot;&gt;■ Nonce&lt;/span&gt;"><span class="c-ver">■ Version</span><span class="c-prev">■ Vorgänger</span><span class="c-mrk">■ Merkle-Root</span><span class="c-time">■ Zeit</span><span class="c-bits">■ Ziel (nbits)</span><span class="c-nonce">■ Nonce</span></div>
       <div id="f-header" class="hex"></div>
-      <p>Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
+      <p data-en="Numbers are stored “backwards” in the header (little endian): smallest byte first.">Zahlen stehen im Header „rückwärts“ (Little Endian): das kleinste Byte zuerst.</p>
     </div>
 
     <div class="step">
-      <h3>④ SHA-256, erste Runde</h3>
+      <h3 data-en="④ SHA-256, first round">④ SHA-256, erste Runde</h3>
       <div id="f-sha1" class="hex"></div>
-      <h3>⑤ SHA-256, zweite Runde (über das Ergebnis der ersten)</h3>
+      <h3 data-en="⑤ SHA-256, second round (over the result of the first)">⑤ SHA-256, zweite Runde (über das Ergebnis der ersten)</h3>
       <div id="f-sha2" class="hex"></div>
     </div>
 
     <div class="step">
-      <h3>⑥ Umdrehen und vergleichen</h3>
-      <p>Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
+      <h3 data-en="⑥ Reverse and compare &lt;a class=&quot;film&quot; href=&quot;lernen.html#target&quot;&gt;▶ Film&lt;/a&gt;">⑥ Umdrehen und vergleichen <a class="film" href="lernen.html#target">▶ Film</a></h3>
+      <p data-en="Bitcoin reads the hash as one big number, last byte first. The more zeros in front, the smaller the number.">Bitcoin liest den Hash als große Zahl, mit dem letzten Byte zuerst. Je mehr Nullen vorne, desto kleiner die Zahl.</p>
       <div id="f-hash" class="hex"></div>
       <div class="grid">
-        <div class="kv"><b>Führende Null-Bits</b><span id="f-zb" class="big"></span></div>
-        <div class="kv"><b>Schwierigkeit dieses Hashs</b><span id="f-diff" class="big"></span></div>
+        <div class="kv"><b data-en="Leading zero bits">Führende Null-Bits</b><span id="f-zb" class="big"></span></div>
+        <div class="kv"><b data-en="Difficulty of this hash">Schwierigkeit dieses Hashs</b><span id="f-diff" class="big"></span></div>
       </div>
       <div class="bar"><div id="f-fill" class="fill"></div><div id="f-mshare" class="mark"><i class="low">Pool-Share</i></div><div id="f-mnet" class="mark"><i>Block</i></div></div>
       <p id="f-barnote"></p>
@@ -212,46 +231,49 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;padding:10px 0 30px}
   </section>
 
   <section id="histcard" class="card hidden">
-    <h2>Dein Verlauf</h2>
+    <h2 data-en="Your history &lt;a class=&quot;film&quot; href=&quot;du.html&quot;&gt;Stats, sharing, settings →&lt;/a&gt;">Dein Verlauf <a class="film" href="du.html">Statistik, Teilen, Einstellungen →</a></h2>
     <div class="grid">
-      <div class="kv"><b>Hashes berechnet</b><span id="h-count"></span></div>
-      <div class="kv"><b>Bester Hash</b><span id="h-best"></span></div>
+      <div class="kv"><b data-en="Hashes computed">Hashes berechnet</b><span id="h-count"></span></div>
+      <div class="kv"><b data-en="Best hash">Bester Hash</b><span id="h-best"></span></div>
     </div>
-    <table><thead><tr><th>Zeit</th><th>Null-Bits</th><th>Hash</th></tr></thead><tbody id="h-rows"></tbody></table>
+    <table><thead data-en="&lt;tr&gt;&lt;th&gt;Time&lt;/th&gt;&lt;th&gt;Zero bits&lt;/th&gt;&lt;th&gt;Hash&lt;/th&gt;&lt;/tr&gt;"><tr><th>Zeit</th><th>Null-Bits</th><th>Hash</th></tr></thead><tbody id="h-rows"></tbody></table>
   </section>
 
   <section class="card">
-    <h2>Ehrlich eingeordnet</h2>
-    <p>Jeder Hash hier ist ein gültiger Versuch im echten Bitcoin-Netz. Dass er einen Block findet, ist aber praktisch ausgeschlossen: bei der heutigen Schwierigkeit etwa 1 zu <span id="odds">10²³</span>. Ein modernes Mining-Gerät rechnet rund 260 Billionen Hashes pro Sekunde. Hier geht es ums Verstehen, nicht ums Gewinnen.</p>
-    <p>Jedes zusätzliche Null-Bit halbiert die Chance: 8 Null-Bits schafft etwa jeder 256. Hash, 12 Null-Bits etwa jeder 4.096.</p>
+    <h2 data-en="The honest odds">Ehrlich eingeordnet</h2>
+    <p data-en="Every hash here is a valid attempt on the real Bitcoin network. That it finds a block is practically impossible though: at today’s difficulty about 1 in &lt;span id=&quot;odds&quot;&gt;10²³&lt;/span&gt;. A modern mining machine computes about 260 trillion hashes per second. This is about understanding, not winning.">Jeder Hash hier ist ein gültiger Versuch im echten Bitcoin-Netz. Dass er einen Block findet, ist aber praktisch ausgeschlossen: bei der heutigen Schwierigkeit etwa 1 zu <span id="odds">10²³</span>. Ein modernes Mining-Gerät rechnet rund 260 Billionen Hashes pro Sekunde. Hier geht es ums Verstehen, nicht ums Gewinnen.</p>
+    <p data-en="Every additional zero bit halves the chance: about 1 in 256 hashes has 8 zero bits, about 1 in 4,096 has 12.">Jedes zusätzliche Null-Bit halbiert die Chance: 8 Null-Bits schafft etwa jeder 256. Hash, 12 Null-Bits etwa jeder 4.096.</p>
   </section>
 
-  <footer>Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
+  <footer data-en="Bitcoin by Hand · prototype · open source (MIT) · &lt;a href=&quot;https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand&quot; style=&quot;color:inherit&quot;&gt;Code&lt;/a&gt;">Bitcoin per Hand · Prototyp · Open Source (MIT) · <a href="https://github.com/croemer-alt/umbrel-hailmary/tree/main/bitcoin-per-hand" style="color:inherit">Code</a></footer>
 </main>
 
 <script src="bph.js"></script>
 <script>
 "use strict";
+navBar("werkbank");
 // ---------- Zustand ----------
 let fetchedAt = 0, data = null, job = null, mask = 0, busy = false, vbits = 0;
-let hist = store.get("bph-hist", {count: 0, best: null, rows: []});
+let hist = loadHist();
 $("addr").value = store.get("bph-addr", "");
 
+// Fehlertext vom Server in der richtigen Sprache
+const errText = out => (EN && out.error_en) || out.error || L("Fehler", "Error");
 function setStatus(t, cls) { $("status").className = "sub " + (cls || ""); $("status").textContent = t; }
 
 async function loadJob(first) {
   const a = $("addr").value.trim();
-  if (!a) { setStatus("Bitte zuerst eine Adresse eingeben."); return; }
-  if (first) setStatus("Hole Vorlage …");
+  if (!a) { setStatus(L("Bitte zuerst eine Adresse eingeben.", "Please enter an address first.")); return; }
+  if (first) setStatus(L("Hole Vorlage …", "Fetching template …"));
   let res, out;
   try { res = await fetch("api/job?address=" + encodeURIComponent(a)); out = await res.json(); }
-  catch (e) { setStatus("Keine Verbindung zur Werkbank.", "warn"); setConn("down", "Werkbank nicht erreichbar", "Die Seite bekommt keine Antwort vom Umbrel."); if (job) return; setTimeout(() => loadJob(false), 5000); return; }
-  if (!res.ok) { setStatus(out.error || "Fehler", "warn"); return; }
+  catch (e) { setStatus(L("Keine Verbindung zur Werkbank.", "No connection to the workbench."), "warn"); setConn("down", L("Werkbank nicht erreichbar", "Workbench unreachable"), L("Die Seite bekommt keine Antwort vom Umbrel.", "The page gets no answer from the Umbrel.")); if (job) return; setTimeout(() => loadJob(false), 5000); return; }
+  if (!res.ok) { setStatus(errText(out), "warn"); return; }
   store.set("bph-addr", a);
   const st = out.status;
   renderConn(st, out.server_time);
   if (!out.job) {
-    setStatus(st.error ? "Pool: " + st.error : (st.connected ? "Verbunden, warte auf die erste Vorlage …" : "Verbinde mit dem Pool " + st.pool + " …"), st.error ? "warn" : "");
+    setStatus(st.error ? "Pool: " + st.error : (st.connected ? L("Verbunden, warte auf die erste Vorlage …", "Connected, waiting for the first template …") : L("Verbinde mit dem Pool ", "Connecting to the pool ") + st.pool + " …"), st.error ? "warn" : "");
     setTimeout(() => loadJob(false), 3000);
     return;
   }
@@ -260,11 +282,14 @@ async function loadJob(first) {
   data = out; job = out.job; fetchedAt = Date.now(); mask = parseInt(out.mask, 16);
   if (old && old.prevhash !== job.prevhash) {
     badges.award("w-template");
-    showBanner("<b>Neuer Block im Netz!</b> Jemand hat gerade Block " + fmt(job.height - 1) + " gefunden. Deine alte Vorlage baute auf dem vorherigen Block auf und ist damit wertlos. Der Pool hat dir sofort eine neue für Block " + fmt(job.height) + " geschickt.");
+    pendingTemplateHint = true;
+    showBanner(L("<b>Neuer Block im Netz!</b> Jemand hat gerade Block " + fmt(job.height - 1) + " gefunden. Deine alte Vorlage baute auf dem vorherigen Block auf und ist damit wertlos. Du hast sofort eine neue für Block " + fmt(job.height) + " bekommen.",
+      "<b>New block on the network!</b> Someone just found block " + fmt(job.height - 1) + ". Your old template built on the previous block and is now worthless. You immediately got a new one for block " + fmt(job.height) + "."));
   } else if (old && old.job_id !== job.job_id) {
-    showBanner("Neue Vorlage für denselben Block: Der Pool hat inzwischen neue Transaktionen aufgenommen. Deshalb hat sich der Merkle-Baum geändert.", 8000);
+    showBanner(L("Neue Vorlage für denselben Block: Inzwischen sind neue Transaktionen dazugekommen. Deshalb hat sich der Merkle-Baum geändert.", "New template for the same block: new transactions have been added in the meantime, so the Merkle tree changed."), 8000);
   }
   renderJob(first || !old);
+  if (typeof game !== "undefined") game.onJob(job, old);
 }
 
 // ---------- Anzeige: Verbindung zum Pool ----------
@@ -274,20 +299,20 @@ function setConn(cls, title, detail) {
 }
 function renderConn(st, serverTime) {
   conn = {st, offset: serverTime - Date.now() / 1000};
-  const name = st.pool_name || "Pool";
-  if (st.demo) return setConn("", "Demo-Modus", "Keine Verbindung zu einem Pool. Die Vorlage ist ein Mitschnitt von Block 978.609.");
+  const name = EN && st.mode === "node" ? "your Bitcoin node" : st.pool_name || "Pool";
+  if (st.demo) return setConn("", L("Demo-Modus", "Demo mode"), L("Keine Verbindung zu einem Pool. Die Vorlage ist ein Mitschnitt von Block 978.609.", "No pool connection. The template is a recording of block 978,609."));
   if (st.connected && st.authorized) {
     const now = Date.now() / 1000 + conn.offset, ago = s => s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min";
-    const parts = [st.mode === "node" ? "Eigene Vorlage für " + st.worker + (st.chain && st.chain !== "main" ? " (Netz: " + st.chain + ")" : "") : "Angemeldet als " + st.worker];
-    if (st.connected_since) parts.push("verbunden seit " + new Date(st.connected_since * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}));
-    if (st.last_job) parts.push("letzte Vorlage vor " + ago(now - st.last_job));
-    if (st.share_diff) parts.push("Pool-Schwierigkeit " + fmtDiff(st.share_diff));
+    const parts = [st.mode === "node" ? L("Eigene Vorlage für ", "Own template for ") + st.worker + (st.chain && st.chain !== "main" ? L(" (Netz: ", " (network: ") + st.chain + ")" : "") : L("Angemeldet als ", "Logged in as ") + st.worker];
+    if (st.connected_since) parts.push(L("verbunden seit ", "connected since ") + new Date(st.connected_since * 1000).toLocaleTimeString(LOC, {hour: "2-digit", minute: "2-digit"}));
+    if (st.last_job) parts.push(L("letzte Vorlage vor ", "last template ") + ago(now - st.last_job) + L("", " ago"));
+    if (st.share_diff) parts.push(L("Pool-Schwierigkeit ", "pool difficulty ") + fmtDiff(st.share_diff));
     if (st.height) parts.push("Block " + fmt(st.height));
-    return setConn("up", "Verbindung zu " + name + " steht", parts.join(" · "));
+    return setConn("up", L("Verbindung zu " + name + " steht", "Connected to " + name), parts.join(" · "));
   }
-  if (st.connected && st.authorized === false) return setConn("down", st.mode === "node" ? name + " kennt diese Adresse nicht" : name + " hat die Anmeldung abgelehnt", st.error || "");
-  if (st.connected) return setConn("", "Verbinde mit " + name + " …", "Anmeldung läuft.");
-  setConn("down", "Keine Verbindung zu " + name, (st.error ? st.error + ". " : "") + "Die Werkbank versucht es automatisch weiter (" + st.pool + ").");
+  if (st.connected && st.authorized === false) return setConn("down", st.mode === "node" ? L(name + " kennt diese Adresse nicht", name[0].toUpperCase() + name.slice(1) + " does not accept this address") : L(name + " hat die Anmeldung abgelehnt", name + " rejected the login"), st.error || "");
+  if (st.connected) return setConn("", L("Verbinde mit " + name + " …", "Connecting to " + name + " …"), L("Anmeldung läuft.", "Logging in."));
+  setConn("down", L("Keine Verbindung zu ", "No connection to ") + name, (st.error ? st.error + ". " : "") + L("Die Werkbank versucht es automatisch weiter (", "The workbench keeps retrying automatically (") + st.pool + ").");
 }
 setInterval(() => { if (conn && conn.st.connected && conn.st.authorized) renderConn(conn.st, Date.now() / 1000 + conn.offset); }, 1000);
 
@@ -302,24 +327,25 @@ function renderJob(init) {
   $("j-height").textContent = fmt(job.height);
   $("j-reward").textContent = fmt(job.reward / 1e8, 8) + " BTC";
   const feePct = data.status && data.status.fee_percent;
-  $("j-pays").innerHTML = job.pays_you ? '<span class="ok">Ja ✓' + (feePct ? " (" + (100 - feePct) + " %)" : "") + "</span>" : '<span class="warn">Nein</span>';
+  $("j-pays").innerHTML = job.pays_you ? '<span class="ok">' + L("Ja", "Yes") + ' ✓' + (feePct ? " (" + (100 - feePct) + " %)" : "") + "</span>" : '<span class="warn">' + L("Nein", "No") + "</span>";
   $("j-fee-box").classList.toggle("hidden", !job.fee_value);
   if (job.fee_value) {
-    $("j-fee-l").textContent = "Gebühr für den Betreiber (" + feePct + " %)";
+    $("j-fee-l").textContent = L("Gebühr für den Betreiber (", "Fee for the operator (") + feePct + " %)";
     $("j-fee").innerHTML = fmt(job.fee_value / 1e8, 8) + ' BTC<br><small class="mono">' + esc(data.status.fee_address || "") + "</small>";
   }
-  if (job.source === "node") $("j-sdiff-l").textContent = "Transaktionen im Block";
+  if (job.source === "node") $("j-sdiff-l").textContent = L("Transaktionen im Block", "Transactions in the block");
   $("j-ndiff").textContent = fmtDiff(job.network_diff);
   $("j-sdiff").textContent = job.source === "node" ? fmt(job.tx_count) + " + Coinbase" : (job.share_diff ? fmtDiff(job.share_diff) : "–");
   $("j-prev").textContent = job.prevhash;
   $("j-text").textContent = job.text || "–";
   const odds = job.network_diff * 2 ** 32;
-  $("odds").textContent = odds.toExponential(1).replace(".", ",").replace("e+", " · 10^");
+  $("odds").textContent = fmtPow(odds);
   $("ntime").max = data.ntime_max_ahead;
-  $("en2len").textContent = "(" + data.en2_size + " Byte = " + data.en2_size * 2 + " Hex-Zeichen)";
+  $("en2len").textContent = "(" + data.en2_size + L(" Byte = ", " bytes = ") + data.en2_size * 2 + L(" Hex-Zeichen)", " hex characters)");
   const en2 = $("en2");
   if (init || en2.value.length !== data.en2_size * 2) en2.value = "0".repeat(data.en2_size * 2);
   renderBits(); renderTime(); tickAge();
+  if (init) { applyLocks(); flashField(); showHint(); }
 }
 
 function renderBits() {
@@ -337,12 +363,12 @@ function renderBits() {
   }
   vbits &= mask;
   const v = ((parseInt(job.version, 16) & ~0x1fffe000) | vbits) >>> 0;
-  $("verval").textContent = v.toString(16).padStart(8, "0") + (mask ? "" : " (der Pool erlaubt kein Version Rolling)");
+  $("verval").textContent = v.toString(16).padStart(8, "0") + (mask ? "" : L(" (der Pool erlaubt kein Version Rolling)", " (the pool does not allow version rolling)"));
 }
 
 function renderTime() {
   const t = job.ntime + Number($("ntime").value);
-  $("ntimeval").textContent = new Date(t * 1000).toLocaleString("de-DE") + " (+" + $("ntime").value + " s)";
+  $("ntimeval").textContent = new Date(t * 1000).toLocaleString(LOC) + " (+" + $("ntime").value + " s)";
 }
 function tickAge() {
   if (!job || !data) return;
@@ -378,24 +404,26 @@ $("go").onclick = async () => {
   try {
     const res = await fetch("api/hash", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
     const out = await res.json();
-    if (!res.ok) { $("limit").innerHTML = '<span class="warn">' + esc(out.error || "Fehler") + "</span>"; }
+    if (!res.ok) { $("limit").innerHTML = '<span class="warn">' + esc(errText(out)) + "</span>"; }
     else { renderResult(out); }
-  } catch (e) { $("limit").innerHTML = '<span class="warn">Keine Verbindung zur Werkbank.</span>'; }
+  } catch (e) { $("limit").innerHTML = '<span class="warn">' + L("Keine Verbindung zur Werkbank.", "No connection to the workbench.") + "</span>"; }
   setTimeout(() => { busy = false; $("go").disabled = false; }, 1000);
 };
 
-const NAMES = {version: ["c-ver", "Version"], prevhash: ["c-prev", "Vorgänger"], merkle_root: ["c-mrk", "Merkle-Root"],
-               ntime: ["c-time", "Zeit"], nbits: ["c-bits", "Ziel"], nonce: ["c-nonce", "Nonce"]};
+const NAMES = {version: ["c-ver", "Version"], prevhash: ["c-prev", L("Vorgänger", "Previous block")], merkle_root: ["c-mrk", "Merkle-Root"],
+               ntime: ["c-time", L("Zeit", "Time")], nbits: ["c-bits", L("Ziel", "Target")], nonce: ["c-nonce", "Nonce"]};
 function short(h, n) { return h.length > n * 2 ? h.slice(0, n) + "…" + h.slice(-n) : h; }
 
 function renderResult(r) {
+  const prevBest = hist.best ? hist.best.zb : -1;
   $("flow").classList.remove("hidden");
-  $("limit").textContent = r.left_today != null ? "Heute noch " + fmt(r.left_today) + " Hashes übrig." : "";
+  $("limit").textContent = r.left_today != null ? L("Heute noch " + fmt(r.left_today) + " Hashes übrig.", fmt(r.left_today) + " hashes left today.") : "";
   const c = r.coinbase;
   $("f-cb").innerHTML = esc(short(c.cb1, 24)) + '<span class="c-en1">' + c.en1 + '</span><span class="c-en2">' + c.en2 + "</span>" + esc(short(c.cb2, 24));
   $("f-txid").textContent = c.txid;
   const n = r.merkle_steps.length;
-  $("f-mtext").textContent = "Der Block hat " + n + " Ebenen im Merkle-Baum (Platz für bis zu " + fmt(2 ** n) + " Transaktionen). Der Pool schickt nur die " + n + " Nachbar-Hashes, die du für den Weg nach oben brauchst. Bei jedem Schritt wird dein bisheriges Ergebnis mit dem nächsten Nachbarn zusammengeklebt und doppelt gehasht.";
+  $("f-mtext").textContent = L("Der Block hat " + n + " Ebenen im Merkle-Baum (Platz für bis zu " + fmt(2 ** n) + " Transaktionen). Du brauchst nur die " + n + " Nachbar-Hashes für den Weg nach oben. Bei jedem Schritt wird dein bisheriges Ergebnis mit dem nächsten Nachbarn zusammengeklebt und doppelt gehasht.",
+    "The block has " + n + " levels in its Merkle tree (room for up to " + fmt(2 ** n) + " transactions). You only need the " + n + " neighbour hashes on the way up. At each step your current result is glued to the next neighbour and double-hashed.");
   $("f-msteps").innerHTML = r.merkle_steps.map((s, i) => '<div class="hex">' + (i + 1) + ". " + short(s.left, 8) + " + " + short(s.right, 8) + " → <b>" + short(s.result, 8) + "</b></div>").join("");
   $("f-mroot").innerHTML = '<span class="c-mrk">' + r.merkle_root + "</span>";
   $("f-header").innerHTML = r.header_parts.map(p => '<span class="' + NAMES[p.name][0] + '" title="' + NAMES[p.name][1] + '">' + p.hex + "</span>").join("");
@@ -412,29 +440,35 @@ function renderResult(r) {
   $("f-mnet").style.left = pct(r.network_bits) + "%";
   $("f-mshare").style.display = shareBits ? "" : "none";
   if (shareBits) $("f-mshare").style.left = pct(shareBits) + "%";
-  $("f-barnote").textContent = "Dein Hash hat " + r.zero_bits + " Null-Bits. Für einen Block braucht es etwa " + r.network_bits + (shareBits ? ", für einen Share bei deinem Pool etwa " + Math.round(shareBits) : "") + ". Jedes Bit mehr ist doppelt so schwer.";
+  $("f-barnote").textContent = L("Dein Hash hat " + r.zero_bits + " Null-Bits. Für einen Block braucht es etwa " + r.network_bits + (shareBits ? ", für einen Share bei deinem Pool etwa " + Math.round(shareBits) : "") + ". Jedes Bit mehr ist doppelt so schwer.",
+    "Your hash has " + r.zero_bits + " zero bits. A block needs about " + r.network_bits + (shareBits ? ", a share at your pool about " + Math.round(shareBits) : "") + ". Every extra bit is twice as hard.");
   // Im Browser nachrechnen
-  const again = toHex(sha256(sha256(fromHex(r.header))).reverse());
-  $("f-check").innerHTML = again === r.hash ? '<span class="ok">✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.</span>'
-                                            : '<span class="warn">✗ Dein Browser kommt auf einen anderen Hash: ' + again + "</span>";
+  const again = settings.verify() ? toHex(sha256(sha256(fromHex(r.header))).reverse()) : null;
+  if (again === null) $("f-check").innerHTML = '<span class="sub">' + L("Nachrechnen im Gerät ist ausgeschaltet (Einstellungen unter „Du“).", "Checking on your device is switched off (settings under “You”).") + "</span>";
+  else $("f-check").innerHTML = again === r.hash ? '<span class="ok">' + L("✓ Dein Browser hat den Header selbst gehasht und kommt auf denselben Hash. Der Server hat ehrlich gerechnet.", "✓ Your browser hashed the header itself and got the same hash. The server computed honestly.") + "</span>"
+                                            : '<span class="warn">' + L("✗ Dein Browser kommt auf einen anderen Hash: ", "✗ Your browser gets a different hash: ") + again + "</span>";
   let v;
-  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">Block gefunden! Dein Hash erreicht das Netzwerkziel. Der Block wurde eingereicht und angenommen.</p>';
-  else if (r.block && r.submitted) v = '<p class="warn">Dein Hash erreicht das Netzwerkziel, der Block wurde aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
-  else if (r.block && r.pool_block === false) v = '<p class="ok">Dieser Hash erreicht das Netzwerkziel dieses Testnetzes. Der Pool (ckpool) verlangt für einen Block aber mindestens Schwierigkeit 1, darum wird er nicht eingereicht.</p>';
-  else if (r.block) v = '<p class="ok big">Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!</p>';
-  else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.</p>';
-  else if (r.submitted) v = '<p class="warn">Share erreicht, der Pool hat ihn aber abgelehnt: ' + esc(JSON.stringify(r.submitted.error)) + "</p>";
-  else v = "<p>Kein Treffer, wie bei fast jedem Hash. Ändere ein Feld und rechne noch einmal: Der Hash wird ein völlig anderer.</p>";
-  if (r.stale) v += '<p class="warn">Hinweis: Die Vorlage war beim Rechnen schon veraltet. Gerechnet wurde trotzdem, eingereicht wird so etwas nicht.</p>';
+  if (r.block && r.submitted && r.submitted.accepted) v = '<p class="ok big">' + L("Block gefunden! Dein Hash erreicht das Netzwerkziel. Der Block wurde eingereicht und angenommen.", "Block found! Your hash meets the network target. The block was submitted and accepted.") + "</p>";
+  else if (r.block && r.submitted) v = '<p class="warn">' + L("Dein Hash erreicht das Netzwerkziel, der Block wurde aber abgelehnt: ", "Your hash meets the network target, but the block was rejected: ") + esc(JSON.stringify(r.submitted.error)) + "</p>";
+  else if (r.block && r.pool_block === false) v = '<p class="ok">' + L("Dieser Hash erreicht das Netzwerkziel dieses Testnetzes. Der Pool (ckpool) verlangt für einen Block aber mindestens Schwierigkeit 1, darum wird er nicht eingereicht.", "This hash meets the network target of this test network. The pool (ckpool) requires at least difficulty 1 for a block, so it is not submitted.") + "</p>";
+  else if (r.block) v = '<p class="ok big">' + L("Dieser Hash erreicht das Netzwerkziel. Das wäre ein Block!", "This hash meets the network target. That would be a block!") + "</p>";
+  else if (r.submitted && r.submitted.accepted) v = '<p class="ok"><b>Share!</b> ' + L("Dein Hash erreicht die Pool-Schwierigkeit und wurde bei deinem Pool eingereicht und angenommen.", "Your hash meets the pool difficulty and was submitted to and accepted by your pool.") + "</p>";
+  else if (r.submitted) v = '<p class="warn">' + L("Share erreicht, der Pool hat ihn aber abgelehnt: ", "Share reached, but the pool rejected it: ") + esc(JSON.stringify(r.submitted.error)) + "</p>";
+  else v = "<p>" + L("Kein Treffer, wie bei fast jedem Hash. Ändere ein Feld und rechne noch einmal: Der Hash wird ein völlig anderer.", "No hit, like almost every hash. Change a field and compute again: the hash will be completely different.") + "</p>";
+  if (r.stale) v += '<p class="warn">' + L("Hinweis: Die Vorlage war beim Rechnen schon veraltet. Gerechnet wurde trotzdem, eingereicht wird so etwas nicht.", "Note: the template was already outdated when you computed. It was computed anyway, but such a hash is not submitted.") + "</p>";
   $("verdict").innerHTML = v;
   // Verlauf
   hist.count++;
+  hist.dist[r.zero_bits] = (hist.dist[r.zero_bits] || 0) + 1; hist.distCount = (hist.distCount || 0) + 1;
+  buzz(!hist.best || r.zero_bits > hist.best.zb ? [40, 60, 140] : 25);
+  setTimeout(() => showHint(), 900);
   badges.afterHash(r, hist.count, {verified: again === r.hash, vbits: parseInt(r.inputs.vbits_hex, 16) !== 0,
                                    en2changed: /[^0]/.test(r.inputs.en2)});
   const row = {t: Date.now(), zb: r.zero_bits, hash: r.hash};
   if (!hist.best || r.zero_bits > hist.best.zb) hist.best = row;
   hist.rows.unshift(row); hist.rows = hist.rows.slice(0, 10);
   store.set("bph-hist", hist);
+  if (typeof game !== "undefined") game.onHash(r, prevBest);
   renderHist();
 }
 
@@ -442,16 +476,97 @@ function renderHist() {
   if (!hist.count) return;
   $("histcard").classList.remove("hidden");
   $("h-count").textContent = fmt(hist.count);
-  $("h-best").textContent = hist.best ? hist.best.zb + " Null-Bits" : "–";
-  $("h-rows").innerHTML = hist.rows.map(x => "<tr><td>" + new Date(x.t).toLocaleTimeString("de-DE") + "</td><td>" + x.zb + '</td><td class="mono">' + short(x.hash, 10) + "</td></tr>").join("");
+  $("h-best").textContent = hist.best ? hist.best.zb + L(" Null-Bits", " zero bits") : "–";
+  $("h-rows").innerHTML = hist.rows.map(x => "<tr><td>" + new Date(x.t).toLocaleTimeString(LOC) + "</td><td>" + x.zb + '</td><td class="mono">' + short(x.hash, 10) + "</td></tr>").join("");
+}
+
+// ---------- Verzahnung mit dem Lernpfad: Freischalten und Tipps ----------
+let pendingTemplateHint = false;
+function applyLocks() {
+  document.querySelectorAll(".field[data-lesson]").forEach(f => {
+    const les = f.dataset.lesson, det = f.querySelector("details");
+    if (det && !det.querySelector(".film")) det.insertAdjacentHTML("beforeend", '<p><a class="film" style="margin:0" href="lernen.html#' + les + '">' + L("▶ Erklärfilm „", "▶ Watch the explainer “") + LESSON_NAMES[les] + L("“ ansehen (etwa 1 Minute)", "” (about 1 minute)") + "</a></p>");
+    if (!UNLOCKS[les]) return;
+    if (!f.querySelector(".lockbox")) f.querySelector("label").insertAdjacentHTML("afterend", '<div class="lockbox"><span>🔒</span><span>' + L("Gesperrt, bis du Lektion " + LESSON_NO[les] + " gesehen hast.", "Locked until you have watched lesson " + LESSON_NO[les] + ".") + '</span><a href="lernen.html#' + les + '">' + L("▶ Film, 1 Min.", "▶ Film, 1 min") + "</a></div>");
+    f.classList.toggle("locked", !progress.unlocked(les));
+  });
+  // gesperrte Felder bleiben auf dem Ausgangswert
+  if (!progress.unlocked("version")) { vbits = 0; if (job) renderBits(); }
+  if (!progress.unlocked("coinbase") && data) $("en2").value = "0".repeat(data.en2_size * 2);
+  if (!progress.unlocked("time")) { $("ntime").value = 0; if (job) renderTime(); }
+  const locked = Object.keys(UNLOCKS).filter(k => !progress.unlocked(k)).length;
+  $("expert").innerHTML = progress.expert() ? L('Alles freigeschaltet. <a href="#" id="exp-t">Wieder Schritt für Schritt</a>', 'Everything unlocked. <a href="#" id="exp-t">Back to step by step</a>')
+    : locked ? L('Kennst du dich schon aus? <a href="#" id="exp-t">Alles freischalten</a>', 'Already know your way around? <a href="#" id="exp-t">Unlock everything</a>') : "";
+  const t = $("exp-t");
+  if (t) t.onclick = e => { e.preventDefault(); progress.setExpert(!progress.expert()); applyLocks(); };
+}
+
+// Tipps in fester Reihenfolge; jeder erscheint einmal, nur wenn seine Lektion noch nicht gesehen ist.
+const HINTS = EN ? [
+  {id: "nonce", after: 1, lesson: "nonce", q: "What is a nonce, anyway?", t: "You just put a number into the header and got a hash. The film shows why the very next nonce gives a completely different hash."},
+  {id: "header", after: 2, lesson: "header", q: "What is inside the 80 bytes you just hashed?", t: "Six parts, each with its own job. Step ③ below shows them in colour, the film explains them one by one."},
+  {id: "target", after: 4, lesson: "target", q: "Why is that not a hit again?", t: "Today a block needs about {bits} zero bits. The film shows what the target is and why every bit halves the chance."},
+  {id: "version", after: 6, lesson: "version", q: "Unlock a new dial: version bits", t: "Real mining machines change more than the nonce. Watch the film on version bits, then you can flip 16 switches here."},
+  {id: "coinbase", after: 9, lesson: "coinbase", q: "Next dial: extranonce2", t: "It sits in the coinbase, the transaction with your address. After the film you may change it here."},
+  {id: "merkle", after: 12, lesson: "merkle", q: "How does the coinbase get into the header?", t: "Through the Merkle tree (step ② below). In the film and the task you climb it yourself, level by level."},
+  {id: "time", after: 15, lesson: "time", q: "Last dial: the time", t: "A miner may also nudge the time in the header a little. After the film you can move it up to 10 minutes forward here."},
+] : [
+  {id: "nonce", after: 1, lesson: "nonce", q: "Was ist eigentlich eine Nonce?", t: "Du hast gerade eine Zahl in den Header gesteckt und einen Hash bekommen. Der Film zeigt, warum schon die nächste Nonce einen völlig anderen Hash ergibt."},
+  {id: "header", after: 2, lesson: "header", q: "Was steckt in den 80 Bytes, die du gerade gehasht hast?", t: "Sechs Teile, jedes mit seiner Aufgabe. Unten bei ③ siehst du sie farbig, der Film erklärt sie nacheinander."},
+  {id: "target", after: 4, lesson: "target", q: "Warum ist das wieder kein Treffer?", t: "Für einen Block braucht dein Hash heute rund {bits} Null-Bits. Der Film zeigt, was das Ziel ist und warum jedes Bit die Chance halbiert."},
+  {id: "version", after: 6, lesson: "version", q: "Ein neues Stellrad freischalten: Versionsbits", t: "Echte Mining-Geräte verändern nicht nur die Nonce. Schau den Film zu den Versionsbits, dann kannst du hier 16 Schalter umlegen."},
+  {id: "coinbase", after: 9, lesson: "coinbase", q: "Nächstes Stellrad: extranonce2", t: "Sie steckt in der Coinbase, der Transaktion mit deiner Adresse. Nach dem Film darfst du sie hier verändern."},
+  {id: "merkle", after: 12, lesson: "merkle", q: "Wie kommt die Coinbase in den Header?", t: "Über den Merkle-Baum (Schritt ② unten). Im Film und in der Aufgabe rechnest du ihn selbst Ebene für Ebene hoch."},
+  {id: "time", after: 15, lesson: "time", q: "Letztes Stellrad: die Zeit", t: "Auch die Zeit im Header darf ein Miner ein wenig verstellen. Nach dem Film kannst du hier bis zu 10 Minuten nach vorne gehen."},
+];
+const TEMPLATE_HINT = EN ? {id: "submit", lesson: "submit", q: "Someone just found a block!", t: "What just happened, and what would happen if your hash were the hit? The film shows it."}
+  : {id: "submit", lesson: "submit", q: "Gerade hat jemand einen Block gefunden!", t: "Was ist da eben passiert, und was würde passieren, wenn dein Hash der Treffer wäre? Der Film zeigt es."};
+let hintNow = null;
+function showHint() {
+  if (progress.hintsOff() || hintNow) return;
+  let h = null;
+  if (pendingTemplateHint && !progress.hintDone("submit") && !progress.lessonSeen("submit")) h = TEMPLATE_HINT;
+  pendingTemplateHint = false;
+  if (!h) h = HINTS.find(x => hist.count >= Math.max(x.after, snooze[x.id] || 0) && !progress.hintDone(x.id) && !progress.lessonSeen(x.lesson));
+  if (!h) return;
+  hintNow = h;
+  $("hint-q").textContent = h.q;
+  $("hint-t").textContent = h.t.replace("{bits}", job ? job.network_bits : "80");
+  $("hint-go").textContent = L("▶ Film ansehen (Lektion ", "▶ Watch the film (lesson ") + LESSON_NO[h.lesson] + ")";
+  $("hint-go").href = "lernen.html#" + h.lesson;
+  $("hint").classList.remove("hidden");
+}
+const snooze = {};
+function closeHint(forever, later) {
+  if (hintNow && later) snooze[hintNow.id] = hist.count + 3;
+  else if (hintNow) progress.setHintDone(hintNow.id);
+  hintNow = null; $("hint").classList.add("hidden");
+  if (forever) { progress.setHintsOff(true); toast(L("Keine Tipps mehr. Den Lernpfad findest du oben.", "No more tips. You will find the learning path at the top.")); }
+}
+$("hint-go").onclick = () => { if (hintNow) progress.setHintDone(hintNow.id); };
+$("hint-x").onclick = () => closeHint(false, true);
+$("hint-close").onclick = () => closeHint(false);
+$("hint-x").insertAdjacentHTML("afterend", ' <a href="#" id="hint-off" style="font-size:.8rem;color:var(--mute);margin-left:6px">' + L("Keine Tipps mehr", "No more tips") + "</a>");
+$("hint-off").onclick = e => { e.preventDefault(); closeHint(true); };
+// Zurueck aus dem Lernpfad: neu freigeschaltetes Feld zeigen
+window.addEventListener("pageshow", () => { applyLocks(); learnSub(); });
+window.addEventListener("storage", e => { if (["bph-seen", "bph-badges", "bph-expert"].includes(e.key)) { applyLocks(); learnSub(); } });
+function flashField() {
+  const m = location.hash.match(/^#try-(\w+)$/), u = m && UNLOCKS[m[1]];
+  if (!u || !progress.unlocked(m[1])) return;
+  const f = $(u.field); if (!f || !job) return setTimeout(flashField, 500);
+  f.scrollIntoView({behavior: "smooth", block: "center"}); f.classList.add("fresh");
+  history.replaceState(null, "", location.pathname);
 }
 renderHist();
-(function learnSub() {
+function learnSub() {
   const done = BADGES.filter(b => b.id.startsWith("l-") && b.id !== "l-all" && badges.has(b.id)).length;
-  if (done) $("learn-sub").textContent = done + " von 8 Lektionen geschafft · " + Object.keys(badges.all()).length + " Abzeichen";
-})();
+  if (done) $("learn-sub").textContent = done + L(" von 8 Lektionen geschafft · ", " of 8 lessons done · ") + Object.keys(badges.all()).length + L(" Abzeichen", " badges");
+}
+learnSub(); applyLocks(); flashField();
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id !== "addr" && job) $("go").click(); });
 if ($("addr").value) loadJob(true);
 </script>
+<script src="game.js"></script>
 </body>
 </html>
