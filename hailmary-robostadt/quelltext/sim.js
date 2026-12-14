@@ -488,7 +488,7 @@ function minute(){
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
-  maybeInvite();
+  maybeInvite();maybePass();
   if(!offline&&!S.game&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&!(o.bot&&o.bot.game)&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
 }
 
@@ -585,6 +585,8 @@ function answer(txt){
 /* Jede Sekunde: Spielablauf voranbringen. */
 function gameTick(){
   const g=S.game,me=S.me;if(!g)return;
+  if(g.kind==="zuspiel"){passTick(g);return}
+  if(g.kind==="mitspiel"){const h=W.robots[g.host];if(!h||!h.game||h.game.kind!=="zuspiel"||h.game.with!==S.id){S.game=null;return}me.until=Math.max(me.until,S.time+2);return}
   if(g.until&&Date.now()>g.until){if(g.kind==="versteck"&&g.phase==="versteckt")reveal(false);else{S.game=null;think("Das Spiel ist eingeschlafen.")}return}
   if(me.state!=="at"){if(g.kind==="versteck"){me.hidden=false}S.game=null;return}
   me.until=Math.max(me.until,S.time+2);
@@ -596,6 +598,62 @@ function gameTick(){
     if(g.phase==="zaehlen"&&Date.now()-g.t>2500){g.phase="versteckt";me.hidden=true;me.pose=null}
   }
 }
+/* ================= Ball zuspielen unter Robotern =================
+   Ein Roboter mit Ball fragt jemanden am selben Ort. Der andere entscheidet nach Lust und
+   Freundschaft. Dann fliegt der Ball eine Weile hin und her; das stärkt die Freundschaft. */
+const PASSPLACES=["park","platz"];
+function partnerLust(o){
+  const myR=S.rel[o.id];const f=myR?myR.f:0;
+  if(o.npc)return Math.random()<clamp(.35+f*.5,.1,.9);
+  let ok=false;const me_=S;
+  withBot(o.bot,()=>{const R=S.rel[me_.id],ff=R?R.f:0,n=S.needs;
+    ok=Math.random()<clamp(.3+S.mood.v*.3+ff*.45+(S.traits.gesellig-.5)*.3-(n.akku<25?.4:0)-(n.ruhe<25?.4:0),.05,.95)});
+  return ok;
+}
+function agBusy(o){const a=agOf(o);if(!a||a.state!=="at"||a.micro||a.hidden)return true;if(o.npc)return Date.now()<(a.talkUntil||0)||Date.now()<(a.playUntil||0);return !!o.bot.game||Date.now()<(o.bot.fx.talkUntil||0)}
+function maybePass(){
+  const me=S.me;
+  if(offline||S.game||!S.items.includes("Ball")||!PASSPLACES.includes(me.place)||me.state!=="at"||me.hidden||me.micro)return;
+  if(S.time-(S.lastPass||-999)<40||S.mood.v<-.2||S.needs.akku<30||S.needs.ruhe<30||Date.now()<(S.fx.talkUntil||0)||Math.random()>1/3)return;
+  const cand=allOthers().filter(o=>o.place===me.place&&o.state==="at"&&!o.hidden&&!agBusy(o));if(!cand.length)return;
+  cand.sort((a,b)=>((S.rel[b.id]||{}).f||0)-((S.rel[a.id]||{}).f||0)+Math.random()*.3-.15);
+  const o=cand[0];S.lastPass=S.time;
+  say(rnd(["Lust auf eine Runde Ball, "+o.name+"?","Spielst du mit mir Ball, "+o.name+"?","Hey "+o.name+", fang!"]),4500);
+  if(!partnerLust(o)){setTimeout(()=>bubble(o.id,rnd(["Heute nicht.","Vielleicht später.","Ich bin gerade nicht in Stimmung."]),4000),1800);feel(-.03,0);think(o.name+" hatte keine Lust auf Ball. Schade.");return}
+  setTimeout(()=>bubble(o.id,rnd(["Gern!","Na klar, wirf!","Okay, eine Runde."]),3500),1600);
+  const a=agOf(o),mx=(me.x+a.x)/2,my=(me.y+a.y)/2,ang=Math.atan2(a.y-me.y,a.x-me.x)||rr2(0,6),dx=Math.cos(ang)*38,dy=Math.sin(ang)*38;
+  me.micro=[mx-dx,my-dy];a.micro=[mx+dx,my+dy];me.pose=null;a.pose=null;
+  const until=Date.now()+150000;
+  if(o.npc){a.playUntil=until;a.until=Math.max(a.until,W.time+4)}else{o.bot.game={kind:"mitspiel",host:S.id,withName:S.name};o.bot.me.until=Math.max(o.bot.me.until,W.time+4)}
+  S.game={kind:"zuspiel",with:o.id,npc:o.npc,withName:o.name,holder:0,rounds:0,max:6+Math.floor(Math.random()*7),t:Date.now()-5000,next:Date.now()+3500,x:me.x,y:me.y,from:[me.x,me.y],until};
+  think("Ich spiele mit "+o.name+" Ball.");
+}
+function passOther(g){const o=allOthers().find(x=>x.id===g.with);return o&&agOf(o)?o:null}
+function passEnd(g,o){
+  const me_=S;S.game=null;
+  if(o){const a=agOf(o);if(o.npc)a.playUntil=0;else if(o.bot.game&&o.bot.game.host===me_.id)o.bot.game=null}
+  if(g.rounds<2||!o)return;
+  const R=S.rel[o.id]||(S.rel[o.id]={name:o.name,f:0,meets:1,wins:0,losses:0,last:S.time,npc:o.npc});
+  const was=R.f;R.f=clamp(R.f+.07,0,1);R.last=S.time;need("gesell",12);need("bewegung",10);feel(.12,.12);setEx("happy");
+  remember("zuspiel-"+o.id,"Mit "+o.name+" Ball gespielt",.6);log("Mit "+o.name+" Ball gespielt.");
+  if(was<.5&&R.f>=.5){remember("freund-"+o.id,o.name+" ist jetzt ein Freund",1);log(o.name+" und ich sind jetzt befreundet.")}
+  say(rnd(["Danke, "+o.name+", das hat Spaß gemacht.","Gute Runde, "+o.name+".","Schön war's, "+o.name+"."]),4000);
+  if(!o.npc)withBot(o.bot,()=>{const Q=S.rel[me_.id]||(S.rel[me_.id]={name:me_.name,f:0,meets:1,wins:0,losses:0,last:S.time,npc:false});const w=Q.f;Q.f=clamp(Q.f+.07,0,1);Q.last=S.time;need("gesell",12);need("bewegung",10);feel(.12,.12);setEx("happy");
+    remember("zuspiel-"+me_.id,"Mit "+me_.name+" Ball gespielt",.6);log("Mit "+me_.name+" Ball gespielt.");if(w<.5&&Q.f>=.5){remember("freund-"+me_.id,me_.name+" ist jetzt ein Freund",1);log(me_.name+" und ich sind jetzt befreundet.")}});
+}
+function passTick(g){
+  const me=S.me,o=passOther(g),a=o&&agOf(o);
+  if(!o||!a||me.state!=="at"||me.hidden||a.state!=="at"||a.hidden||a.place!==me.place||Date.now()>g.until){passEnd(g,o);return}
+  if(o.npc)a.until=Math.max(a.until,W.time+2);else o.bot.me.until=Math.max(o.bot.me.until,W.time+2);
+  if(me.micro||a.micro||Date.now()<g.next)return;
+  if(g.rounds>=g.max){passEnd(g,o);return}
+  const fromMe=g.holder===0,src=fromMe?me:a,dst=fromMe?a:me,miss=Math.random()<.15;
+  g.from=[src.x,src.y];g.x=dst.x+(miss?rr2(-30,30):0);g.y=dst.y+(miss?rr2(-30,30):0);g.t=Date.now();g.rounds++;g.holder=fromMe?1:0;
+  g.next=Date.now()+(miss?4200:2600);
+  if(miss){const meId=S.id;dst.micro=[g.x,g.y];setTimeout(()=>{if(dst===me)bubble(meId,"Ups!",2000);else bubble(o.id,"Ups!",2000)},1100)}
+  else if(Math.random()<.35){const txt=rnd(["Fang!","Hier!","Gut gefangen!","Zu dir!"]);if(fromMe)bubble(S.id,txt,2000);else bubble(o.id,txt,2000)}
+}
+
 /* Fragt selbst, wenn ihm langweilig ist und sein Mensch gerade zuschaut. */
 function maybeInvite(){
   const me=S.me,n=S.needs;
@@ -760,7 +818,7 @@ function worldMinute(){
   if(W.weather.type==="Regen"&&W.time%30===0)W.weather.rain=Math.random()<.6;else if(W.weather.type!=="Regen")W.weather.rain=false;
   for(const nb of W.npcs){
     if(nb.state==="sleep"){if(h>=7&&h<21&&Math.random()<.05){nb.state="at";nb.hidden=false;nb.until=W.time+15}}
-    else if(nb.state==="at"){if(W.time>=nb.until)npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
+    else if(nb.state==="at"){if(W.time>=nb.until&&Date.now()>(nb.playUntil||0))npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Date.now()>(nb.playUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
   }
   for(const id in W.robots){const b=W.robots[id];if(b)withBot(b,minute)}
   if(!offline&&h>=6&&h<22&&Math.random()<1/90)trainRun();
@@ -811,7 +869,7 @@ function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())retu
 function publicView(viewerId){
   const robots=[];
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
-    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
+    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
