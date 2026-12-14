@@ -43226,6 +43226,13 @@ var require_sim = __commonJS({
     var maybeMem = (k, t, w) => {
       if (Math.random() < 0.5) remember(k, t, w);
     };
+    var KASSE = { waschanlage: "Waschanlage", bahnhof: "Zugausflug", kino: "Kino", restaurant: "Essen im Restaurant", bowling: "Bowling", werkstatt: "Rost entfernen in der Werkstatt" };
+    function buchen(betrag, was) {
+      S.coins += betrag;
+      S.kasse = S.kasse || [];
+      S.kasse.unshift({ t: stamp(), betrag, was, stand: S.coins });
+      if (S.kasse.length > 60) S.kasse.length = 60;
+    }
     function addSticker(kind, why2) {
       if (S.stickers.length >= 8 || S.stickers.some((s) => s.kind === kind)) return;
       S.stickers.push({ kind, why: why2, day: S.day });
@@ -43442,12 +43449,12 @@ var require_sim = __commonJS({
           S.me.until = S.time + 3;
           return;
         }
-        S.coins -= p.cost;
+        buchen(-p.cost, KASSE[k] || p.n);
       }
       if (S.visits[k] === 1 && !p.home) remember("first-" + k, "Zum ersten Mal: " + p.n, 0.6);
       if (k === "markt" && S.bilder > 0) {
         const g = S.bilder * 3;
-        S.coins += g;
+        buchen(g, (S.bilder > 1 ? S.bilder + " Skizzen" : "1 Skizze") + " auf dem Markt verkauft");
         say((S.bilder > 1 ? S.bilder + " Skizzen" : "Eine Skizze") + " verkauft. +" + g + " M\xFCnzen.");
         beep("coin");
         feel(0.15, 0.15);
@@ -43455,6 +43462,11 @@ var require_sim = __commonJS({
         remember("verkauf", "Skizzen auf dem Markt verkauft", 0.6);
         log("Skizzen f\xFCr " + g + " M\xFCnzen verkauft.");
         S.bilder = 0;
+        for (const x of S.skizzen || []) if (!x.verkauft) {
+          x.verkauft = true;
+          x.verkauftTag = S.day;
+        }
+        S.workRev = (S.workRev || 0) + 1;
         return;
       }
       if (k === "bahnhof") {
@@ -43508,6 +43520,7 @@ var require_sim = __commonJS({
       }
       if (k === "atelier") {
         S.bilder++;
+        skizzieren();
         maybeMem("atelier", "Im Atelier gearbeitet", 0.35);
         stat("kreativ");
         tryCreate("bild");
@@ -43904,6 +43917,195 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
         return true;
       });
       return neu ? "Lies mal \u201E" + kurzTitel(b) + "\u201C. Das hat mir gefallen." : "";
+    }
+    function skizzieren() {
+      if (!brainOk(S) || offline || rt().sketching) {
+        const s = neueSkizze();
+        log("Im Atelier skizziert: \u201E" + s.titel + "\u201C.");
+        return;
+      }
+      const bot = S, R_ = rt();
+      R_.sketching = true;
+      const p = lagebild() + `
+Du sitzt im Atelier und machst eine schnelle Bleistiftskizze. Zeichne selbst etwas, das du erlebt hast, das dich besch\xE4ftigt oder das du dir vorstellst (aus deinen Erinnerungen, deinem Buch, deinen Freunden, der Stadt). Es ist eine Skizze zum Verkaufen auf dem Markt, aber sie soll von dir kommen.
+Zeichne als SVG mit viewBox 0 0 240 240: zuerst <rect width="240" height="240" fill="#ece6da"/> als Papier, dann nur Linien mit stroke="#3b3833" (oder Graut\xF6ne), fill="none", stroke-linecap="round"; erlaubt sind path, line, polyline, circle, ellipse, rect, g. Keine Schrift, keine Farbe au\xDFer leichten Graut\xF6nen, h\xF6chstens 3000 Zeichen. Erkennbar, schlicht, wie von Hand.
+Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>","gedanke":"1 Satz Ich-Form zu dieser Skizze"}`;
+      ask(p, "werk", bot).catch(() => null).then((j) => withBot(bot, () => {
+        R_.sketching = false;
+        if (!W.robots[bot.id]) return;
+        const svg = j && sanitizeSVG(j.svg);
+        if (svg && j.titel) {
+          const s = neueSkizze({ titel: String(j.titel).slice(0, 60), svg, gedanke: String(j.gedanke || "").slice(0, 200) }, true);
+          if (s.gedanke) think(s.gedanke, true);
+          log("Im Atelier skizziert: \u201E" + s.titel + "\u201C.");
+          remember("skizze-" + s.titel.toLowerCase().slice(0, 20), "Skizze \u201E" + s.titel + "\u201C gezeichnet", 0.4);
+        } else {
+          const s = neueSkizze();
+          log("Im Atelier skizziert: \u201E" + s.titel + "\u201C.");
+        }
+      }));
+    }
+    function genSketch() {
+      const sk = S.skill.bild || 0, wob = Math.max(1.5, 7 - sk * 0.6);
+      let seed = Math.random() * 1e9 | 0;
+      const R = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+      const j = (v) => +(v + (R() - 0.5) * wob).toFixed(1);
+      let out = "";
+      const ink = S.mood.v < -0.2 ? "#3a4150" : "#3b3833";
+      const st = (d, w, o) => {
+        out += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round" opacity="${o || 0.85}"/>`;
+      };
+      const ln = (x1, y1, x2, y2, w) => {
+        for (let k = 0; k < 2; k++) st(`M${j(x1)} ${j(y1)} Q${j((x1 + x2) / 2)} ${j((y1 + y2) / 2)} ${j(x2)} ${j(y2)}`, w, k ? 0.45 : 0.85);
+      };
+      const rect = (x, y, w, h) => {
+        ln(x, y, x + w, y);
+        ln(x + w, y, x + w, y + h);
+        ln(x + w, y + h, x, y + h);
+        ln(x, y + h, x, y);
+      };
+      const ring = (cx, cy, rx, ry, w) => {
+        for (let k = 0; k < 2; k++) {
+          let d = "";
+          const n = 16;
+          for (let i = 0; i <= n; i++) {
+            const a = i / n * Math.PI * 2, f = 1 + (R() - 0.5) * wob / 40;
+            d += (i ? "L" : "M") + j(cx + Math.cos(a) * rx * f) + " " + j(cy + Math.sin(a) * ry * f);
+          }
+          st(d, w, k ? 0.4 : 0.85);
+        }
+      };
+      const hatch = (x, y, w, h, n) => {
+        for (let i = 0; i < n; i++) {
+          const t = i / n;
+          ln(x + w * t, y + h, x + w * t + h * 0.5, y, 0.8);
+        }
+      };
+      const boden = () => {
+        ln(10, 200, 230, 200 + (R() - 0.5) * 8, 1.2);
+        for (let i = 0; i < 6; i++) {
+          const x = 20 + R() * 200;
+          ln(x, 206, x + 10 + R() * 14, 206, 0.7);
+        }
+      };
+      const M = {
+        haus: { t: "Ein Haus in der Stadt", d: () => {
+          boden();
+          rect(60, 110, 120, 90);
+          ln(50, 112, 120, 55);
+          ln(120, 55, 190, 112);
+          rect(105, 155, 30, 45);
+          rect(75, 130, 22, 20);
+          rect(143, 130, 22, 20);
+          hatch(60, 110, 40, 90, 6);
+        } },
+        baum: { t: "Baum im Park", d: () => {
+          boden();
+          ln(115, 200, 118, 130, 3);
+          ln(125, 200, 122, 130, 3);
+          ring(120, 100, 55, 45);
+          ring(95, 110, 25, 22, 1);
+          ring(145, 95, 28, 24, 1);
+          ln(118, 140, 95, 118);
+          ln(122, 138, 150, 112);
+        } },
+        ente: { t: "Die Ente am Teich", d: () => {
+          for (let i = 0; i < 5; i++) ln(20 + R() * 30, 170 + i * 12, 200 + R() * 20, 170 + i * 12, 0.8);
+          ring(120, 150, 50, 24);
+          ring(158, 118, 16, 15);
+          ln(172, 118, 192, 122, 2);
+          ln(192, 122, 172, 126, 1.5);
+          ring(162, 114, 2, 2, 2);
+          ln(95, 145, 130, 140, 1);
+        } },
+        brunnen: { t: "Der Brunnen am Dorfplatz", d: () => {
+          boden();
+          ring(120, 180, 80, 18);
+          ln(40, 180, 42, 198);
+          ln(200, 180, 198, 198);
+          rect(110, 110, 20, 70);
+          ring(120, 105, 30, 8);
+          for (let i = 0; i < 4; i++) {
+            const s = i % 2 ? 1 : -1;
+            st(`M${j(120)} ${j(100)} Q${j(120 + s * 30)} ${j(60)} ${j(120 + s * (40 + i * 8))} ${j(170)}`, 1, 0.5);
+          }
+        } },
+        zug: { t: "Der Zug am Bahnhof", d: () => {
+          ln(10, 190, 230, 190, 1.2);
+          ln(10, 198, 230, 198, 1.2);
+          for (let x = 20; x < 230; x += 22) ln(x, 186, x - 4, 202, 0.8);
+          rect(40, 120, 110, 55);
+          rect(150, 100, 50, 75);
+          rect(160, 110, 25, 22);
+          for (const x of [65, 110, 175]) ring(x, 180, 13, 13, 2);
+          rect(60, 100, 16, 20);
+          ring(68, 85, 10, 8, 1);
+          ring(80, 65, 14, 10, 1);
+          ring(98, 45, 18, 12, 1);
+        } },
+        roboter: { t: "Ein Freund", d: () => {
+          boden();
+          rect(85, 60, 70, 55);
+          ln(120, 60, 120, 35);
+          ring(120, 30, 6, 6, 2);
+          ring(103, 86, 8, 9, 2);
+          ring(137, 86, 8, 9, 2);
+          ln(105, 104, 135, 104);
+          rect(80, 120, 80, 60);
+          ring(95, 190, 11, 11, 2);
+          ring(145, 190, 11, 11, 2);
+          ln(80, 135, 55, 160);
+          ln(160, 135, 185, 115);
+          hatch(80, 120, 30, 60, 5);
+        } },
+        blume: { t: "Eine Blume", d: () => {
+          boden();
+          ln(120, 200, 118, 110, 2);
+          ln(119, 160, 95, 140);
+          ring(92, 138, 12, 6, 1);
+          for (let i = 0; i < 7; i++) {
+            const a = i / 7 * Math.PI * 2;
+            ring(120 + Math.cos(a) * 22, 95 + Math.sin(a) * 22, 13, 9, 1.2);
+          }
+          ring(120, 95, 10, 10, 2);
+        } },
+        kegel: { t: "Kegel beim Bowling", d: () => {
+          boden();
+          for (const [x, y] of [[90, 150], [120, 140], [150, 150], [105, 165], [135, 165]]) {
+            ring(x, y - 30, 7, 8, 1.4);
+            ring(x, y, 12, 18, 1.4);
+          }
+          ring(60, 180, 20, 20, 2);
+          ring(55, 174, 3, 3, 1);
+        } }
+      };
+      const mem = S.short.concat(S.long).map((m2) => m2.text).join(" ").toLowerCase();
+      const pool = ["haus", "baum", "blume"];
+      if (/park|ente|teich|laub/.test(mem)) pool.push("ente", "baum");
+      if (/dorfplatz|brunnen|platz/.test(mem)) pool.push("brunnen");
+      if (/zug|ausflug|bahnhof/.test(mem)) pool.push("zug", "zug");
+      if (/bowling|strike|kegel/.test(mem)) pool.push("kegel");
+      const freunde = Object.values(S.rel || {}).filter((r) => r.f >= 0.2 && !r.gone);
+      if (freunde.length) pool.push("roboter", "roboter");
+      const key = rnd(pool), m = M[key];
+      m.d();
+      let titel = m.t;
+      if (key === "roboter") {
+        const f = rnd(freunde);
+        titel = f ? f.name + ", aus dem Ged\xE4chtnis" : titel;
+      }
+      return { titel, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#ece6da"/>${out}</svg>` };
+    }
+    function neueSkizze(s, ai) {
+      s = s || genSketch();
+      S.skizzen = S.skizzen || [];
+      S.skizzen.unshift({ titel: s.titel, svg: s.svg, gedanke: s.gedanke || "", ai: !!ai, day: S.day, zeit: hh(S.time), verkauft: S.bilder <= 0 });
+      if (S.skizzen.length > 24) {
+        const i = S.skizzen.map((x) => x.verkauft).lastIndexOf(true);
+        S.skizzen.splice(i >= 0 ? i : S.skizzen.length - 1, 1);
+      }
+      S.workRev = (S.workRev || 0) + 1;
+      return S.skizzen[0];
     }
     function npcDecide(n) {
       const h = whour(), d = NPCDEF.find((x) => x.name === n.name);
@@ -45247,7 +45449,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       return withBot(b, () => {
         const o = {};
         for (const k in S) {
-          if (k === "keyHash" || k === "works") continue;
+          if (k === "keyHash" || k === "works" || k === "skizzen") continue;
           o[k] = S[k];
         }
         o.doing = doingText();
@@ -45478,7 +45680,7 @@ async function api(req, res, p) {
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)];
     if (!b) return send(res, 404, { error: "unbekannt" });
-    return send(res, 200, { works: me && me.id === b.id ? b.works : sim.publicWorks(b) });
+    return send(res, 200, me && me.id === b.id ? { works: b.works, skizzen: b.skizzen || [] } : { works: sim.publicWorks(b) });
   }
   if (req.method !== "POST") return send(res, 404, { error: "unbekannt" });
   let body;

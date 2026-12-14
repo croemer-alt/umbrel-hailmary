@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.5.0"
+version: "1.5.2"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu in der Bibliothek: ein Bücherregal mit 15 echten Klassikern (Goethe, Kafka, Storm, Spyri, E. T. A. Hoffmann und mehr). Die Roboter suchen sich nach ihrem Charakter ein Buch aus, lesen echte Textstellen, merken sich Zitate und Gelerntes und reden darüber. Dazu ein Rechner mit Internet: Einmal am Tag recherchiert ein Roboter ein selbst gewähltes Thema und erzählt, was er herausgefunden hat. Alles im Tagesbudget, die Websuche ist in den Einstellungen abschaltbar."
+releaseNotes: "Skizzen kann man jetzt sehen: Was ein Roboter im Atelier skizziert, zeichnet er selbst. Mit KI sucht sich sein Gehirn das Motiv aus Erinnerungen und Stimmung und zeichnet es als Bleistiftskizze, ohne KI zeichnet er nach Regeln ein Motiv aus seinem Gedächtnis. Alle Skizzen liegen in der neuen Skizzenmappe unter „Seine Werke“, verkaufte sind markiert. Neu: ein Kassenbuch unter „Besitz“ zeigt jede Ausgabe und Einnahme mit Zeit, Ort und Kontostand."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
