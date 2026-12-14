@@ -43688,6 +43688,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         }
       }
       maybeInvite();
+      maybePass();
       if (!offline && !S.game && me.state === "at" && !me.hidden) {
         for (const o of allOthers()) {
           if (o.state === "at" && !o.hidden && !(o.bot && o.bot.game) && o.place === me.place) {
@@ -43790,12 +43791,12 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         setEx("excited");
       } else if (kind === "ichsehe") {
         const list = (SPY[me.place] || []).concat(SPY._), o = rnd(list);
-        S.game = { kind, ans: o.w, h2: o.h, tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
+        S.game = { kind, ans: o.w, h2: o.h, text: "Ich sehe was, was du nicht siehst, und das ist " + o.c + ".", tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
         hint("Ich sehe was, was du nicht siehst, und das ist " + o.c + ". Schreib mir, was es ist.");
         setEx("curious");
       } else if (kind === "raetsel") {
         const fresh = RIDDLES.filter((r2) => !(S.riddlesDone || []).includes(r2.q)), r = rnd(fresh.length ? fresh : RIDDLES);
-        S.game = { kind, q: r.q, ans: r.w, tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
+        S.game = { kind, q: r.q, text: r.q, ans: r.w, tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
         hint("R\xE4tsel: " + r.q + " Schreib mir die Antwort.");
         setEx("curious");
       }
@@ -43848,12 +43849,28 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         playDone(g.kind, false);
         return "Leider nicht. Es war: " + a[0].toUpperCase() + a.slice(1) + ".";
       }
-      if (g.kind === "ichsehe" && g.tries === 2) return "Nein. Ein Tipp: " + g.h2;
+      if (g.kind === "ichsehe" && g.tries === 2) {
+        g.tip = g.h2;
+        return "Nein. Ein Tipp: " + g.h2;
+      }
       return rnd(["Nein, das ist es nicht.", "Leider falsch. Rate weiter.", "Nicht ganz. Noch ein Versuch?"]);
     }
     function gameTick() {
       const g = S.game, me = S.me;
       if (!g) return;
+      if (g.kind === "zuspiel") {
+        passTick(g);
+        return;
+      }
+      if (g.kind === "mitspiel") {
+        const h = W.robots[g.host];
+        if (!h || !h.game || h.game.kind !== "zuspiel" || h.game.with !== S.id) {
+          S.game = null;
+          return;
+        }
+        me.until = Math.max(me.until, S.time + 2);
+        return;
+      }
       if (g.until && Date.now() > g.until) {
         if (g.kind === "versteck" && g.phase === "versteckt") reveal(false);
         else {
@@ -43889,6 +43906,137 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
           me.hidden = true;
           me.pose = null;
         }
+      }
+    }
+    var PASSPLACES = ["park", "platz"];
+    function partnerLust(o) {
+      const myR = S.rel[o.id];
+      const f = myR ? myR.f : 0;
+      if (o.npc) return Math.random() < clamp(0.35 + f * 0.5, 0.1, 0.9);
+      let ok = false;
+      const me_ = S;
+      withBot(o.bot, () => {
+        const R = S.rel[me_.id], ff = R ? R.f : 0, n = S.needs;
+        ok = Math.random() < clamp(0.3 + S.mood.v * 0.3 + ff * 0.45 + (S.traits.gesellig - 0.5) * 0.3 - (n.akku < 25 ? 0.4 : 0) - (n.ruhe < 25 ? 0.4 : 0), 0.05, 0.95);
+      });
+      return ok;
+    }
+    function agBusy(o) {
+      const a = agOf(o);
+      if (!a || a.state !== "at" || a.micro || a.hidden) return true;
+      if (o.npc) return Date.now() < (a.talkUntil || 0) || Date.now() < (a.playUntil || 0);
+      return !!o.bot.game || Date.now() < (o.bot.fx.talkUntil || 0);
+    }
+    function maybePass() {
+      const me = S.me;
+      if (offline || S.game || !S.items.includes("Ball") || !PASSPLACES.includes(me.place) || me.state !== "at" || me.hidden || me.micro) return;
+      if (S.time - (S.lastPass || -999) < 40 || S.mood.v < -0.2 || S.needs.akku < 30 || S.needs.ruhe < 30 || Date.now() < (S.fx.talkUntil || 0) || Math.random() > 1 / 3) return;
+      const cand = allOthers().filter((o2) => o2.place === me.place && o2.state === "at" && !o2.hidden && !agBusy(o2));
+      if (!cand.length) return;
+      cand.sort((a2, b) => ((S.rel[b.id] || {}).f || 0) - ((S.rel[a2.id] || {}).f || 0) + Math.random() * 0.3 - 0.15);
+      const o = cand[0];
+      S.lastPass = S.time;
+      say(rnd(["Lust auf eine Runde Ball, " + o.name + "?", "Spielst du mit mir Ball, " + o.name + "?", "Hey " + o.name + ", fang!"]), 4500);
+      if (!partnerLust(o)) {
+        setTimeout(() => bubble(o.id, rnd(["Heute nicht.", "Vielleicht sp\xE4ter.", "Ich bin gerade nicht in Stimmung."]), 4e3), 1800);
+        feel(-0.03, 0);
+        think(o.name + " hatte keine Lust auf Ball. Schade.");
+        return;
+      }
+      setTimeout(() => bubble(o.id, rnd(["Gern!", "Na klar, wirf!", "Okay, eine Runde."]), 3500), 1600);
+      const a = agOf(o), mx = (me.x + a.x) / 2, my = (me.y + a.y) / 2, ang = Math.atan2(a.y - me.y, a.x - me.x) || rr2(0, 6), dx = Math.cos(ang) * 38, dy = Math.sin(ang) * 38;
+      me.micro = [mx - dx, my - dy];
+      a.micro = [mx + dx, my + dy];
+      me.pose = null;
+      a.pose = null;
+      const until = Date.now() + 15e4;
+      if (o.npc) {
+        a.playUntil = until;
+        a.until = Math.max(a.until, W.time + 4);
+      } else {
+        o.bot.game = { kind: "mitspiel", host: S.id, withName: S.name };
+        o.bot.me.until = Math.max(o.bot.me.until, W.time + 4);
+      }
+      S.game = { kind: "zuspiel", with: o.id, npc: o.npc, withName: o.name, holder: 0, rounds: 0, max: 6 + Math.floor(Math.random() * 7), t: Date.now() - 5e3, next: Date.now() + 3500, x: me.x, y: me.y, from: [me.x, me.y], until };
+      think("Ich spiele mit " + o.name + " Ball.");
+    }
+    function passOther(g) {
+      const o = allOthers().find((x) => x.id === g.with);
+      return o && agOf(o) ? o : null;
+    }
+    function passEnd(g, o) {
+      const me_ = S;
+      S.game = null;
+      if (o) {
+        const a = agOf(o);
+        if (o.npc) a.playUntil = 0;
+        else if (o.bot.game && o.bot.game.host === me_.id) o.bot.game = null;
+      }
+      if (g.rounds < 2 || !o) return;
+      const R = S.rel[o.id] || (S.rel[o.id] = { name: o.name, f: 0, meets: 1, wins: 0, losses: 0, last: S.time, npc: o.npc });
+      const was = R.f;
+      R.f = clamp(R.f + 0.07, 0, 1);
+      R.last = S.time;
+      need("gesell", 12);
+      need("bewegung", 10);
+      feel(0.12, 0.12);
+      setEx("happy");
+      remember("zuspiel-" + o.id, "Mit " + o.name + " Ball gespielt", 0.6);
+      log("Mit " + o.name + " Ball gespielt.");
+      if (was < 0.5 && R.f >= 0.5) {
+        remember("freund-" + o.id, o.name + " ist jetzt ein Freund", 1);
+        log(o.name + " und ich sind jetzt befreundet.");
+      }
+      say(rnd(["Danke, " + o.name + ", das hat Spa\xDF gemacht.", "Gute Runde, " + o.name + ".", "Sch\xF6n war's, " + o.name + "."]), 4e3);
+      if (!o.npc) withBot(o.bot, () => {
+        const Q = S.rel[me_.id] || (S.rel[me_.id] = { name: me_.name, f: 0, meets: 1, wins: 0, losses: 0, last: S.time, npc: false });
+        const w = Q.f;
+        Q.f = clamp(Q.f + 0.07, 0, 1);
+        Q.last = S.time;
+        need("gesell", 12);
+        need("bewegung", 10);
+        feel(0.12, 0.12);
+        setEx("happy");
+        remember("zuspiel-" + me_.id, "Mit " + me_.name + " Ball gespielt", 0.6);
+        log("Mit " + me_.name + " Ball gespielt.");
+        if (w < 0.5 && Q.f >= 0.5) {
+          remember("freund-" + me_.id, me_.name + " ist jetzt ein Freund", 1);
+          log(me_.name + " und ich sind jetzt befreundet.");
+        }
+      });
+    }
+    function passTick(g) {
+      const me = S.me, o = passOther(g), a = o && agOf(o);
+      if (!o || !a || me.state !== "at" || me.hidden || a.state !== "at" || a.hidden || a.place !== me.place || Date.now() > g.until) {
+        passEnd(g, o);
+        return;
+      }
+      if (o.npc) a.until = Math.max(a.until, W.time + 2);
+      else o.bot.me.until = Math.max(o.bot.me.until, W.time + 2);
+      if (me.micro || a.micro || Date.now() < g.next) return;
+      if (g.rounds >= g.max) {
+        passEnd(g, o);
+        return;
+      }
+      const fromMe = g.holder === 0, src = fromMe ? me : a, dst = fromMe ? a : me, miss = Math.random() < 0.15;
+      g.from = [src.x, src.y];
+      g.x = dst.x + (miss ? rr2(-30, 30) : 0);
+      g.y = dst.y + (miss ? rr2(-30, 30) : 0);
+      g.t = Date.now();
+      g.rounds++;
+      g.holder = fromMe ? 1 : 0;
+      g.next = Date.now() + (miss ? 4200 : 2600);
+      if (miss) {
+        const meId = S.id;
+        dst.micro = [g.x, g.y];
+        setTimeout(() => {
+          if (dst === me) bubble(meId, "Ups!", 2e3);
+          else bubble(o.id, "Ups!", 2e3);
+        }, 1100);
+      } else if (Math.random() < 0.35) {
+        const txt = rnd(["Fang!", "Hier!", "Gut gefangen!", "Zu dir!"]);
+        if (fromMe) bubble(S.id, txt, 2e3);
+        else bubble(o.id, txt, 2e3);
       }
     }
     function maybeInvite() {
@@ -44294,8 +44442,8 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             nb.until = W.time + 15;
           }
         } else if (nb.state === "at") {
-          if (W.time >= nb.until) npcDecide(nb);
-          else if (!offline && !nb.hidden && !PL[nb.place].home && Date.now() > (nb.talkUntil || 0) && Math.random() < actChance(nb.place)) doActivity(nb);
+          if (W.time >= nb.until && Date.now() > (nb.playUntil || 0)) npcDecide(nb);
+          else if (!offline && !nb.hidden && !PL[nb.place].home && Date.now() > (nb.talkUntil || 0) && Date.now() > (nb.playUntil || 0) && Math.random() < actChance(nb.place)) doActivity(nb);
         }
       }
       for (const id in W.robots) {
@@ -44465,7 +44613,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             pose: me.pose || null,
             talk: Date.now() < (S.fx.talkUntil || 0),
             umb: !!(W.weather.rain && S.items.includes("Regenschirm") && !me.hidden),
-            toy: S.game && (S.game.kind === "ball" || S.game.kind === "stock") ? { k: S.game.toy, x: Math.round(S.game.x), y: Math.round(S.game.y), from: S.game.home.map(Math.round), age: Date.now() - S.game.t, carry: !!S.game.carry } : null,
+            toy: S.game && S.game.kind === "zuspiel" ? { k: "ball", x: Math.round(S.game.x), y: Math.round(S.game.y), from: S.game.from.map(Math.round), age: Date.now() - S.game.t, carry: false } : S.game && (S.game.kind === "ball" || S.game.kind === "stock") ? { k: S.game.toy, x: Math.round(S.game.x), y: Math.round(S.game.y), from: S.game.home.map(Math.round), age: Date.now() - S.game.t, carry: !!S.game.carry } : null,
             ex: curEx(),
             mood: moodLabel(),
             doing: doingText(),

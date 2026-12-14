@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.3.1"
+version: "1.4.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Wichtig: Bisher kamen Updates auf dem Umbrel nicht wirklich an, es lief weiter die erste Version. Ab jetzt steckt der Code in einem eigenen Paket, und dieses Update bringt endlich alles mit: lauteren Ton, Geschenke, Spiele (Ball, Verstecken, Rätsel). Alle Roboter bleiben erhalten."
+releaseNotes: "Roboter spielen sich gegenseitig den Ball zu: Wer einen Ball hat, fragt Kollegen oder Nachbarn im Park oder auf dem Dorfplatz. Wer Lust hat, spielt mit, und gemeinsames Spielen stärkt die Freundschaft. Rätsel und „Ich sehe was“ bleiben jetzt direkt unter dem Gesprächsfeld stehen, samt Tipp und Versuchen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
