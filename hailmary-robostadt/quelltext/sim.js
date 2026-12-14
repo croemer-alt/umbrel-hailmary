@@ -123,7 +123,7 @@ function remember(key,text,w){
 const maybeMem=(k,t,w)=>{if(Math.random()<.5)remember(k,t,w)};
 /* Kassenbuch: jede Ein- und Ausgabe mit Zeitpunkt, Ort und Kontostand (die neuesten 60). */
 const KASSE={waschanlage:"Waschanlage",bahnhof:"Zugausflug",kino:"Kino",restaurant:"Essen im Restaurant",bowling:"Bowling",werkstatt:"Rost entfernen in der Werkstatt"};
-function buchen(betrag,was){S.coins+=betrag;S.kasse=S.kasse||[];S.kasse.unshift({t:stamp(),betrag,was,stand:S.coins});if(S.kasse.length>60)S.kasse.length=60}
+function buchen(betrag,was){S.coins+=betrag;S.kasse=S.kasse||[];S.kasse.unshift({t:stamp(),betrag,was,stand:S.coins});if(S.kasse.length>60)S.kasse.length=60;if(betrag<0)log(was+": "+(-betrag)+(betrag===-1?" Münze":" Münzen")+" ausgegeben. Es bleiben "+S.coins+".")}
 function addSticker(kind,why){if(S.stickers.length>=8||S.stickers.some(s=>s.kind===kind))return;S.stickers.push({kind,why,day:S.day});log("Neuer Aufkleber am Körper: "+why+".")}
 
 /* ================= Gefühle ================= */
