@@ -43,8 +43,11 @@
   .card .v { font-size:22px; font-weight:600; margin-top:4px; font-variant-numeric:tabular-nums; }
   .card .s { color:var(--dim); font-size:12px; margin-top:2px; }
   .row { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
-  .charts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:12px; }
+  .charts { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:12px; }
+  @media (max-width:1200px) { .charts { grid-template-columns:repeat(2,1fr); } }
   @media (max-width:900px) { .row, .charts { grid-template-columns:1fr; } }
+  .hashfull { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+  .hashfull .z { color:var(--acc); font-weight:700; }
   h2 { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; font-weight:600; }
   table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
   td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
@@ -123,6 +126,8 @@
       <label for="stheme" data-i="s_theme"></label>
       <select id="stheme"><option value="auto" data-i="s_theme_auto"></option><option value="light" data-i="s_theme_light"></option><option value="dark" data-i="s_theme_dark"></option></select>
       <label for="sshort" data-i="s_short"></label><div><input type="checkbox" id="sshort"></div>
+      <label for="sfame" data-i="s_fame"></label><input type="number" id="sfame" min="1" max="64" step="1">
+      <div class="hint" data-i="s_fame_hint"></div>
       <h2 style="grid-column:1/-1;margin:10px 0 0" data-i="n_title"></h2>
       <label for="nntfy" data-i="n_ntfy"></label><input type="text" id="nntfy" placeholder="https://ntfy.sh/my-secret-topic">
       <div class="hint" data-i="n_ntfy_hint"></div>
@@ -153,20 +158,31 @@
     <div class="card"><div class="k" data-i="c_bsess"></div><div class="v" id="bsess">–</div><div class="s" id="nshares">&nbsp;</div></div>
     <div class="card"><div class="k" data-i="c_bever"></div><div class="v" id="bever">–</div><div class="s" id="beverT">&nbsp;</div></div>
     <div class="card"><div class="k" data-i="c_ndiff"></div><div class="v" id="ndiff">–</div><div class="s" id="ratio">&nbsp;</div></div>
+    <div class="card"><div class="k" data-i="c_lat"></div><div class="v" id="lat">–</div><div class="s" id="latS">&nbsp;</div></div>
   </div>
 
   <div class="card tablewrap" style="margin-bottom:12px">
     <h2 data-i="miners"></h2>
     <table>
-      <thead><tr><th data-i="m_worker"></th><th data-i="m_ip"></th><th class="r" data-i="m_hashrate"></th><th class="r" data-i="m_shares"></th><th class="r" data-i="m_rejected"></th><th class="r" data-i="m_bsess"></th><th class="r" data-i="m_bever"></th><th data-i="m_last"></th><th data-i="m_payout"></th></tr></thead>
+      <thead><tr><th data-i="m_worker"></th><th data-i="m_ip"></th><th class="r" data-i="m_hashrate"></th><th class="r" data-i="m_shares"></th><th class="r" data-i="m_rejected"></th><th class="r" data-i="m_bsess"></th><th class="r" data-i="m_bever"></th><th class="r" data-i="m_lat"></th><th data-i="m_last"></th><th data-i="m_payout"></th></tr></thead>
       <tbody id="miners"></tbody>
     </table>
+  </div>
+
+  <div class="card tablewrap" style="margin-bottom:12px">
+    <h2 data-i="fame"></h2>
+    <table>
+      <thead><tr><th class="r">#</th><th data-i="f_when"></th><th data-i="m_worker"></th><th class="r" data-i="c_height"></th><th class="r" data-i="r_zeros"></th><th class="r" data-i="r_diff"></th><th data-i="r_hash"></th></tr></thead>
+      <tbody id="fame"></tbody>
+    </table>
+    <div class="note" id="famenote"></div>
   </div>
 
   <div class="charts">
     <div class="card"><h2 data-i="ch_hashrate"></h2><div class="chart" id="chHash"></div><details class="tbl"><summary data-i="as_table"></summary><div class="tw" id="tbHash"></div></details></div>
     <div class="card"><h2 data-i="ch_sdiff"></h2><div class="chart" id="chDiff"></div><details class="tbl"><summary data-i="as_table"></summary><div class="tw" id="tbDiff"></div></details></div>
     <div class="card"><h2 data-i="ch_days"></h2><div class="chart" id="chDays"></div><details class="tbl"><summary data-i="as_table"></summary><div class="tw" id="tbDays"></div></details></div>
+    <div class="card"><h2 data-i="ch_lat"></h2><div class="chart" id="chLat"></div><details class="tbl"><summary data-i="as_table"></summary><div class="tw" id="tbLat"></div></details></div>
   </div>
 
   <div class="row">
@@ -212,6 +228,13 @@ const T = {
     s_unreadable:"Settings could not be loaded", error:"Error",
     c_height:"Block height", c_sdiff:"Share difficulty", c_hashrate:"Hashrate (estimated)", c_btoday:"Best share (today)",
     c_bsess:"Best share (session)", c_bever:"Best share (all time)", c_ndiff:"Network difficulty",
+    c_lat:"Pool response time", m_lat:"Response", lat_sub:"max {v} · last 10 min", lat_none:"no answers yet",
+    ch_lat:"Pool response time, last 24 h",
+    fame:"Hall of Fame", f_when:"Date", fame_note:"Every share with at least {n} leading zeros is kept here for good, also after restarts.",
+    fame_empty:"No share with {n} or more zeros yet.", fame_eta:"At {h} that happens about every {d}.",
+    fame_more:"Showing the best {n} of {total}.", s_fame:"Hall of Fame from … zeros",
+    s_fame_hint:"Shares with at least this many leading zeros are kept forever. Default 16.",
+    u_min:"{n} minutes", u_h:"{n} hours", u_d:"{n} days", u_y:"{n} years",
     miners:"Miners", m_worker:"Worker", m_ip:"IP / pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Rejected",
     m_bsess:"Best (session)", m_bever:"Best (all time)", m_last:"Last share", m_payout:"Payout",
     no_miners:"no miners seen yet", pay_ok:"✓ matches", pay_bad:"✗ wrong", pay_unknown:"unknown",
@@ -237,14 +260,15 @@ const T = {
       best_ever:"New all-time best: {diff} ({worker})", block_found:"!!! BLOCK FOUND !!! Height {height} {hash} ({worker})",
       rejected:"Share from {worker} rejected: {error}", new_block:"New block on the network, miners now work on height {height}",
       share_diff:"Share difficulty for {who} now {diff}", payout_wrong:"WARNING: The block template for {worker} does NOT pay {address}!",
-      settings:"Settings applied: ports {ports}",
+      settings:"Settings applied: ports {ports}", fame:"New in the Hall of Fame: {zeros} zeros, {diff} ({worker})",
     },
     err: { port_nan:"Port '{port}' is not a number", port_range:"Port {port} is not between 1 and 65535",
       port_count:"At most 16 extra ports", days_nan:"History must be a number", days_range:"History must be between 1 and 365 days",
       ignore_long:"Ignore list is too long", language:"Unknown language", theme:"Unknown appearance", invalid:"Invalid data", too_big:"Too much data",
       ntfy_url:"The ntfy address must start with http:// or https://", tg_token:"The Telegram token does not look right (number:characters)",
       tg_chat:"The Telegram chat ID must be a number or @channel", tg_both:"Telegram needs both token and chat ID",
-      nan:"A number is expected", zeros_range:"Zeros must be between 0 and 64", offline_range:"Minutes must be between 0 and 1440" },
+      nan:"A number is expected", zeros_range:"Zeros must be between 0 and 64", offline_range:"Minutes must be between 0 and 1440",
+      fame_range:"Hall of Fame zeros must be between 1 and 64" },
     n_title:"Notifications", n_ntfy:"ntfy address", n_ntfy_hint:"e.g. https://ntfy.sh/a-secret-topic or your own ntfy server. Subscribe to the topic in the ntfy app.",
     n_tgtoken:"Telegram bot token", n_tgchat:"Telegram chat ID", n_tg_hint:"Create a bot with @BotFather and send it a message once. Leave both empty to not use Telegram.",
     n_when:"Notify on", n_block:"Block found", n_best:"New all-time best share", n_payout:"Wrong payout address",
@@ -262,6 +286,13 @@ const T = {
     s_unreadable:"Einstellungen nicht lesbar", error:"Fehler",
     c_height:"Blockhöhe", c_sdiff:"Share-Schwierigkeit", c_hashrate:"Hashrate (geschätzt)", c_btoday:"Bester Share (heute)",
     c_bsess:"Bester Share (Sitzung)", c_bever:"Bester Share (Allzeit)", c_ndiff:"Netzwerk-Schwierigkeit",
+    c_lat:"Antwortzeit Pool", m_lat:"Antwort", lat_sub:"max {v} · letzte 10 min", lat_none:"noch keine Antworten",
+    ch_lat:"Antwortzeit Pool, letzte 24 h",
+    fame:"Hall of Fame", f_when:"Datum", fame_note:"Jeder Share mit mindestens {n} führenden Nullen bleibt hier dauerhaft gespeichert, auch nach Neustarts.",
+    fame_empty:"Noch kein Share mit {n} oder mehr Nullen.", fame_eta:"Bei {h} passiert das etwa alle {d}.",
+    fame_more:"Angezeigt werden die besten {n} von {total}.", s_fame:"Hall of Fame ab … Nullen",
+    s_fame_hint:"Shares mit mindestens so vielen führenden Nullen werden für immer gespeichert. Standard 16.",
+    u_min:"{n} Minuten", u_h:"{n} Stunden", u_d:"{n} Tage", u_y:"{n} Jahre",
     miners:"Miner", m_worker:"Worker", m_ip:"IP / Pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Abgelehnt",
     m_bsess:"Bester (Sitzung)", m_bever:"Bester (Allzeit)", m_last:"Letzter Share", m_payout:"Auszahlung",
     no_miners:"noch keine Miner gesehen", pay_ok:"✓ passt", pay_bad:"✗ falsch", pay_unknown:"unbekannt",
@@ -287,14 +318,15 @@ const T = {
       best_ever:"Neuer Allzeit-Bestwert: {diff} ({worker})", block_found:"!!! BLOCK GEFUNDEN !!! Höhe {height} {hash} ({worker})",
       rejected:"Share von {worker} abgelehnt: {error}", new_block:"Neuer Block im Netzwerk, Miner arbeiten jetzt an Höhe {height}",
       share_diff:"Share-Schwierigkeit für {who} jetzt {diff}", payout_wrong:"ACHTUNG: Die Blockvorlage für {worker} zahlt NICHT an {address}!",
-      settings:"Einstellungen übernommen: Ports {ports}",
+      settings:"Einstellungen übernommen: Ports {ports}", fame:"Neu in der Hall of Fame: {zeros} Nullen, {diff} ({worker})",
     },
     err: { port_nan:"Port '{port}' ist keine Zahl", port_range:"Port {port} liegt nicht zwischen 1 und 65535",
       port_count:"Höchstens 16 eigene Ports", days_nan:"Historie muss eine Zahl sein", days_range:"Historie muss zwischen 1 und 365 Tagen liegen",
       ignore_long:"Ignorierliste ist zu lang", language:"Unbekannte Sprache", theme:"Unbekannte Darstellung", invalid:"Ungültige Daten", too_big:"Zu viele Daten",
       ntfy_url:"Die ntfy-Adresse muss mit http:// oder https:// beginnen", tg_token:"Der Telegram-Token sieht nicht richtig aus (Zahl:Zeichen)",
       tg_chat:"Die Telegram-Chat-ID muss eine Zahl oder @kanal sein", tg_both:"Für Telegram braucht es Token und Chat-ID",
-      nan:"Zahl erwartet", zeros_range:"Nullen müssen zwischen 0 und 64 liegen", offline_range:"Minuten müssen zwischen 0 und 1440 liegen" },
+      nan:"Zahl erwartet", zeros_range:"Nullen müssen zwischen 0 und 64 liegen", offline_range:"Minuten müssen zwischen 0 und 1440 liegen",
+      fame_range:"Hall of Fame: Nullen müssen zwischen 1 und 64 liegen" },
     n_title:"Benachrichtigungen", n_ntfy:"ntfy-Adresse", n_ntfy_hint:"z. B. https://ntfy.sh/ein-geheimes-thema oder dein eigener ntfy-Server. Das Thema in der ntfy-App abonnieren.",
     n_tgtoken:"Telegram-Bot-Token", n_tgchat:"Telegram-Chat-ID", n_tg_hint:"Bot bei @BotFather anlegen und ihm einmal schreiben. Beide Felder leer lassen, wenn du Telegram nicht nutzt.",
     n_when:"Benachrichtigen bei", n_block:"Block gefunden", n_best:"Neuer Allzeit-Bestwert", n_payout:"Falsche Auszahlungsadresse",
@@ -338,6 +370,18 @@ const esc = x => String(x == null ? "" : x).replace(/[&<>"]/g, c => ({"&":"&amp;
 function hashHtml(h) {
   const z = h.length - h.replace(/^0+/, "").length;
   return '<span class="z">' + h.slice(0,z) + '</span>' + h.slice(z, 40) + '…';
+}
+function hashFull(h) {
+  const z = h.length - h.replace(/^0+/, "").length;
+  return '<span class="z">' + h.slice(0,z) + '</span>' + h.slice(z);
+}
+const ms = v => v == null ? "–" : (v < 10 ? v.toLocaleString(LOC,{maximumFractionDigits:1}) : fmt(v)) + " ms";
+function dur(sec) {
+  const n = v => v.toLocaleString(LOC, {maximumFractionDigits: v < 10 ? 1 : 0});
+  if (sec < 5400) return t("u_min", {n:n(sec/60)});
+  if (sec < 172800) return t("u_h", {n:n(sec/3600)});
+  if (sec < 2*31557600) return t("u_d", {n:n(sec/86400)});
+  return t("u_y", {n:n(sec/31557600)});
 }
 function shortWorker(w) {
   if (!w) return "–";
@@ -486,6 +530,32 @@ function drawCharts(s) {
   const dayLab = d => new Date(d + "T12:00:00").toLocaleDateString(LOC, {day:"2-digit", month:"2-digit"}).replace(/\.$/, "");
   logBars($("chDays"), days.map(([d, v]) => [dayLab(d), v]), v => fmt(v));
   table($("tbDays"), [t("t_day"), t("t_value")], days.slice().reverse().map(([d, v]) => [dayLab(d), fmt(v)]));
+  const lat = b.filter(x => x[6] > 0).map(x => [x[0] + 300, x[5] / x[6]]);
+  lineChart($("chLat"), lat, v => ms(v), hm);
+  table($("tbLat"), [t("t_time"), t("c_lat")], lat.slice().reverse().map(p => [hm(p[0]), ms(p[1])]));
+}
+
+// ---------- Hall of Fame (eigene Abfrage, nur wenn sich etwas geändert hat) ----------
+let lastFameKey = null, fameData = null;
+async function loadFame(s) {
+  const key = s.fame_key + LANG + SHORTEN;
+  if (key !== lastFameKey) {
+    try {
+      fameData = await (await fetch("api/fame", {cache:"no-store"})).json();
+      lastFameKey = key;
+    } catch (e) { return; }
+  }
+  const rows = (fameData && fameData.fame) || [];
+  const n = (s.settings && s.settings.fame_zeros) || 16;
+  $("fame").innerHTML = rows.map((x, i) => {
+    const rej = x.status == "rejected" || x.status == "stale";
+    const tag = x.block ? `<span class="tag">${t("tag_block")}</span>` : rej ? `<span class="tag" title="${esc(x.error)}">${t(x.status == "stale" ? "tag_stale" : "tag_rej")}</span>` : "";
+    return `<tr class="${x.block ? "block" : rej ? "rej" : i == 0 ? "best" : ""}"><td class="r">${i + 1}</td><td>${dt(x.t)}</td><td class="mono" title="${esc(x.worker)}">${esc(shortWorker(x.worker))}</td><td class="r">${x.height ? x.height.toLocaleString(LOC) : "–"}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td><td class="hashfull">${hashFull(esc(x.hash))}${tag}</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="note">${t("fame_empty", {n})}</td></tr>`;
+  let note = t("fame_note", {n});
+  if (s.hashrate) note += " " + t("fame_eta", {h:hr(s.hashrate), d:dur(Math.pow(16, n) / s.hashrate)});
+  if (fameData && fameData.count > rows.length) note += " " + t("fame_more", {n:rows.length, total:fmt(fameData.count)});
+  $("famenote").textContent = note;
 }
 
 // ---------- Aktualisieren ----------
@@ -525,12 +595,14 @@ async function tick() {
     $("miners").innerHTML = (s.miners || []).map(m => {
       const pay = m.payout === true ? `<span class="ok">${t("pay_ok")}</span>` : m.payout === false ? `<span class="bad">${t("pay_bad")}</span>` : `<span class="note">${t("pay_unknown")}</span>`;
       const rej = m.rejected ? `<span class="bad" title="${esc(m.last_error)}">${fmt(m.rejected)}</span>` : "0";
-      return `<tr><td class="mono" title="${esc(m.worker)}">${esc(shortWorker(m.worker))}</td><td>${esc((m.ips || []).join(", "))} · ${esc(m.pool)}</td><td class="r">${hr(m.hashrate)}</td><td class="r">${fmt(m.shares)}</td><td class="r">${rej}</td><td class="r">${short(m.best)}</td><td class="r">${short(m.best_ever)}</td><td>${ago(s, m.last_share)}</td><td>${pay}</td></tr>`;
-    }).join("") || `<tr><td colspan="9" class="note">${t("no_miners")}</td></tr>`;
+      return `<tr><td class="mono" title="${esc(m.worker)}">${esc(shortWorker(m.worker))}</td><td>${esc((m.ips || []).join(", "))} · ${esc(m.pool)}</td><td class="r">${hr(m.hashrate)}</td><td class="r">${fmt(m.shares)}</td><td class="r">${rej}</td><td class="r">${short(m.best)}</td><td class="r">${short(m.best_ever)}</td><td class="r" title="max ${ms(m.latency_max)}">${ms(m.latency)}</td><td>${ago(s, m.last_share)}</td><td>${pay}</td></tr>`;
+    }).join("") || `<tr><td colspan="10" class="note">${t("no_miners")}</td></tr>`;
     $("bsess").textContent = short(s.best_session);
     $("nshares").textContent = t("shares_since", {n:fmt(s.shares)});
     $("bever").textContent = short(s.best_ever);
     $("beverT").textContent = s.best_ever_time ? dt(s.best_ever_time) + " · " + fmt(s.total_ever) + " Shares" : "";
+    $("lat").textContent = ms(s.latency);
+    $("latS").textContent = s.latency != null ? t("lat_sub", {v:ms(s.latency_max)}) : t("lat_none");
     $("ndiff").textContent = short(j.net_diff);
     $("ratio").textContent = j.net_diff && s.best_ever ? t("weaker", {v:short(j.net_diff / s.best_ever)}) : "";
     $("cbtext").textContent = j.text || "–";
@@ -546,6 +618,7 @@ async function tick() {
     $("bars").innerHTML = zs.map(([k,v]) => `<div class="bar"><span>${t("zeros", {n:k})}</span><div class="b" style="width:${v/mx*100}%"></div><span style="text-align:right">${fmt(v)}</span></div>`).join("") || `<div class="note">${t("no_data")}</div>`;
     $("ev").innerHTML = s.events.map(e => `<div>${tm(e.t)} · <b>${esc(evText(e))}</b></div>`).join("");
     drawCharts(s);
+    await loadFame(s);
   } catch (e) {
     $("dot").className = "dot"; $("sub").textContent = t("no_conn");
   }
@@ -564,7 +637,7 @@ async function loadSettings() {
     $("slang").value = c.language || "auto"; $("stheme").value = c.theme || "auto";
     $("nntfy").value = c.ntfy_url || ""; $("ntok").value = c.telegram_token || ""; $("nchat").value = c.telegram_chat || "";
     $("nblock").checked = c.n_block; $("nbest").checked = c.n_best; $("npayout").checked = c.n_payout;
-    $("nzeros").value = c.n_zeros; $("noff").value = c.n_offline;
+    $("nzeros").value = c.n_zeros; $("noff").value = c.n_offline; $("sfame").value = c.fame_zeros || 16;
   } catch (e) { $("smsg").textContent = t("s_unreadable"); }
 }
 $("gear").onclick = () => {
@@ -577,7 +650,7 @@ function formData() {
           shorten:$("sshort").checked, language:$("slang").value, theme:$("stheme").value,
           ntfy_url:$("nntfy").value, telegram_token:$("ntok").value, telegram_chat:$("nchat").value,
           n_block:$("nblock").checked, n_best:$("nbest").checked, n_payout:$("npayout").checked,
-          n_zeros:$("nzeros").value, n_offline:$("noff").value};
+          n_zeros:$("nzeros").value, n_offline:$("noff").value, fame_zeros:$("sfame").value};
 }
 const postJSON = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json","X-Share-Watch":"1"}, body:JSON.stringify(body)});
 const errText = d => d.code && T[LANG].err[d.code] ? fill(T[LANG].err[d.code], d.args || {}) : (d.error || "?");
