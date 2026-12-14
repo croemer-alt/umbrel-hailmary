@@ -43232,6 +43232,7 @@ var require_sim = __commonJS({
       S.kasse = S.kasse || [];
       S.kasse.unshift({ t: stamp(), betrag, was, stand: S.coins });
       if (S.kasse.length > 60) S.kasse.length = 60;
+      if (betrag < 0) log(was + ": " + -betrag + (betrag === -1 ? " M\xFCnze" : " M\xFCnzen") + " ausgegeben. Es bleiben " + S.coins + ".");
     }
     function addSticker(kind, why2) {
       if (S.stickers.length >= 8 || S.stickers.some((s) => s.kind === kind)) return;
