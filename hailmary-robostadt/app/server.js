@@ -43411,6 +43411,29 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       ag.micro = standPoint(k);
       ag.pose = Math.random() < 0.3 ? "look" : null;
     }
+    var ITEMUSE = [
+      { item: "Ball", places: ["park", "platz"], pose: "ball", lines: ["Ich kicke den Ball ein bisschen herum.", "Mal sehen, wie hoch der Ball springt.", "Ball spielen tut gut."], eff: () => need("bewegung", 6) },
+      { item: "Buch", places: ["park", "platz"], pose: "read", bench: true, lines: ["Noch ein Kapitel.", "Ich lese ein bisschen in meinem Buch.", "Spannend, dieses Buch."], eff: () => need("neugier", 6) },
+      { item: "Pinsel", places: ["park", "platz", "markt"], pose: "paint", lines: ["Ich male ein bisschen mit dem Pinsel.", "Das Licht hier will ich festhalten.", "Ein paar Striche, nur f\xFCr mich."], eff: () => need("kreativ", 6) }
+    ];
+    function useItem(me) {
+      if (!S.items || !S.items.length || Math.random() > 0.45) return false;
+      const opts = ITEMUSE.filter((u2) => S.items.includes(u2.item) && u2.places.includes(me.place));
+      if (!opts.length) return false;
+      const u = rnd(opts);
+      if (u.bench && BENCH[me.place]) {
+        const b = rnd(BENCH[me.place]);
+        me.micro = [b[0] + rr2(-6, 6), b[1]];
+      } else {
+        const l = LOOK[me.place] ? rnd(LOOK[me.place]) : null;
+        me.micro = l ? [l[0] + rr2(-14, 14), l[1] + rr2(-10, 10)] : standPoint(me.place);
+      }
+      me.pose = u.pose;
+      u.eff();
+      me.until = Math.max(me.until, S.time + rr2(4, 9));
+      if (Math.random() < 0.5) say(rnd(u.lines));
+      return true;
+    }
     function agOf(o) {
       return o.npc ? o.ag : o.bot && o.bot.me;
     }
@@ -43647,9 +43670,17 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
             }
           }
           if (me.state === "at" && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
-            doActivity(me);
+            if (!useItem(me)) doActivity(me);
           }
           if (me.state === "at" && !me.hidden && !offline && Math.random() < 1 / 14 && LINES[me.place]) say(pickLine(LINES[me.place]));
+          if (me.state === "at" && me.place === S.home && !offline && S.items.includes("\xD6lk\xE4nnchen") && S.rust > 25 && Math.random() < 1 / 45) {
+            S.rust = Math.max(0, S.rust - 15);
+            think("Ich \xF6le meine Gelenke mit dem K\xE4nnchen. Gleich viel leichter.");
+          }
+          if (me.state === "at" && me.place === S.home && !offline && S.items.includes("Blume") && Math.random() < 1 / 300) {
+            need("gesell", 3);
+            think(rnd(["Die Blume am Fenster steht noch gut.", "Ich habe der Blume Wasser gegeben."]));
+          }
           if (me.state === "at" && !offline && S.tricks.length && S.mood.v > 0.4 && Math.random() < 1 / 90) {
             say(rnd(S.tricks) + ".");
             anim("spin", 1600);
@@ -43672,10 +43703,10 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
     var GIFTS = { Blume: { eff: () => need("gesell", 10), line: "Eine Blume. Die stelle ich ans Fenster." }, Pinsel: { eff: () => {
       S.skill.bild++;
       need("kreativ", -10);
-    }, line: "Ein Pinsel. Damit will ich gleich etwas ausprobieren." }, Buch: { eff: () => need("neugier", 20), line: "Ein Buch. Danke." }, "\xD6lk\xE4nnchen": { eff: () => {
+    }, line: "Ein Pinsel. Damit male ich drau\xDFen." }, Buch: { eff: () => need("neugier", 20), line: "Ein Buch. Das lese ich auf einer Bank im Park." }, "\xD6lk\xE4nnchen": { eff: () => {
       S.rust = Math.max(0, S.rust - 30);
     }, line: "\xD6l. Meine Gelenke danken dir." }, Regenschirm: { eff: () => {
-    }, line: "Ein Schirm. Dann werde ich nicht mehr so nass." }, Ball: { eff: () => need("bewegung", 15), line: "Ein Ball. Mal sehen." } };
+    }, line: "Ein Schirm. Dann werde ich nicht mehr so nass." }, Ball: { eff: () => need("bewegung", 15), line: "Ein Ball. Den nehme ich mit in den Park." } };
     function act(a) {
       if (!S) return;
       initAudio();
@@ -43837,7 +43868,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bed\xFCrfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here}. M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
-Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann nur mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. Bitte ihn nie um etwas K\xF6rperliches (etwas werfen, holen, tragen, mitspielen, vorbeikommen). Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
@@ -44182,6 +44213,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             moving: me.state === "walk" || !!me.micro,
             pose: me.pose || null,
             talk: Date.now() < (S.fx.talkUntil || 0),
+            umb: !!(W.weather.rain && S.items.includes("Regenschirm") && !me.hidden),
             ex: curEx(),
             mood: moodLabel(),
             doing: doingText(),

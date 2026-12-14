@@ -563,14 +563,28 @@ function frame(t){
 }
 /* Kleine Gesten im Leerlauf: umschauen, nicken, Kopf neigen, wippen. Beim Reden zum Gegenüber drehen, auf der Bank sitzen. */
 const GEST=["look","nod","tilt","bob","look"];
+/* Geschenke, die der Roboter gerade benutzt: Ball, Buch, Staffelei, Schirm. */
+const PROPS={
+  ball:()=>{const m=new T3.Mesh(new T3.SphereGeometry(.2,14,10),mat(0xb8573a));m.position.set(0,.2,.8);return m},
+  read:()=>{const g=new T3.Group(),b=new T3.Mesh(new T3.BoxGeometry(.42,.07,.3),mat(0x3f5f7a)),pg=new T3.Mesh(new T3.BoxGeometry(.38,.075,.26),mat(0xeee6d6));pg.position.y=.01;g.add(b,pg);g.position.set(0,.95,.5);g.rotation.x=-.7;return g},
+  paint:()=>{const g=new T3.Group(),w=mat(0x8a6a4a);const c=new T3.Mesh(new T3.BoxGeometry(.75,.6,.04),mat(0xeee6d6));c.position.y=1.15;g.add(c);
+    for(const[x,col]of[[-.18,0x6b8f71],[.05,0xc98b4b],[.2,0x5d7aa0]]){const st=new T3.Mesh(new T3.BoxGeometry(.12,.3,.01),mat(col));st.position.set(x,1.15,-.03);g.add(st)}
+    for(const x of[-.3,.3]){const l=new T3.Mesh(new T3.BoxGeometry(.05,1.3,.05),w);l.position.set(x,.65,0);g.add(l)}g.position.set(.15,0,1);g.rotation.y=Math.PI;return g},
+  umb:()=>{const g=new T3.Group(),c=new T3.Mesh(new T3.ConeGeometry(.95,.4,10,1,true),mat(0x2f4a5c,{side:T3.DoubleSide})),st=new T3.Mesh(new T3.CylinderGeometry(.025,.025,1.1,6),mat(0x333333));c.position.y=2.75;st.position.y=2.2;g.add(c,st);return g}};
+function props(st,o,d,T){
+  const still=!d.moving&&d.state==="at"&&!d.hidden,want=still&&!d.talk?d.pose:null;o.props=o.props||{};
+  const show=(k,on)=>{if(on&&!o.props[k]){o.props[k]=PROPS[k]();o.g.add(o.props[k])}if(o.props[k])o.props[k].visible=on;return on?o.props[k]:null};
+  const b=show("ball",want==="ball");if(b){b.position.y=.2+Math.abs(Math.sin(T*3.2))*.55;b.rotation.x=T*4}
+  show("read",want==="read");show("paint",want==="paint");show("umb",!!d.umb&&!d.hidden);
+}
 function idle(st,o,d,dt,T,now){
-  const inner=o.inner;if(!inner)return;
+  const inner=o.inner;if(!inner)return;props(st,o,d,T);
   const still=!d.moving&&d.state==="at"&&!d.hidden;
   if(!still){st.gest=null;inner.rotation.y*=.85;inner.rotation.x*=.8;if(o.head)o.head.rotation.y*=.85;return}
   if(d.talk){const p=partner(st);if(p){const[X,Z]=P3(st.x,st.y),[PX,PZ]=P3(p.x,p.y);const yaw=Math.atan2(PX-X,PZ-Z);let df=yaw-o.g.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;o.g.rotation.y+=df*Math.min(1,dt*4)}
     inner.rotation.x=Math.sin(T*5)*.05;return}
-  if(d.pose==="sit"){o.g.position.y-=.12;inner.rotation.x=-.08}
-  if(!st.gest||now>st.gestEnd){if(!st.nextG)st.nextG=now+rr2(1500,5000);if(now>st.nextG){st.gest=rnd(GEST);if(d.pose==="look"&&Math.random()<.5)st.gest="look";st.gestStart=now;st.gestEnd=now+rr2(1400,2600);st.nextG=st.gestEnd+rr2(2500,7000);st.dir=Math.random()<.5?-1:1}else{inner.rotation.y*=.9;inner.rotation.z*=.9;if(d.pose!=="sit")inner.rotation.x*=.9;if(o.head)o.head.rotation.y*=.9;return}}
+  if(d.pose==="sit"||d.pose==="read"){o.g.position.y-=.12;inner.rotation.x=d.pose==="read"?.12:-.08}
+  if(!st.gest||now>st.gestEnd){if(!st.nextG)st.nextG=now+rr2(1500,5000);if(now>st.nextG){st.gest=rnd(GEST);if(d.pose==="look"&&Math.random()<.5)st.gest="look";st.gestStart=now;st.gestEnd=now+rr2(1400,2600);st.nextG=st.gestEnd+rr2(2500,7000);st.dir=Math.random()<.5?-1:1}else{inner.rotation.y*=.9;inner.rotation.z*=.9;if(d.pose!=="sit"&&d.pose!=="read")inner.rotation.x*=.9;if(o.head)o.head.rotation.y*=.9;return}}
   const p=(now-st.gestStart)/(st.gestEnd-st.gestStart),e=Math.sin(Math.min(1,p)*Math.PI);
   if(st.gest==="look"){const a=Math.sin(p*Math.PI*2)*.7*st.dir;if(o.head)o.head.rotation.y=a;else inner.rotation.y=a*.6}
   else if(st.gest==="nod")inner.rotation.x=Math.sin(p*Math.PI*4)*.08;

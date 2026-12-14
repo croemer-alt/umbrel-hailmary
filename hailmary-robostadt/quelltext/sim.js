@@ -353,6 +353,20 @@ function doActivity(ag){
   if(LOOK[k]&&r<.5){const l=rnd(LOOK[k]);ag.micro=[l[0]+rr2(-20,20),l[1]+rr2(-14,14)];ag.pose="look";return}
   ag.micro=standPoint(k);ag.pose=Math.random()<.3?"look":null;
 }
+/* Geschenke benutzt der Roboter selbst, sichtbar in der Stadt. */
+const ITEMUSE=[
+  {item:"Ball",places:["park","platz"],pose:"ball",lines:["Ich kicke den Ball ein bisschen herum.","Mal sehen, wie hoch der Ball springt.","Ball spielen tut gut."],eff:()=>need("bewegung",6)},
+  {item:"Buch",places:["park","platz"],pose:"read",bench:true,lines:["Noch ein Kapitel.","Ich lese ein bisschen in meinem Buch.","Spannend, dieses Buch."],eff:()=>need("neugier",6)},
+  {item:"Pinsel",places:["park","platz","markt"],pose:"paint",lines:["Ich male ein bisschen mit dem Pinsel.","Das Licht hier will ich festhalten.","Ein paar Striche, nur für mich."],eff:()=>need("kreativ",6)}];
+function useItem(me){
+  if(!S.items||!S.items.length||Math.random()>.45)return false;
+  const opts=ITEMUSE.filter(u=>S.items.includes(u.item)&&u.places.includes(me.place));if(!opts.length)return false;
+  const u=rnd(opts);
+  if(u.bench&&BENCH[me.place]){const b=rnd(BENCH[me.place]);me.micro=[b[0]+rr2(-6,6),b[1]]}else{const l=LOOK[me.place]?rnd(LOOK[me.place]):null;me.micro=l?[l[0]+rr2(-14,14),l[1]+rr2(-10,10)]:standPoint(me.place)}
+  me.pose=u.pose;u.eff();me.until=Math.max(me.until,S.time+rr2(4,9));
+  if(Math.random()<.5)say(rnd(u.lines));
+  return true;
+}
 function agOf(o){return o.npc?o.ag:o.bot&&o.bot.me}
 /* Beide gehen aufeinander zu und bleiben für das Gespräch stehen. */
 function approach(o){
@@ -467,8 +481,10 @@ function minute(){
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
       if(S.time%every===0&&!offline&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
-      if(me.state==="at"&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){doActivity(me)}
+      if(me.state==="at"&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
+      if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
+      if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Blume")&&Math.random()<1/300){need("gesell",3);think(rnd(["Die Blume am Fenster steht noch gut.","Ich habe der Blume Wasser gegeben."]))}
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
@@ -477,7 +493,7 @@ function minute(){
 
 /* ================= Einfluss ================= */
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"}];
-const GIFTS={Blume:{eff:()=>need("gesell",10),line:"Eine Blume. Die stelle ich ans Fenster."},Pinsel:{eff:()=>{S.skill.bild++;need("kreativ",-10)},line:"Ein Pinsel. Damit will ich gleich etwas ausprobieren."},Buch:{eff:()=>need("neugier",20),line:"Ein Buch. Danke."},"Ölkännchen":{eff:()=>{S.rust=Math.max(0,S.rust-30)},line:"Öl. Meine Gelenke danken dir."},Regenschirm:{eff:()=>{},line:"Ein Schirm. Dann werde ich nicht mehr so nass."},Ball:{eff:()=>need("bewegung",15),line:"Ein Ball. Mal sehen."}};
+const GIFTS={Blume:{eff:()=>need("gesell",10),line:"Eine Blume. Die stelle ich ans Fenster."},Pinsel:{eff:()=>{S.skill.bild++;need("kreativ",-10)},line:"Ein Pinsel. Damit male ich draußen."},Buch:{eff:()=>need("neugier",20),line:"Ein Buch. Das lese ich auf einer Bank im Park."},"Ölkännchen":{eff:()=>{S.rust=Math.max(0,S.rust-30)},line:"Öl. Meine Gelenke danken dir."},Regenschirm:{eff:()=>{},line:"Ein Schirm. Dann werde ich nicht mehr so nass."},Ball:{eff:()=>need("bewegung",15),line:"Ein Ball. Den nehme ich mit in den Park."}};
 function act(a){
   if(!S)return;initAudio();const me=S.me,sl=me.state==="sleep";
   if(sl){say("Zzz.",1500);return}
@@ -527,7 +543,7 @@ function lagebild(){
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bedürfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here}. Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
-Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann nur mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Bitte ihn nie um etwas Körperliches (etwas werfen, holen, tragen, mitspielen, vorbeikommen). Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
@@ -664,7 +680,7 @@ function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())retu
 function publicView(viewerId){
   const robots=[];
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
-    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),
+    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
