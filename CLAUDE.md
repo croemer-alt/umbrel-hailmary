@@ -13,5 +13,5 @@ Umbrel Community App Store von Christian (croemer-alt) mit der App **Share Watch
 - Die Umbrel-Test-App dazu liegt in `hailmary-werkbank/` (Manifest + Compose, Image `ghcr.io/croemer-alt/bitcoin-per-hand` aus `bitcoin-per-hand/Dockerfile`). Bei Änderungen dort `version` und `releaseNotes` erhöhen; vor jeder neuen Version im Store den Nutzer fragen.
 
 ## Drittes Projekt: hailmary-robostadt/
-- Robo-Stadt (KI-Haustier-Roboter in einer gemeinsamen 3D-Stadt), Community-App ohne eigenes Image: `node:22-alpine` startet das gebündelte `app/server.js`. Lesbarer Code in `hailmary-robostadt/quelltext/`, `build.sh` erzeugt `app/server.js`.
+- Robo-Stadt (KI-Haustier-Roboter in einer gemeinsamen 3D-Stadt), Community-App mit eigenem Image `ghcr.io/croemer-alt/robostadt` (Dockerfile in `hailmary-robostadt/`, Workflow `.github/workflows/robostadt.yml`). Wichtig: Umbrel kopiert bei App-Updates nur `docker-compose.yml` und `umbrel-app.yml`, nie weitere Dateien; Code muss deshalb im Image stecken und `docker-compose.yml` auf den neuen Digest zeigen. Lesbarer Code in `hailmary-robostadt/quelltext/`, `build.sh` erzeugt `app/server.js`.
 - Bei Änderungen dort `version` und `releaseNotes` in `hailmary-robostadt/umbrel-app.yml` erhöhen; Share-Watch-Version nicht anfassen.

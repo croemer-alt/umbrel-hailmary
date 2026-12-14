@@ -1,0 +1,6 @@
+quelltext
+data
+*.md
+docker-compose.yml
+umbrel-app.yml
+icon.svg
