@@ -10,19 +10,17 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: node:22-alpine
+    # Code steckt im Image (Umbrel kopiert bei Updates nur diese Datei und umbrel-app.yml).
+    image: ghcr.io/croemer-alt/robostadt:sha-3476475@sha256:4b440d6006ba309a3028d850636a676edaa6a6b254550632537a74cfff25176a
     # läuft im Container als root, damit der Datenordner immer beschreibbar ist
     init: true
     restart: on-failure
-    working_dir: /app
-    command: ["node", "server.js"]
     environment:
       PORT: 3800
       DATA_DIR: /data
       TZ: Europe/Berlin
       NODE_ENV: production
     volumes:
-      - ${APP_DATA_DIR}/app:/app:ro
       - ${APP_DATA_DIR}/data:/data
     mem_limit: 256m
     cpus: 0.5
