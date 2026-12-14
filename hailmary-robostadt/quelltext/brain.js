@@ -74,6 +74,7 @@ function summary(W) {
     month: b.month, spentUsd: +b.spent.toFixed(4), calls: b.calls,
     allowancePerRobotUsd: +dailyAllowance(W).toFixed(4), daysLeft: daysLeftInMonth(),
     paused: Date.now() < pauseUntil, lastError, lastErrorAt,
+    webSearch: !!cfg.webSearch, searchesPerDay: cfg.searchesPerDay, searches: b.searches || 0, searchPaused: Date.now() < searchPauseUntil,
   };
 }
 
@@ -83,7 +84,36 @@ function parseJson(text) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
-const MAXTOK = { entscheiden: 2000, gespraech: 2000, werk: 6000 };
+const MAXTOK = { entscheiden: 2000, gespraech: 2000, werk: 6000, lesen: 2000 };
+
+function merkeFehler(e, nurSuche) {
+  if (nurSuche && e instanceof Anthropic.BadRequestError) {
+    // z. B. Websuche im Anthropic-Konto nicht freigeschaltet: nur die Suche pausieren, nicht das ganze Gehirn
+    lastError = "Websuche nicht möglich: " + String(e.message || "").slice(0, 100); searchPauseUntil = Date.now() + 6 * 3600000;
+  }
+  else if (e instanceof Anthropic.AuthenticationError) { lastError = "API-Schlüssel ungültig"; pauseUntil = Date.now() + 10 * 60000; }
+  else if (e instanceof Anthropic.PermissionDeniedError) { lastError = "Kein Zugriff mit diesem Schlüssel"; pauseUntil = Date.now() + 10 * 60000; }
+  else if (e instanceof Anthropic.RateLimitError) { lastError = "Zu viele Anfragen, kurze Pause"; pauseUntil = Date.now() + 60000; }
+  else if (e instanceof Anthropic.APIStatusError) {
+    const msg = String(e.message || "");
+    if (/credit|balance|billing/i.test(msg)) { lastError = "API-Guthaben aufgebraucht"; pauseUntil = Date.now() + 60 * 60000; }
+    else { lastError = "API-Fehler " + e.status; pauseUntil = Date.now() + 2 * 60000; }
+  }
+  else if (e instanceof Anthropic.APIConnectionError) { lastError = "Keine Verbindung zur API"; pauseUntil = Date.now() + 2 * 60000; }
+  else { lastError = String(e.message || e).slice(0, 120); }
+  lastErrorAt = Date.now();
+}
+
+function buchen(bot, W, res) {
+  const cfg = config.get();
+  const u = res.usage || {};
+  const suchen = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
+  const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6 + suchen * cfg.priceSearch;
+  const b = ledger(W);
+  b.spent += cost; b.calls++; b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
+  if (suchen) b.searches = (b.searches || 0) + suchen;
+  return suchen;
+}
 
 async function ask(bot, prompt, kind, W) {
   const c = getClient();
@@ -97,27 +127,59 @@ async function ask(bot, prompt, kind, W) {
       output_config: { effort: "low" },
       messages: [{ role: "user", content: prompt }],
     });
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) { lastError = "API-Schlüssel ungültig"; pauseUntil = Date.now() + 10 * 60000; }
-    else if (e instanceof Anthropic.PermissionDeniedError) { lastError = "Kein Zugriff mit diesem Schlüssel"; pauseUntil = Date.now() + 10 * 60000; }
-    else if (e instanceof Anthropic.RateLimitError) { lastError = "Zu viele Anfragen, kurze Pause"; pauseUntil = Date.now() + 60000; }
-    else if (e instanceof Anthropic.APIStatusError) {
-      const msg = String(e.message || "");
-      if (/credit|balance|billing/i.test(msg)) { lastError = "API-Guthaben aufgebraucht"; pauseUntil = Date.now() + 60 * 60000; }
-      else { lastError = "API-Fehler " + e.status; pauseUntil = Date.now() + 2 * 60000; }
-    }
-    else if (e instanceof Anthropic.APIConnectionError) { lastError = "Keine Verbindung zur API"; pauseUntil = Date.now() + 2 * 60000; }
-    else { lastError = String(e.message || e).slice(0, 120); }
-    lastErrorAt = Date.now();
-    throw e;
-  }
-  const u = res.usage || {};
-  const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6;
-  const b = ledger(W);
-  b.spent += cost; b.calls++; b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
+  } catch (e) { merkeFehler(e); throw e; }
+  buchen(bot, W, res);
   if (res.stop_reason === "refusal") return null;
   const text = (res.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
   return parseJson(text);
 }
 
-module.exports = { can, ask, status, summary };
+/* Recherche am Rechner der Bibliothek: Claude mit der eingebauten Websuche.
+   Kostet je Suche etwa 1 Cent extra, darum selten (siehe canSearch). */
+let searchPauseUntil = 0;
+function canSearch(bot, W) {
+  const cfg = config.get();
+  if (!cfg.webSearch || Date.now() < searchPauseUntil || !can(bot, W)) return false;
+  const b = ledger(W);
+  // Eine Recherche kostet grob 2–4 Cent; nur, wenn das Tagesbudget dafür sicher reicht
+  return dailyAllowance(W) - (b.perBot[bot.id] || 0) >= 0.04;
+}
+async function research(bot, prompt, W) {
+  const c = getClient();
+  if (!c) throw new Error("kein Schlüssel");
+  const cfg = config.get();
+  const messages = [{ role: "user", content: prompt }];
+  const quellen = [], gesehen = new Set();
+  let res = null, suchen = 0, fehler = "";
+  for (let runde = 0; runde < 3; runde++) {
+    try {
+      res = await c.messages.create({
+        model: cfg.model,
+        max_tokens: 4000,
+        output_config: { effort: "low" },
+        tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }],
+        messages,
+      });
+    } catch (e) { merkeFehler(e, true); throw e; }
+    suchen += buchen(bot, W, res);
+    for (const blk of res.content || []) {
+      if (blk.type !== "web_search_tool_result") continue;
+      if (Array.isArray(blk.content)) {
+        for (const r of blk.content) if (r.type === "web_search_result" && r.url && !gesehen.has(r.url)) { gesehen.add(r.url); quellen.push({ titel: String(r.title || r.url).slice(0, 120), url: String(r.url).slice(0, 300) }); }
+      } else if (blk.content && blk.content.error_code) fehler = blk.content.error_code;
+    }
+    if (res.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: res.content });
+  }
+  if (fehler && !quellen.length) { lastError = "Websuche: " + fehler; lastErrorAt = Date.now(); }
+  if (!res || res.stop_reason === "refusal") return null;
+  // Die Antwort steht im Text nach dem letzten Suchergebnis
+  const blks = res.content || [];
+  let last = -1; blks.forEach((x, i) => { if (x.type !== "text") last = i; });
+  let text = blks.slice(last + 1).filter(x => x.type === "text").map(x => x.text).join("");
+  let j = parseJson(text);
+  if (!j) j = parseJson(blks.filter(x => x.type === "text").map(x => x.text).join("\n"));
+  return j ? { j, quellen: quellen.slice(0, 4), suchen } : null;
+}
+
+module.exports = { can, ask, status, summary, canSearch, research };

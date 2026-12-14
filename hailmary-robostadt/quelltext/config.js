@@ -17,6 +17,10 @@ function get() {
     // Preise in US-Dollar pro 1 Mio. Tokens (Claude Haiku 5.5, Stand Nov. 2026)
     priceIn: +(process.env.PRICE_IN_PER_MTOK || cfg.priceIn || 0.10),
     priceOut: +(process.env.PRICE_OUT_PER_MTOK || cfg.priceOut || 0.50),
+    // Websuche am Rechner der Bibliothek: etwa 10 $ pro 1000 Suchen, also 1 Cent je Suche
+    priceSearch: +(process.env.PRICE_PER_SEARCH || cfg.priceSearch || 0.01),
+    webSearch: process.env.WEB_SEARCH ? process.env.WEB_SEARCH !== "0" : cfg.webSearch !== false,
+    searchesPerDay: Math.max(0, Math.min(5, +(process.env.SEARCHES_PER_DAY ?? cfg.searchesPerDay ?? 1))),
     keyFromEnv: !!process.env.ANTHROPIC_API_KEY,
   };
 }
@@ -37,6 +41,8 @@ function checkAdmin(pw) {
 function update(o) {
   if (typeof o.apiKey === "string") cfg.apiKey = o.apiKey.trim();
   if (o.monthlyUsd !== undefined && isFinite(+o.monthlyUsd) && +o.monthlyUsd >= 0) cfg.monthlyUsd = +o.monthlyUsd;
+  if (typeof o.webSearch === "boolean") cfg.webSearch = o.webSearch;
+  if (o.searchesPerDay !== undefined && isFinite(+o.searchesPerDay)) cfg.searchesPerDay = Math.max(0, Math.min(5, Math.round(+o.searchesPerDay)));
   if (typeof o.model === "string" && /^claude-[a-z0-9.-]{3,40}$/.test(o.model.trim())) cfg.model = o.model.trim();
   save();
 }

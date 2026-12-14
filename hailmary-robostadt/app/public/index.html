@@ -74,6 +74,10 @@ ul.l{list-style:none;margin:0;padding:0}
 ul.l li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
 ul.l li em{font-style:normal;color:var(--soft);font-size:13px;margin-left:auto;white-space:nowrap}
 ul.l li.blk{display:block}
+.buch{border-bottom:1px solid var(--line);padding:8px 0}.buch b{display:block}.buch small{color:var(--soft);font-size:13px}
+.buch .bar{height:6px;margin:6px 0}.buch q{display:block;font-style:italic;margin:6px 0 2px;quotes:"„" "“"}
+.buch p{margin:4px 0;font-size:14px}.buch details summary{cursor:pointer;color:var(--soft);font-size:13px}
+#rech a{color:var(--acc);font-size:13px;word-break:break-word}
 ul.l time{font-weight:700;margin-right:6px;color:var(--soft)}
 .ai{color:var(--acc2);font-weight:700;font-size:11px;margin-left:6px;border:1px solid var(--acc2);border-radius:5px;padding:0 4px}
 .str{flex:none;width:32px;height:6px;border-radius:3px;background:var(--track);overflow:hidden;align-self:center}
@@ -182,6 +186,7 @@ footer button{min-height:36px;padding:4px 12px}
 
 <div class="cols" style="padding-bottom:40px">
   <section class="card mine"><h2>Charakter</h2><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
+  <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
   <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul></section>
   <section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p><div class="mine"><h3>Besitz</h3><ul class="l" id="stuff"></ul></div></section>
   <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
@@ -201,6 +206,8 @@ footer button{min-height:36px;padding:4px 12px}
       <label for="admKey">Anthropic API-Schlüssel</label><div class="inrow"><input id="admKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div><p class="note" id="admKeyNote"></p>
       <label for="admMonthly">Monatsgrenze in US-Dollar</label><div class="inrow"><input id="admMonthly" type="number" min="0" step="1"></div>
       <label for="admModel">Modell</label><div class="inrow"><input id="admModel" autocomplete="off"></div>
+      <label><input type="checkbox" id="admWeb"> Websuche am Rechner der Bibliothek erlauben</label>
+      <label for="admSearches">Recherchen je Roboter und Tag (0 bis 5)</label><div class="inrow"><input id="admSearches" type="number" min="0" max="5" step="1"></div>
       <div class="inrow"><button class="pri">Speichern</button></div>
     </form>
     <h3>Roboter in der Stadt</h3><ul class="l" id="admRobots"></ul>
@@ -657,8 +664,23 @@ function renderUI(){
   const stuff=[["Münzen",S.coins],["Skizzen zum Verkaufen",S.bilder],["Geschenke",S.items.join(", ")||"keine"],["Fähigkeiten",S.tricks.join(", ")||"noch keine"],["Mitbringsel",S.souvenirs.join(", ")||"keine"],["Offener Wunsch",S.wish?S.wish.label:"keiner"],["Dein Name",S.owner||"kennt er noch nicht"]];
   $("stuff").innerHTML=stuff.map(([a,b])=>`<li><span>${a}</span><em style="color:var(--ink);white-space:normal;text-align:right">${esc(b)}</em></li>`).join("");
   $("thoughts").innerHTML=S.thoughts.length?S.thoughts.slice(0,9).map(d=>`<li class="blk"><time>${esc(d.t)}</time>${esc(d.text)}${d.ai?'<span class="ai">KI</span>':""}</li>`).join(""):`<li class="empty">Noch keine Gedanken.</li>`;
+  renderRegal();
   $("diary").innerHTML=S.diary.length?S.diary.slice(0,25).map(d=>`<li class="blk ${d.cls||""}"><time>${esc(d.t)}</time>${esc(d.text)}</li>`).join(""):`<li class="empty">Noch leer.</li>`;
   $("keyLink").value=location.origin+location.pathname+"#key="+KEY;
+}
+let regalSig="";
+function renderRegal(){
+  const L=S.regalListe||[],R=S.recherchen||[];const sig=JSON.stringify([L,R,S.websuche,S.suchenProTag]);if(sig===regalSig)return;regalSig=sig;
+  const st=b=>b.fertig?"ausgelesen":b.abgebrochen?"abgebrochen":b.jetzt?"liest er gerade":"angefangen";
+  const eind=n=>n>.3?"gefällt ihm sehr":n>.05?"gefällt ihm":n<-.3?"gefällt ihm nicht":n<-.05?"zäh für ihn":"noch unentschieden";
+  $("regal").innerHTML=L.length?L.map((b,i)=>`<div class="buch"><b>${esc(b.titel)}</b><small>${esc(b.autor)}, ${b.jahr} · ${esc(st(b))} · ${esc(eind(b.note))}</small>
+    <div class="bar"><i style="width:${b.fortschritt}%;background:var(--acc2)"></i></div>
+    ${b.zitate[0]?`<q>${esc(b.zitate[0].text)}</q>`:""}${b.gedanken[0]?`<p>${esc(b.gedanken[0].text)}${b.gedanken[0].ai?'<span class="ai">KI</span>':""}</p>`:""}${b.gelernt[0]?`<p><small>Gelernt:</small> ${esc(b.gelernt[0])}</p>`:""}
+    ${b.zitate.length>1||b.gelernt.length>1?`<details${i===0?"":""}><summary>Mehr gemerkte Stellen</summary>${b.zitate.slice(1).map(z=>`<q>${esc(z.text)}</q>`).join("")}${b.gelernt.slice(1).map(g=>`<p><small>Gelernt:</small> ${esc(g)}</p>`).join("")}</details>`:""}</div>`).join("")
+    :`<p class="empty">Noch kein Buch angefangen. Im Regal stehen ${S.regalAnzahl||15} echte Klassiker, von Goethe bis Kafka. Er sucht sich selbst eins aus, wenn er in die Bibliothek geht. Du kannst ihm per Notiz einen Titel empfehlen.</p>`;
+  $("rech").innerHTML=R.length?R.slice(0,5).map(x=>`<li class="blk"><time>Tag ${x.tag}</time><b>${esc(x.frage)}</b><br>${esc(x.gelernt)}${x.gedanke?`<br><small>${esc(x.gedanke)}</small>`:""}${x.quellen&&x.quellen.length?"<br>"+x.quellen.map(q=>/^https?:\/\//.test(q.url)?`<a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${esc(q.titel)}</a>`:"").join(" · "):""}</li>`).join("")
+    :`<li class="empty">Noch nichts recherchiert.</li>`;
+  $("rechNote").textContent=S.websuche===false?"Die Websuche ist in den Einstellungen ausgeschaltet.":"Am Rechner sucht er sich selbst ein Thema und recherchiert im Internet, höchstens "+(S.suchenProTag===1?"einmal":S.suchenProTag+"-mal")+" am Tag. Dafür braucht er die KI und etwas Budget (etwa 1 bis 3 Cent je Recherche).";
 }
 function renderWorldList(){
   const rows=[];
@@ -685,6 +707,7 @@ function openCard(k){
   else if(k==="waschanlage")rows.push("Wäscht Schmutz ab. Manche Roboter lieben das, manche hassen es.");
   else if(k==="werkstatt")rows.push("Entfernt Rost. Kratzer bleiben als Erinnerung.");
   else if(k==="markt")rows.push("Hier verkauft er Skizzen, 3 Münzen pro Stück.");
+  else if(k==="bibliothek")rows.push("Ein Regal mit echten Klassikern (Goethe, Kafka, Storm, Spyri und mehr) und ein Rechner mit Internet für Recherchen.");
   else{const f=Object.keys(p.fill||{}).map(q=>NEEDS[q][0]).join(", ");if(f)rows.push("Gut für: "+f)}
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
   if(!p.home)rows.push("Geöffnet "+(p.open[0]===0&&p.open[1]===24?"immer":p.open[0]+" bis "+p.open[1]+" Uhr")+(isOpen(k,h)?"":", gerade zu"));
@@ -813,12 +836,12 @@ $("admSetupF").onsubmit=async e=>{e.preventDefault();const pw=$("admNew").value;
 $("admLoginF").onsubmit=async e=>{e.preventDefault();adminPw=$("admPw").value;try{await loadAdmin();openAdmin()}catch(err){adminPw="";admMsg(err.message)}};
 async function loadAdmin(){
   const j=await adminApi("/api/admin/info");const b=j.budget;
-  $("admBudget").innerHTML=[["KI",b.configured?(b.paused?"macht kurz Pause":"eingerichtet"):"noch kein API-Schlüssel"],["Modell",b.model],["Monatsgrenze",b.monthlyUsd.toFixed(2)+" $"],["Verbraucht im "+b.month,b.spentUsd.toFixed(2)+" $ ("+b.calls+" Anfragen)"],["Tagesbudget je Roboter",b.allowancePerRobotUsd.toFixed(3)+" $ (noch "+b.daysLeft+" Tage im Monat)"],...(b.lastError?[["Letzter Fehler",b.lastError+" ("+new Date(b.lastErrorAt).toLocaleString("de-DE")+")"]]:[])].map(([a,c])=>`<li><span>${esc(a)}</span><em style="color:var(--ink);white-space:normal;text-align:right">${esc(c)}</em></li>`).join("");
+  $("admBudget").innerHTML=[["KI",b.configured?(b.paused?"macht kurz Pause":"eingerichtet"):"noch kein API-Schlüssel"],["Modell",b.model],["Monatsgrenze",b.monthlyUsd.toFixed(2)+" $"],["Verbraucht im "+b.month,b.spentUsd.toFixed(2)+" $ ("+b.calls+" Anfragen)"],["Tagesbudget je Roboter",b.allowancePerRobotUsd.toFixed(3)+" $ (noch "+b.daysLeft+" Tage im Monat)"],["Websuche",b.webSearch?(b.searchPaused?"pausiert nach einem Fehler":"an, "+b.searchesPerDay+" je Roboter und Tag")+" · "+(b.searches||0)+" Suchen in diesem Monat":"aus"],...(b.lastError?[["Letzter Fehler",b.lastError+" ("+new Date(b.lastErrorAt).toLocaleString("de-DE")+")"]]:[])].map(([a,c])=>`<li><span>${esc(a)}</span><em style="color:var(--ink);white-space:normal;text-align:right">${esc(c)}</em></li>`).join("");
   $("admKeyNote").textContent=j.keyFromEnv?"Der Schlüssel ist fest im Server hinterlegt (Umgebungsvariable) und kann hier nicht geändert werden.":j.keySet?"Ein Schlüssel ist gespeichert. Neu eintragen ersetzt ihn, leer lassen behält ihn.":"Noch kein Schlüssel gespeichert.";
-  $("admMonthly").value=b.monthlyUsd;$("admModel").value=b.model;
+  $("admMonthly").value=b.monthlyUsd;$("admModel").value=b.model;$("admWeb").checked=!!b.webSearch;$("admSearches").value=b.searchesPerDay;
   $("admRobots").innerHTML=j.robots.length?j.robots.map(r=>`<li><span>${esc(r.name)}</span><em>seit ${new Date(r.since).toLocaleDateString("de-DE")}, heute ${r.todayUsd.toFixed(3)} $</em><button data-rm="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Entfernen</button></li>`).join(""):`<li class="empty">Noch keine Roboter.</li>`;
 }
-$("admCfgF").onsubmit=async e=>{e.preventDefault();const o={monthlyUsd:$("admMonthly").value,model:$("admModel").value};const k=$("admKey").value.trim();if(k)o.apiKey=k;try{await adminApi("/api/admin/config",o);$("admKey").value="";admMsg("Gespeichert.");loadAdmin()}catch(err){admMsg(err.message)}};
+$("admCfgF").onsubmit=async e=>{e.preventDefault();const o={monthlyUsd:$("admMonthly").value,model:$("admModel").value,webSearch:$("admWeb").checked,searchesPerDay:$("admSearches").value};const k=$("admKey").value.trim();if(k)o.apiKey=k;try{await adminApi("/api/admin/config",o);$("admKey").value="";admMsg("Gespeichert.");loadAdmin()}catch(err){admMsg(err.message)}};
 let rmArm=null;
 $("admRobots").addEventListener("click",async e=>{const b=e.target.closest("button[data-rm]");if(!b)return;if(rmArm!==b.dataset.rm){rmArm=b.dataset.rm;b.textContent="Wirklich?";return}rmArm=null;try{await adminApi("/api/admin/remove",{id:b.dataset.rm});loadAdmin();poll()}catch(err){admMsg(err.message)}});
 $("admBackup").onclick=async()=>{try{const r=await fetch("/api/admin/backup",{method:"POST",headers:{"X-Admin-Password":adminPw}});if(!r.ok)throw new Error("Fehler");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="robostadt-welt-"+new Date().toISOString().slice(0,10)+".json";a.click()}catch(err){admMsg(err.message)}};
