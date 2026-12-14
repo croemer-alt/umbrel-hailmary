@@ -1,0 +1,16 @@
+{
+  "name": "robostadt-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Robo-Stadt: gemeinsame, dauerhaft lebende Roboter-Welt",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  }
+}

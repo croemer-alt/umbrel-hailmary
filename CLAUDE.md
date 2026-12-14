@@ -11,3 +11,7 @@ Umbrel Community App Store von Christian (croemer-alt) mit der App **Share Watch
 ## Zweites Projekt: bitcoin-per-hand/
 - Lern-App (PWA) + Gateway „Bitcoin per Hand“ (Arbeitstitel): Mining verstehen durch echte Hashes auf echten Vorlagen, kein Glücksspiel-Auftritt, Plan in `bitcoin-per-hand/PLAN.md`. In `bitcoin-per-hand/` kein `umbrel-app.yml` anlegen und die Share-Watch-Version nicht wegen Änderungen in diesem Ordner erhöhen.
 - Die Umbrel-Test-App dazu liegt in `hailmary-werkbank/` (Manifest + Compose, Image `ghcr.io/croemer-alt/bitcoin-per-hand` aus `bitcoin-per-hand/Dockerfile`). Bei Änderungen dort `version` und `releaseNotes` erhöhen; vor jeder neuen Version im Store den Nutzer fragen.
+
+## Drittes Projekt: hailmary-robostadt/
+- Robo-Stadt (KI-Haustier-Roboter in einer gemeinsamen 3D-Stadt), Community-App ohne eigenes Image: `node:22-alpine` startet das gebündelte `app/server.js`. Lesbarer Code in `hailmary-robostadt/quelltext/`, `build.sh` erzeugt `app/server.js`.
+- Bei Änderungen dort `version` und `releaseNotes` in `hailmary-robostadt/umbrel-app.yml` erhöhen; Share-Watch-Version nicht anfassen.

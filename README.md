@@ -33,6 +33,7 @@ Share Watch only reads. It never changes traffic, the pool or other apps and doe
 - `tests/` – unit tests with real Stratum captures (`python3 -m unittest discover -s tests`)
 - `assets/` – icon and gallery screenshots, `tools/screenshots/` regenerates them
 - `PLAN.md` – roadmap (German)
+- `hailmary-robostadt/` – Robo-Stadt (test app, German): shared 3D town for AI robot pets, brain via Claude Haiku
 - `bitcoin-per-hand/` – separate side project (learning app + gateway for real hashes, planning stage), not an Umbrel app
 
 ## Support
