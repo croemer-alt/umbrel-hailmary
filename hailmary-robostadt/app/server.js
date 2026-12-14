@@ -43657,19 +43657,19 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       } else if (me.state !== "walk" && n.ruhe < 4) fallAsleep("erschoepft");
       else if (me.state === "at") {
         if ((h >= 23 || h < 5) && me.place !== S.home && S.time < me.until - 1) me.until = S.time;
-        if (S.time >= me.until) {
+        if (S.time >= me.until && !S.game) {
           finish(me.place);
           if (me.state === "at") decide();
         } else {
           const every = Math.round(24 - (S.mood.a + 1) / 2 * 16);
-          if (S.time % every === 0 && !offline && !rt().aiBusy) {
+          if (S.time % every === 0 && !offline && !S.game && !rt().aiBusy) {
             const l = scorePlaces()[0];
             if (l && l.k !== me.place && l.s > 65 && l.afford && me.place !== "kino" && me.place !== "waschanlage") {
               think("Ich will jetzt lieber " + GO(l.k) + ", denn " + why(l.k, l) + ".");
               goTo(me, l.k);
             }
           }
-          if (me.state === "at" && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
+          if (me.state === "at" && !S.game && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
             if (!useItem(me)) doActivity(me);
           }
           if (me.state === "at" && !me.hidden && !offline && Math.random() < 1 / 14 && LINES[me.place]) say(pickLine(LINES[me.place]));
@@ -43687,9 +43687,10 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
           }
         }
       }
-      if (!offline && me.state === "at" && !me.hidden) {
+      maybeInvite();
+      if (!offline && !S.game && me.state === "at" && !me.hidden) {
         for (const o of allOthers()) {
-          if (o.state === "at" && !o.hidden && o.place === me.place) {
+          if (o.state === "at" && !o.hidden && !(o.bot && o.bot.game) && o.place === me.place) {
             const R = S.rel[o.id];
             if (!R || S.time - R.last > MEET_GAP) {
               meet(o);
@@ -43698,6 +43699,240 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
           }
         }
       }
+    }
+    var GAMES = { ball: "Ball", stock: "St\xF6ckchen", versteck: "Verstecken", ichsehe: "Ich sehe was, was du nicht siehst", raetsel: "R\xE4tsel" };
+    var HIDE = { park: [[140, 720], [440, 715], [452, 896], [126, 906], [330, 700], [460, 800], [330, 745], [395, 885]], platz: [[820, 885], [905, 690], [800, 780], [920, 780]], markt: [[1050, 880], [1138, 880], [1226, 880]] };
+    var SPY = {
+      park: [{ w: ["teich", "wasser", "see"], c: "blau", h: "Es glitzert, wenn die Sonne scheint." }, { w: ["baum", "b\xE4ume", "baeume"], c: "gr\xFCn", h: "Es ist gro\xDF und steht ganz still." }, { w: ["bank", "parkbank"], c: "braun", h: "Man kann sich darauf setzen." }, { w: ["wiese", "rasen", "gras"], c: "gr\xFCn", h: "Es ist \xFCberall unter meinen R\xE4dern." }],
+      platz: [{ w: ["brunnen"], c: "grau", h: "In der Mitte pl\xE4tschert etwas." }, { w: ["bank"], c: "braun", h: "Man kann sich darauf setzen." }, { w: ["wasser"], c: "blau", h: "Es ist im Brunnen." }, { w: ["pflaster", "boden", "steine"], c: "grau", h: "Man l\xE4uft dar\xFCber." }],
+      markt: [{ w: ["stand", "marktstand", "tisch"], c: "braun", h: "Darauf liegen Sachen zum Verkaufen." }, { w: ["dach", "markise", "plane"], c: "gestreift", h: "Es h\xE4ngt \xFCber den St\xE4nden." }, { w: ["obst", "fr\xFCchte", "fruechte", "apfel", "\xE4pfel", "gem\xFCse"], c: "bunt", h: "Man kann es essen. Ich leider nicht." }],
+      _: [{ w: ["laterne", "lampe", "stra\xDFenlaterne"], c: "dunkel", h: "Abends leuchtet es." }, { w: ["stra\xDFe", "strasse", "weg"], c: "grau", h: "Darauf fahre ich \xFCberall hin." }, { w: ["haus", "h\xE4user", "geb\xE4ude"], c: "ganz verschieden", h: "Darin wohnt oder arbeitet man." }]
+    };
+    var RIDDLES = [
+      { q: "Was wird nass, w\xE4hrend es trocknet?", w: ["handtuch"] },
+      { q: "Es hat Z\xE4hne, bei\xDFt aber nie. Was ist das?", w: ["kamm", "rei\xDFverschluss", "reissverschluss", "s\xE4ge"] },
+      { q: "Je mehr man wegnimmt, desto gr\xF6\xDFer wird es. Was ist das?", w: ["loch"] },
+      { q: "Was hat einen Hals, aber keinen Kopf?", w: ["flasche"] },
+      { q: "Was hat H\xE4nde, kann aber nicht klatschen?", w: ["uhr"] },
+      { q: "Was geh\xF6rt dir, wird aber von anderen \xF6fter benutzt als von dir?", w: ["name"] },
+      { q: "Ich habe St\xE4dte ohne H\xE4user, W\xE4lder ohne B\xE4ume und Wasser ohne Fische. Was bin ich?", w: ["karte", "landkarte", "stadtplan"] },
+      { q: "Was kann man fangen, aber nicht werfen?", w: ["erk\xE4ltung", "erkaeltung", "schnupfen"] },
+      { q: "Was hat ein Auge, kann aber nicht sehen?", w: ["nadel", "sturm", "hurrikan"] },
+      { q: "Was ist immer vor dir, und doch kannst du es nie sehen?", w: ["zukunft"] },
+      { q: "Was l\xE4uft, hat aber keine Beine?", w: ["wasser", "nase", "zeit", "uhr", "fluss"] },
+      { q: "Was wird k\xFCrzer, je l\xE4nger es brennt?", w: ["kerze"] }
+    ];
+    var norm = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ");
+    var GIVEUP = /(aufgeb|gebe? auf|keine ahnung|weiß nicht|weiss nicht|sag schon|lösung|loesung|ich passe)/i;
+    function hint(text) {
+      S.lastHint = { text, t: Date.now() };
+      say(text, 6e3, true);
+    }
+    function lust(kind, invited) {
+      const n = S.needs, me = S.me;
+      if (me.state === "sleep") return { ok: false, why: "Zzz \u2026" };
+      if (me.state === "trip") return { ok: false, why: "Ich bin gerade auf Reise." };
+      if (me.state === "walk") return { ok: false, why: "Ich bin gerade unterwegs. Gleich." };
+      const outdoor = !me.hidden && !PL[me.place].inside && !PL[me.place].home && me.place !== "waschanlage";
+      if ((kind === "ball" || kind === "stock" || kind === "versteck") && !outdoor) return { ok: false, why: "Hier drinnen geht das nicht. Drau\xDFen gern." };
+      if (kind === "ball" && !S.items.includes("Ball")) return { ok: false, why: "Ich habe keinen Ball." };
+      if (invited) return { ok: true };
+      const recent = (S.playLog || []).filter((t) => Date.now() - t < 15 * 6e4).length;
+      const p = clamp(0.45 + S.mood.v * 0.3 + S.trust * 0.25 + (kind === "ball" || kind === "stock" ? (60 - n.bewegung) / 200 : (60 - n.neugier) / 200) - (n.akku < 25 ? 0.4 : 0) - (n.ruhe < 25 ? 0.35 : 0) - recent * 0.07, 0.05, 0.96);
+      if (Math.random() < p) return { ok: true };
+      return { ok: false, why: n.akku < 25 || n.ruhe < 25 ? "Ich bin zu m\xFCde daf\xFCr. Sp\xE4ter vielleicht." : recent > 3 ? "Jetzt reicht es mir erst mal." : rnd(["Gerade nicht. Ich habe keine Lust.", "Hm, nein. Vielleicht sp\xE4ter.", "Lieber nicht, ich bin gerade bei etwas anderem."]) };
+    }
+    function playDone(kind, won) {
+      S.playLog = (S.playLog || []).filter((t) => Date.now() - t < 60 * 6e4);
+      S.playLog.push(Date.now());
+      need("gesell", 10);
+      S.trust = clamp(S.trust + 0.02, 0, 1);
+      feel(0.12, 0.12);
+      setEx("happy");
+      beep("happy");
+      remember("spiel-" + kind, "Mit dir gespielt: " + GAMES[kind] + (won === true ? " (du hast gewonnen)" : won === false ? " (ich habe gewonnen)" : ""), 0.6);
+      log("Mit dir gespielt: " + GAMES[kind] + ".");
+      S.game = null;
+    }
+    function startGame(kind, x, y) {
+      const me = S.me, inv = S.invite && S.invite.game === kind && Date.now() < S.invite.until;
+      S.invite = null;
+      if (S.game) return hint("Wir spielen doch schon.");
+      const l = lust(kind, inv);
+      if (!l.ok) {
+        say(l.why, 5e3, true);
+        S.lastHint = { text: S.name + ": " + l.why, t: Date.now() };
+        think("Du willst " + GAMES[kind] + " spielen. " + l.why);
+        return;
+      }
+      me.micro = null;
+      me.pose = null;
+      me.until = Math.max(me.until, S.time + 3);
+      if (kind === "ball" || kind === "stock") {
+        let dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy);
+        if (!isFinite(d) || d < 1) {
+          dx = 1;
+          dy = 0;
+          d = 1;
+        }
+        const r = clamp(d, 40, 140);
+        x = me.x + dx / d * r;
+        y = me.y + dy / d * r;
+        S.game = { kind, toy: kind, x, y, home: [me.x, me.y], phase: "flug", t: Date.now() };
+        say(rnd(kind === "ball" ? ["Ball! Ich hole ihn.", "Den kriege ich!"] : ["St\xF6ckchen! Bin schon unterwegs.", "Das hole ich."]), 3e3, true);
+        setEx("excited");
+        beep("excited");
+      } else if (kind === "versteck") {
+        const pool = (HIDE[me.place] || []).filter((p) => Math.hypot(p[0] - me.x, p[1] - me.y) > 40);
+        const a = rr2(0, Math.PI * 2), dd = rr2(70, 150), spot = pool.length ? rnd(pool) : [me.x + Math.cos(a) * dd, me.y + Math.sin(a) * dd];
+        S.game = { kind, spot, from: [me.x, me.y], phase: "zaehlen", tries: 0, t: Date.now(), until: Date.now() + 4 * 6e4 };
+        hint("Augen zu! Ich verstecke mich. Dann tippst du dorthin, wo du mich vermutest.");
+        setEx("excited");
+      } else if (kind === "ichsehe") {
+        const list = (SPY[me.place] || []).concat(SPY._), o = rnd(list);
+        S.game = { kind, ans: o.w, h2: o.h, tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
+        hint("Ich sehe was, was du nicht siehst, und das ist " + o.c + ". Schreib mir, was es ist.");
+        setEx("curious");
+      } else if (kind === "raetsel") {
+        const fresh = RIDDLES.filter((r2) => !(S.riddlesDone || []).includes(r2.q)), r = rnd(fresh.length ? fresh : RIDDLES);
+        S.game = { kind, q: r.q, ans: r.w, tries: 0, t: Date.now(), until: Date.now() + 6 * 6e4 };
+        hint("R\xE4tsel: " + r.q + " Schreib mir die Antwort.");
+        setEx("curious");
+      }
+      think("Wir spielen " + GAMES[kind] + ". Das gef\xE4llt mir.");
+    }
+    function search(x, y) {
+      const g = S.game;
+      if (!g || g.kind !== "versteck" || g.phase !== "versteckt") return;
+      g.tries++;
+      const d = Math.hypot(x - g.spot[0], y - g.spot[1]);
+      if (d < 38) {
+        reveal(true);
+        return;
+      }
+      if (g.tries >= 10) {
+        reveal(false);
+        return;
+      }
+      hint(d < 75 ? "Hei\xDF!" : d < 130 ? "Warm." : d < 220 ? "Kalt." : "Eiskalt.");
+    }
+    function reveal(found) {
+      const g = S.game, me = S.me;
+      me.x = g.spot[0];
+      me.y = g.spot[1];
+      me.hidden = false;
+      me.micro = null;
+      if (found) {
+        hint(rnd(["Gefunden! Du bist gut.", "Erwischt! Nochmal?", "Oh, du hast mich gefunden."]));
+        anim("hop");
+      } else hint(rnd(["Hier bin ich! Diesmal habe ich gewonnen.", "Kuckuck, hier! Das Versteck war gut, oder?"]));
+      playDone("versteck", found);
+    }
+    function answer(txt) {
+      const g = S.game, t = norm(txt);
+      if (GIVEUP.test(txt)) {
+        const a = g.ans[0];
+        playDone(g.kind, false);
+        if (g.kind === "raetsel") S.riddlesDone = [...S.riddlesDone || [], g.q].slice(-12);
+        return "Die L\xF6sung ist: " + a[0].toUpperCase() + a.slice(1) + ". N\xE4chstes Mal klappt es.";
+      }
+      if (g.ans.some((w) => t.split(/\s+/).some((x) => x === w || w.length > 4 && x.startsWith(w)))) {
+        playDone(g.kind, true);
+        if (g.kind === "raetsel") S.riddlesDone = [...S.riddlesDone || [], g.q].slice(-12);
+        anim("hop");
+        return rnd(["Richtig! Gut geraten.", "Genau das! Du bist schlau.", "Stimmt! Nochmal?"]);
+      }
+      g.tries++;
+      if (g.tries >= 5) {
+        const a = g.ans[0];
+        playDone(g.kind, false);
+        return "Leider nicht. Es war: " + a[0].toUpperCase() + a.slice(1) + ".";
+      }
+      if (g.kind === "ichsehe" && g.tries === 2) return "Nein. Ein Tipp: " + g.h2;
+      return rnd(["Nein, das ist es nicht.", "Leider falsch. Rate weiter.", "Nicht ganz. Noch ein Versuch?"]);
+    }
+    function gameTick() {
+      const g = S.game, me = S.me;
+      if (!g) return;
+      if (g.until && Date.now() > g.until) {
+        if (g.kind === "versteck" && g.phase === "versteckt") reveal(false);
+        else {
+          S.game = null;
+          think("Das Spiel ist eingeschlafen.");
+        }
+        return;
+      }
+      if (me.state !== "at") {
+        if (g.kind === "versteck") {
+          me.hidden = false;
+        }
+        S.game = null;
+        return;
+      }
+      me.until = Math.max(me.until, S.time + 2);
+      if (g.kind === "ball" || g.kind === "stock") {
+        if (g.phase === "flug" && Date.now() - g.t > 1100) {
+          g.phase = "hin";
+          me.micro = [g.x, g.y];
+        } else if (g.phase === "hin" && !me.micro) {
+          g.phase = "zurueck";
+          g.carry = true;
+          me.micro = g.home;
+          need("bewegung", 5);
+        } else if (g.phase === "zurueck" && !me.micro) {
+          say(rnd(["Hier! Nochmal?", "Da ist er wieder.", "Geholt! Wirf nochmal."]), 4e3, true);
+          playDone(g.kind);
+        }
+      } else if (g.kind === "versteck") {
+        if (g.phase === "zaehlen" && Date.now() - g.t > 2500) {
+          g.phase = "versteckt";
+          me.hidden = true;
+          me.pose = null;
+        }
+      }
+    }
+    function maybeInvite() {
+      const me = S.me, n = S.needs;
+      if (offline || S.game || me.state !== "at" || me.hidden || Date.now() - (S.ownerSeen || 0) > 2e4) return;
+      if (S.invite && Date.now() < S.invite.until) return;
+      if (Date.now() - (S.lastInvite || 0) < 25 * 6e4 || S.mood.v < -0.25 || n.akku < 30 || n.ruhe < 30) return;
+      if (!(n.gesell < 50 || n.bewegung < 45 || n.neugier < 40) || Math.random() > 1 / 6) return;
+      const outdoor = !PL[me.place].inside && !PL[me.place].home && me.place !== "waschanlage";
+      const opts = outdoor ? [S.items.includes("Ball") ? "ball" : "stock", "versteck", "ichsehe"] : ["raetsel", "raetsel"];
+      const game = rnd(opts);
+      S.lastInvite = Date.now();
+      S.invite = { game, until: Date.now() + 3 * 6e4 };
+      const q = { ball: "Wirfst du mir den Ball?", stock: "Wirfst du mir ein St\xF6ckchen?", versteck: "Spielen wir Verstecken?", ichsehe: "Spielen wir \u201EIch sehe was, was du nicht siehst\u201C?", raetsel: "Mir ist langweilig. Darf ich dir ein R\xE4tsel stellen?" }[game];
+      say(q, 8e3, true);
+      setEx("curious");
+      beep("hello");
+      think("Mir ist langweilig. Ich frage meinen Menschen, ob wir spielen.");
+    }
+    function play(a) {
+      const g = String(a.game || "");
+      if (g === "nein") {
+        if (S.invite) {
+          S.invite = null;
+          say(rnd(["Schade. Dann sp\xE4ter.", "Na gut."]), 3500, true);
+          feel(-0.03, 0);
+        }
+        return;
+      }
+      if (g === "suchen") {
+        search(+a.x, +a.y);
+        return;
+      }
+      if (g === "stop") {
+        if (S.game) {
+          if (S.game.kind === "versteck" && S.game.phase === "versteckt") reveal(false);
+          else {
+            S.game = null;
+            say("Gut, ein andermal.", 3e3, true);
+          }
+        }
+        return;
+      }
+      if (GAMES[g]) startGame(g, +a.x, +a.y);
     }
     var WISHES = [{ id: "bild", label: "Male mir ein Bild", place: "atelier", type: "bild" }, { id: "text", label: "Schreib mir etwas", place: "bibliothek", type: "text" }, { id: "wasch", label: "Fahr mal in die Waschanlage", place: "waschanlage" }, { id: "freund", label: "Triff dich mit anderen", place: "platz" }, { id: "lesen", label: "Lies ein Buch", place: "bibliothek" }, { id: "ausflug", label: "Mach einen Ausflug", place: "bahnhof" }, { id: "park", label: "Geh in den Park", place: "park" }];
     var GIFTS = { Blume: { eff: () => need("gesell", 10), line: "Eine Blume. Die stelle ich ans Fenster." }, Pinsel: { eff: () => {
@@ -43868,7 +44103,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bed\xFCrfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here}. M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
-Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann nur mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. Bitte ihn nie um etwas K\xF6rperliches (etwas werfen, holen, tragen, mitspielen, vorbeikommen). Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
@@ -43940,7 +44175,7 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
     async function aiReply(txt, bot) {
       const p = lagebild() + `
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts au\xDFerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
-WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm und kann nichts werfen, fangen, holen oder mit dir spielen. Schlag ihm so etwas nie vor und tu nicht so, als w\xE4re er bei dir. Will er mitspielen, sag ihm freundlich, dass du allein spielst und er dir dabei zusehen kann.
+WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm. Spielen k\xF6nnt ihr nur \xFCber die Spiel-Kn\xF6pfe auf seinem Bildschirm (Ball, St\xF6ckchen, Verstecken, R\xE4tsel, Ich sehe was). Will er spielen, sag ihm, er soll bei \u201ESpielen\u201C auf einen Knopf tippen. Tu nie so, als w\xE4re er bei dir, und verlange nichts anderes K\xF6rperliches.
 Dein Mensch sagt \xFCber das Handy zu dir: "${txt.replace(/"/g, "'")}"
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer"}`;
       const j = await ask(p, "gespraech", bot);
@@ -43970,6 +44205,12 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         say("Mmh \u2026 zzz.", 2500, true);
         remember("schlafrede", "Im Schlaf deine Stimme geh\xF6rt", 0.3);
         return { text: "Mmh \u2026 zzz." };
+      }
+      if (S.game && (S.game.kind === "ichsehe" || S.game.kind === "raetsel")) {
+        const t = answer(txt);
+        say(t, 5e3, true);
+        log("Du: \u201E" + txt.slice(0, 80) + "\u201C \u2013 Ich: \u201E" + t + "\u201C");
+        return { text: t };
       }
       R_.talking = true;
       stat("reden");
@@ -44067,7 +44308,10 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       const dist = WALKPX * dt;
       for (const id in W.robots) {
         const b = W.robots[id];
-        withBot(b, () => stepAgent(b.me, dist, b));
+        withBot(b, () => {
+          stepAgent(b.me, dist, b);
+          if (b.game) gameTick();
+        });
       }
       for (const n of W.npcs) stepAgent(n, dist, null);
       const now = Date.now();
@@ -44221,6 +44465,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             pose: me.pose || null,
             talk: Date.now() < (S.fx.talkUntil || 0),
             umb: !!(W.weather.rain && S.items.includes("Regenschirm") && !me.hidden),
+            toy: S.game && (S.game.kind === "ball" || S.game.kind === "stock") ? { k: S.game.toy, x: Math.round(S.game.x), y: Math.round(S.game.y), from: S.game.home.map(Math.round), age: Date.now() - S.game.t, carry: !!S.game.carry } : null,
             ex: curEx(),
             mood: moodLabel(),
             doing: doingText(),
@@ -44250,6 +44495,13 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         o.moodLabel = moodLabel();
         o.ex = curEx();
         o.worksCount = S.works.length;
+        if (S.game) {
+          const g = { ...S.game };
+          delete g.spot;
+          delete g.ans;
+          delete g.h2;
+          o.game = g;
+        }
         o.others = allOthers().map((x) => ({ id: x.id, name: x.name, npc: x.npc }));
         o.ai = brain2.status(b, W);
         return o;
@@ -44295,6 +44547,9 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             }
             break;
           }
+          case "play":
+            play(a);
+            break;
           case "hello":
             if (S.me.state !== "sleep" && S.me.state !== "trip" && Date.now() - (S.lastHello || 0) > 10 * 6e4) {
               S.lastHello = Date.now();
@@ -44450,6 +44705,7 @@ async function api(req, res, p) {
   const W = sim.getWorld();
   const me = botByKey(req);
   if (req.method === "GET" && p === "/api/state") {
+    if (me) me.ownerSeen = Date.now();
     return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < 8 });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
