@@ -158,7 +158,7 @@ function goTo(ag,to,opts){
   opts=opts||{};const from=ag.place||"h3";
   if(from===to&&ag.state==="at"){ag.until=W.time+(opts.dur||30);return}
   ag.path=route(from,to);ag.path.unshift([ag.x,ag.y]);
-  ag.state="walk";ag.target=to;ag.hidden=false;ag.micro=null;ag.sleepOnArrive=!!opts.sleep;ag.dur=opts.dur||null;
+  ag.state="walk";ag.target=to;ag.hidden=false;ag.micro=null;ag.pose=null;ag.sleepOnArrive=!!opts.sleep;ag.dur=opts.dur||null;
 }
 function stepAgent(ag,dist,isMe){
   if(ag.state==="at"&&ag.micro){const[tx,ty]=ag.micro,dx=tx-ag.x,dy=ty-ag.y,d=Math.hypot(dx,dy);if(d<=dist||offline){ag.x=tx;ag.y=ty;ag.micro=null}else{ag.x+=dx/d*dist;ag.y+=dy/d*dist}return}
@@ -169,7 +169,7 @@ function stepAgent(ag,dist,isMe){
 }
 function arrive(ag,isMe){
   const k=ag.target,p=PL[k];ag.place=k;ag.state="at";
-  ag.until=W.time+(ag.dur||Math.round(rr2(...(p.dur||[30,60]))));ag.hidden=!!p.inside;
+  ag.until=W.time+(ag.dur||Math.max(6,Math.round(rr2(...(p.dur||[30,60]))*STAY)));ag.pose=null;ag.hidden=!!p.inside;
   if(ag.sleepOnArrive){ag.sleepOnArrive=false;if(isMe)withBot(isMe,()=>fallAsleep("abend"));else{ag.state="sleep";ag.hidden=true}return}
   if(isMe)withBot(isMe,()=>onArrive(k));
 }
@@ -340,6 +340,43 @@ function metBy(b,other){
   });
 }
 
+/* ================= Leben am Ort ================= */
+const STAY=Math.min(1,Math.max(.1,+(process.env.STAY_FACTOR||.4)));   // Besuche kürzer als im Prototyp
+const MEET_GAP=90;                                                   // Minuten bis zum nächsten Gespräch mit demselben
+const BENCH={park:[[330,762],[395,902]],platz:[[820,902],[905,707]]};
+const LOOK={park:[[285,820],[250,790],[320,850]],platz:[[860,780]],markt:[[1060,890],[1135,890],[1210,890]]};
+function actChance(k){return k==="park"||k==="platz"||k==="markt"?.6:PL[k]&&PL[k].home?.25:.4}
+/* Sucht sich am Ort etwas zu tun: woandershin schlendern, sich auf eine Bank setzen, etwas ansehen. */
+function doActivity(ag){
+  const k=ag.place,r=Math.random();
+  if(BENCH[k]&&r<.25){const b=rnd(BENCH[k]);ag.micro=[b[0]+rr2(-6,6),b[1]];ag.pose="sit";return}
+  if(LOOK[k]&&r<.5){const l=rnd(LOOK[k]);ag.micro=[l[0]+rr2(-20,20),l[1]+rr2(-14,14)];ag.pose="look";return}
+  ag.micro=standPoint(k);ag.pose=Math.random()<.3?"look":null;
+}
+function agOf(o){return o.npc?o.ag:o.bot&&o.bot.me}
+/* Beide gehen aufeinander zu und bleiben für das Gespräch stehen. */
+function approach(o){
+  const a=agOf(o),me=S.me;if(!a)return;
+  const dx=a.x-me.x,dy=a.y-me.y,d=Math.hypot(dx,dy)||1;
+  if(d>30){const mx=(me.x+a.x)/2,my=(me.y+a.y)/2;me.micro=[mx-dx/d*14,my-dy/d*14];a.micro=[mx+dx/d*14,my+dy/d*14]}
+  me.pose="talk";a.pose="talk";const until=Date.now()+14000;S.fx.talkUntil=until;
+  if(o.npc)a.talkUntil=until;else o.bot.fx.talkUntil=until;
+  me.until=Math.max(me.until,S.time+2);a.until=Math.max(a.until,W.time+2);
+}
+const SMALLQ=[()=>"Was hast du heute noch vor?",()=>"Wie geht es dir?",()=>W.weather.rain?"Ganz schön nass heute, oder?":"Schönes Wetter heute.",()=>"Warst du schon "+rnd(["im Kino","in der Bibliothek","auf dem Markt","in der Waschanlage","beim Bowling"])+"?",()=>"Kennst du schon alle hier?"];
+/* Ein paar Sätze hin und her, damit man den beiden beim Reden zusehen kann. */
+function chat(o){
+  const me_=S,q=rnd(SMALLQ)(),last=S.short[0]?S.short[0].text:"";
+  const ans=()=>withBot(me_,()=>{const l=scorePlaces()[0];return rnd([
+    "Ich bin "+moodLabel()+". Danke der Nachfrage.",
+    l?"Vielleicht gehe ich später "+GO(l.k)+".":"Mal sehen, was der Tag bringt.",
+    last?"Heute: "+last+".":"Bisher war es ein ruhiger Tag."])});
+  const alive=()=>W.robots[me_.id]&&(o.npc||W.robots[o.id]);
+  setTimeout(()=>{if(alive())bubble(o.id,q,4500)},5200);
+  setTimeout(()=>{if(alive())withBot(me_,()=>say(ans(),4800))},8600);
+  if(!o.npc)setTimeout(()=>{if(alive())withBot(o.bot,()=>say(rnd(["Verstehe.","Das klingt gut.","Hm, interessant.","Bis später, "+me_.name+"."]),3500))},12400);
+  else setTimeout(()=>{if(alive())bubble(o.id,rnd(["Bis später, "+me_.name+".","Mach's gut.","Schön, dich gesehen zu haben."]),3500)},12400);
+}
 function meet(o){
   const d=o.npc?NPCDEF.find(x=>x.name===o.name):null;
   const R=S.rel[o.id]||(S.rel[o.id]={name:o.name,f:0,meets:0,wins:0,losses:0,last:-999,npc:o.npc});
@@ -357,7 +394,8 @@ function meet(o){
   }else{feel(.08*(.5+t.gesellig),.1);if(!S.fx.ex||Date.now()>S.fx.exUntil)setEx("happy")}
   const was=R.f;R.f=clamp(R.f+gain,0,1);
   if(was<.5&&R.f>=.5){remember("freund-"+o.id,o.name+" ist jetzt ein Freund",1);log(o.name+" und ich sind jetzt befreundet.");if(!S.stickers.some(s=>s.kind==="herz"))addSticker("herz","Herz für die erste Freundschaft")}
-  bubble(o.id,a,5000);{const me_=S;setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(b,4500))},1800)}beep("hello");
+  bubble(o.id,a,5000);{const me_=S;setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(b,4500))},1800)}
+  approach(o);chat(o);beep("hello");
   think("Ich treffe "+o.name+". "+(first?"Ein neues Gesicht.":"Wir kennen uns."));
   if(S.wish&&S.wish.id==="freund")wishDone();
   if(!o.npc&&o.bot)metBy(o.bot,S);
@@ -429,12 +467,12 @@ function minute(){
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
       if(S.time%every===0&&!offline&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
-      if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/5&&!PL[me.place].inside&&me.place!=="waschanlage"){me.micro=standPoint(me.place)}
+      if(me.state==="at"&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
-  if(!offline&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>150){meet(o);break}}}}
+  if(!offline&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
 }
 
 /* ================= Einfluss ================= */
@@ -575,7 +613,7 @@ function worldMinute(){
   if(W.weather.type==="Regen"&&W.time%30===0)W.weather.rain=Math.random()<.6;else if(W.weather.type!=="Regen")W.weather.rain=false;
   for(const nb of W.npcs){
     if(nb.state==="sleep"){if(h>=7&&h<21&&Math.random()<.05){nb.state="at";nb.hidden=false;nb.until=W.time+15}}
-    else if(nb.state==="at"){if(W.time>=nb.until)npcDecide(nb);else if(!offline&&Math.random()<1/6&&!nb.hidden&&!PL[nb.place].home)nb.micro=standPoint(nb.place)}
+    else if(nb.state==="at"){if(W.time>=nb.until)npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
   }
   for(const id in W.robots){const b=W.robots[id];if(b)withBot(b,minute)}
   if(!offline&&h>=6&&h<22&&Math.random()<1/90)trainRun();
@@ -626,10 +664,10 @@ function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())retu
 function publicView(viewerId){
   const robots=[];
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
-    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,
+    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null})})}
-  const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,bub:bubbleFor(n.name,viewerId)}));
+  const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;

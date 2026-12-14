@@ -289,7 +289,7 @@ let S=null;
 const hh=m=>{const h=Math.floor(m/60)%24,mi=Math.floor(m%60);return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")};
 const lightFor=ex=>({sad:"#6a9aff",angry:"#ff6a55",scared:"#ffb020",hungry:"#ff6a55",sleeping:"#6d62c9",sleepy:"#8a7dff",love:"#ff9ad1"}[ex]||null);
 const DOINGX=1;
-let AC=null,soundOn=false,offline=false;
+let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robostadt-ton")==="an"}catch(e){}
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
@@ -477,9 +477,9 @@ async function poll(){
     if(usedKey!==KEY)return;   // Schlüssel hat sich während der Anfrage geändert (gerade erschaffen)
     if(KEY&&!j.me){if(!robotGone){robotGone=true;try{localStorage.removeItem(LSKEY)}catch(e){}KEY=null;flash("Zu deinem Schlüssel gibt es keinen Roboter mehr. Du kannst einen neuen erschaffen.")}}
     S=j.me;MYID=S?S.id:null;
-    for(const r of WD.robots){let o=ROB.get(r.id);if(!o){o={x:r.x,y:r.y};ROB.set(r.id,o)}o.d=r;if(r.bub){o.bubText=r.bub.text;o.bubUntil=Date.now()+r.bub.ms}if(r.anim&&(!o.animUntil||o.animUntil<Date.now())){o.animT=r.anim.t;o.animUntil=Date.now()+r.anim.ms}}
+    for(const r of WD.robots){let o=ROB.get(r.id);if(!o){o={x:r.x,y:r.y};ROB.set(r.id,o)}o.d=r;if(r.bub){if(r.bub.text!==o.bubText&&!firstState)nearTone(o,r.id===MYID);o.bubText=r.bub.text;o.bubUntil=Date.now()+r.bub.ms}if(r.anim&&(!o.animUntil||o.animUntil<Date.now())){o.animT=r.anim.t;o.animUntil=Date.now()+r.anim.ms}}
     for(const[id,o]of ROB)if(!WD.robots.some(r=>r.id===id)){if(o.obj){scene.remove(o.obj.g)}ROB.delete(id)}
-    for(const n of WD.npcs){let o=NPV[n.name];if(!o)o=NPV[n.name]={x:n.x,y:n.y};o.d=n;if(n.bub){o.bubText=n.bub.text;o.bubUntil=Date.now()+n.bub.ms}}
+    for(const n of WD.npcs){let o=NPV[n.name];if(!o)o=NPV[n.name]={x:n.x,y:n.y};o.d=n;if(n.bub){if(n.bub.text!==o.bubText&&!firstState)nearTone(o,false);o.bubText=n.bub.text;o.bubUntil=Date.now()+n.bub.ms}}
     if(WD.trainAt&&WD.trainAt!==lastTrainAt){if(lastTrainAt&&Date.now()-WD.trainAt<60000)trainRun();lastTrainAt=WD.trainAt}
     if(S&&S.fx&&S.fx.soundAt&&S.fx.soundAt>lastSoundAt){if(lastSoundAt)beep(S.fx.sound);lastSoundAt=S.fx.soundAt}
     if(firstState){firstState=false;$("loading").hidden=true;if(S){camToMe();api("/api/action",{type:"hello"}).catch(()=>{})}else camOverview()}
@@ -488,12 +488,14 @@ async function poll(){
   }catch(e){$("netState").textContent="Keine Verbindung zum Server. Versuche es weiter …"}
 }
 let lastTrainAt=0;
+/* Kurzer Laut, wenn jemand in Kameranähe zu sprechen beginnt. Eigener Roboter lauter. */
+function nearTone(o,mine){if(!soundOn||!camera)return;const[X,Z]=P3(o.x,o.y);const d=Math.hypot(X-controls.target.x,Z-controls.target.z);if(d>(mine?60:28))return;beep(mine?"think":"hello",mine?1:Math.max(.25,.7-d/40))}
 async function loadWorks(){if(!S)return;try{const j=await api("/api/works/"+S.id);myWorks=j.works||[];renderWorks()}catch(e){}}
 let myWorks=[];
 function flash(t){const f=$("flash");f.textContent=t;f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>{f.hidden=true},7000)}
 
 /* ================= Töne ================= */
-function beep(n){if(!soundOn||!AC||!TUNES[n])return;let t=AC.currentTime;for(const[f,d]of TUNES[n]){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d+.02}}
+function beep(n,vol){if(!soundOn||!AC||!TUNES[n])return;if(AC.state==="suspended")AC.resume();let t=AC.currentTime;for(const[f,d]of TUNES[n]){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.05*(vol||1),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d+.02}}
 function initAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
 
 /* ================= Darstellung ================= */
@@ -549,9 +551,9 @@ function frame(t){
     for(const[id,o]of ROB){if(!o.obj)continue;const r=o.d;const mv=glide(o,r.x,r.y,dt);
       o.obj.setFace(r.ex||"neutral",lightFor(r.ex),blink);if(Math.random()<.01)o.obj.setDirt(r.dirt||0,r.rust||0);
       placeAgent(o.obj,{x:o.x,y:o.y,state:mv||r.state==="walk"?"walk":r.state,micro:r.moving&&r.state==="at",hidden:r.hidden},dt,T);
-      if(o.animT&&now<o.animUntil){const p=1-(o.animUntil-now)/1800;if(o.animT==="spin")o.obj.inner.rotation.y=p*Math.PI*2;else if(o.animT==="hop")o.obj.g.position.y+=Math.abs(Math.sin(T*10))*.15;else if(o.animT==="shake")o.obj.inner.position.x=Math.sin(T*50)*.04}else{o.obj.inner.rotation.y=0;o.obj.inner.position.x=0}}
+      if(o.animT&&now<o.animUntil){const p=1-(o.animUntil-now)/1800;if(o.animT==="spin")o.obj.inner.rotation.y=p*Math.PI*2;else if(o.animT==="hop")o.obj.g.position.y+=Math.abs(Math.sin(T*10))*.15;else if(o.animT==="shake")o.obj.inner.position.x=Math.sin(T*50)*.04}else{o.obj.inner.position.x=0;idle(o,o.obj,r,dt,T,now)}}
     for(const d of NPCDEF){const v=NPV[d.name],o=NPCOBJ[d.name];if(!v||!o)continue;const n=v.d;const mv=glide(v,n.x,n.y,dt);
-      o.setFace(n.state==="sleep"?"sleeping":v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(o,{x:v.x,y:v.y,state:mv||n.state==="walk"?"walk":n.state,micro:n.moving&&n.state==="at",hidden:n.hidden},dt,T)}
+      o.setFace(n.state==="sleep"?"sleeping":v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(o,{x:v.x,y:v.y,state:mv||n.state==="walk"?"walk":n.state,micro:n.moving&&n.state==="at",hidden:n.hidden},dt,T);idle(v,o,n,dt,T,now)}
     const mine=MYID&&ROB.get(MYID);
     if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
     controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.near=cd+25;scene.fog.far=cd*2.2+90}renderer.render(scene,camera);
@@ -559,6 +561,23 @@ function frame(t){
   }
   requestAnimationFrame(frame);
 }
+/* Kleine Gesten im Leerlauf: umschauen, nicken, Kopf neigen, wippen. Beim Reden zum Gegenüber drehen, auf der Bank sitzen. */
+const GEST=["look","nod","tilt","bob","look"];
+function idle(st,o,d,dt,T,now){
+  const inner=o.inner;if(!inner)return;
+  const still=!d.moving&&d.state==="at"&&!d.hidden;
+  if(!still){st.gest=null;inner.rotation.y*=.85;inner.rotation.x*=.8;if(o.head)o.head.rotation.y*=.85;return}
+  if(d.talk){const p=partner(st);if(p){const[X,Z]=P3(st.x,st.y),[PX,PZ]=P3(p.x,p.y);const yaw=Math.atan2(PX-X,PZ-Z);let df=yaw-o.g.rotation.y;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;o.g.rotation.y+=df*Math.min(1,dt*4)}
+    inner.rotation.x=Math.sin(T*5)*.05;return}
+  if(d.pose==="sit"){o.g.position.y-=.12;inner.rotation.x=-.08}
+  if(!st.gest||now>st.gestEnd){if(!st.nextG)st.nextG=now+rr2(1500,5000);if(now>st.nextG){st.gest=rnd(GEST);if(d.pose==="look"&&Math.random()<.5)st.gest="look";st.gestStart=now;st.gestEnd=now+rr2(1400,2600);st.nextG=st.gestEnd+rr2(2500,7000);st.dir=Math.random()<.5?-1:1}else{inner.rotation.y*=.9;inner.rotation.z*=.9;if(d.pose!=="sit")inner.rotation.x*=.9;if(o.head)o.head.rotation.y*=.9;return}}
+  const p=(now-st.gestStart)/(st.gestEnd-st.gestStart),e=Math.sin(Math.min(1,p)*Math.PI);
+  if(st.gest==="look"){const a=Math.sin(p*Math.PI*2)*.7*st.dir;if(o.head)o.head.rotation.y=a;else inner.rotation.y=a*.6}
+  else if(st.gest==="nod")inner.rotation.x=Math.sin(p*Math.PI*4)*.08;
+  else if(st.gest==="tilt")inner.rotation.z=e*.14*st.dir;
+  else if(st.gest==="bob")o.g.position.y+=Math.abs(Math.sin(p*Math.PI*3))*.06;
+}
+function partner(st){let best=null,bd=60;const chk=v=>{if(!v||v===st||!v.d||v.d.hidden)return;const dd=Math.hypot(v.x-st.x,v.y-st.y);if(dd<bd&&v.d.talk){bd=dd;best=v}};for(const[,v]of ROB)chk(v);for(const k in NPV)chk(NPV[k]);return best}
 function drawLabels(T){
   const now=Date.now();const seen=new Set();const placed=[];
   const doLbl=(id,name,hidden,o,isMe,bubText,bubUntil)=>{seen.add(id);const L=getLabel(id,isMe);if(hidden||!o.g.visible){L.tag.style.display="none";L.bub.style.display="none";return}
@@ -628,7 +647,8 @@ const svgURI=s=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
 function renderWorks(){
   $("works").innerHTML=myWorks.length?myWorks.map((w,i)=>`<div class="work">${w.svg?`<img alt="${esc(w.titel)}" src="${esc(svgURI(w.svg))}">`:`<pre>${esc(w.text)}</pre>`}<b>${esc(w.titel)}</b><small>Tag ${w.day}, ${esc(w.ort)}, ${esc(w.mood)}${w.ai?" · mit KI":""}</small><button data-like="${i}" ${w.liked?"disabled":""}>${w.liked?"Gefällt dir":"Gefällt mir"}</button></div>`).join(""):`<p class="empty">Noch keine Werke. Er erschafft etwa eins pro Tag, wenn ihm danach ist.</p>`;
 }
-async function doAction(body){if(!S)return;initAudio();try{const j=await api("/api/action",body);S=j.me;renderUI()}catch(e){flash(e.message)}}
+const ACTTONE={loben:"happy",kritik:"sad",rufen:"hello"};
+async function doAction(body){if(!S)return;initAudio();if(body.type==="act")beep(ACTTONE[body.what]);if(body.type==="gift")beep("love");try{const j=await api("/api/action",body);S=j.me;renderUI()}catch(e){flash(e.message)}}
 $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-like]");if(!b)return;b.disabled=true;doAction({type:"like",index:+b.dataset.like}).then(loadWorks)});
 
 /* Karten */
@@ -722,7 +742,11 @@ $("talk").onsubmit=async e=>{e.preventDefault();const v=$("msg").value.trim();if
 $("noteF").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;$("note").value="";doAction({type:"note",text:v})};
 $("newBtn").onclick=()=>{if(!S&&!stageFree){flash("Die Stadt ist voll.");return}openBuilder()};
 $("guestBtn").onclick=()=>$("newBtn").click();
-$("soundBtn").onclick=()=>{initAudio();soundOn=!soundOn;if(AC&&AC.state==="suspended")AC.resume();$("soundBtn").textContent=soundOn?"Ton an":"Ton aus";$("soundBtn").classList.toggle("on",soundOn)};
+function soundUI(){$("soundBtn").textContent=soundOn?"Ton an":"Ton aus";$("soundBtn").classList.toggle("on",soundOn)}
+$("soundBtn").onclick=()=>{initAudio();soundOn=!soundOn;try{localStorage.setItem("robostadt-ton",soundOn?"an":"aus")}catch(e){}if(AC&&AC.state==="suspended")AC.resume();soundUI();if(soundOn)beep("hello")};
+soundUI();
+/* Browser spielen Ton erst nach einem Tippen ab: beim ersten Tippen irgendwo freischalten. */
+addEventListener("pointerdown",()=>{if(soundOn){initAudio();if(AC&&AC.state==="suspended")AC.resume()}},{capture:true});
 $("copyKey").onclick=async()=>{try{await navigator.clipboard.writeText($("keyLink").value);flash("Link kopiert. Öffne ihn auf dem Handy, dann bist du dort auch der Erschaffer.")}catch(e){$("keyLink").select()}};
 
 /* ================= Einstellungen (nur für den Betreiber) ================= */
