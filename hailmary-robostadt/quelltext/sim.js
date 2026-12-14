@@ -586,12 +586,13 @@ function ruleReply(txt){
 async function aiReply(txt,bot){
   const p=lagebild()+`
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts außerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
+WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm und kann nichts werfen, fangen, holen oder mit dir spielen. Schlag ihm so etwas nie vor und tu nicht so, als wäre er bei dir. Will er mitspielen, sag ihm freundlich, dass du allein spielst und er dir dabei zusehen kann.
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer"}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
   return withBot(bot,()=>{
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
-    if(j.merken&&String(j.merken).length<120)remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
+    if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
     return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:String(j.antwort).slice(0,220)};
   });
 }
@@ -617,9 +618,12 @@ async function talk(txt){
 /* ================= Welt ================= */
 function newNpcs(){return NPCDEF.map((d,i)=>{const p=PL[d.home].door;return{name:d.name,x:p[0],y:p[1]+25,state:"at",place:d.home,until:W.time+5+i*7,path:[],target:null,hidden:false,likes:Object.fromEntries(PUBLIC.map(k=>[k,rr2(.4,1.6)]))}})}
 function newWorld(){W={v:1,time:realMin(),day:1,weather:{day:1,type:"klar",rain:false},npcs:[],robots:{},trainAt:0,epochMin:Math.floor(Date.now()/60000),budget:null};W.npcs=newNpcs();return W}
+/* Alte Missverständnisse: Erinnerungen, in denen der Mensch etwas Körperliches in der Stadt tun soll. */
+const BODILY=/\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (ball )?spiel\w*|mitspiel\w*|zusammen (ball )?spiel\w*|vorbeikomm\w*|besuch mich)\b/i;
+function cleanBodily(b){for(const k of ["short","long"])if(Array.isArray(b[k]))b[k]=b[k].filter(m=>!BODILY.test(m.text||""));if(Array.isArray(b.said))b.said=b.said.filter(t=>!BODILY.test(t||""))}
 function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
-  for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}}
+  for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}}
 }
 function getWorld(){return W}
 function newDayWeather(){const r=Math.random();W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":"Regen",rain:false}}

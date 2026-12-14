@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.2.0"
+version: "1.2.1"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Geschenke werden benutzt: Der Roboter spielt im Park Ball, liest auf der Bank, malt an einer Staffelei und spannt bei Regen den Schirm auf. Er bittet seinen Menschen nicht mehr um Dinge, die man von außen nicht tun kann. Außerdem ist der Ton lauter und auf dem iPhone auch bei Stumm-Schalter hörbar."
+releaseNotes: "Der Roboter versteht jetzt sicher, dass sein Mensch nur zuschaut: Er schlägt kein gemeinsames Ballspielen mehr vor, und alte Erinnerungen an solche Missverständnisse werden beim Start entfernt."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
