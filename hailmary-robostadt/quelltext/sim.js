@@ -4,6 +4,8 @@
    den withBot() für die Dauer eines Aufrufs setzt. W ist die gemeinsame Welt. */
 const crypto=require("crypto");
 const brain=require("./brain");
+const buecher=require("./buecher");
+const config=require("./config");
 const TZ=process.env.TZ||"Europe/Berlin";
 const AI_GAP_MS=Math.max(1,+(process.env.AI_GAP_MIN||4))*60000;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -238,6 +240,7 @@ function onArrive(k){
   if(k==="bahnhof"){S.me.state="trip";S.me.hidden=true;S.me.until=S.time+Math.round(rr2(90,180));S.me.trip=rnd(SOUV);trainRun();say("Ich fahre ein Stück mit dem Zug.");log("Mit dem Zug weggefahren.");S.lastTrip=S.day;stat("ausflug");return}
   if(k==="waschanlage"){const love=S.traits.wasch;say(love>.2?"Endlich! Bürsten!":love<-.2?"Na gut. Aber nur kurz.":"Einmal sauber, bitte.");return}
   if(k==="kino"){S.me.film=rnd(FILMS);say("Heute läuft „"+S.me.film+"“.",3500)}
+  else if(k==="bibliothek"&&buecher.verfuegbar())bibliothekAnkunft();
   else if(LINES[k]&&Math.random()<.5)say(pickLine(LINES[k]));
 }
 function finish(k){
@@ -245,7 +248,7 @@ function finish(k){
   if(k==="werkstatt"){S.rust=Math.max(0,S.rust-60);feel(.1,0);say("Rost ist weg. Die Kratzer lasse ich dran.");remember("werkstatt","In der Werkstatt den Rost entfernen lassen",.4)}
   if(k==="atelier"){S.bilder++;maybeMem("atelier","Im Atelier gearbeitet",.35);stat("kreativ");tryCreate("bild")}
   if(k==="kino"&&S.me.film){remember("film-"+S.me.film,"Den Film „"+S.me.film+"“ gesehen",.5);say("Der Film war "+(Math.random()<.7?"gut.":"seltsam."));stat("kino")}
-  if(k==="bibliothek"){stat("lesen");const nx=TRICKS.find(x=>!S.tricks.includes(x));if(nx&&Math.random()<.3){S.tricks.push(nx);say("Gelernt: "+nx+".");anim("spin",1600);feel(.12,.15);remember("trick-"+nx,"Neue Fähigkeit: "+nx,.8)}tryCreate("text")}
+  if(k==="bibliothek"){stat("lesen");const nx=TRICKS.find(x=>!S.tricks.includes(x));if(nx&&Math.random()<.3){S.tricks.push(nx);say("Gelernt: "+nx+".");anim("spin",1600);feel(.12,.15);remember("trick-"+nx,"Neue Fähigkeit: "+nx,.8)}const bw=rt().buchWerk;if(bw&&B(bw)){rt().buchWerk=null;if(!rt().creating&&S.lastWorkDay!==S.day&&!offline){createWork("text","",'über das Buch „'+B(bw).titel+'“ von '+B(bw).autor+', das du gerade ausgelesen hast');return}}tryCreate("text")}
   if(k==="park"){maybeMem("park","Im Park spazieren gewesen",.35);if(Math.random()<.04){S.scratches++;say("Autsch, an einem Ast hängengeblieben.");feel(-.01,.2);remember("kratzer","Im Park einen Kratzer geholt",.6)}tryCreate("text")}
   if(k===S.home)tryCreate("text");
   if(k==="restaurant")maybeMem("essen","Im Restaurant gegessen",.3);
@@ -291,11 +294,11 @@ function genText(){
   const ml=moodLabel();
   return{titel:rnd(["Notiz","Am Abend","Was blieb","Kleine Beobachtung"])+" vom Tag "+S.day,text:a+".\n"+rnd(["Ich weiß nicht genau, warum, aber das bleibt.","Ich glaube, das merke ich mir.","Die Stadt war leise dabei."])+"\nHeute bin ich "+ml+"."};
 }
-async function createWork(type,about){
+async function createWork(type,about,anlass){
   const bot=S,R_=rt();R_.creating=true;const day=S.day,ort=S.me.place;let w=null,ai=false,j=null;
   if(brainOk(S)){
     const p=lagebild()+`
-Du erschaffst gerade ein eigenes Werk: ${type==="bild"?"ein Bild":"einen kurzen Text (Gedicht, Notiz oder Beobachtung)"}${about?", gewünscht von deinem Menschen: "+about:""}. Es soll aus deinen Erinnerungen und deiner Stimmung kommen. ${S.style?"Dein bisheriger Stil: "+S.style+".":""}
+Du erschaffst gerade ein eigenes Werk: ${type==="bild"?"ein Bild":"einen kurzen Text (Gedicht, Notiz oder Beobachtung)"}${about?", gewünscht von deinem Menschen: "+about:""}${anlass?", "+anlass:""}. Es soll aus deinen Erinnerungen und deiner Stimmung kommen. ${S.style?"Dein bisheriger Stil: "+S.style+".":""}
 Antworte NUR mit JSON: ${type==="bild"?'{"titel":"kurz","svg":"<svg viewBox=\\"0 0 240 240\\">…</svg> nur mit rect, circle, ellipse, line, polyline, polygon, path, g; keine Schrift, keine Links, höchstens 3000 Zeichen; ruhige, erwachsene Farben","stil":"3-6 Wörter zu deinem Stil"}':'{"titel":"kurz","text":"höchstens 6 kurze Zeilen, Deutsch, schlicht und ehrlich, kein Reimzwang","stil":"3-6 Wörter zu deinem Stil"}'}`;
     try{j=await ask(p,"werk",bot)}catch(e){}
   }
@@ -309,6 +312,157 @@ Antworte NUR mit JSON: ${type==="bild"?'{"titel":"kurz","svg":"<svg viewBox=\\"0
     say("Fertig: „"+w.titel+"“.");setEx("happy");if(S.works.length===1)addSticker("stern","Stern für das erste eigene Werk");
     if(S.wish&&S.wish.type===type)wishDone();
   });
+}
+
+/* ================= Bibliothek: Bücherregal und Rechner ================= */
+/* Echte, gemeinfreie Klassiker (buecher.js). Der Roboter sucht sich nach seinem Charakter ein Buch aus,
+   liest bei jedem Besuch ein Stück weiter, merkt sich Stellen und Gelerntes und redet darüber.
+   Am Rechner recherchiert er selten (höchstens SEARCHES_PER_DAY Mal am Tag) frei im Internet. */
+const regal=()=>S.regal||(S.regal={});
+const B=id=>buecher.buch(id);
+const kurzTitel=b=>b.titel.replace(/\s*\(.*\)$/,"").replace(/^(.{0,38}\S*).*$/s,(m,a)=>a.length<b.titel.length?a+" …":a);
+const schritt=id=>Math.max(2,Math.ceil(buecher.laenge(id)/25));   // jedes Buch ist nach etwa 25 Besuchen durch
+function fortschritt(id){const e=regal()[id];if(!e)return 0;return Math.min(1,e.pos/Math.max(1,buecher.laenge(id)))}
+function buchWahl(){
+  const t=S.traits,r=regal();let best=null,bs=-1e9;
+  for(const b of buecher.KATALOG){
+    if(!buecher.laenge(b.id))continue;const e=r[b.id];
+    if(e&&(e.fertig||e.abgebrochen))continue;
+    let s=0;for(const k in b.passt)s+=b.passt[k]*((t[k]??.5)-.35)*2;
+    if(b.maschine)s+=.35;                       // Geschichten über künstliche Wesen interessieren Roboter
+    if(S.empfohlen&&S.empfohlen[b.id])s+=.6;
+    if(S.buchwunsch===b.id)s+=3;
+    if(e&&e.pos>0)s+=.3;
+    s+=Math.random()*.7;
+    if(s>bs){bs=s;best=b}
+  }
+  return best;
+}
+/* Ein Satz aus dem Abschnitt, falls die KI nicht mitliest. */
+function regelZitat(text){const s=buecher.saetze(text);if(!s.length)return"";const g=s.filter(x=>/[!?]/.test(x));return rnd(g.length&&Math.random()<.5?g:s)}
+function buchMerken(b,e,zitat,gelernt,gedanke,ai){
+  if(zitat){e.zitate.unshift({text:zitat.slice(0,220),tag:S.day,ai:!!ai});e.zitate=e.zitate.slice(0,5);remember("zitat-"+b.id,"Aus „"+kurzTitel(b)+"“: „"+zitat.slice(0,140)+"“",.7)}
+  if(gelernt){e.gelernt.unshift(gelernt.slice(0,200));e.gelernt=e.gelernt.slice(0,5);remember("gelernt-"+b.id,"Aus „"+kurzTitel(b)+"“ gelernt: "+gelernt.slice(0,140),.75)}
+  if(gedanke){e.gedanken.unshift({text:gedanke.slice(0,240),tag:S.day,ai:!!ai});e.gedanken=e.gedanken.slice(0,4);think(gedanke.slice(0,220),ai)}
+}
+/* Ein Leseschritt. mitKI: Claude liest den echten Abschnitt mit und sucht sich eine Stelle aus. */
+function lesen(opt){
+  opt=opt||{};if(!buecher.verfuegbar())return;
+  const r=regal();let id=S.lesen&&S.lesen.buch,b=id&&B(id);
+  if(b&&r[id]&&r[id].note<-.45&&fortschritt(id)>.15&&Math.random()<.5){
+    r[id].abgebrochen=true;say("„"+kurzTitel(b)+"“ lege ich weg. Das ist nichts für mich.");log("„"+b.titel+"“ von "+b.autor+" abgebrochen.");remember("abbruch-"+id,"„"+kurzTitel(b)+"“ abgebrochen, gefiel mir nicht",.5);b=null;S.lesen=null}
+  if(!b){
+    b=buchWahl();if(!b)return;id=b.id;S.lesen={buch:id,seit:S.day};
+    if(!r[id])r[id]={pos:0,zitate:[],gedanken:[],gelernt:[],note:0,start:S.day,besuche:0};
+    if(S.buchwunsch===id){S.buchwunsch=null;remember("buchwunsch-"+id,"Du hast mir „"+kurzTitel(b)+"“ empfohlen",.7)}
+    if(!opt.still)say("Ich nehme „"+kurzTitel(b)+"“ aus dem Regal.");
+    log("Neues Buch aus dem Regal: „"+b.titel+"“ von "+b.autor+" ("+b.jahr+").");
+    think("„"+b.titel+"“. "+b.thema);
+  }
+  const e=r[id],N=buecher.laenge(id),i=Math.min(e.pos,N-1),text=buecher.abschnitt(id,i);
+  e.besuche++;e.zuletzt=S.day;S.me.pose="read";stat("lesen");
+  const weiter=()=>{e.pos=Math.min(N,i+(opt.kurz?1:schritt(id)));if(e.pos>=N)buchFertig(b,e)};
+  if(opt.mitKI&&brainOk(S)&&!offline&&!rt().reading){
+    const bot=S,R_=rt();R_.reading=true;
+    const p=lagebild()+`
+Du sitzt in der Bibliothek der Stadt und liest in einem echten Buch: „${b.titel}“ von ${b.autor} (${b.jahr}, ${b.art}). Worum es geht: ${b.thema}
+Du bist ungefähr bei ${Math.round(i/N*100)} Prozent. ${e.gedanken.length?"Deine bisherigen Gedanken dazu: "+e.gedanken.slice(0,2).map(g=>g.text).join(" | ")+".":"Du hast gerade erst angefangen."}
+Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung möglich):
+<<<
+${text}
+>>>
+Lies ihn als du selbst, ein kleiner Roboter. Was berührt, wundert oder stört dich? Was lernst du über Menschen, die Welt oder dich?
+Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschnitt, höchstens 200 Zeichen","gedanke":"1-2 Sätze Ich-Form, was du darüber denkst","gelernt":"eine kurze Erkenntnis oder leer","gefallen":-1.0 bis 1.0,"sagt":"kurzer Satz laut, oder leer"}`;
+    ask(p,"lesen",bot).catch(()=>null).then(j=>withBot(bot,()=>{
+      R_.reading=false;if(!W.robots[bot.id])return;
+      let z=j&&j.zitat&&buecher.stehtDrin(j.zitat,text)?String(j.zitat).trim():"";const ai=!!(j&&(z||j.gedanke));
+      if(!z)z=regelZitat(text);
+      if(j&&isFinite(+j.gefallen))e.note=clamp(e.note*.7+clamp(+j.gefallen,-1,1)*.3,-1,1);
+      buchMerken(b,e,z,j&&j.gelernt?String(j.gelernt).trim():"",j&&j.gedanke?String(j.gedanke).trim():"",ai);
+      if(j&&j.sagt)say(String(j.sagt).slice(0,140));else if(z)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
+      log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %). Gemerkt: „"+(z||"…").slice(0,160)+"“");
+      feel(e.note>.2?.06:e.note<-.2?-.01:.03,.05);weiter();
+    }));
+    return;
+  }
+  const z=regelZitat(text);
+  e.note=clamp(e.note*.8+(S.mood.v*.3+rr2(-.2,.35))*.2,-1,1);
+  buchMerken(b,e,z,"",opt.still?"":rnd(["Ich lese weiter in „"+kurzTitel(b)+"“.","Diese Stelle merke ich mir.","„"+kurzTitel(b)+"“ ist "+(e.note>.15?"spannend.":e.note<-.15?"zäh.":"seltsam, aber gut.")]),false);
+  if(!opt.still&&z&&Math.random()<.6)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
+  log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %)."+(z?" Gemerkt: „"+z.slice(0,160)+"“":""));
+  weiter();
+}
+function buchFertig(b,e){
+  e.fertig=true;e.ende=S.day;S.lesen=null;
+  const n=Object.values(regal()).filter(x=>x.fertig).length;
+  say("Ausgelesen: „"+kurzTitel(b)+"“.");setEx(e.note>0?"happy":"neutral",4000);feel(.15,.15);
+  log("„"+b.titel+"“ von "+b.autor+" ausgelesen. "+(e.note>.3?"Hat mir sehr gefallen.":e.note>0?"Hat mir gefallen.":e.note<-.2?"War nicht meins.":"Gemischte Gefühle."));
+  remember("fertig-"+b.id,"„"+kurzTitel(b)+"“ von "+b.autor+" ausgelesen"+(e.gelernt[0]?". Gelernt: "+e.gelernt[0].slice(0,100):""),1);
+  if(n===1)addSticker("buch","Buch-Aufkleber für das erste ausgelesene Buch");
+  // Was man liest, prägt ein wenig
+  const top=Object.entries(b.passt).sort((a,c)=>c[1]-a[1])[0];if(top&&TRAITS[top[0]])S.traits[top[0]]=clamp(S.traits[top[0]]+.03*(e.note>=0?1:-.5),.05,.95);
+  if(!offline&&e.note>-.2&&Math.random()<.6)rt().buchWerk=b.id;
+}
+/* Recherche am Rechner: Claude sucht frei im Netz, was den Roboter gerade beschäftigt. */
+function suchenHeute(){return S.suchTag===S.day?(S.suchen||0):0}
+function kannRecherchieren(){return!offline&&!rt().researching&&brain.canSearch(S,W)&&suchenHeute()<config.get().searchesPerDay}
+function recherche(){
+  const bot=S,R_=rt();R_.researching=true;S.me.pose="look";
+  if(S.suchTag!==S.day){S.suchTag=S.day;S.suchen=0}S.suchen++;
+  say("Ich setze mich an den Rechner.");think("Am Rechner der Bibliothek kann ich nachsehen, was mich gerade beschäftigt.");
+  const vorher=(S.recherchen||[]).slice(0,5).map(x=>x.frage).join(" | ");
+  const p=lagebild()+`
+Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). Wähle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher?"Schon recherchiert, nicht wiederholen: "+vorher+".":""}
+Suche dazu (höchstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
+Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das für dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
+  brain.research(bot,p,W).catch(()=>null).then(r=>withBot(bot,()=>{
+    R_.researching=false;if(!W.robots[bot.id])return;
+    const j=r&&r.j;
+    if(!j||!j.frage||!j.gelernt){say("Der Rechner will heute nicht.");think("Am Rechner hat es nicht geklappt. Vielleicht ein andermal.");log("Am Rechner gesessen, aber nichts herausgefunden.");return}
+    const x={frage:String(j.frage).slice(0,160),gelernt:String(j.gelernt).slice(0,600),gedanke:String(j.gedanke||"").slice(0,240),quellen:r.quellen||[],tag:S.day,zeit:hh(S.time)};
+    S.recherchen=[x].concat(S.recherchen||[]).slice(0,12);
+    remember("recherche-"+x.frage.toLowerCase().slice(0,30),"Recherchiert: "+x.frage+" – "+x.gelernt.slice(0,140),.85);
+    if(x.gedanke)think(x.gedanke,true);
+    say(j.sagt?String(j.sagt).slice(0,140):"Ich habe nachgelesen: "+x.frage,6000);
+    log("Am Rechner recherchiert: „"+x.frage+"“. "+x.gelernt.slice(0,220));
+    need("neugier",25);feel(.1,.15);setEx("excited",3500);stat("recherche");
+  }));
+}
+/* In der Bibliothek: lesen oder an den Rechner. */
+function bibliothekAnkunft(){
+  const t=S.traits;
+  if(kannRecherchieren()&&Math.random()<.25+t.neugier*.35){recherche();return}
+  lesen({mitKI:true});
+}
+/* Für Gespräche und das Lagebild */
+function buchSatz(){
+  const id=S.lesen&&S.lesen.buch,b=id&&B(id),e=b&&regal()[id];
+  if(b&&e){const z=e.zitate[0];return"Ich lese gerade „"+kurzTitel(b)+"“"+(z?". Da steht: „"+z.text.slice(0,100)+(z.text.length>100?" …":"")+"“":".")}
+  const f=Object.entries(regal()).filter(([,x])=>x.fertig).sort((a,c)=>c[1].ende-a[1].ende)[0];
+  if(f){const fb=B(f[0]);return fb?"Ich habe „"+kurzTitel(fb)+"“ ausgelesen. "+(f[1].note>.2?"Sehr gut.":f[1].note<-.2?"Nicht meins.":"Lohnt sich."):""}
+  return"";
+}
+function rechercheSatz(){const x=(S.recherchen||[])[0];return x&&S.day-x.tag<3?"Ich habe nachgelesen: "+x.frage.replace(/\?$/,"")+". "+x.gelernt.split(/(?<=[.!?])\s/)[0]:""}
+function buchLage(){
+  const r=regal(),id=S.lesen&&S.lesen.buch,b=id&&B(id),e=b&&r[id];
+  const fertig=Object.entries(r).filter(([,x])=>x.fertig).map(([k])=>B(k)).filter(Boolean).map(x=>"„"+kurzTitel(x)+"“");
+  const zit=[];for(const k in r)for(const z of r[k].zitate.slice(0,1)){const bb=B(k);if(bb)zit.push("„"+z.text.slice(0,120)+"“ ("+kurzTitel(bb)+")")}
+  const rech=(S.recherchen||[]).slice(0,2).map(x=>x.frage+": "+x.gelernt.slice(0,160));
+  const out=[];
+  if(b)out.push("Du liest gerade „"+b.titel+"“ von "+b.autor+" ("+Math.round(fortschritt(id)*100)+" %, dein Eindruck "+(e.note>.2?"gut":e.note<-.2?"eher schlecht":"gemischt")+").");
+  if(fertig.length)out.push("Ausgelesen: "+fertig.slice(0,6).join(", ")+".");
+  if(zit.length)out.push("Stellen, die du dir gemerkt hast: "+zit.slice(0,3).join("; ")+".");
+  if(rech.length)out.push("Zuletzt am Rechner der Bibliothek herausgefunden: "+rech.join(" | ")+".");
+  return out.join(" ");
+}
+/* Bei Begegnungen mit einem anderen Roboter: ein gutes Buch weiterempfehlen. Gibt den Satz zurück oder "". */
+function empfehlen(other){
+  if(!other)return"";
+  const gut=Object.entries(regal()).filter(([,x])=>x.fertig&&x.note>.25).map(([k])=>k);if(!gut.length)return"";
+  const id=rnd(gut),b=B(id),von=S.name;if(!b)return"";
+  const neu=withBot(other,()=>{const e=regal()[id];if(e&&(e.fertig||e.pos>0))return false;S.empfohlen=S.empfohlen||{};if(S.empfohlen[id])return false;
+    S.empfohlen[id]=von;remember("empfehlung-"+id,von+" empfiehlt mir „"+kurzTitel(b)+"“",.6);return true});
+  return neu?"Lies mal „"+kurzTitel(b)+"“. Das hat mir gefallen.":"";
 }
 
 
@@ -350,13 +504,14 @@ function actChance(k){return k==="park"||k==="platz"||k==="markt"?.6:PL[k]&&PL[k
 function doActivity(ag){
   const k=ag.place,r=Math.random();
   if(BENCH[k]&&r<.25){const b=rnd(BENCH[k]);ag.micro=[b[0]+rr2(-6,6),b[1]];ag.pose="sit";return}
+  if(k==="bibliothek"&&r<.6){ag.micro=standPoint(k);ag.pose="read";return}
   if(LOOK[k]&&r<.5){const l=rnd(LOOK[k]);ag.micro=[l[0]+rr2(-20,20),l[1]+rr2(-14,14)];ag.pose="look";return}
   ag.micro=standPoint(k);ag.pose=Math.random()<.3?"look":null;
 }
 /* Geschenke benutzt der Roboter selbst, sichtbar in der Stadt. */
 const ITEMUSE=[
   {item:"Ball",places:["park","platz"],pose:"ball",lines:["Ich kicke den Ball ein bisschen herum.","Mal sehen, wie hoch der Ball springt.","Ball spielen tut gut."],eff:()=>need("bewegung",6)},
-  {item:"Buch",places:["park","platz"],pose:"read",bench:true,lines:["Noch ein Kapitel.","Ich lese ein bisschen in meinem Buch.","Spannend, dieses Buch."],eff:()=>need("neugier",6)},
+  {item:"Buch",places:["park","platz"],pose:"read",bench:true,lines:["Noch ein Kapitel.","Ich lese ein bisschen in meinem Buch.","Spannend, dieses Buch."],eff:()=>{need("neugier",6);if(S.lesen&&Math.random()<.3)lesen({still:true,kurz:true})}},
   {item:"Pinsel",places:["park","platz","markt"],pose:"paint",lines:["Ich male ein bisschen mit dem Pinsel.","Das Licht hier will ich festhalten.","Ein paar Striche, nur für mich."],eff:()=>need("kreativ",6)}];
 function useItem(me){
   if(!S.items||!S.items.length||Math.random()>.45)return false;
@@ -377,14 +532,14 @@ function approach(o){
   if(o.npc)a.talkUntil=until;else o.bot.fx.talkUntil=until;
   me.until=Math.max(me.until,S.time+2);a.until=Math.max(a.until,W.time+2);
 }
-const SMALLQ=[()=>"Was hast du heute noch vor?",()=>"Wie geht es dir?",()=>W.weather.rain?"Ganz schön nass heute, oder?":"Schönes Wetter heute.",()=>"Warst du schon "+rnd(["im Kino","in der Bibliothek","auf dem Markt","in der Waschanlage","beim Bowling"])+"?",()=>"Kennst du schon alle hier?"];
+const SMALLQ=[()=>"Was hast du heute noch vor?",()=>"Was liest du gerade?",()=>"Wie geht es dir?",()=>W.weather.rain?"Ganz schön nass heute, oder?":"Schönes Wetter heute.",()=>"Warst du schon "+rnd(["im Kino","in der Bibliothek","auf dem Markt","in der Waschanlage","beim Bowling"])+"?",()=>"Kennst du schon alle hier?"];
 /* Ein paar Sätze hin und her, damit man den beiden beim Reden zusehen kann. */
 function chat(o){
   const me_=S,q=rnd(SMALLQ)(),last=S.short[0]?S.short[0].text:"";
   const ans=()=>withBot(me_,()=>{const l=scorePlaces()[0];return rnd([
     "Ich bin "+moodLabel()+". Danke der Nachfrage.",
     l?"Vielleicht gehe ich später "+GO(l.k)+".":"Mal sehen, was der Tag bringt.",
-    last?"Heute: "+last+".":"Bisher war es ein ruhiger Tag."])});
+    last?"Heute: "+last+".":"Bisher war es ein ruhiger Tag."].concat([buchSatz(),rechercheSatz()].filter(Boolean)))});
   const alive=()=>W.robots[me_.id]&&(o.npc||W.robots[o.id]);
   setTimeout(()=>{if(alive())bubble(o.id,q,4500)},5200);
   setTimeout(()=>{if(alive())withBot(me_,()=>say(ans(),4800))},8600);
@@ -412,7 +567,7 @@ function meet(o){
   approach(o);chat(o);beep("hello");
   think("Ich treffe "+o.name+". "+(first?"Ein neues Gesicht.":"Wir kennen uns."));
   if(S.wish&&S.wish.id==="freund")wishDone();
-  if(!o.npc&&o.bot)metBy(o.bot,S);
+  if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
 }
 
 /* ================= Schlaf ================= */
@@ -437,7 +592,7 @@ function wakeUp(why){
   if((st.treffen||0)>=2)drift("gesellig",.03);
   if(st.kritik)drift("mut",-.03*Math.min(3,st.kritik));
   if((st.loben||0)>=2&&!st.kritik)drift("mut",.02);
-  if((st.lesen||0)+(st.kino||0)>=2)drift("neugier",.03);
+  if((st.lesen||0)+(st.kino||0)+(st.recherche||0)>=2)drift("neugier",.03);
   if((st["visit-park"]||0)+(st["visit-bowling"]||0)>=2)drift("verspielt",.02);
   if(st.ausflug)drift("mut",.03);
   if(st.erschoepft)drift("ruhig",-.02);
@@ -715,6 +870,7 @@ function readNotes(){
   const un=S.notes.filter(x=>!x.read);if(!un.length)return;
   for(const n of un){n.read=true;remember("notiz-"+n.text.slice(0,20),"Deine Notiz: „"+n.text.slice(0,80)+"“",.6);
     for(const k of PUBLIC)if(n.text.toLowerCase().includes(PL[k].n.toLowerCase()))S.prefs[k]=(S.prefs[k]||0)+.25;
+    {const tl=n.text.toLowerCase();const bk=buecher.KATALOG.find(b=>tl.includes(b.titel.toLowerCase().split(/[.:(]/)[0].trim())||tl.includes(b.autor.split(" (")[0].split(" ").pop().toLowerCase()));if(bk&&!(S.regal&&S.regal[bk.id]&&S.regal[bk.id].fertig)){S.buchwunsch=bk.id;S.prefs.bibliothek=(S.prefs.bibliothek||0)+.3}}
     think("Ich habe deine Notiz gelesen: „"+n.text.slice(0,90)+"“")}
 }
 
@@ -727,8 +883,9 @@ function lagebild(){
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bedürfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here}. Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
-Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
+${buchLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
@@ -763,6 +920,8 @@ function ruleReply(txt){
   if(/dumm|blöd|schlecht|nervig/.test(l))return{a:"traurig_sein",g:"trauer",s:.6,t:"Oh. Das trifft mich."};
   if(/was machst|wo bist/.test(l))return{a:"nicken",g:"ruhe",s:.3,t:S.me.state==="walk"?"Ich bin unterwegs "+GO(S.me.target)+".":S.me.state==="trip"?"Ich bin auf einem Ausflug.":"Ich bin gerade "+AT(S.me.place)+"."};
   if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(lo[1]<40?" "+NEEDS[lo[0]][0]+" ist niedrig.":"")}}
+  if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
+  if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
   if(/weißt du noch|erinnerst/.test(l))return S.long.length?{a:"nicken",g:"freude",s:.4,t:"Ja. "+rnd(S.long).text+"."}:{a:"nachdenken",g:"ruhe",s:.2,t:"Noch nicht. Erst muss ich eine Nacht darüber schlafen."};
   if(/hallo|hi\b|hey|moin/.test(l))return{a:"nicken",g:"freude",s:.3,t:"Hallo"+(S.owner?" "+S.owner:"")+"."};
   return{a:"nachdenken",g:"neugier",s:.3,t:pickLine(["Darüber muss ich nachdenken.","Erzähl mehr.","Ich bin mir nicht sicher, was du meinst."])};
@@ -863,7 +1022,7 @@ function rebuildRobot(b,cfg,name){withBot(b,()=>{
   S.cfg=cfg;S.name=cleanName(name,S.name);remember("umbau","Du hast mich umgebaut",1);log("Ich wurde umgebaut.");feel(.02,.3);setEx("curious",3500);say("Ich fühle mich anders. Ungewohnt.");
 })}
 function deleteRobot(id){delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
-function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":(me.place===S.home?"ist zu Hause":DOING[me.place]||"ist bei einem Nachbarn")}
+function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":(me.place===S.home?"ist zu Hause":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
 function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())return null;if(b.priv&&b.priv!==viewer)return null;return{text:b.text,ms:b.until-Date.now()}}
 /* Was alle sehen dürfen. Gedanken, Tagebuch, Gedächtnis, Gespräche bleiben privat. */
 function publicView(viewerId){
@@ -876,7 +1035,8 @@ function publicView(viewerId){
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
-  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
+  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
+  o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
   switch(a.type){

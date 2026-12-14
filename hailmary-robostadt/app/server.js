@@ -27,6 +27,10 @@ var require_config = __commonJS({
         // Preise in US-Dollar pro 1 Mio. Tokens (Claude Haiku 5.5, Stand Nov. 2026)
         priceIn: +(process.env.PRICE_IN_PER_MTOK || cfg.priceIn || 0.1),
         priceOut: +(process.env.PRICE_OUT_PER_MTOK || cfg.priceOut || 0.5),
+        // Websuche am Rechner der Bibliothek: etwa 10 $ pro 1000 Suchen, also 1 Cent je Suche
+        priceSearch: +(process.env.PRICE_PER_SEARCH || cfg.priceSearch || 0.01),
+        webSearch: process.env.WEB_SEARCH ? process.env.WEB_SEARCH !== "0" : cfg.webSearch !== false,
+        searchesPerDay: Math.max(0, Math.min(5, +(process.env.SEARCHES_PER_DAY ?? cfg.searchesPerDay ?? 1))),
         keyFromEnv: !!process.env.ANTHROPIC_API_KEY
       };
     }
@@ -54,6 +58,8 @@ var require_config = __commonJS({
     function update(o) {
       if (typeof o.apiKey === "string") cfg.apiKey = o.apiKey.trim();
       if (o.monthlyUsd !== void 0 && isFinite(+o.monthlyUsd) && +o.monthlyUsd >= 0) cfg.monthlyUsd = +o.monthlyUsd;
+      if (typeof o.webSearch === "boolean") cfg.webSearch = o.webSearch;
+      if (o.searchesPerDay !== void 0 && isFinite(+o.searchesPerDay)) cfg.searchesPerDay = Math.max(0, Math.min(5, Math.round(+o.searchesPerDay)));
       if (typeof o.model === "string" && /^claude-[a-z0-9.-]{3,40}$/.test(o.model.trim())) cfg.model = o.model.trim();
       save();
     }
@@ -61,9 +67,9 @@ var require_config = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/tslib.js
+// node_modules/@anthropic-ai/sdk/internal/tslib.js
 var require_tslib = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/tslib.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/tslib.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.__setModuleDefault = exports2.__createBinding = void 0;
@@ -146,9 +152,9 @@ var require_tslib = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/errors.js
+// node_modules/@anthropic-ai/sdk/internal/errors.js
 var require_errors = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/errors.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/errors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.describeFetchFailure = exports2.castToError = exports2.isDroppedConnection = void 0;
@@ -216,9 +222,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/error.js
+// node_modules/@anthropic-ai/sdk/core/error.js
 var require_error = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/error.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/error.js"(exports2) {
     "use strict";
     var _APIError_request;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -524,9 +530,9 @@ ${JSON.stringify(details, null, 2)}` : brackets;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/values.js
+// node_modules/@anthropic-ai/sdk/internal/utils/values.js
 var require_values = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/values.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/values.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.pop = exports2.safeJSON = exports2.maybeCoerceBoolean = exports2.maybeCoerceFloat = exports2.maybeCoerceInteger = exports2.coerceBoolean = exports2.coerceFloat = exports2.coerceInteger = exports2.rejectUnsupportedCredentials = exports2.CREDENTIAL_OPTIONS = exports2.validatePositiveInteger = exports2.ensurePresent = exports2.isReadonlyArray = exports2.isArray = exports2.isAbsoluteURL = void 0;
@@ -653,9 +659,9 @@ var require_values = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/sleep.js
+// node_modules/@anthropic-ai/sdk/internal/utils/sleep.js
 var require_sleep = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/sleep.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/sleep.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.sleep = void 0;
@@ -676,9 +682,9 @@ var require_sleep = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/timeout.js
+// node_modules/@anthropic-ai/sdk/internal/utils/timeout.js
 var require_timeout = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/timeout.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/timeout.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.withTimeout = withTimeout;
@@ -698,9 +704,9 @@ var require_timeout = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/version.js
+// node_modules/@anthropic-ai/sdk/version.js
 var require_version = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/version.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/version.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.VERSION = void 0;
@@ -708,9 +714,9 @@ var require_version = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/detect-platform.js
+// node_modules/@anthropic-ai/sdk/internal/detect-platform.js
 var require_detect_platform = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/detect-platform.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/detect-platform.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.getPlatformHeaders = exports2.isRunningInBrowser = void 0;
@@ -852,9 +858,9 @@ var require_detect_platform = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-signal.js
+// node_modules/@anthropic-ai/sdk/internal/request-signal.js
 var require_request_signal = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-signal.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/request-signal.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.registerRequestSignalCleanup = registerRequestSignalCleanup;
@@ -883,9 +889,9 @@ var require_request_signal = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/shims.js
+// node_modules/@anthropic-ai/sdk/internal/shims.js
 var require_shims = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/shims.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/shims.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.getDefaultFetch = getDefaultFetch;
@@ -1032,9 +1038,9 @@ var require_shims = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-options.js
+// node_modules/@anthropic-ai/sdk/internal/request-options.js
 var require_request_options = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-options.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/request-options.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FallbackEncoder = exports2.BetaFallbackState = void 0;
@@ -1053,9 +1059,9 @@ var require_request_options = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/types.cjs
+// node_modules/@opentelemetry/api/dist/diag/types.cjs
 var require_types = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/types.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/diag/types.cjs"(exports2) {
     var DiagLogLevel = /* @__PURE__ */ function(DiagLogLevel2) {
       DiagLogLevel2[DiagLogLevel2["NONE"] = 0] = "NONE";
       DiagLogLevel2[DiagLogLevel2["ERROR"] = 30] = "ERROR";
@@ -1070,17 +1076,17 @@ var require_types = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/version.cjs
+// node_modules/@opentelemetry/api/dist/version.cjs
 var require_version2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/version.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/version.cjs"(exports2) {
     var VERSION = "1.10.0";
     exports2.VERSION = VERSION;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/internal/semver.cjs
+// node_modules/@opentelemetry/api/dist/internal/semver.cjs
 var require_semver = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/internal/semver.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/internal/semver.cjs"(exports2) {
     var require_version3 = require_version2();
     var re = /^(\d+)\.(\d+)\.(\d+)(-(.+))?$/;
     function _makeCompatibilityCheck(ownVersion) {
@@ -1132,9 +1138,9 @@ var require_semver = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/internal/global-utils.cjs
+// node_modules/@opentelemetry/api/dist/internal/global-utils.cjs
 var require_global_utils = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/internal/global-utils.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/internal/global-utils.cjs"(exports2) {
     var require_version3 = require_version2();
     var require_semver2 = require_semver();
     var major = require_version3.VERSION.split(".")[0];
@@ -1186,9 +1192,9 @@ var require_global_utils = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/ComponentLogger.cjs
+// node_modules/@opentelemetry/api/dist/diag/ComponentLogger.cjs
 var require_ComponentLogger = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/ComponentLogger.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/diag/ComponentLogger.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var DiagComponentLogger = class {
       constructor(props) {
@@ -1219,9 +1225,9 @@ var require_ComponentLogger = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/internal/logLevelLogger.cjs
+// node_modules/@opentelemetry/api/dist/diag/internal/logLevelLogger.cjs
 var require_logLevelLogger = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/internal/logLevelLogger.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/diag/internal/logLevelLogger.cjs"(exports2) {
     require_types();
     function createLogLevelDiagLogger(maxLevel, logger) {
       if (maxLevel < 0) maxLevel = 0;
@@ -1245,9 +1251,9 @@ var require_logLevelLogger = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/diag.cjs
+// node_modules/@opentelemetry/api/dist/api/diag.cjs
 var require_diag = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/diag.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/diag.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_ComponentLogger2 = require_ComponentLogger();
     require_types();
@@ -1309,9 +1315,9 @@ var require_diag = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/internal/baggage-impl.cjs
+// node_modules/@opentelemetry/api/dist/baggage/internal/baggage-impl.cjs
 var require_baggage_impl = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/internal/baggage-impl.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/baggage/internal/baggage-impl.cjs"(exports2) {
     var BaggageImpl = class BaggageImpl2 {
       constructor(entries) {
         this._entries = entries ? new Map(entries) : /* @__PURE__ */ new Map();
@@ -1347,17 +1353,17 @@ var require_baggage_impl = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/internal/symbol.cjs
+// node_modules/@opentelemetry/api/dist/baggage/internal/symbol.cjs
 var require_symbol = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/internal/symbol.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/baggage/internal/symbol.cjs"(exports2) {
     var baggageEntryMetadataSymbol = Symbol("BaggageEntryMetadata");
     exports2.baggageEntryMetadataSymbol = baggageEntryMetadataSymbol;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/utils.cjs
+// node_modules/@opentelemetry/api/dist/baggage/utils.cjs
 var require_utils = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/utils.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/baggage/utils.cjs"(exports2) {
     var require_diag2 = require_diag();
     var require_baggage_impl2 = require_baggage_impl();
     var require_symbol2 = require_symbol();
@@ -1382,9 +1388,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context/context.cjs
+// node_modules/@opentelemetry/api/dist/context/context.cjs
 var require_context = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context/context.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/context/context.cjs"(exports2) {
     function createContextKey(description) {
       return Symbol.for(description);
     }
@@ -1415,9 +1421,9 @@ var require_context = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/consoleLogger.cjs
+// node_modules/@opentelemetry/api/dist/diag/consoleLogger.cjs
 var require_consoleLogger = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag/consoleLogger.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/diag/consoleLogger.cjs"(exports2) {
     var consoleMap = [
       {
         n: "error",
@@ -1472,9 +1478,9 @@ var require_consoleLogger = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/NoopMeter.cjs
+// node_modules/@opentelemetry/api/dist/metrics/NoopMeter.cjs
 var require_NoopMeter = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/NoopMeter.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/metrics/NoopMeter.cjs"(exports2) {
     var NoopMeter = class {
       constructor() {
       }
@@ -1594,9 +1600,9 @@ var require_NoopMeter = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/Metric.cjs
+// node_modules/@opentelemetry/api/dist/metrics/Metric.cjs
 var require_Metric = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/Metric.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/metrics/Metric.cjs"(exports2) {
     var ValueType = /* @__PURE__ */ function(ValueType2) {
       ValueType2[ValueType2["INT"] = 0] = "INT";
       ValueType2[ValueType2["DOUBLE"] = 1] = "DOUBLE";
@@ -1606,9 +1612,9 @@ var require_Metric = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/NoopLogger.cjs
+// node_modules/@opentelemetry/api/dist/logs/NoopLogger.cjs
 var require_NoopLogger = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/NoopLogger.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs/NoopLogger.cjs"(exports2) {
     var NoopLogger = class {
       emit(_logRecord) {
       }
@@ -1626,9 +1632,9 @@ var require_NoopLogger = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/LogRecord.cjs
+// node_modules/@opentelemetry/api/dist/logs/LogRecord.cjs
 var require_LogRecord = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/LogRecord.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs/LogRecord.cjs"(exports2) {
     var SeverityNumber = /* @__PURE__ */ function(SeverityNumber2) {
       SeverityNumber2[SeverityNumber2["UNSPECIFIED"] = 0] = "UNSPECIFIED";
       SeverityNumber2[SeverityNumber2["TRACE"] = 1] = "TRACE";
@@ -1661,9 +1667,9 @@ var require_LogRecord = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation/TextMapPropagator.cjs
+// node_modules/@opentelemetry/api/dist/propagation/TextMapPropagator.cjs
 var require_TextMapPropagator = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation/TextMapPropagator.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/propagation/TextMapPropagator.cjs"(exports2) {
     var defaultTextMapGetter = {
       get(carrier, key) {
         if (carrier == null) return;
@@ -1683,9 +1689,9 @@ var require_TextMapPropagator = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/trace_flags.cjs
+// node_modules/@opentelemetry/api/dist/trace/trace_flags.cjs
 var require_trace_flags = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/trace_flags.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/trace_flags.cjs"(exports2) {
     var TraceFlags = /* @__PURE__ */ function(TraceFlags2) {
       TraceFlags2[TraceFlags2["NONE"] = 0] = "NONE";
       TraceFlags2[TraceFlags2["SAMPLED"] = 1] = "SAMPLED";
@@ -1695,9 +1701,9 @@ var require_trace_flags = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/invalid-span-constants.cjs
+// node_modules/@opentelemetry/api/dist/trace/invalid-span-constants.cjs
 var require_invalid_span_constants = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/invalid-span-constants.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/invalid-span-constants.cjs"(exports2) {
     require_trace_flags();
     var INVALID_SPANID = "0000000000000000";
     var INVALID_TRACEID = "00000000000000000000000000000000";
@@ -1712,9 +1718,9 @@ var require_invalid_span_constants = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NonRecordingSpan.cjs
+// node_modules/@opentelemetry/api/dist/trace/NonRecordingSpan.cjs
 var require_NonRecordingSpan = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NonRecordingSpan.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/NonRecordingSpan.cjs"(exports2) {
     var require_invalid_span_constants2 = require_invalid_span_constants();
     var NonRecordingSpan = class {
       constructor(spanContext = require_invalid_span_constants2.INVALID_SPAN_CONTEXT) {
@@ -1756,9 +1762,9 @@ var require_NonRecordingSpan = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/spancontext-utils.cjs
+// node_modules/@opentelemetry/api/dist/trace/spancontext-utils.cjs
 var require_spancontext_utils = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/spancontext-utils.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/spancontext-utils.cjs"(exports2) {
     require_invalid_span_constants();
     var require_NonRecordingSpan2 = require_NonRecordingSpan();
     var isHex = new Uint8Array([
@@ -1891,9 +1897,9 @@ var require_spancontext_utils = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context/NoopContextManager.cjs
+// node_modules/@opentelemetry/api/dist/context/NoopContextManager.cjs
 var require_NoopContextManager = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context/NoopContextManager.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/context/NoopContextManager.cjs"(exports2) {
     var require_context3 = require_context();
     var NoopContextManager = class {
       active() {
@@ -1921,9 +1927,9 @@ var require_NoopContextManager = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/context.cjs
+// node_modules/@opentelemetry/api/dist/api/context.cjs
 var require_context2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/context.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/context.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_diag2 = require_diag();
     var require_NoopContextManager2 = require_NoopContextManager();
@@ -2019,9 +2025,9 @@ var require_context2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/context-utils.cjs
+// node_modules/@opentelemetry/api/dist/trace/context-utils.cjs
 var require_context_utils = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/context-utils.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/context-utils.cjs"(exports2) {
     var require_context3 = require_context();
     var require_context$1 = require_context2();
     var require_NonRecordingSpan2 = require_NonRecordingSpan();
@@ -2054,9 +2060,9 @@ var require_context_utils = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NoopTracer.cjs
+// node_modules/@opentelemetry/api/dist/trace/NoopTracer.cjs
 var require_NoopTracer = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NoopTracer.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/NoopTracer.cjs"(exports2) {
     var require_context3 = require_context2();
     var require_NonRecordingSpan2 = require_NonRecordingSpan();
     var require_context_utils2 = require_context_utils();
@@ -2097,9 +2103,9 @@ var require_NoopTracer = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/ProxyTracer.cjs
+// node_modules/@opentelemetry/api/dist/trace/ProxyTracer.cjs
 var require_ProxyTracer = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/ProxyTracer.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/ProxyTracer.cjs"(exports2) {
     var NOOP_TRACER = new (require_NoopTracer()).NoopTracer();
     var ProxyTracer = class {
       constructor(provider, name, version, options) {
@@ -2131,9 +2137,9 @@ var require_ProxyTracer = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/span_kind.cjs
+// node_modules/@opentelemetry/api/dist/trace/span_kind.cjs
 var require_span_kind = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/span_kind.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/span_kind.cjs"(exports2) {
     var SpanKind = /* @__PURE__ */ function(SpanKind2) {
       SpanKind2[SpanKind2["INTERNAL"] = 0] = "INTERNAL";
       SpanKind2[SpanKind2["SERVER"] = 1] = "SERVER";
@@ -2146,9 +2152,9 @@ var require_span_kind = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/status.cjs
+// node_modules/@opentelemetry/api/dist/trace/status.cjs
 var require_status = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/status.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/status.cjs"(exports2) {
     var SpanStatusCode = /* @__PURE__ */ function(SpanStatusCode2) {
       SpanStatusCode2[SpanStatusCode2["UNSET"] = 0] = "UNSET";
       SpanStatusCode2[SpanStatusCode2["OK"] = 1] = "OK";
@@ -2159,9 +2165,9 @@ var require_status = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/tracestate-validators.cjs
+// node_modules/@opentelemetry/api/dist/trace/internal/tracestate-validators.cjs
 var require_tracestate_validators = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/tracestate-validators.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/internal/tracestate-validators.cjs"(exports2) {
     var VALID_KEY_CHAR_RANGE = "[_0-9a-z-*/]";
     var VALID_KEY_REGEX = new RegExp(`^(?:${`[a-z]${VALID_KEY_CHAR_RANGE}{0,255}`}|${`[a-z0-9]${VALID_KEY_CHAR_RANGE}{0,240}@[a-z]${VALID_KEY_CHAR_RANGE}{0,13}`})$`);
     var VALID_VALUE_BASE_REGEX = /^[ -~]{0,255}[!-~]$/;
@@ -2177,9 +2183,9 @@ var require_tracestate_validators = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/tracestate-impl.cjs
+// node_modules/@opentelemetry/api/dist/trace/internal/tracestate-impl.cjs
 var require_tracestate_impl = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/tracestate-impl.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/internal/tracestate-impl.cjs"(exports2) {
     var require_tracestate_validators2 = require_tracestate_validators();
     var MAX_TRACE_STATE_ITEMS = 32;
     var MAX_TRACE_STATE_LEN = 512;
@@ -2245,9 +2251,9 @@ var require_tracestate_impl = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/utils.cjs
+// node_modules/@opentelemetry/api/dist/trace/internal/utils.cjs
 var require_utils2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/internal/utils.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/internal/utils.cjs"(exports2) {
     var require_tracestate_impl2 = require_tracestate_impl();
     function createTraceState(rawTraceState) {
       return new require_tracestate_impl2.TraceStateImpl(rawTraceState);
@@ -2256,9 +2262,9 @@ var require_utils2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NoopTracerProvider.cjs
+// node_modules/@opentelemetry/api/dist/trace/NoopTracerProvider.cjs
 var require_NoopTracerProvider = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/NoopTracerProvider.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/NoopTracerProvider.cjs"(exports2) {
     var require_NoopTracer2 = require_NoopTracer();
     var NoopTracerProvider = class {
       getTracer(_name, _version, _options) {
@@ -2269,9 +2275,9 @@ var require_NoopTracerProvider = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/ProxyTracerProvider.cjs
+// node_modules/@opentelemetry/api/dist/trace/ProxyTracerProvider.cjs
 var require_ProxyTracerProvider = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/ProxyTracerProvider.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/ProxyTracerProvider.cjs"(exports2) {
     var require_ProxyTracer2 = require_ProxyTracer();
     var NOOP_TRACER_PROVIDER = new (require_NoopTracerProvider()).NoopTracerProvider();
     var ProxyTracerProvider = class {
@@ -2301,9 +2307,9 @@ var require_ProxyTracerProvider = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/SamplingResult.cjs
+// node_modules/@opentelemetry/api/dist/trace/SamplingResult.cjs
 var require_SamplingResult = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace/SamplingResult.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace/SamplingResult.cjs"(exports2) {
     var SamplingDecision = /* @__PURE__ */ function(SamplingDecision2) {
       SamplingDecision2[SamplingDecision2["NOT_RECORD"] = 0] = "NOT_RECORD";
       SamplingDecision2[SamplingDecision2["RECORD"] = 1] = "RECORD";
@@ -2314,25 +2320,25 @@ var require_SamplingResult = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context-api.cjs
+// node_modules/@opentelemetry/api/dist/context-api.cjs
 var require_context_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/context-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/context-api.cjs"(exports2) {
     var context = require_context2().ContextAPI.getInstance();
     exports2.context = context;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag-api.cjs
+// node_modules/@opentelemetry/api/dist/diag-api.cjs
 var require_diag_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/diag-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/diag-api.cjs"(exports2) {
     var diag = require_diag().DiagAPI.instance();
     exports2.diag = diag;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/NoopLoggerProvider.cjs
+// node_modules/@opentelemetry/api/dist/logs/NoopLoggerProvider.cjs
 var require_NoopLoggerProvider = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/NoopLoggerProvider.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs/NoopLoggerProvider.cjs"(exports2) {
     var require_NoopLogger2 = require_NoopLogger();
     var NoopLoggerProvider = class {
       getLogger(_name, _version, _options) {
@@ -2345,9 +2351,9 @@ var require_NoopLoggerProvider = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/ProxyLogger.cjs
+// node_modules/@opentelemetry/api/dist/logs/ProxyLogger.cjs
 var require_ProxyLogger = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/ProxyLogger.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs/ProxyLogger.cjs"(exports2) {
     var require_NoopLogger2 = require_NoopLogger();
     var ProxyLogger = class {
       constructor(provider, name, version, options) {
@@ -2383,9 +2389,9 @@ var require_ProxyLogger = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/ProxyLoggerProvider.cjs
+// node_modules/@opentelemetry/api/dist/logs/ProxyLoggerProvider.cjs
 var require_ProxyLoggerProvider = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs/ProxyLoggerProvider.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs/ProxyLoggerProvider.cjs"(exports2) {
     var require_NoopLoggerProvider2 = require_NoopLoggerProvider();
     var require_ProxyLogger2 = require_ProxyLogger();
     var ProxyLoggerProvider = class {
@@ -2421,9 +2427,9 @@ var require_ProxyLoggerProvider = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/logs.cjs
+// node_modules/@opentelemetry/api/dist/api/logs.cjs
 var require_logs = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/logs.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/logs.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_diag2 = require_diag();
     var require_ProxyLoggerProvider2 = require_ProxyLoggerProvider();
@@ -2477,17 +2483,17 @@ var require_logs = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs-api.cjs
+// node_modules/@opentelemetry/api/dist/logs-api.cjs
 var require_logs_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/logs-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/logs-api.cjs"(exports2) {
     var logs = require_logs().LogsAPI.getInstance();
     exports2.logs = logs;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/NoopMeterProvider.cjs
+// node_modules/@opentelemetry/api/dist/metrics/NoopMeterProvider.cjs
 var require_NoopMeterProvider = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics/NoopMeterProvider.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/metrics/NoopMeterProvider.cjs"(exports2) {
     var require_NoopMeter2 = require_NoopMeter();
     var NoopMeterProvider = class {
       getMeter(_name, _version, _options) {
@@ -2500,9 +2506,9 @@ var require_NoopMeterProvider = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/metrics.cjs
+// node_modules/@opentelemetry/api/dist/api/metrics.cjs
 var require_metrics = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/metrics.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/metrics.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_diag2 = require_diag();
     var require_NoopMeterProvider2 = require_NoopMeterProvider();
@@ -2544,17 +2550,17 @@ var require_metrics = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics-api.cjs
+// node_modules/@opentelemetry/api/dist/metrics-api.cjs
 var require_metrics_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/metrics-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/metrics-api.cjs"(exports2) {
     var metrics = require_metrics().MetricsAPI.getInstance();
     exports2.metrics = metrics;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation/NoopTextMapPropagator.cjs
+// node_modules/@opentelemetry/api/dist/propagation/NoopTextMapPropagator.cjs
 var require_NoopTextMapPropagator = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation/NoopTextMapPropagator.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/propagation/NoopTextMapPropagator.cjs"(exports2) {
     var NoopTextMapPropagator = class {
       /** Noop inject function does nothing */
       inject(_context, _carrier) {
@@ -2571,9 +2577,9 @@ var require_NoopTextMapPropagator = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/context-helpers.cjs
+// node_modules/@opentelemetry/api/dist/baggage/context-helpers.cjs
 var require_context_helpers = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/baggage/context-helpers.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/baggage/context-helpers.cjs"(exports2) {
     var require_context3 = require_context();
     var require_context$1 = require_context2();
     var BAGGAGE_KEY = require_context3.createContextKey("OpenTelemetry Baggage Key");
@@ -2596,9 +2602,9 @@ var require_context_helpers = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/propagation.cjs
+// node_modules/@opentelemetry/api/dist/api/propagation.cjs
 var require_propagation = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/propagation.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/propagation.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_diag2 = require_diag();
     var require_utils5 = require_utils();
@@ -2667,17 +2673,17 @@ var require_propagation = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation-api.cjs
+// node_modules/@opentelemetry/api/dist/propagation-api.cjs
 var require_propagation_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/propagation-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/propagation-api.cjs"(exports2) {
     var propagation = require_propagation().PropagationAPI.getInstance();
     exports2.propagation = propagation;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/trace.cjs
+// node_modules/@opentelemetry/api/dist/api/trace.cjs
 var require_trace = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/api/trace.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/api/trace.cjs"(exports2) {
     var require_global_utils2 = require_global_utils();
     var require_diag2 = require_diag();
     var require_context_utils2 = require_context_utils();
@@ -2734,17 +2740,17 @@ var require_trace = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace-api.cjs
+// node_modules/@opentelemetry/api/dist/trace-api.cjs
 var require_trace_api = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/trace-api.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/trace-api.cjs"(exports2) {
     var trace = require_trace().TraceAPI.getInstance();
     exports2.trace = trace;
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/index.cjs
+// node_modules/@opentelemetry/api/dist/index.cjs
 var require_dist = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@opentelemetry/api/dist/index.cjs"(exports2) {
+  "node_modules/@opentelemetry/api/dist/index.cjs"(exports2) {
     Object.defineProperties(exports2, {
       __esModule: { value: true },
       [Symbol.toStringTag]: { value: "Module" }
@@ -2815,9 +2821,9 @@ var require_dist = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/bytes.js
+// node_modules/@anthropic-ai/sdk/internal/utils/bytes.js
 var require_bytes = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/bytes.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/bytes.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.concatBytes = concatBytes;
@@ -2849,9 +2855,9 @@ var require_bytes = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/decoders/line.js
+// node_modules/@anthropic-ai/sdk/internal/decoders/line.js
 var require_line = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/decoders/line.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/decoders/line.js"(exports2) {
     "use strict";
     var _LineDecoder_buffer;
     var _LineDecoder_carriageReturnIndex;
@@ -2951,9 +2957,9 @@ var require_line = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/env.js
+// node_modules/@anthropic-ai/sdk/internal/utils/env.js
 var require_env = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/env.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/env.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.readEnv = void 0;
@@ -2970,9 +2976,9 @@ var require_env = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/log.js
+// node_modules/@anthropic-ai/sdk/internal/utils/log.js
 var require_log = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/log.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/log.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.formatRequestDetails = exports2.parseLogLevel = exports2.defaultLogLevel = void 0;
@@ -3078,9 +3084,9 @@ var require_log = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/streaming.js
+// node_modules/@anthropic-ai/sdk/core/streaming.js
 var require_streaming = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/streaming.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/streaming.js"(exports2) {
     "use strict";
     var _Stream_client;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -3354,9 +3360,9 @@ var require_streaming = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/headers.js
+// node_modules/@anthropic-ai/sdk/internal/headers.js
 var require_headers = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/headers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/headers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.isEmptyHeaders = exports2.buildHeaders = exports2.appendHeaderValue = exports2.APPEND_HEADERS = void 0;
@@ -3457,9 +3463,9 @@ var require_headers = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/tracing.js
+// node_modules/@anthropic-ai/sdk/internal/tracing.js
 var require_tracing = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/tracing.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/tracing.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SPAN_ATTRIBUTES = exports2.ATTR_ANTHROPIC_SESSION_THREAD_ID = exports2.ATTR_URL_SCHEME = exports2.ATTR_URL_QUERY = exports2.ATTR_URL_PATH = exports2.ATTR_URL_FULL = exports2.ATTR_SERVER_PORT = exports2.ATTR_SERVER_ADDRESS = exports2.ATTR_HTTP_ROUTE = exports2.ATTR_HTTP_RESPONSE_STATUS_CODE = exports2.ATTR_HTTP_REQUEST_RESEND_COUNT = exports2.ATTR_HTTP_REQUEST_METHOD = exports2.ATTR_GEN_AI_PROVIDER_NAME = exports2.ATTR_GEN_AI_CONVERSATION_ID = exports2.ATTR_ERROR_TYPE = void 0;
@@ -3941,9 +3947,9 @@ var require_tracing = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/trace-headers.js
+// node_modules/@anthropic-ai/sdk/internal/trace-headers.js
 var require_trace_headers = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/trace-headers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/trace-headers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.traceHeaderNames = traceHeaderNames;
@@ -3985,9 +3991,9 @@ var require_trace_headers = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-state.js
+// node_modules/@anthropic-ai/sdk/internal/request-state.js
 var require_request_state = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/request-state.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/request-state.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.continuedCalls = exports2.attemptAborts = void 0;
@@ -3996,9 +4002,9 @@ var require_request_state = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/parse.js
+// node_modules/@anthropic-ai/sdk/internal/parse.js
 var require_parse = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/parse.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/parse.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.defaultParseResponse = defaultParseResponse;
@@ -4104,9 +4110,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/uploads.js
+// node_modules/@anthropic-ai/sdk/internal/uploads.js
 var require_uploads = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/uploads.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/uploads.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.createForm = exports2.multipartFormRequestOptions = exports2.maybeMultipartFormRequestOptions = exports2.isAsyncIterable = exports2.checkFileSupport = void 0;
@@ -4230,9 +4236,9 @@ var require_uploads = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/attributes.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/attributes.js
 var require_attributes = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/attributes.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/attributes.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ATTR_ANTHROPIC_USAGE_COMPACTION_OUTPUT_TOKENS = exports2.ATTR_ANTHROPIC_USAGE_COMPACTION_INPUT_TOKENS = exports2.ATTR_ANTHROPIC_TOOLSET_NAME = exports2.ATTR_ANTHROPIC_TOOL_RESULT_CONTENT = exports2.ATTR_ANTHROPIC_CONTENT_TRUNCATED = exports2.GEN_AI_TOOL_TYPE_VALUE_FUNCTION = exports2.GEN_AI_OUTPUT_TYPE_VALUE_JSON = exports2.GEN_AI_OPERATION_NAME_VALUE_INVOKE_AGENT = exports2.GEN_AI_OPERATION_NAME_VALUE_EXECUTE_TOOL = exports2.ATTR_GEN_AI_USAGE_INPUT_TOKENS = exports2.ATTR_GEN_AI_TOOL_TYPE = exports2.ATTR_GEN_AI_TOOL_NAME = exports2.ATTR_GEN_AI_TOOL_DESCRIPTION = exports2.ATTR_GEN_AI_TOOL_CALL_ID = exports2.ATTR_GEN_AI_TOOL_CALL_ARGUMENTS = exports2.ATTR_GEN_AI_SYSTEM_INSTRUCTIONS = exports2.ATTR_GEN_AI_RESPONSE_TIME_TO_FIRST_CHUNK = exports2.ATTR_GEN_AI_REQUEST_STOP_SEQUENCES = exports2.ATTR_GEN_AI_REQUEST_MODEL = exports2.ATTR_GEN_AI_PROVIDER_NAME = exports2.ATTR_GEN_AI_OUTPUT_TYPE = exports2.ATTR_GEN_AI_OUTPUT_MESSAGES = exports2.ATTR_GEN_AI_OPERATION_NAME = exports2.ATTR_GEN_AI_INPUT_MESSAGES = exports2.ATTR_GEN_AI_CONVERSATION_ID = exports2.ATTR_GEN_AI_AGENT_ID = void 0;
@@ -4271,9 +4277,9 @@ var require_attributes = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/content.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/content.js
 var require_content = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/content.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/content.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.setMessageContentAttributes = setMessageContentAttributes;
@@ -4552,9 +4558,9 @@ var require_content = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/response.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/response.js
 var require_response = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/response.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/response.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.INPUT_TOKEN_COUNTS = void 0;
@@ -4593,9 +4599,9 @@ var require_response = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/api-call.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/api-call.js
 var require_api_call = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/api-call.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/api-call.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.messagesCreateSpanSettings = messagesCreateSpanSettings;
@@ -4655,9 +4661,9 @@ var require_api_call = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/streaming.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/streaming.js
 var require_streaming2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/streaming.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/streaming.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TOTALS_IN_MESSAGE_DELTA = exports2.FINAL_FROM_MESSAGE_DELTA = void 0;
@@ -4819,9 +4825,9 @@ var require_streaming2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/environments.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/environments.js
 var require_environments = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/environments.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/environments.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.startEnvironmentWorkSpan = startEnvironmentWorkSpan;
@@ -4876,9 +4882,9 @@ var require_environments = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/stainless-helper-header.js
+// node_modules/@anthropic-ai/sdk/internal/stainless-helper-header.js
 var require_stainless_helper_header = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/stainless-helper-header.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/stainless-helper-header.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SDK_HELPER_SYMBOL = exports2.STAINLESS_HELPER_METHOD_HEADER = exports2.STAINLESS_HELPER_HEADER = void 0;
@@ -4941,9 +4947,9 @@ var require_stainless_helper_header = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/tools.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing/tools.js
 var require_tools = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing/tools.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing/tools.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.startToolRunnerSpan = startToolRunnerSpan;
@@ -5024,9 +5030,9 @@ var require_tools = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing.js
+// node_modules/@anthropic-ai/sdk/lib/internal/tracing.js
 var require_tracing2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/tracing.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/tracing.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.withToolUseSpan = exports2.startToolRunnerSpan = exports2.withEnvironmentWorkSpan = exports2.startEnvironmentWorkSpan = exports2.inEnvironmentWorkSpan = exports2.failEnvironmentWorkSpan = exports2.endEnvironmentWorkSpan = exports2.recordStreamedMessageContent = exports2.endAnthropicApiCallSpanWhenStreamEnds = exports2.sessionsCreateSpanAttributes = exports2.recordMessagesCreateResponse = exports2.recordMessagesCreateRequest = exports2.messagesCreateSpanSettings = void 0;
@@ -5076,9 +5082,9 @@ var require_tracing2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/api-promise.js
+// node_modules/@anthropic-ai/sdk/core/api-promise.js
 var require_api_promise = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/api-promise.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/api-promise.js"(exports2) {
     "use strict";
     var _APIPromise_client;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -5223,9 +5229,9 @@ var require_api_promise = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/middleware.js
+// node_modules/@anthropic-ai/sdk/core/middleware.js
 var require_middleware = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/middleware.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/middleware.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.isFetchOriginError = void 0;
@@ -5349,9 +5355,9 @@ var require_middleware = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/formats.js
+// node_modules/@anthropic-ai/sdk/internal/qs/formats.js
 var require_formats = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/formats.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/qs/formats.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RFC3986 = exports2.RFC1738 = exports2.formatters = exports2.default_formatter = exports2.default_format = void 0;
@@ -5367,9 +5373,9 @@ var require_formats = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/utils.js
+// node_modules/@anthropic-ai/sdk/internal/qs/utils.js
 var require_utils3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/utils.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/qs/utils.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.encode = exports2.has = void 0;
@@ -5581,9 +5587,9 @@ var require_utils3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/stringify.js
+// node_modules/@anthropic-ai/sdk/internal/qs/stringify.js
 var require_stringify = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/qs/stringify.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/qs/stringify.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.stringify = stringify;
@@ -5869,9 +5875,9 @@ var require_stringify = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/query.js
+// node_modules/@anthropic-ai/sdk/internal/utils/query.js
 var require_query = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/query.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/query.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.stringifyQuery = stringifyQuery;
@@ -5883,9 +5889,9 @@ var require_query = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/resource.js
+// node_modules/@anthropic-ai/sdk/core/resource.js
 var require_resource = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/resource.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/resource.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.APIResource = void 0;
@@ -5898,9 +5904,9 @@ var require_resource = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/pagination.js
+// node_modules/@anthropic-ai/sdk/core/pagination.js
 var require_pagination = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/pagination.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/pagination.js"(exports2) {
     "use strict";
     var _AbstractPage_client;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -6150,9 +6156,9 @@ var require_pagination = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/path.js
+// node_modules/@anthropic-ai/sdk/internal/utils/path.js
 var require_path = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/path.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/path.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.path = exports2.createPathTagFunction = void 0;
@@ -6222,9 +6228,9 @@ ${underline}`);
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/files.js
+// node_modules/@anthropic-ai/sdk/resources/files.js
 var require_files = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/files.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/files.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Files = exports2.FileExpiredError = exports2.StorageQuotaExceededError = exports2.FileNotDownloadableError = void 0;
@@ -6424,9 +6430,9 @@ var require_files = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/shared.js
+// node_modules/@anthropic-ai/sdk/resources/shared.js
 var require_shared = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/shared.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/shared.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.StorageNotReadyError = exports2.CMEKKeyUnreachableError = exports2.CMEKContextUnavailableError = exports2.RampLimitExceededError = exports2.EnforcedSpendLimitReachedError = exports2.ContractSpendLimitReachedError = exports2.RequestBodyTooLargeAfterDecodingError = exports2.SandboxEgressRestrictedError = exports2.LinkedBillingRequiredError = exports2.LinkedOrganizationSpendLimitReachedError = exports2.LinkedOrganizationBillingUnavailableError = exports2.WorkspaceHumanReviewDisabledError = exports2.RequestJSONValuesLimitExceededError = exports2.RequestBodyEncodingUnsupportedError = exports2.RequestBodyEncodingInvalidError = exports2.ParentOrganizationRequiredError = exports2.OrganizationURLFetchDisabledError = exports2.OrganizationTypeNotSupportedError = exports2.OrganizationOnHoldError = exports2.InferenceGeoRequiredError = exports2.CMEKKeyNetworkBlockedError = exports2.CMEKKeyDisabledError = exports2.ClaudeCodeVersionTooOldError = exports2.ClaudeCodeKeyCreatorNotMemberError = void 0;
@@ -6602,9 +6608,9 @@ var require_shared = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/deployment-runs.js
+// node_modules/@anthropic-ai/sdk/resources/beta/deployment-runs.js
 var require_deployment_runs = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/deployment-runs.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/deployment-runs.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DeploymentRuns = void 0;
@@ -6688,9 +6694,9 @@ var require_deployment_runs = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/deployments.js
+// node_modules/@anthropic-ai/sdk/resources/beta/deployments.js
 var require_deployments = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/deployments.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/deployments.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Deployments = void 0;
@@ -6965,9 +6971,9 @@ var require_deployments = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/dreams.js
+// node_modules/@anthropic-ai/sdk/resources/beta/dreams.js
 var require_dreams = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/dreams.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/dreams.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Dreams = void 0;
@@ -7166,9 +7172,9 @@ var require_dreams = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/files.js
+// node_modules/@anthropic-ai/sdk/resources/beta/files.js
 var require_files2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/files.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/files.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Files = void 0;
@@ -7361,9 +7367,9 @@ var require_files2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/models.js
+// node_modules/@anthropic-ai/sdk/resources/beta/models.js
 var require_models = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/models.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/models.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Models = void 0;
@@ -7448,9 +7454,9 @@ var require_models = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@stablelib/base64/lib/base64.js
+// node_modules/@stablelib/base64/lib/base64.js
 var require_base64 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@stablelib/base64/lib/base64.js"(exports2) {
+  "node_modules/@stablelib/base64/lib/base64.js"(exports2) {
     "use strict";
     var __extends = exports2 && exports2.__extends || /* @__PURE__ */ function() {
       var extendStatics = function(d, b) {
@@ -7661,9 +7667,9 @@ var require_base64 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/fast-sha256/sha256.js
+// node_modules/fast-sha256/sha256.js
 var require_sha256 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/fast-sha256/sha256.js"(exports2, module2) {
+  "node_modules/fast-sha256/sha256.js"(exports2, module2) {
     (function(root, factory) {
       var exports3 = {};
       factory(exports3);
@@ -8085,9 +8091,9 @@ var require_sha256 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/standardwebhooks/dist/timing_safe_equal.js
+// node_modules/standardwebhooks/dist/timing_safe_equal.js
 var require_timing_safe_equal = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/standardwebhooks/dist/timing_safe_equal.js"(exports2) {
+  "node_modules/standardwebhooks/dist/timing_safe_equal.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.timingSafeEqual = timingSafeEqual;
@@ -8119,9 +8125,9 @@ var require_timing_safe_equal = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/standardwebhooks/dist/index.js
+// node_modules/standardwebhooks/dist/index.js
 var require_dist2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/standardwebhooks/dist/index.js"(exports2) {
+  "node_modules/standardwebhooks/dist/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Webhook = exports2.WebhookVerificationError = void 0;
@@ -8251,9 +8257,9 @@ var require_dist2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/webhooks.js
+// node_modules/@anthropic-ai/sdk/resources/beta/webhooks.js
 var require_webhooks = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/webhooks.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/webhooks.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Webhooks = void 0;
@@ -8288,9 +8294,9 @@ var require_webhooks = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/versions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/agents/versions.js
 var require_versions = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/versions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/agents/versions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = void 0;
@@ -8339,9 +8345,9 @@ var require_versions = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/agents.js
+// node_modules/@anthropic-ai/sdk/resources/beta/agents/agents.js
 var require_agents = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/agents.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/agents/agents.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Agents = void 0;
@@ -8528,9 +8534,9 @@ var require_agents = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/cases.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/cases.js
 var require_cases = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/cases.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/cases.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Cases = void 0;
@@ -8672,9 +8678,9 @@ var require_cases = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/items.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/items.js
 var require_items = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/items.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/items.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Items = void 0;
@@ -8732,9 +8738,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/notices.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/notices.js
 var require_notices = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/notices.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/notices.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Notices = void 0;
@@ -8793,9 +8799,9 @@ var require_notices = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/review.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/review.js
 var require_review = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/review.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/review.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Review = void 0;
@@ -8825,9 +8831,9 @@ var require_review = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/compliance.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/compliance.js
 var require_compliance = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/compliance.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/compliance.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Compliance = void 0;
@@ -8849,9 +8855,9 @@ var require_compliance = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/uuid.js
+// node_modules/@anthropic-ai/sdk/internal/utils/uuid.js
 var require_uuid = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/uuid.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/uuid.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.uuid4 = void 0;
@@ -8869,9 +8875,9 @@ var require_uuid = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/promise.js
+// node_modules/@anthropic-ai/sdk/internal/utils/promise.js
 var require_promise = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/promise.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/promise.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.promiseWithResolvers = promiseWithResolvers;
@@ -8887,9 +8893,9 @@ var require_promise = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/abort.js
+// node_modules/@anthropic-ai/sdk/internal/utils/abort.js
 var require_abort = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/abort.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/abort.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.linkAbort = linkAbort;
@@ -8943,9 +8949,9 @@ var require_abort = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/backoff.js
+// node_modules/@anthropic-ai/sdk/internal/utils/backoff.js
 var require_backoff = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/backoff.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/backoff.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.isStatus = isStatus;
@@ -8972,9 +8978,9 @@ var require_backoff = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/helper-client.js
+// node_modules/@anthropic-ai/sdk/lib/helper-client.js
 var require_helper_client = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/helper-client.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/helper-client.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.copyClientForHelper = copyClientForHelper;
@@ -9008,9 +9014,9 @@ var require_helper_client = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/check-json.js
+// node_modules/@anthropic-ai/sdk/lib/internal/check-json.js
 var require_check_json = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/check-json.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/check-json.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.checkJSON = checkJSON;
@@ -9023,9 +9029,9 @@ var require_check_json = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/base64.js
+// node_modules/@anthropic-ai/sdk/internal/utils/base64.js
 var require_base642 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/base64.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/base64.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.fromBase64 = exports2.toBase64 = void 0;
@@ -9065,9 +9071,9 @@ var require_base642 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/sessions-token.js
+// node_modules/@anthropic-ai/sdk/lib/internal/environments/sessions-token.js
 var require_sessions_token = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/sessions-token.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/environments/sessions-token.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.sessionsTokenFromSecret = sessionsTokenFromSecret;
@@ -9091,9 +9097,9 @@ var require_sessions_token = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/stop.js
+// node_modules/@anthropic-ai/sdk/lib/internal/environments/stop.js
 var require_stop = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/stop.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/environments/stop.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WORK_REQUEST_TIMEOUT_MS = void 0;
@@ -9119,9 +9125,9 @@ var require_stop = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/environments/poller.js
+// node_modules/@anthropic-ai/sdk/lib/environments/poller.js
 var require_poller = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/environments/poller.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/environments/poller.js"(exports2) {
     "use strict";
     var _WorkPoller_instances;
     var _WorkPoller_runnerClient;
@@ -9357,9 +9363,9 @@ var require_poller = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/async-queue.js
+// node_modules/@anthropic-ai/sdk/internal/utils/async-queue.js
 var require_async_queue = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/async-queue.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/async-queue.js"(exports2) {
     "use strict";
     var _AsyncQueue_items;
     var _AsyncQueue_waiters;
@@ -9431,9 +9437,9 @@ var require_async_queue = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/ToolError.js
+// node_modules/@anthropic-ai/sdk/lib/tools/ToolError.js
 var require_ToolError = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/ToolError.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/tools/ToolError.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ToolError = void 0;
@@ -9456,9 +9462,9 @@ var require_ToolError = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/sanitize.js
+// node_modules/@anthropic-ai/sdk/lib/internal/toolsets/sanitize.js
 var require_sanitize = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/sanitize.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/toolsets/sanitize.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FIELD_MAX = exports2.LINE_UNSAFE = void 0;
@@ -9519,9 +9525,9 @@ var require_sanitize = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/BetaRunnableTool.js
+// node_modules/@anthropic-ai/sdk/lib/tools/BetaRunnableTool.js
 var require_BetaRunnableTool = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/BetaRunnableTool.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/tools/BetaRunnableTool.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.toolName = toolName;
@@ -9547,9 +9553,9 @@ var require_BetaRunnableTool = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/max-concurrent-calls.js
+// node_modules/@anthropic-ai/sdk/lib/internal/max-concurrent-calls.js
 var require_max_concurrent_calls = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/max-concurrent-calls.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/max-concurrent-calls.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.checkMaxConcurrentCalls = checkMaxConcurrentCalls;
@@ -9561,9 +9567,9 @@ var require_max_concurrent_calls = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/SessionToolRunner.js
+// node_modules/@anthropic-ai/sdk/lib/tools/SessionToolRunner.js
 var require_SessionToolRunner = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/SessionToolRunner.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/tools/SessionToolRunner.js"(exports2) {
     "use strict";
     var _SessionToolRunner_instances;
     var _SessionToolRunner_consumed;
@@ -10378,9 +10384,9 @@ var require_SessionToolRunner = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/lease.js
+// node_modules/@anthropic-ai/sdk/lib/internal/environments/lease.js
 var require_lease = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/environments/lease.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/environments/lease.js"(exports2) {
     "use strict";
     var _Lease_instances;
     var _Lease_client;
@@ -10542,9 +10548,9 @@ var require_lease = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/sync-interval.js
+// node_modules/@anthropic-ai/sdk/tools/agent-toolset/sync-interval.js
 var require_sync_interval = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/sync-interval.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/tools/agent-toolset/sync-interval.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MIN_MEMORY_SYNC_INTERVAL_MS = exports2.DEFAULT_MEMORY_SYNC_INTERVAL_MS = void 0;
@@ -10560,9 +10566,9 @@ var require_sync_interval = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils.js
+// node_modules/@anthropic-ai/sdk/internal/utils.js
 var require_utils4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var tslib_1 = require_tslib();
@@ -10576,9 +10582,9 @@ var require_utils4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/transform-json-schema.js
+// node_modules/@anthropic-ai/sdk/lib/transform-json-schema.js
 var require_transform_json_schema = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/transform-json-schema.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/transform-json-schema.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.transformJSONSchema = transformJSONSchema;
@@ -10697,9 +10703,9 @@ var require_transform_json_schema = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/helpers/beta/json-schema.js
+// node_modules/@anthropic-ai/sdk/helpers/beta/json-schema.js
 var require_json_schema = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/helpers/beta/json-schema.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/helpers/beta/json-schema.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.betaTool = betaTool;
@@ -10746,9 +10752,9 @@ var require_json_schema = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/builtins/node.js
+// node_modules/@anthropic-ai/sdk/internal/builtins/node.js
 var require_node = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/builtins/node.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/builtins/node.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.worker_threads = exports2.util = exports2.stream = exports2.readline = exports2.path = exports2.os = exports2.fs = exports2.events = exports2.crypto = exports2.child_process = exports2.buffer = void 0;
@@ -10778,9 +10784,9 @@ var require_node = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/node.js
+// node_modules/@anthropic-ai/sdk/internal/node.js
 var require_node2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/node.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/node.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.worker_threads = exports2.util = exports2.stream = exports2.readline = exports2.path = exports2.os = exports2.fs = exports2.events = exports2.crypto = exports2.child_process = exports2.buffer = void 0;
@@ -10821,9 +10827,9 @@ var require_node2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/fs-util.js
+// node_modules/@anthropic-ai/sdk/tools/agent-toolset/fs-util.js
 var require_fs_util = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/fs-util.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/tools/agent-toolset/fs-util.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FILE_CREATE_MODE = exports2.DIR_CREATE_MODE = void 0;
@@ -11071,9 +11077,9 @@ var require_fs_util = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/skills.js
+// node_modules/@anthropic-ai/sdk/tools/agent-toolset/skills.js
 var require_skills = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/skills.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/tools/agent-toolset/skills.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.setupSkills = setupSkills;
@@ -11387,9 +11393,9 @@ var require_skills = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/file-store.js
+// node_modules/@anthropic-ai/sdk/internal/file-store.js
 var require_file_store = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/file-store.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/file-store.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.LocalFileStore = exports2._internals = exports2.FileStore = exports2.FileStoreError = void 0;
@@ -11849,9 +11855,9 @@ var require_file_store = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/memories.js
+// node_modules/@anthropic-ai/sdk/tools/agent-toolset/memories.js
 var require_memories = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/memories.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/tools/agent-toolset/memories.js"(exports2) {
     "use strict";
     var _SessionMemoryStores_instances;
     var _SessionMemoryStores_client;
@@ -12846,9 +12852,9 @@ ${store.memoryStoreId}`);
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/node.js
+// node_modules/@anthropic-ai/sdk/tools/agent-toolset/node.js
 var require_node3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/tools/agent-toolset/node.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/tools/agent-toolset/node.js"(exports2) {
     "use strict";
     var _BashSession_process;
     var _BashSession_savedOutput;
@@ -14051,9 +14057,9 @@ parentPort.postMessage([]);
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/environments/worker.js
+// node_modules/@anthropic-ai/sdk/lib/environments/worker.js
 var require_worker = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/environments/worker.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/environments/worker.js"(exports2) {
     "use strict";
     var _EnvironmentWorker_instances;
     var _EnvironmentWorker_maxConcurrentCalls;
@@ -14458,9 +14464,9 @@ var require_worker = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/work.js
+// node_modules/@anthropic-ai/sdk/resources/beta/environments/work.js
 var require_work = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/work.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/environments/work.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.EnvironmentWorker = exports2.WorkPoller = exports2.Work = exports2.BetaHeartbeatPreconditionFailedError = void 0;
@@ -14813,9 +14819,9 @@ var require_work = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/environments.js
+// node_modules/@anthropic-ai/sdk/resources/beta/environments/environments.js
 var require_environments2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/environments.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/environments/environments.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Environments = exports2.BetaEnvironmentNotFoundError = exports2.BetaEnvironmentUpdateDisabledError = exports2.BetaEnvironmentCreateDisabledError = exports2.BetaInvalidMetadataError = exports2.BetaInvalidConfigTypeChangeError = exports2.BetaEnvironmentArchivedError = void 0;
@@ -15092,9 +15098,9 @@ var require_environments2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memories.js
+// node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memories.js
 var require_memories2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memories.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memories.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Memories = void 0;
@@ -15274,9 +15280,9 @@ var require_memories2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-versions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-versions.js
 var require_memory_versions = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-versions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-versions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MemoryVersions = void 0;
@@ -15403,9 +15409,9 @@ var require_memory_versions = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-stores.js
+// node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-stores.js
 var require_memory_stores = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-stores.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/memory-stores.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MemoryStores = void 0;
@@ -15607,9 +15613,9 @@ var require_memory_stores = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/decoders/jsonl.js
+// node_modules/@anthropic-ai/sdk/internal/decoders/jsonl.js
 var require_jsonl = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/decoders/jsonl.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/decoders/jsonl.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.JSONLDecoder = void 0;
@@ -15660,9 +15666,9 @@ var require_jsonl = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/error.js
+// node_modules/@anthropic-ai/sdk/error.js
 var require_error2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/error.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/error.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var tslib_1 = require_tslib();
@@ -15670,9 +15676,9 @@ var require_error2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/batches.js
+// node_modules/@anthropic-ai/sdk/resources/beta/messages/batches.js
 var require_batches = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/batches.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/messages/batches.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Batches = void 0;
@@ -15951,9 +15957,9 @@ var require_batches = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/constants.js
+// node_modules/@anthropic-ai/sdk/internal/constants.js
 var require_constants = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/constants.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/constants.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MODEL_NONSTREAMING_TOKENS = void 0;
@@ -15965,9 +15971,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/deprecated-models.js
+// node_modules/@anthropic-ai/sdk/internal/data/deprecated-models.js
 var require_deprecated_models = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/deprecated-models.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/data/deprecated-models.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DEPRECATED_MODELS = void 0;
@@ -15978,9 +15984,9 @@ var require_deprecated_models = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/models-to-warn-with-thinking-enabled.js
+// node_modules/@anthropic-ai/sdk/internal/data/models-to-warn-with-thinking-enabled.js
 var require_models_to_warn_with_thinking_enabled = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/models-to-warn-with-thinking-enabled.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/data/models-to-warn-with-thinking-enabled.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MODELS_TO_WARN_WITH_THINKING_ENABLED = void 0;
@@ -15988,9 +15994,9 @@ var require_models_to_warn_with_thinking_enabled = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/browser-toolset-members.js
+// node_modules/@anthropic-ai/sdk/internal/data/browser-toolset-members.js
 var require_browser_toolset_members = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data/browser-toolset-members.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/data/browser-toolset-members.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.BROWSER_TOOLSET_MEMBERS = void 0;
@@ -16185,9 +16191,9 @@ var require_browser_toolset_members = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data.js
+// node_modules/@anthropic-ai/sdk/internal/data.js
 var require_data = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/data.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/data.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.BROWSER_TOOLSET_MEMBERS = exports2.MODELS_TO_WARN_WITH_THINKING_ENABLED = exports2.DEPRECATED_MODELS = void 0;
@@ -16206,9 +16212,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/beta-parser.js
+// node_modules/@anthropic-ai/sdk/lib/beta-parser.js
 var require_beta_parser = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/beta-parser.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/beta-parser.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.maybeParseBetaMessage = maybeParseBetaMessage;
@@ -16288,9 +16294,9 @@ var require_beta_parser = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/streaming.js
+// node_modules/@anthropic-ai/sdk/streaming.js
 var require_streaming3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/streaming.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/streaming.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var tslib_1 = require_tslib();
@@ -16298,9 +16304,9 @@ var require_streaming3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/beta-messages-request.js
+// node_modules/@anthropic-ai/sdk/lib/internal/beta-messages-request.js
 var require_beta_messages_request = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/beta-messages-request.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/beta-messages-request.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.messagesCreateHeaders = messagesCreateHeaders;
@@ -16352,9 +16358,9 @@ var require_beta_messages_request = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/_vendor/partial-json-parser/parser.js
+// node_modules/@anthropic-ai/sdk/_vendor/partial-json-parser/parser.js
 var require_parser = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/_vendor/partial-json-parser/parser.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/_vendor/partial-json-parser/parser.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.partialParse = void 0;
@@ -16592,9 +16598,9 @@ var require_parser = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/message-stream-utils.js
+// node_modules/@anthropic-ai/sdk/internal/message-stream-utils.js
 var require_message_stream_utils = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/message-stream-utils.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/message-stream-utils.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.JSON_BUF_PROPERTY = void 0;
@@ -16626,9 +16632,9 @@ var require_message_stream_utils = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/BetaMessageStream.js
+// node_modules/@anthropic-ai/sdk/lib/BetaMessageStream.js
 var require_BetaMessageStream = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/BetaMessageStream.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/BetaMessageStream.js"(exports2) {
     "use strict";
     var _BetaMessageStream_instances;
     var _BetaMessageStream_currentMessageSnapshot;
@@ -17359,9 +17365,9 @@ var require_BetaMessageStream = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/family.js
+// node_modules/@anthropic-ai/sdk/lib/internal/toolsets/family.js
 var require_family = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/family.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/toolsets/family.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TOOLSET_TYPE_TO_FAMILY = void 0;
@@ -17380,9 +17386,9 @@ var require_family = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/errors.js
+// node_modules/@anthropic-ai/sdk/lib/internal/toolsets/errors.js
 var require_errors2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/errors.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/toolsets/errors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NO_UPLOAD_ROOTS = exports2.UploadRefusedError = exports2.ConfirmFailedError = exports2.ConfirmDeclinedError = exports2.URLRefusedError = exports2.InvalidMemberInputError = exports2.UnavailableMemberError = exports2.DisabledMemberError = exports2.UnknownMemberError = exports2.ToolsetClosedError = exports2.ToolsetContractError = exports2.ToolsetConfigError = exports2.ToolsetUsageError = void 0;
@@ -17482,9 +17488,9 @@ var require_errors2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/run.js
+// node_modules/@anthropic-ai/sdk/lib/internal/toolsets/run.js
 var require_run = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/toolsets/run.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/toolsets/run.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NOT_EXECUTED = void 0;
@@ -17550,9 +17556,9 @@ var require_run = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/agents/index.js
 var require_agents2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/agents/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/agents/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = exports2.Agents = void 0;
@@ -17567,9 +17573,9 @@ var require_agents2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/messages/index.js
 var require_messages = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/messages/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Batches = exports2.BetaMessageThread = exports2.ToolError = exports2.BetaToolRunner = exports2.Messages = exports2.BETA_COMPUTER_MEMBER_NAME_VALUES = exports2.BETA_CLIENT_TOOL_UNION_KEYS = exports2.BETA_BROWSER_MEMBER_NAME_VALUES = void 0;
@@ -17604,9 +17610,9 @@ var require_messages = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/api-keys.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/api-keys.js
 var require_api_keys = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/api-keys.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/api-keys.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.APIKeys = void 0;
@@ -17691,9 +17697,9 @@ var require_api_keys = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/artifacts.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/artifacts.js
 var require_artifacts = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/artifacts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/artifacts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Artifacts = void 0;
@@ -17735,9 +17741,9 @@ var require_artifacts = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/connectors.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/connectors.js
 var require_connectors = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/connectors.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/connectors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Connectors = void 0;
@@ -17791,9 +17797,9 @@ var require_connectors = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost.js
 var require_cost = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Cost = void 0;
@@ -17881,9 +17887,9 @@ var require_cost = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost-report.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost-report.js
 var require_cost_report = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost-report.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/cost-report.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CostReport = void 0;
@@ -17949,9 +17955,9 @@ var require_cost_report = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/plugins.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/plugins.js
 var require_plugins = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/plugins.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/plugins.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Plugins = void 0;
@@ -18022,9 +18028,9 @@ var require_plugins = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/projects.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/projects.js
 var require_projects = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/projects.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/projects.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = void 0;
@@ -18076,9 +18082,9 @@ var require_projects = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/skills.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/skills.js
 var require_skills2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/skills.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/skills.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Skills = void 0;
@@ -18130,9 +18136,9 @@ var require_skills2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/summaries.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/summaries.js
 var require_summaries = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/summaries.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/summaries.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Summaries = void 0;
@@ -18179,9 +18185,9 @@ var require_summaries = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage.js
 var require_usage = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Usage = void 0;
@@ -18269,9 +18275,9 @@ var require_usage = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage-report.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage-report.js
 var require_usage_report = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage-report.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/usage-report.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UsageReport = void 0;
@@ -18337,9 +18343,9 @@ var require_usage_report = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-cost-report.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-cost-report.js
 var require_user_cost_report = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-cost-report.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-cost-report.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UserCostReport = void 0;
@@ -18413,9 +18419,9 @@ var require_user_cost_report = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-usage-report.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-usage-report.js
 var require_user_usage_report = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-usage-report.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/user-usage-report.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UserUsageReport = void 0;
@@ -18489,9 +18495,9 @@ var require_user_usage_report = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/users.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/users.js
 var require_users = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/users.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/users.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Users = void 0;
@@ -18543,9 +18549,9 @@ var require_users = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/projects.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/projects.js
 var require_projects2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/projects.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/projects.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = void 0;
@@ -18596,9 +18602,9 @@ var require_projects2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/chat.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/chat.js
 var require_chat = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/chat.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/chat.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Chat = void 0;
@@ -18620,9 +18626,9 @@ var require_chat = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/apps.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/apps.js
 var require_apps = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/apps.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/apps.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Apps = void 0;
@@ -18644,9 +18650,9 @@ var require_apps = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/analytics.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/analytics.js
 var require_analytics = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/analytics.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/analytics.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Analytics = void 0;
@@ -18720,9 +18726,9 @@ var require_analytics = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/index.js
 var require_chat2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/chat/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = exports2.Chat = void 0;
@@ -18737,9 +18743,9 @@ var require_chat2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/index.js
 var require_apps2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/apps/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Chat = exports2.Apps = void 0;
@@ -18754,9 +18760,9 @@ var require_apps2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/index.js
 var require_analytics2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/analytics/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Users = exports2.UserUsageReport = exports2.UserCostReport = exports2.UsageReport = exports2.Usage = exports2.Summaries = exports2.Skills = exports2.Projects = exports2.Plugins = exports2.CostReport = exports2.Cost = exports2.Connectors = exports2.Artifacts = exports2.Apps = exports2.Analytics = void 0;
@@ -18823,9 +18829,9 @@ var require_analytics2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/values.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/values.js
 var require_values2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/values.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/values.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Values = void 0;
@@ -18939,9 +18945,9 @@ var require_values2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/project-tag-keys.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/project-tag-keys.js
 var require_project_tag_keys = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/project-tag-keys.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/project-tag-keys.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProjectTagKeys = exports2.BetaUnknownTagKeyError = exports2.BetaTooManyUnlistedTagValuesError = exports2.BetaTooManyListedTagValuesError = exports2.BetaTagValueNotOnListError = exports2.BetaTagValueArchivedError = exports2.BetaTagKeyNotListError = exports2.BetaTagKeyArchivedError = void 0;
@@ -19101,9 +19107,9 @@ var require_project_tag_keys = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/tags.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/tags.js
 var require_tags = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/tags.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/tags.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tags = void 0;
@@ -19217,9 +19223,9 @@ var require_tags = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/projects.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/projects.js
 var require_projects3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/projects.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/projects.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = void 0;
@@ -19241,9 +19247,9 @@ var require_projects3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/apps.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/apps.js
 var require_apps3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/apps.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/apps.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Apps = void 0;
@@ -19276,9 +19282,9 @@ var require_apps3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/index.js
 var require_project_tag_keys2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/project-tag-keys/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Values = exports2.ProjectTagKeys = exports2.BetaUnknownTagKeyError = exports2.BetaTooManyUnlistedTagValuesError = exports2.BetaTooManyListedTagValuesError = exports2.BetaTagValueNotOnListError = exports2.BetaTagValueArchivedError = exports2.BetaTagKeyNotListError = exports2.BetaTagKeyArchivedError = void 0;
@@ -19314,9 +19320,9 @@ var require_project_tag_keys2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/index.js
 var require_projects4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/projects/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tags = exports2.Projects = void 0;
@@ -19331,9 +19337,9 @@ var require_projects4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/index.js
 var require_apps4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/apps/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = exports2.ProjectTagKeys = exports2.BetaUnknownTagKeyError = exports2.BetaTooManyUnlistedTagValuesError = exports2.BetaTooManyListedTagValuesError = exports2.BetaTagValueNotOnListError = exports2.BetaTagValueArchivedError = exports2.BetaTagKeyNotListError = exports2.BetaTagKeyArchivedError = exports2.Apps = void 0;
@@ -19373,9 +19379,9 @@ var require_apps4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/compliance-settings.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/compliance-settings.js
 var require_compliance_settings = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/compliance-settings.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/compliance-settings.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ComplianceSettings = void 0;
@@ -19459,9 +19465,9 @@ var require_compliance_settings = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-request-blocks.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-request-blocks.js
 var require_connector_request_blocks = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-request-blocks.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-request-blocks.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ConnectorRequestBlocks = exports2.BetaBlockNotRemovedError = exports2.BetaBlockNotRecordedError = void 0;
@@ -19685,9 +19691,9 @@ var require_connector_request_blocks = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/external-keys.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/external-keys.js
 var require_external_keys = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/external-keys.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/external-keys.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ExternalKeys = void 0;
@@ -19860,9 +19866,9 @@ var require_external_keys = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/external-storage.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/external-storage.js
 var require_external_storage = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/external-storage.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/external-storage.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ExternalStorage = exports2.BetaStorageChangedConcurrentlyError = exports2.BetaStorageAlreadyRegisteredError = exports2.BetaUnsupportedRegionError = exports2.BetaStorageVerificationFailedError = exports2.BetaStorageProfileStillRequiredError = exports2.BetaStorageNotAttachableError = exports2.BetaStorageCapacityReachedError = exports2.BetaStorageAttachLimitReachedError = exports2.BetaProviderNotAllowedError = exports2.BetaInvalidStorageARNError = exports2.BetaGrantRequiredError = exports2.BetaExternalStorageNotAvailableError = exports2.BetaExternalStorageInWorkspacePolicyError = exports2.BetaExternalStorageInUseError = void 0;
@@ -20193,9 +20199,9 @@ var require_external_storage = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/invites.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/invites.js
 var require_invites = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/invites.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/invites.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Invites = void 0;
@@ -20312,9 +20318,9 @@ var require_invites = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/ip-allowlist.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/ip-allowlist.js
 var require_ip_allowlist = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/ip-allowlist.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/ip-allowlist.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.IPAllowlist = exports2.BetaIPAllowlistVersionMismatchError = exports2.BetaIPAllowlistBusyError = exports2.BetaIPAllowlistChangesDisabledError = exports2.BetaIPAllowlistWouldLockOutError = exports2.BetaIPAllowlistTooManyRangesError = exports2.BetaIPAllowlistTooManyChangesError = exports2.BetaIPAllowlistRangeTooBroadError = exports2.BetaIPAllowlistDuplicateRangeError = exports2.BetaIPAllowlistCannotRemoveLastRangeError = void 0;
@@ -20524,9 +20530,9 @@ var require_ip_allowlist = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugin-marketplaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugin-marketplaces.js
 var require_plugin_marketplaces = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugin-marketplaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugin-marketplaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.PluginMarketplaces = void 0;
@@ -20785,9 +20791,9 @@ var require_plugin_marketplaces = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rate-limits.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rate-limits.js
 var require_rate_limits = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rate-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rate-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RateLimits = void 0;
@@ -20829,9 +20835,9 @@ var require_rate_limits = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/users.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/users.js
 var require_users2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/users.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/users.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Users = exports2.BetaCannotSignOutPrivilegedMemberError = exports2.BetaCannotSignOutOwnerError = exports2.BetaCannotSignOutMembershipAdminError = exports2.BetaCannotSignOutManagedMemberError = exports2.BetaCannotSignOutSelfError = exports2.BetaCannotSignOutPrimaryOwnerError = void 0;
@@ -21045,9 +21051,9 @@ var require_users2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/webhooks.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/webhooks.js
 var require_webhooks2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/webhooks.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/webhooks.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Webhooks = void 0;
@@ -21289,9 +21295,9 @@ var require_webhooks2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/configuration.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/configuration.js
 var require_configuration = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/configuration.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/configuration.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Configuration = void 0;
@@ -21394,9 +21400,9 @@ var require_configuration = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-group-default.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-group-default.js
 var require_rbac_group_default = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-group-default.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-group-default.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACGroupDefault = void 0;
@@ -21486,9 +21492,9 @@ var require_rbac_group_default = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-groups.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-groups.js
 var require_rbac_groups = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-groups.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/rbac-groups.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACGroups = void 0;
@@ -21690,9 +21696,9 @@ var require_rbac_groups = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/managed-settings.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/managed-settings.js
 var require_managed_settings = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/managed-settings.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/managed-settings.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ManagedSettings = exports2.BetaRBACGroupManagedSettingsNotFoundError = exports2.BetaSettingsHistoryLimitExceededError = exports2.BetaSettingsDocumentLimitExceededError = exports2.BetaRBACGroupOrderLimitExceededError = exports2.BetaCMEKFeatureUnsupportedError = void 0;
@@ -21763,9 +21769,9 @@ var require_managed_settings = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/claude-code.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/claude-code.js
 var require_claude_code = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/claude-code.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/claude-code.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ClaudeCode = void 0;
@@ -21792,9 +21798,9 @@ var require_claude_code = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-channels.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-channels.js
 var require_slack_channels = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-channels.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-channels.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SlackChannels = void 0;
@@ -22030,9 +22036,9 @@ var require_slack_channels = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-workspaces.js
 var require_slack_workspaces = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/slack-workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SlackWorkspaces = void 0;
@@ -22168,9 +22174,9 @@ var require_slack_workspaces = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/plugins.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/plugins.js
 var require_plugins2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/plugins.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/plugins.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Plugins = void 0;
@@ -22260,9 +22266,9 @@ var require_plugins2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/repositories.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/repositories.js
 var require_repositories = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/repositories.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/repositories.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Repositories = void 0;
@@ -22359,9 +22365,9 @@ var require_repositories = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/targets.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/targets.js
 var require_targets = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/targets.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/targets.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Targets = void 0;
@@ -22528,9 +22534,9 @@ var require_targets = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/bundles.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/bundles.js
 var require_bundles = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/bundles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/bundles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Bundles = void 0;
@@ -22669,9 +22675,9 @@ var require_bundles = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/claude-tag.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/claude-tag.js
 var require_claude_tag = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/claude-tag.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/claude-tag.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ClaudeTag = exports2.BetaSlackChannelSetUpSettingsConflictError = exports2.BetaSlackChannelSetUpEnvironmentNotFoundError = exports2.BetaOrganizationLevelScopedAPIKeyRequiredError = exports2.BetaComplianceConfigurationRestrictedError = exports2.BetaClaudeTagWritesNotEnabledError = exports2.BetaAPIKeyScopeMissingError = exports2.BetaSlackChannelSetUpSettingsRefusedError = exports2.BetaRepositoryRenamedError = exports2.BetaRepositoryReadOnlyError = exports2.BetaRepositoryNotAvailableError = exports2.BetaRepositoryLimitExceededError = exports2.BetaPluginNotAvailableError = exports2.BetaPluginLimitExceededError = exports2.BetaBundleOnCallError = exports2.BetaBundleAttachmentNotSupportedError = void 0;
@@ -22822,9 +22828,9 @@ var require_claude_tag = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/requesters.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/requesters.js
 var require_requesters = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/requesters.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/requesters.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Requesters = void 0;
@@ -22889,9 +22895,9 @@ var require_requesters = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/connector-requests.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/connector-requests.js
 var require_connector_requests = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/connector-requests.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/connector-requests.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ConnectorRequests = exports2.BetaTooManyConnectorRequestsError = exports2.BetaConnectorRequestDeniedError = exports2.BetaConnectorRequestApprovedError = void 0;
@@ -23183,9 +23189,9 @@ var require_connector_requests = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/rbac-roles.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/rbac-roles.js
 var require_rbac_roles = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/rbac-roles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/rbac-roles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACRoles = void 0;
@@ -23256,9 +23262,9 @@ var require_rbac_roles = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/connectors.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/connectors.js
 var require_connectors2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/connectors.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/connectors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Connectors = exports2.BetaTooManyConnectorsError = exports2.BetaConnectorUnavailableError = exports2.BetaConnectorRequiresSetupError = exports2.BetaConnectorPreviouslyRemovedError = void 0;
@@ -23417,9 +23423,9 @@ var require_connectors2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/issuers.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/issuers.js
 var require_issuers = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/issuers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/issuers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Issuers = void 0;
@@ -23624,9 +23630,9 @@ var require_issuers = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/workspaces.js
 var require_workspaces = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = void 0;
@@ -23768,9 +23774,9 @@ var require_workspaces = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/rules.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/rules.js
 var require_rules = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/rules.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/rules.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Rules = void 0;
@@ -24006,9 +24012,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/federation.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/federation.js
 var require_federation = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/federation.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/federation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Federation = void 0;
@@ -24034,9 +24040,9 @@ var require_federation = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/installation-settings.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/installation-settings.js
 var require_installation_settings = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/installation-settings.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/installation-settings.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InstallationSettings = void 0;
@@ -24212,9 +24218,9 @@ var require_installation_settings = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/shares.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/shares.js
 var require_shares = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/shares.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/shares.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Shares = void 0;
@@ -24276,9 +24282,9 @@ var require_shares = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/versions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/versions.js
 var require_versions2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/versions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/versions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = void 0;
@@ -24518,9 +24524,9 @@ var require_versions2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/plugins.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/plugins.js
 var require_plugins3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/plugins.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/plugins.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Plugins = exports2.BetaRegistrationPendingError = exports2.BetaSkillNameTakenError = exports2.BetaScanPendingError = exports2.BetaPluginNameTakenError = exports2.BetaScanFailedError = void 0;
@@ -24886,9 +24892,9 @@ var require_plugins3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/data-controls.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/data-controls.js
 var require_data_controls = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/data-controls.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/data-controls.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DataControls = void 0;
@@ -24982,9 +24988,9 @@ var require_data_controls = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/projects.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/projects.js
 var require_projects5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/projects.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/projects.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = void 0;
@@ -25006,9 +25012,9 @@ var require_projects5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/google.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/google.js
 var require_google = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/google.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/google.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Google = void 0;
@@ -25030,9 +25036,9 @@ var require_google = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/providers.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/providers.js
 var require_providers = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/providers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/providers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Providers = void 0;
@@ -25054,9 +25060,9 @@ var require_providers = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/members.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/members.js
 var require_members = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/members.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/members.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Members = void 0;
@@ -25162,9 +25168,9 @@ var require_members = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/rbac-groups.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/rbac-groups.js
 var require_rbac_groups2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/rbac-groups.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/rbac-groups.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACGroups = exports2.BetaRBACGroupNotFoundError = void 0;
@@ -25328,9 +25334,9 @@ var require_rbac_groups2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/permissions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/permissions.js
 var require_permissions = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/permissions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/permissions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Permissions = void 0;
@@ -25375,9 +25381,9 @@ var require_permissions = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/rbac-roles.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/rbac-roles.js
 var require_rbac_roles2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/rbac-roles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/rbac-roles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACRoles = void 0;
@@ -25456,9 +25462,9 @@ var require_rbac_roles2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/workspaces.js
 var require_workspaces2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = void 0;
@@ -25611,9 +25617,9 @@ var require_workspaces2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/service-accounts.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/service-accounts.js
 var require_service_accounts = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/service-accounts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/service-accounts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ServiceAccounts = void 0;
@@ -25826,9 +25832,9 @@ var require_service_accounts = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/effective.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/effective.js
 var require_effective = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/effective.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/effective.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Effective = void 0;
@@ -25870,9 +25876,9 @@ var require_effective = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/increase-requests.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/increase-requests.js
 var require_increase_requests = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/increase-requests.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/increase-requests.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.IncreaseRequests = void 0;
@@ -25998,9 +26004,9 @@ var require_increase_requests = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/spend-limits.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/spend-limits.js
 var require_spend_limits = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/spend-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/spend-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SpendLimits = exports2.BetaSpendLimitsAdminAPIWritesNotEnabledError = void 0;
@@ -26170,9 +26176,9 @@ var require_spend_limits = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/workspaces.js
 var require_workspaces3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = void 0;
@@ -26307,9 +26313,9 @@ var require_workspaces3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/telemetry-destinations.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/telemetry-destinations.js
 var require_telemetry_destinations = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/telemetry-destinations.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/telemetry-destinations.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TelemetryDestinations = void 0;
@@ -26543,9 +26549,9 @@ var require_telemetry_destinations = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/members.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/members.js
 var require_members2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/members.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/members.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Members = void 0;
@@ -26702,9 +26708,9 @@ var require_members2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/rate-limits.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/rate-limits.js
 var require_rate_limits2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/rate-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/rate-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RateLimits = void 0;
@@ -26793,9 +26799,9 @@ var require_rate_limits2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/service-accounts.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/service-accounts.js
 var require_service_accounts2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/service-accounts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/service-accounts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ServiceAccounts = void 0;
@@ -27030,9 +27036,9 @@ var require_service_accounts2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/workspaces.js
 var require_workspaces4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = exports2.BetaWorkspaceChangedConcurrentlyError = exports2.BetaTranscriptsStorageRequiredError = exports2.BetaHumanReviewOnWithExternalStorageError = void 0;
@@ -27287,9 +27293,9 @@ var require_workspaces4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/organization.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/organization.js
 var require_organization = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/organization.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/organization.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Organization = exports2.BetaAuthorizationCheckUnavailableError = exports2.BetaTooManyReportGroupsError = exports2.BetaReportPageTooLargeError = exports2.BetaOrganizationNotEligibleError = exports2.BetaLegalAttestationRequiredError = exports2.BetaInvalidTagValueError = exports2.BetaHumanReviewNotAvailableError = exports2.BetaApprovalRequiredError = void 0;
@@ -27559,9 +27565,9 @@ var require_organization = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/index.js
 var require_bundles2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/bundles/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Targets = exports2.Repositories = exports2.Plugins = exports2.Bundles = void 0;
@@ -27584,9 +27590,9 @@ var require_bundles2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/index.js
 var require_claude_tag2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-tag/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SlackWorkspaces = exports2.SlackChannels = exports2.Bundles = exports2.ClaudeTag = exports2.BetaSlackChannelSetUpSettingsConflictError = exports2.BetaSlackChannelSetUpEnvironmentNotFoundError = exports2.BetaOrganizationLevelScopedAPIKeyRequiredError = exports2.BetaComplianceConfigurationRestrictedError = exports2.BetaClaudeTagWritesNotEnabledError = exports2.BetaAPIKeyScopeMissingError = exports2.BetaSlackChannelSetUpSettingsRefusedError = exports2.BetaRepositoryRenamedError = exports2.BetaRepositoryReadOnlyError = exports2.BetaRepositoryNotAvailableError = exports2.BetaRepositoryLimitExceededError = exports2.BetaPluginNotAvailableError = exports2.BetaPluginLimitExceededError = exports2.BetaBundleOnCallError = exports2.BetaBundleAttachmentNotSupportedError = void 0;
@@ -27654,9 +27660,9 @@ var require_claude_tag2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/index.js
 var require_connectors3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connectors/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACRoles = exports2.Connectors = exports2.BetaTooManyConnectorsError = exports2.BetaConnectorUnavailableError = exports2.BetaConnectorRequiresSetupError = exports2.BetaConnectorPreviouslyRemovedError = void 0;
@@ -27683,9 +27689,9 @@ var require_connectors3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/index.js
 var require_connector_requests2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/connector-requests/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Requesters = exports2.ConnectorRequests = exports2.BetaTooManyConnectorRequestsError = exports2.BetaConnectorRequestDeniedError = exports2.BetaConnectorRequestApprovedError = void 0;
@@ -27709,9 +27715,9 @@ var require_connector_requests2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/index.js
 var require_workspaces5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/workspaces/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ServiceAccounts = exports2.RateLimits = exports2.Members = exports2.Workspaces = exports2.BetaWorkspaceChangedConcurrentlyError = exports2.BetaTranscriptsStorageRequiredError = exports2.BetaHumanReviewOnWithExternalStorageError = void 0;
@@ -27743,9 +27749,9 @@ var require_workspaces5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/index.js
 var require_rbac_groups3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-groups/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Members = exports2.RBACGroups = exports2.BetaRBACGroupNotFoundError = void 0;
@@ -27763,9 +27769,9 @@ var require_rbac_groups3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/index.js
 var require_plugins4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/plugins/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = exports2.Shares = exports2.InstallationSettings = exports2.Plugins = exports2.BetaRegistrationPendingError = exports2.BetaSkillNameTakenError = exports2.BetaScanPendingError = exports2.BetaPluginNameTakenError = exports2.BetaScanFailedError = void 0;
@@ -27803,9 +27809,9 @@ var require_plugins4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/index.js
 var require_spend_limits2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/spend-limits/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.IncreaseRequests = exports2.Effective = exports2.SpendLimits = exports2.BetaSpendLimitsAdminAPIWritesNotEnabledError = void 0;
@@ -27827,9 +27833,9 @@ var require_spend_limits2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/index.js
 var require_managed_settings2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/managed-settings/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACGroups = exports2.RBACGroupDefault = exports2.Configuration = exports2.ManagedSettings = exports2.BetaRBACGroupManagedSettingsNotFoundError = exports2.BetaSettingsHistoryLimitExceededError = exports2.BetaSettingsDocumentLimitExceededError = exports2.BetaRBACGroupOrderLimitExceededError = exports2.BetaCMEKFeatureUnsupportedError = void 0;
@@ -27867,9 +27873,9 @@ var require_managed_settings2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/index.js
 var require_claude_code2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/claude-code/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ClaudeCode = exports2.ManagedSettings = exports2.BetaRBACGroupManagedSettingsNotFoundError = exports2.BetaSettingsHistoryLimitExceededError = exports2.BetaSettingsDocumentLimitExceededError = exports2.BetaRBACGroupOrderLimitExceededError = exports2.BetaCMEKFeatureUnsupportedError = void 0;
@@ -27899,9 +27905,9 @@ var require_claude_code2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/index.js
 var require_rules2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/rules/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = exports2.Rules = void 0;
@@ -27916,9 +27922,9 @@ var require_rules2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/index.js
 var require_federation2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/federation/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Rules = exports2.Issuers = exports2.Federation = void 0;
@@ -27937,9 +27943,9 @@ var require_federation2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/index.js
 var require_projects6 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/projects/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = exports2.DataControls = void 0;
@@ -27954,9 +27960,9 @@ var require_projects6 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/index.js
 var require_google2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/google/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = exports2.Google = void 0;
@@ -27971,9 +27977,9 @@ var require_google2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/index.js
 var require_providers2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/providers/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Providers = exports2.Google = void 0;
@@ -27988,9 +27994,9 @@ var require_providers2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/index.js
 var require_rbac_roles3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/rbac-roles/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACRoles = exports2.Permissions = void 0;
@@ -28005,9 +28011,9 @@ var require_rbac_roles3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/index.js
 var require_service_accounts3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/service-accounts/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = exports2.ServiceAccounts = void 0;
@@ -28022,9 +28028,9 @@ var require_service_accounts3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/index.js
 var require_telemetry_destinations2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/telemetry-destinations/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = exports2.TelemetryDestinations = void 0;
@@ -28039,9 +28045,9 @@ var require_telemetry_destinations2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/organization/index.js
 var require_organization2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/organization/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/organization/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.BetaExternalStorageNotAvailableError = exports2.BetaExternalStorageInWorkspacePolicyError = exports2.BetaExternalStorageInUseError = exports2.ConnectorRequests = exports2.BetaTooManyConnectorRequestsError = exports2.BetaConnectorRequestDeniedError = exports2.BetaConnectorRequestApprovedError = exports2.Connectors = exports2.BetaTooManyConnectorsError = exports2.BetaConnectorUnavailableError = exports2.BetaConnectorRequiresSetupError = exports2.BetaConnectorPreviouslyRemovedError = exports2.Users = exports2.BetaCannotSignOutPrivilegedMemberError = exports2.BetaCannotSignOutOwnerError = exports2.BetaCannotSignOutMembershipAdminError = exports2.BetaCannotSignOutManagedMemberError = exports2.BetaCannotSignOutSelfError = exports2.BetaCannotSignOutPrimaryOwnerError = exports2.ClaudeTag = exports2.BetaSlackChannelSetUpSettingsConflictError = exports2.BetaSlackChannelSetUpEnvironmentNotFoundError = exports2.BetaOrganizationLevelScopedAPIKeyRequiredError = exports2.BetaComplianceConfigurationRestrictedError = exports2.BetaClaudeTagWritesNotEnabledError = exports2.BetaAPIKeyScopeMissingError = exports2.BetaSlackChannelSetUpSettingsRefusedError = exports2.BetaRepositoryRenamedError = exports2.BetaRepositoryReadOnlyError = exports2.BetaRepositoryNotAvailableError = exports2.BetaRepositoryLimitExceededError = exports2.BetaPluginNotAvailableError = exports2.BetaPluginLimitExceededError = exports2.BetaBundleOnCallError = exports2.BetaBundleAttachmentNotSupportedError = exports2.ConnectorRequestBlocks = exports2.BetaBlockNotRemovedError = exports2.BetaBlockNotRecordedError = exports2.Organization = exports2.BetaAuthorizationCheckUnavailableError = exports2.BetaTooManyReportGroupsError = exports2.BetaReportPageTooLargeError = exports2.BetaOrganizationNotEligibleError = exports2.BetaLegalAttestationRequiredError = exports2.BetaInvalidTagValueError = exports2.BetaHumanReviewNotAvailableError = exports2.BetaApprovalRequiredError = exports2.Apps = exports2.Analytics = exports2.APIKeys = void 0;
@@ -28370,9 +28376,9 @@ var require_organization2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/environments/index.js
 var require_environments3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/environments/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/environments/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Work = exports2.BetaHeartbeatPreconditionFailedError = exports2.Environments = exports2.BetaEnvironmentNotFoundError = exports2.BetaEnvironmentUpdateDisabledError = exports2.BetaEnvironmentCreateDisabledError = exports2.BetaInvalidMetadataError = exports2.BetaInvalidConfigTypeChangeError = exports2.BetaEnvironmentArchivedError = void 0;
@@ -28408,9 +28414,9 @@ var require_environments3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/index.js
 var require_review2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/review/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Review = exports2.Notices = exports2.Items = exports2.Cases = void 0;
@@ -28433,9 +28439,9 @@ var require_review2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/compliance/index.js
 var require_compliance2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/compliance/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/compliance/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Review = exports2.Compliance = void 0;
@@ -28450,9 +28456,9 @@ var require_compliance2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/index.js
 var require_memory_stores2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/memory-stores/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MemoryVersions = exports2.MemoryStores = exports2.Memories = void 0;
@@ -28471,9 +28477,9 @@ var require_memory_stores2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/events.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/events.js
 var require_events = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/events.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/events.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SessionToolRunner = exports2.Events = void 0;
@@ -28644,9 +28650,9 @@ var require_events = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/resources.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/resources.js
 var require_resources = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/resources.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/resources.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Resources = void 0;
@@ -28823,9 +28829,9 @@ var require_resources = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/events.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/events.js
 var require_events2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/events.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/events.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Events = void 0;
@@ -28916,9 +28922,9 @@ var require_events2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/threads.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/threads.js
 var require_threads = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/threads.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/threads.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Threads = void 0;
@@ -29040,9 +29046,9 @@ var require_threads = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/sessions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/sessions.js
 var require_sessions = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/sessions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/sessions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Sessions = void 0;
@@ -29316,9 +29322,9 @@ var require_sessions = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/index.js
 var require_threads2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/threads/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Threads = exports2.Events = void 0;
@@ -29333,9 +29339,9 @@ var require_threads2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/sessions/index.js
 var require_sessions2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/sessions/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/sessions/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Threads = exports2.Sessions = exports2.Resources = exports2.Events = void 0;
@@ -29358,9 +29364,9 @@ var require_sessions2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/versions.js
+// node_modules/@anthropic-ai/sdk/resources/beta/skills/versions.js
 var require_versions3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/versions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/skills/versions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = void 0;
@@ -29547,9 +29553,9 @@ var require_versions3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/skills.js
+// node_modules/@anthropic-ai/sdk/resources/beta/skills/skills.js
 var require_skills3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/skills.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/skills/skills.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Skills = void 0;
@@ -29706,9 +29712,9 @@ var require_skills3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/skills/index.js
 var require_skills4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/skills/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/skills/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = exports2.Skills = void 0;
@@ -29723,9 +29729,9 @@ var require_skills4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/certificates.js
+// node_modules/@anthropic-ai/sdk/resources/beta/tunnels/certificates.js
 var require_certificates = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/certificates.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/tunnels/certificates.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Certificates = void 0;
@@ -29891,9 +29897,9 @@ var require_certificates = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/tunnels.js
+// node_modules/@anthropic-ai/sdk/resources/beta/tunnels/tunnels.js
 var require_tunnels = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/tunnels.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/tunnels/tunnels.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tunnels = void 0;
@@ -30132,9 +30138,9 @@ var require_tunnels = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/tunnels/index.js
 var require_tunnels2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/tunnels/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/tunnels/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Tunnels = exports2.Certificates = void 0;
@@ -30149,9 +30155,9 @@ var require_tunnels2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/action-urls.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/action-urls.js
 var require_action_urls = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/action-urls.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/action-urls.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ActionURLs = void 0;
@@ -30201,9 +30207,9 @@ var require_action_urls = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/eligibility-lists.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/eligibility-lists.js
 var require_eligibility_lists = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/eligibility-lists.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/eligibility-lists.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.EligibilityLists = exports2.BetaEligibilityListNotFoundError = exports2.BetaEligibilityListFileRetiredError = void 0;
@@ -30349,9 +30355,9 @@ var require_eligibility_lists = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/data-controls.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/data-controls.js
 var require_data_controls2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/data-controls.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/data-controls.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DataControls = void 0;
@@ -30433,9 +30439,9 @@ var require_data_controls2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/google.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/google.js
 var require_google3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/google.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/google.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Google = void 0;
@@ -30457,9 +30463,9 @@ var require_google3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/index.js
 var require_google4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/google/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Google = exports2.DataControls = void 0;
@@ -30474,9 +30480,9 @@ var require_google4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/providers.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/providers.js
 var require_providers3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/providers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/providers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Providers = void 0;
@@ -30498,9 +30504,9 @@ var require_providers3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/index.js
 var require_providers4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/providers/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Providers = exports2.Google = void 0;
@@ -30515,9 +30521,9 @@ var require_providers4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/user-profiles.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/user-profiles.js
 var require_user_profiles = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/user-profiles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/user-profiles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UserProfiles = void 0;
@@ -30757,9 +30763,9 @@ var require_user_profiles = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/index.js
 var require_user_profiles2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/user-profiles/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UserProfiles = exports2.Providers = exports2.EligibilityLists = exports2.BetaEligibilityListNotFoundError = exports2.BetaEligibilityListFileRetiredError = exports2.ActionURLs = void 0;
@@ -30788,9 +30794,9 @@ var require_user_profiles2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/credentials.js
+// node_modules/@anthropic-ai/sdk/resources/beta/vaults/credentials.js
 var require_credentials = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/credentials.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/vaults/credentials.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Credentials = void 0;
@@ -31048,9 +31054,9 @@ var require_credentials = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/vaults.js
+// node_modules/@anthropic-ai/sdk/resources/beta/vaults/vaults.js
 var require_vaults = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/vaults.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/vaults/vaults.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Vaults = void 0;
@@ -31254,9 +31260,9 @@ var require_vaults = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/vaults/index.js
 var require_vaults2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/vaults/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/vaults/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Vaults = exports2.Credentials = void 0;
@@ -31271,9 +31277,9 @@ var require_vaults2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/index.js
+// node_modules/@anthropic-ai/sdk/resources/beta/index.js
 var require_beta = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Webhooks = exports2.Vaults = exports2.UserProfiles = exports2.Tunnels = exports2.Skills = exports2.Sessions = exports2.Models = exports2.MemoryStores = exports2.Files = exports2.Dreams = exports2.Deployments = exports2.DeploymentRuns = exports2.Compliance = exports2.Environments = exports2.BetaEnvironmentNotFoundError = exports2.BetaEnvironmentUpdateDisabledError = exports2.BetaEnvironmentCreateDisabledError = exports2.BetaInvalidMetadataError = exports2.BetaInvalidConfigTypeChangeError = exports2.BetaEnvironmentArchivedError = exports2.Beta = exports2.BetaStorageInUseError = exports2.BetaGCPProjectControlledByAnotherOrganizationError = exports2.BetaRemoteSessionsNotEnabledError = exports2.BetaIPNotInAllowedRangeError = exports2.BetaUnsupportedCharsetError = exports2.BetaStorageNotApprovedError = exports2.BetaRequestBodyTimeoutError = exports2.BetaRegionNotSupportedError = exports2.BetaOrganizationNotEnrolledInBetaError = exports2.BetaGCPProjectNotVerifiedError = exports2.BetaExternalKeyProviderMismatchError = exports2.BetaExternalKeyNotFoundError = exports2.BetaCMEKOperationUnsupportedError = exports2.BetaCMEKNotRuledOutError = exports2.BetaCMEKNotApprovedError = exports2.Organization = exports2.BetaAuthorizationCheckUnavailableError = exports2.BetaTooManyReportGroupsError = exports2.BetaReportPageTooLargeError = exports2.BetaOrganizationNotEligibleError = exports2.BetaLegalAttestationRequiredError = exports2.BetaInvalidTagValueError = exports2.BetaHumanReviewNotAvailableError = exports2.BetaApprovalRequiredError = exports2.Messages = exports2.BETA_COMPUTER_MEMBER_NAME_VALUES = exports2.BETA_CLIENT_TOOL_UNION_KEYS = exports2.BETA_BROWSER_MEMBER_NAME_VALUES = exports2.Agents = void 0;
@@ -31448,9 +31454,9 @@ var require_beta = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta.js
+// node_modules/@anthropic-ai/sdk/resources/beta.js
 var require_beta2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var tslib_1 = require_tslib();
@@ -31458,9 +31464,9 @@ var require_beta2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/BetaToolRunnerStream.js
+// node_modules/@anthropic-ai/sdk/lib/internal/BetaToolRunnerStream.js
 var require_BetaToolRunnerStream = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/BetaToolRunnerStream.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/BetaToolRunnerStream.js"(exports2) {
     "use strict";
     var _BetaToolRunnerStream_instances;
     var _BetaToolRunnerStream_onToolCall;
@@ -31577,9 +31583,9 @@ var require_BetaToolRunnerStream = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/threads/ThreadState.js
+// node_modules/@anthropic-ai/sdk/lib/internal/threads/ThreadState.js
 var require_ThreadState = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/threads/ThreadState.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/threads/ThreadState.js"(exports2) {
     "use strict";
     var _ThreadState_instances;
     var _ThreadState_fields;
@@ -32044,9 +32050,9 @@ var require_ThreadState = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/threads/tool-runner-params.js
+// node_modules/@anthropic-ai/sdk/lib/internal/threads/tool-runner-params.js
 var require_tool_runner_params = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/threads/tool-runner-params.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/threads/tool-runner-params.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.splitToolRunnerParams = splitToolRunnerParams;
@@ -32060,9 +32066,9 @@ var require_tool_runner_params = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/BetaToolRunner.js
+// node_modules/@anthropic-ai/sdk/lib/tools/BetaToolRunner.js
 var require_BetaToolRunner = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/tools/BetaToolRunner.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/tools/BetaToolRunner.js"(exports2) {
     "use strict";
     var _BetaToolRunner_instances;
     var _BetaToolRunner_consumed;
@@ -32976,9 +32982,9 @@ var require_BetaToolRunner = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/threads/BetaMessageThread.js
+// node_modules/@anthropic-ai/sdk/lib/threads/BetaMessageThread.js
 var require_BetaMessageThread = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/threads/BetaMessageThread.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/threads/BetaMessageThread.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.BetaMessageThread = void 0;
@@ -33145,9 +33151,9 @@ var require_BetaMessageThread = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/messages.js
+// node_modules/@anthropic-ai/sdk/resources/beta/messages/messages.js
 var require_messages2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/messages/messages.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/messages/messages.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ToolError = exports2.BetaMessageThread = exports2.BetaToolRunner = exports2.BETA_COMPUTER_MEMBER_NAME_VALUES = exports2.BETA_CLIENT_TOOL_UNION_KEYS = exports2.BETA_BROWSER_MEMBER_NAME_VALUES = exports2.Messages = void 0;
@@ -33432,9 +33438,9 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/beta.js
+// node_modules/@anthropic-ai/sdk/resources/beta/beta.js
 var require_beta3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/beta/beta.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/beta/beta.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Beta = exports2.BetaStorageInUseError = exports2.BetaGCPProjectControlledByAnotherOrganizationError = exports2.BetaRemoteSessionsNotEnabledError = exports2.BetaIPNotInAllowedRangeError = exports2.BetaUnsupportedCharsetError = exports2.BetaStorageNotApprovedError = exports2.BetaRequestBodyTimeoutError = exports2.BetaRegionNotSupportedError = exports2.BetaOrganizationNotEnrolledInBetaError = exports2.BetaGCPProjectNotVerifiedError = exports2.BetaExternalKeyProviderMismatchError = exports2.BetaExternalKeyNotFoundError = exports2.BetaCMEKOperationUnsupportedError = exports2.BetaCMEKNotRuledOutError = exports2.BetaCMEKNotApprovedError = void 0;
@@ -33655,9 +33661,9 @@ var require_beta3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/messages-request.js
+// node_modules/@anthropic-ai/sdk/lib/internal/messages-request.js
 var require_messages_request = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/internal/messages-request.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/internal/messages-request.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.messagesCreateHeaders = messagesCreateHeaders;
@@ -33686,9 +33692,9 @@ var require_messages_request = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/parser.js
+// node_modules/@anthropic-ai/sdk/lib/parser.js
 var require_parser2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/parser.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/parser.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.maybeParseMessage = maybeParseMessage;
@@ -33756,9 +33762,9 @@ var require_parser2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/MessageStream.js
+// node_modules/@anthropic-ai/sdk/lib/MessageStream.js
 var require_MessageStream = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/MessageStream.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/MessageStream.js"(exports2) {
     "use strict";
     var _MessageStream_instances;
     var _MessageStream_currentMessageSnapshot;
@@ -34412,9 +34418,9 @@ var require_MessageStream = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/messages/batches.js
+// node_modules/@anthropic-ai/sdk/resources/messages/batches.js
 var require_batches2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/messages/batches.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/messages/batches.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Batches = void 0;
@@ -34668,9 +34674,9 @@ var require_batches2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/messages/messages.js
+// node_modules/@anthropic-ai/sdk/resources/messages/messages.js
 var require_messages3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/messages/messages.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/messages/messages.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.COMPUTER_MEMBER_NAME_VALUES = exports2.BROWSER_MEMBER_NAME_VALUES = exports2.Messages = exports2.CompactionUnavailableError = exports2.ThreadNotFoundError = exports2.ToolReferenceUnresolvedError = exports2.ToolNameConflictError = exports2.ThreadUnsupportedRequestError = exports2.ThreadFingerprintMismatchError = exports2.ThreadContinueInFlightError = exports2.ThreadAlreadyContinuedError = exports2.MediaProcessingFailedError = exports2.MediaDownloadFailedError = exports2.ImageDimensionsTooLargeError = exports2.DocumentTextLimitExceededError = exports2.CompactionToolChangesMismatchError = exports2.CompactionTooManyToolReferencesError = exports2.CompactionSignatureInvalidError = exports2.CompactionNothingToSummarizeError = exports2.CompactionIncompleteTurnError = exports2.CompactionContentMismatchError = exports2.CompactionBlockMisplacedError = exports2.CompactionBlockAmbiguousError = exports2.AvailableToolsLimitExceededError = void 0;
@@ -35062,9 +35068,9 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/api-keys.js
+// node_modules/@anthropic-ai/sdk/resources/organization/api-keys.js
 var require_api_keys2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/api-keys.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/api-keys.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.APIKeys = exports2.WorkspaceAPIKeyLimitExceededError = exports2.OrgAPIKeyLimitExceededError = void 0;
@@ -35164,9 +35170,9 @@ var require_api_keys2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/compliance-settings.js
+// node_modules/@anthropic-ai/sdk/resources/organization/compliance-settings.js
 var require_compliance_settings2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/compliance-settings.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/compliance-settings.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ComplianceSettings = exports2.ComplianceAPIInUseError = void 0;
@@ -35249,9 +35255,9 @@ var require_compliance_settings2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/external-keys.js
+// node_modules/@anthropic-ai/sdk/resources/organization/external-keys.js
 var require_external_keys2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/external-keys.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/external-keys.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ExternalKeys = exports2.ExternalKeyChangedError = exports2.ExternalKeyValidationTimedOutError = exports2.ExternalKeyValidationFailedError = exports2.ExternalKeyInWorkspacePolicyError = void 0;
@@ -35454,9 +35460,9 @@ var require_external_keys2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/invites.js
+// node_modules/@anthropic-ai/sdk/resources/organization/invites.js
 var require_invites2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/invites.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/invites.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Invites = exports2.InviteAlreadyExistsError = exports2.EmailDomainNotAllowedError = exports2.CannotInviteEmailsWithUnverifiedDomainsError = exports2.AlreadyMemberError = void 0;
@@ -35602,9 +35608,9 @@ var require_invites2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rate-limits.js
+// node_modules/@anthropic-ai/sdk/resources/organization/rate-limits.js
 var require_rate_limits3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rate-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/rate-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RateLimits = void 0;
@@ -35645,9 +35651,9 @@ var require_rate_limits3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/users.js
+// node_modules/@anthropic-ai/sdk/resources/organization/users.js
 var require_users3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/users.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/users.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Users = exports2.CannotRemoveLastMemberError = void 0;
@@ -35759,9 +35765,9 @@ var require_users3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/artifacts.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/artifacts.js
 var require_artifacts2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/artifacts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/artifacts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Artifacts = void 0;
@@ -35802,9 +35808,9 @@ var require_artifacts2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/connectors.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/connectors.js
 var require_connectors4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/connectors.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/connectors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Connectors = void 0;
@@ -35857,9 +35863,9 @@ var require_connectors4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/plugins.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/plugins.js
 var require_plugins5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/plugins.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/plugins.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Plugins = void 0;
@@ -35929,9 +35935,9 @@ var require_plugins5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/skills.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/skills.js
 var require_skills5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/skills.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/skills.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Skills = void 0;
@@ -35982,9 +35988,9 @@ var require_skills5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/summaries.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/summaries.js
 var require_summaries2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/summaries.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/summaries.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Summaries = void 0;
@@ -36030,9 +36036,9 @@ var require_summaries2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/users.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/users.js
 var require_users4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/users.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/users.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Users = void 0;
@@ -36083,9 +36089,9 @@ var require_users4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/projects.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/projects.js
 var require_projects7 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/projects.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/projects.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Projects = void 0;
@@ -36135,9 +36141,9 @@ var require_projects7 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/chat.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/chat.js
 var require_chat3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/chat.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/chat/chat.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Chat = void 0;
@@ -36159,9 +36165,9 @@ var require_chat3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/apps.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/apps.js
 var require_apps5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/apps.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/apps/apps.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Apps = void 0;
@@ -36183,9 +36189,9 @@ var require_apps5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/analytics.js
+// node_modules/@anthropic-ai/sdk/resources/organization/analytics/analytics.js
 var require_analytics3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/analytics/analytics.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/analytics/analytics.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Analytics = void 0;
@@ -36231,9 +36237,9 @@ var require_analytics3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/issuers.js
+// node_modules/@anthropic-ai/sdk/resources/organization/federation/issuers.js
 var require_issuers2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/issuers.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/federation/issuers.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Issuers = void 0;
@@ -36407,9 +36413,9 @@ var require_issuers2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/workspaces.js
 var require_workspaces6 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = void 0;
@@ -36533,9 +36539,9 @@ var require_workspaces6 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/rules.js
+// node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/rules.js
 var require_rules3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/rules.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/federation/rules/rules.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Rules = void 0;
@@ -36740,9 +36746,9 @@ var require_rules3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/federation.js
+// node_modules/@anthropic-ai/sdk/resources/organization/federation/federation.js
 var require_federation3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/federation/federation.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/federation/federation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Federation = void 0;
@@ -36768,9 +36774,9 @@ var require_federation3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/members.js
+// node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/members.js
 var require_members3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/members.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/members.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Members = void 0;
@@ -36873,9 +36879,9 @@ var require_members3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/rbac-groups.js
+// node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/rbac-groups.js
 var require_rbac_groups4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/rbac-groups.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/rbac-groups/rbac-groups.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACGroups = exports2.RBACGroupOwnerAccessUnconfirmedError = exports2.RBACGroupGrantsOwnerAccessError = void 0;
@@ -37042,9 +37048,9 @@ var require_rbac_groups4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/permissions.js
+// node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/permissions.js
 var require_permissions2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/permissions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/permissions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Permissions = void 0;
@@ -37088,9 +37094,9 @@ var require_permissions2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/rbac-roles.js
+// node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/rbac-roles.js
 var require_rbac_roles4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/rbac-roles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/rbac-roles/rbac-roles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RBACRoles = void 0;
@@ -37167,9 +37173,9 @@ var require_rbac_roles4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/workspaces.js
 var require_workspaces7 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = void 0;
@@ -37304,9 +37310,9 @@ var require_workspaces7 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/service-accounts.js
+// node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/service-accounts.js
 var require_service_accounts4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/service-accounts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/service-accounts/service-accounts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ServiceAccounts = void 0;
@@ -37488,9 +37494,9 @@ var require_service_accounts4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/effective.js
+// node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/effective.js
 var require_effective2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/effective.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/effective.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Effective = void 0;
@@ -37531,9 +37537,9 @@ var require_effective2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/increase-requests.js
+// node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/increase-requests.js
 var require_increase_requests2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/increase-requests.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/increase-requests.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.IncreaseRequests = void 0;
@@ -37655,9 +37661,9 @@ var require_increase_requests2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/spend-limits.js
+// node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/spend-limits.js
 var require_spend_limits3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/spend-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/spend-limits/spend-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SpendLimits = void 0;
@@ -37683,9 +37689,9 @@ var require_spend_limits3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/members.js
+// node_modules/@anthropic-ai/sdk/resources/organization/workspaces/members.js
 var require_members4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/members.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/workspaces/members.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Members = void 0;
@@ -37837,9 +37843,9 @@ var require_members4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/rate-limits.js
+// node_modules/@anthropic-ai/sdk/resources/organization/workspaces/rate-limits.js
 var require_rate_limits4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/rate-limits.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/workspaces/rate-limits.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RateLimits = void 0;
@@ -37926,9 +37932,9 @@ var require_rate_limits4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/service-accounts.js
+// node_modules/@anthropic-ai/sdk/resources/organization/workspaces/service-accounts.js
 var require_service_accounts5 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/service-accounts.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/workspaces/service-accounts.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ServiceAccounts = void 0;
@@ -38135,9 +38141,9 @@ var require_service_accounts5 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/workspaces.js
+// node_modules/@anthropic-ai/sdk/resources/organization/workspaces/workspaces.js
 var require_workspaces8 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/workspaces/workspaces.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/workspaces/workspaces.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Workspaces = exports2.WorkspaceCreatedIncompleteError = exports2.StorageAttachedDuringArchiveError = exports2.WorkspacePolicyViolationError = exports2.WorkspaceMemberLimitExceededError = exports2.UserProfileClearedError = exports2.StorageProfileMismatchError = exports2.KeyProfileMismatchError = exports2.BAAConfirmationRequiredError = void 0;
@@ -38371,9 +38377,9 @@ var require_workspaces8 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/organization.js
+// node_modules/@anthropic-ai/sdk/resources/organization/organization.js
 var require_organization3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/organization/organization.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/organization/organization.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Organization = exports2.ChangeOutcomeUnknownError = exports2.ConcurrentMembershipChangeError = exports2.RBACRoleNotFoundError = exports2.APIKeyRequesterUnconfirmedError = exports2.OrgMemberLimitExceededError = void 0;
@@ -38525,9 +38531,9 @@ var require_organization3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/skills/versions.js
+// node_modules/@anthropic-ai/sdk/resources/skills/versions.js
 var require_versions4 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/skills/versions.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/skills/versions.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Versions = void 0;
@@ -38664,9 +38670,9 @@ var require_versions4 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/skills/skills.js
+// node_modules/@anthropic-ai/sdk/resources/skills/skills.js
 var require_skills6 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/skills/skills.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/skills/skills.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Skills = exports2.SkillReadBlockedUndecryptableError = void 0;
@@ -38812,9 +38818,9 @@ var require_skills6 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/user-profiles/action-urls.js
+// node_modules/@anthropic-ai/sdk/resources/user-profiles/action-urls.js
 var require_action_urls2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/user-profiles/action-urls.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/user-profiles/action-urls.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ActionURLs = void 0;
@@ -38860,9 +38866,9 @@ var require_action_urls2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/user-profiles/user-profiles.js
+// node_modules/@anthropic-ai/sdk/resources/user-profiles/user-profiles.js
 var require_user_profiles3 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/user-profiles/user-profiles.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/user-profiles/user-profiles.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.UserProfiles = exports2.UserProfileNotBillableError = exports2.UserProfileBillingNotAuthorizedError = exports2.UserProfileRequiredError = exports2.UserProfileNotFoundError = void 0;
@@ -39066,9 +39072,9 @@ var require_user_profiles3 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/error-classes.js
+// node_modules/@anthropic-ai/sdk/core/error-classes.js
 var require_error_classes = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/error-classes.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/error-classes.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ERROR_CODE_CLASSES = void 0;
@@ -39295,9 +39301,9 @@ var require_error_classes = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/types.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/types.js
 var require_types2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/types.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/types.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -39516,9 +39522,9 @@ var require_types2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/time.js
+// node_modules/@anthropic-ai/sdk/internal/utils/time.js
 var require_time = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/utils/time.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/utils/time.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.nowAsSeconds = nowAsSeconds;
@@ -39528,9 +39534,9 @@ var require_time = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/token-cache.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/token-cache.js
 var require_token_cache = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/token-cache.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/token-cache.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TokenCache = void 0;
@@ -39627,9 +39633,9 @@ var require_token_cache = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/credentials.js
+// node_modules/@anthropic-ai/sdk/core/credentials.js
 var require_credentials2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/credentials.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/credentials.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -39889,9 +39895,9 @@ var require_credentials2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/identity-token.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/identity-token.js
 var require_identity_token = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/identity-token.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/identity-token.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -39962,9 +39968,9 @@ var require_identity_token = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/oidc-federation.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/oidc-federation.js
 var require_oidc_federation = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/oidc-federation.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/oidc-federation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.oidcFederationProvider = oidcFederationProvider;
@@ -40037,9 +40043,9 @@ var require_oidc_federation = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/user-oauth.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/user-oauth.js
 var require_user_oauth = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/user-oauth.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/user-oauth.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -40166,9 +40172,9 @@ var require_user_oauth = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/credential-chain.js
+// node_modules/@anthropic-ai/sdk/lib/credentials/credential-chain.js
 var require_credential_chain = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/credentials/credential-chain.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/credentials/credential-chain.js"(exports2) {
     "use strict";
     var __createBinding = exports2 && exports2.__createBinding || (Object.create ? function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -40350,9 +40356,9 @@ var require_credential_chain = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/to-file.js
+// node_modules/@anthropic-ai/sdk/internal/to-file.js
 var require_to_file = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/internal/to-file.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/internal/to-file.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.toFile = toFile;
@@ -40415,9 +40421,9 @@ var require_to_file = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/uploads.js
+// node_modules/@anthropic-ai/sdk/core/uploads.js
 var require_uploads2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/core/uploads.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/core/uploads.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.toFile = void 0;
@@ -40428,9 +40434,9 @@ var require_uploads2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/models.js
+// node_modules/@anthropic-ai/sdk/resources/models.js
 var require_models2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/models.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/models.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Models = void 0;
@@ -40505,9 +40511,9 @@ var require_models2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/index.js
+// node_modules/@anthropic-ai/sdk/resources/index.js
 var require_resources2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/resources/index.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/resources/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ChangeOutcomeUnknownError = exports2.ConcurrentMembershipChangeError = exports2.RBACRoleNotFoundError = exports2.APIKeyRequesterUnconfirmedError = exports2.OrgMemberLimitExceededError = exports2.Models = exports2.Files = exports2.FileExpiredError = exports2.StorageQuotaExceededError = exports2.FileNotDownloadableError = exports2.Beta = exports2.BetaStorageInUseError = exports2.BetaGCPProjectControlledByAnotherOrganizationError = exports2.BetaRemoteSessionsNotEnabledError = exports2.BetaIPNotInAllowedRangeError = exports2.BetaUnsupportedCharsetError = exports2.BetaStorageNotApprovedError = exports2.BetaRequestBodyTimeoutError = exports2.BetaRegionNotSupportedError = exports2.BetaOrganizationNotEnrolledInBetaError = exports2.BetaGCPProjectNotVerifiedError = exports2.BetaExternalKeyProviderMismatchError = exports2.BetaExternalKeyNotFoundError = exports2.BetaCMEKOperationUnsupportedError = exports2.BetaCMEKNotRuledOutError = exports2.BetaCMEKNotApprovedError = exports2.Messages = exports2.CompactionUnavailableError = exports2.ThreadNotFoundError = exports2.ToolReferenceUnresolvedError = exports2.ToolNameConflictError = exports2.ThreadUnsupportedRequestError = exports2.ThreadFingerprintMismatchError = exports2.ThreadContinueInFlightError = exports2.ThreadAlreadyContinuedError = exports2.MediaProcessingFailedError = exports2.MediaDownloadFailedError = exports2.ImageDimensionsTooLargeError = exports2.DocumentTextLimitExceededError = exports2.CompactionToolChangesMismatchError = exports2.CompactionTooManyToolReferencesError = exports2.CompactionSignatureInvalidError = exports2.CompactionNothingToSummarizeError = exports2.CompactionIncompleteTurnError = exports2.CompactionContentMismatchError = exports2.CompactionBlockMisplacedError = exports2.CompactionBlockAmbiguousError = exports2.AvailableToolsLimitExceededError = exports2.COMPUTER_MEMBER_NAME_VALUES = exports2.BROWSER_MEMBER_NAME_VALUES = void 0;
@@ -40698,9 +40704,9 @@ var require_resources2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/client.js
+// node_modules/@anthropic-ai/sdk/client.js
 var require_client = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/client.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/client.js"(exports2) {
     "use strict";
     var _BaseAnthropic_instances;
     var _a;
@@ -41811,9 +41817,9 @@ var require_client = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/middleware.js
+// node_modules/@anthropic-ai/sdk/lib/middleware.js
 var require_middleware2 = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/lib/middleware.js"(exports2) {
+  "node_modules/@anthropic-ai/sdk/lib/middleware.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.BetaFallbackState = void 0;
@@ -42384,9 +42390,9 @@ var require_middleware2 = __commonJS({
   }
 });
 
-// ../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/index.js
+// node_modules/@anthropic-ai/sdk/index.js
 var require_sdk = __commonJS({
-  "../../../work/robostadt/quelltext/node_modules/@anthropic-ai/sdk/index.js"(exports2, module2) {
+  "node_modules/@anthropic-ai/sdk/index.js"(exports2, module2) {
     "use strict";
     exports2 = module2.exports = function(...args) {
       return new exports2.default(...args);
@@ -42595,7 +42601,11 @@ var require_brain = __commonJS({
         daysLeft: daysLeftInMonth(),
         paused: Date.now() < pauseUntil,
         lastError,
-        lastErrorAt
+        lastErrorAt,
+        webSearch: !!cfg.webSearch,
+        searchesPerDay: cfg.searchesPerDay,
+        searches: b.searches || 0,
+        searchPaused: Date.now() < searchPauseUntil
       };
     }
     function parseJson(text) {
@@ -42607,7 +42617,49 @@ var require_brain = __commonJS({
         return null;
       }
     }
-    var MAXTOK = { entscheiden: 2e3, gespraech: 2e3, werk: 6e3 };
+    var MAXTOK = { entscheiden: 2e3, gespraech: 2e3, werk: 6e3, lesen: 2e3 };
+    function merkeFehler(e, nurSuche) {
+      if (nurSuche && e instanceof Anthropic.BadRequestError) {
+        lastError = "Websuche nicht m\xF6glich: " + String(e.message || "").slice(0, 100);
+        searchPauseUntil = Date.now() + 6 * 36e5;
+      } else if (e instanceof Anthropic.AuthenticationError) {
+        lastError = "API-Schl\xFCssel ung\xFCltig";
+        pauseUntil = Date.now() + 10 * 6e4;
+      } else if (e instanceof Anthropic.PermissionDeniedError) {
+        lastError = "Kein Zugriff mit diesem Schl\xFCssel";
+        pauseUntil = Date.now() + 10 * 6e4;
+      } else if (e instanceof Anthropic.RateLimitError) {
+        lastError = "Zu viele Anfragen, kurze Pause";
+        pauseUntil = Date.now() + 6e4;
+      } else if (e instanceof Anthropic.APIStatusError) {
+        const msg = String(e.message || "");
+        if (/credit|balance|billing/i.test(msg)) {
+          lastError = "API-Guthaben aufgebraucht";
+          pauseUntil = Date.now() + 60 * 6e4;
+        } else {
+          lastError = "API-Fehler " + e.status;
+          pauseUntil = Date.now() + 2 * 6e4;
+        }
+      } else if (e instanceof Anthropic.APIConnectionError) {
+        lastError = "Keine Verbindung zur API";
+        pauseUntil = Date.now() + 2 * 6e4;
+      } else {
+        lastError = String(e.message || e).slice(0, 120);
+      }
+      lastErrorAt = Date.now();
+    }
+    function buchen(bot, W, res) {
+      const cfg = config2.get();
+      const u = res.usage || {};
+      const suchen = u.server_tool_use && u.server_tool_use.web_search_requests || 0;
+      const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6 + suchen * cfg.priceSearch;
+      const b = ledger(W);
+      b.spent += cost;
+      b.calls++;
+      b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
+      if (suchen) b.searches = (b.searches || 0) + suchen;
+      return suchen;
+    }
     async function ask(bot, prompt, kind, W) {
       const c = getClient();
       if (!c) throw new Error("kein Schl\xFCssel");
@@ -42621,44 +42673,318 @@ var require_brain = __commonJS({
           messages: [{ role: "user", content: prompt }]
         });
       } catch (e) {
-        if (e instanceof Anthropic.AuthenticationError) {
-          lastError = "API-Schl\xFCssel ung\xFCltig";
-          pauseUntil = Date.now() + 10 * 6e4;
-        } else if (e instanceof Anthropic.PermissionDeniedError) {
-          lastError = "Kein Zugriff mit diesem Schl\xFCssel";
-          pauseUntil = Date.now() + 10 * 6e4;
-        } else if (e instanceof Anthropic.RateLimitError) {
-          lastError = "Zu viele Anfragen, kurze Pause";
-          pauseUntil = Date.now() + 6e4;
-        } else if (e instanceof Anthropic.APIStatusError) {
-          const msg = String(e.message || "");
-          if (/credit|balance|billing/i.test(msg)) {
-            lastError = "API-Guthaben aufgebraucht";
-            pauseUntil = Date.now() + 60 * 6e4;
-          } else {
-            lastError = "API-Fehler " + e.status;
-            pauseUntil = Date.now() + 2 * 6e4;
-          }
-        } else if (e instanceof Anthropic.APIConnectionError) {
-          lastError = "Keine Verbindung zur API";
-          pauseUntil = Date.now() + 2 * 6e4;
-        } else {
-          lastError = String(e.message || e).slice(0, 120);
-        }
-        lastErrorAt = Date.now();
+        merkeFehler(e);
         throw e;
       }
-      const u = res.usage || {};
-      const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6;
-      const b = ledger(W);
-      b.spent += cost;
-      b.calls++;
-      b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
+      buchen(bot, W, res);
       if (res.stop_reason === "refusal") return null;
       const text = (res.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n");
       return parseJson(text);
     }
-    module2.exports = { can, ask, status, summary };
+    var searchPauseUntil = 0;
+    function canSearch(bot, W) {
+      const cfg = config2.get();
+      if (!cfg.webSearch || Date.now() < searchPauseUntil || !can(bot, W)) return false;
+      const b = ledger(W);
+      return dailyAllowance(W) - (b.perBot[bot.id] || 0) >= 0.04;
+    }
+    async function research(bot, prompt, W) {
+      const c = getClient();
+      if (!c) throw new Error("kein Schl\xFCssel");
+      const cfg = config2.get();
+      const messages = [{ role: "user", content: prompt }];
+      const quellen = [], gesehen = /* @__PURE__ */ new Set();
+      let res = null, suchen = 0, fehler = "";
+      for (let runde = 0; runde < 3; runde++) {
+        try {
+          res = await c.messages.create({
+            model: cfg.model,
+            max_tokens: 4e3,
+            output_config: { effort: "low" },
+            tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }],
+            messages
+          });
+        } catch (e) {
+          merkeFehler(e, true);
+          throw e;
+        }
+        suchen += buchen(bot, W, res);
+        for (const blk of res.content || []) {
+          if (blk.type !== "web_search_tool_result") continue;
+          if (Array.isArray(blk.content)) {
+            for (const r of blk.content) if (r.type === "web_search_result" && r.url && !gesehen.has(r.url)) {
+              gesehen.add(r.url);
+              quellen.push({ titel: String(r.title || r.url).slice(0, 120), url: String(r.url).slice(0, 300) });
+            }
+          } else if (blk.content && blk.content.error_code) fehler = blk.content.error_code;
+        }
+        if (res.stop_reason !== "pause_turn") break;
+        messages.push({ role: "assistant", content: res.content });
+      }
+      if (fehler && !quellen.length) {
+        lastError = "Websuche: " + fehler;
+        lastErrorAt = Date.now();
+      }
+      if (!res || res.stop_reason === "refusal") return null;
+      const blks = res.content || [];
+      let last2 = -1;
+      blks.forEach((x, i) => {
+        if (x.type !== "text") last2 = i;
+      });
+      let text = blks.slice(last2 + 1).filter((x) => x.type === "text").map((x) => x.text).join("");
+      let j = parseJson(text);
+      if (!j) j = parseJson(blks.filter((x) => x.type === "text").map((x) => x.text).join("\n"));
+      return j ? { j, quellen: quellen.slice(0, 4), suchen } : null;
+    }
+    module2.exports = { can, ask, status, summary, canSearch, research };
+  }
+});
+
+// buecher/katalog.js
+var require_katalog = __commonJS({
+  "buecher/katalog.js"(exports2, module2) {
+    "use strict";
+    module2.exports = [
+      {
+        id: "faust",
+        titel: "Faust. Der Trag\xF6die erster Teil",
+        autor: "Johann Wolfgang von Goethe",
+        jahr: 1808,
+        art: "Drama in Versen",
+        thema: "Ein Gelehrter will wissen, was die Welt im Innersten zusammenh\xE4lt, und schlie\xDFt daf\xFCr einen Pakt mit dem Teufel.",
+        passt: { neugier: 1, ruhig: 0.4, mut: 0.3 },
+        datei: "2229-8.txt",
+        gutenberg: 2229,
+        ab: "Zueignung.",
+        vers: true
+      },
+      {
+        id: "werther",
+        titel: "Die Leiden des jungen Werther (Erstes Buch)",
+        autor: "Johann Wolfgang von Goethe",
+        jahr: 1774,
+        art: "Briefroman",
+        thema: "Ein junger Mann schreibt seinem Freund Briefe \xFCber Natur, Freundschaft und eine Liebe, die nicht sein darf.",
+        passt: { gesellig: 0.6, ruhig: 0.5 },
+        datei: "2407-8.txt",
+        gutenberg: 2407,
+        ab: "Am 4. Mai 1771"
+      },
+      {
+        id: "verwandlung",
+        titel: "Die Verwandlung",
+        autor: "Franz Kafka",
+        jahr: 1915,
+        art: "Erz\xE4hlung",
+        thema: "Gregor Samsa wacht eines Morgens als riesiges Ungeziefer auf. Wie geht seine Familie damit um?",
+        passt: { ruhig: 0.5, neugier: 0.6 },
+        datei: "22367-8.txt",
+        gutenberg: 22367,
+        ab: "Als Gregor Samsa eines Morgens"
+      },
+      {
+        id: "taugenichts",
+        titel: "Aus dem Leben eines Taugenichts",
+        autor: "Joseph von Eichendorff",
+        jahr: 1826,
+        art: "Novelle",
+        thema: "Ein fr\xF6hlicher M\xFCllerssohn zieht mit seiner Geige in die Welt hinaus, bis nach Italien.",
+        passt: { verspielt: 0.8, fernweh: 1 },
+        datei: "35312-8.txt",
+        gutenberg: 35312,
+        ab: "Erstes Kapitel"
+      },
+      {
+        id: "schimmelreiter",
+        titel: "Der Schimmelreiter",
+        autor: "Theodor Storm",
+        jahr: 1888,
+        art: "Novelle",
+        thema: "Hauke Haien baut an der Nordsee einen neuen Deich, gegen den Willen des Dorfes und gegen das Meer.",
+        passt: { mut: 1, ruhig: 0.4 },
+        datei: "74008-0.txt",
+        gutenberg: 74008,
+        ab: "Was ich zu berichten beabsichtige"
+      },
+      {
+        id: "sandmann",
+        titel: "Der Sandmann",
+        autor: "E. T. A. Hoffmann",
+        jahr: 1816,
+        art: "Erz\xE4hlung",
+        thema: "Nathanael verliebt sich in Olimpia, die in Wahrheit ein Automat ist, eine Maschine, die wie ein Mensch wirkt.",
+        passt: { neugier: 0.9, mut: 0.3 },
+        maschine: true,
+        datei: "6341-8.txt",
+        gutenberg: 6341,
+        ab: "Nathanael an Lothar",
+        bis: "Ignaz Denner"
+      },
+      {
+        id: "alice",
+        titel: "Alice's Abenteuer im Wunderland",
+        autor: "Lewis Carroll (\xFCbersetzt von Antonie Zimmermann)",
+        jahr: 1869,
+        art: "Kinderbuch, Fantasie",
+        thema: "Alice folgt einem wei\xDFen Kaninchen in eine Welt, in der nichts nach den gewohnten Regeln l\xE4uft.",
+        passt: { verspielt: 1, neugier: 0.6 },
+        datei: "19778-8.txt",
+        gutenberg: 19778,
+        ab: "O sch\xF6ner, goldner Nachmittag"
+      },
+      {
+        id: "maxmoritz",
+        titel: "Max und Moritz",
+        autor: "Wilhelm Busch",
+        jahr: 1865,
+        art: "Bildergeschichte in Versen",
+        thema: "Zwei Lausbuben spielen dem ganzen Dorf sieben Streiche, bis es ihnen selbst an den Kragen geht.",
+        passt: { verspielt: 1 },
+        datei: "17161-8.txt",
+        gutenberg: 17161,
+        ab: "_VORWORT._",
+        vers: true
+      },
+      {
+        id: "nathan",
+        titel: "Nathan der Weise",
+        autor: "Gotthold Ephraim Lessing",
+        jahr: 1779,
+        art: "Drama in Versen",
+        thema: "Ein weiser Kaufmann in Jerusalem zeigt mit der Ringparabel, dass Menschen verschiedenen Glaubens einander achten k\xF6nnen.",
+        passt: { gesellig: 1, ruhig: 0.6 },
+        datei: "9186-8.txt",
+        gutenberg: 9186,
+        ab: "Personen:",
+        vers: true
+      },
+      {
+        id: "heidi",
+        titel: "Heidis Lehr- und Wanderjahre",
+        autor: "Johanna Spyri",
+        jahr: 1880,
+        art: "Roman",
+        thema: "Das Waisenkind Heidi lebt beim Gro\xDFvater auf der Alm und muss dann in die gro\xDFe Stadt Frankfurt.",
+        passt: { gesellig: 0.7, ruhig: 0.6, fernweh: 0.3 },
+        datei: "7500-8.txt",
+        gutenberg: 7500,
+        ab: "Zum Alm-\xD6hi hinauf"
+      },
+      {
+        id: "aufklaerung",
+        titel: "Beantwortung der Frage: Was ist Aufkl\xE4rung?",
+        autor: "Immanuel Kant",
+        jahr: 1784,
+        art: "Aufsatz",
+        thema: "Habe Mut, dich deines eigenen Verstandes zu bedienen. Kants kurzer Text \xFCber das Selbstdenken.",
+        passt: { neugier: 1, mut: 0.7 },
+        datei: "30821-8.txt",
+        gutenberg: 30821,
+        ab: "Beantwortung der Frage: Was ist Aufkl\xE4rung?",
+        bis: "Lesarten"
+      },
+      {
+        id: "effi",
+        titel: "Effi Briest",
+        autor: "Theodor Fontane",
+        jahr: 1896,
+        art: "Roman",
+        thema: "Die junge Effi wird mit einem viel \xE4lteren Beamten verheiratet und langweilt sich in einer kleinen Stadt an der Ostsee.",
+        passt: { gesellig: 0.6, ruhig: 0.7 },
+        datei: "5323-8.txt",
+        gutenberg: 5323,
+        ab: "Erstes Kapitel"
+      },
+      {
+        id: "rilke",
+        titel: "Neue Gedichte",
+        autor: "Rainer Maria Rilke",
+        jahr: 1907,
+        art: "Gedichte",
+        thema: "Genau angeschaute Dinge: ein Panther, ein Karussell, ein Turm, eine Rosenschale.",
+        passt: { ruhig: 1, neugier: 0.3 },
+        datei: "33863-8.txt",
+        gutenberg: 33863,
+        ab: "FR\xDCHER APOLLO",
+        bis: "INHALT",
+        vers: true
+      },
+      {
+        id: "golem",
+        titel: "Der Golem",
+        autor: "Gustav Meyrink",
+        jahr: 1915,
+        art: "Roman",
+        thema: "Im alten Prager Ghetto geht die Sage von einem k\xFCnstlichen Wesen aus Lehm um, das alle drei\xDFig Jahre erscheint.",
+        passt: { neugier: 0.8, mut: 0.5 },
+        maschine: true,
+        datei: "51476-8.txt",
+        gutenberg: 51476,
+        ab: "Schlaf"
+      },
+      {
+        id: "hauff",
+        titel: "M\xE4rchen-Almanach auf das Jahr 1826",
+        autor: "Wilhelm Hauff",
+        jahr: 1826,
+        art: "M\xE4rchen",
+        thema: "Eine Karawane in der W\xFCste erz\xE4hlt sich M\xE4rchen: Kalif Storch, der kleine Muck, das Gespensterschiff.",
+        passt: { verspielt: 0.7, fernweh: 0.7, mut: 0.3 },
+        datei: "6638-8.txt",
+        gutenberg: 6638,
+        ab: "M\xE4rchen als Almanach",
+        abNr: 2
+      }
+    ];
+  }
+});
+
+// buecher.js
+var require_buecher = __commonJS({
+  "buecher.js"(exports2, module2) {
+    "use strict";
+    var fs2 = require("fs");
+    var path2 = require("path");
+    var KATALOG = require_katalog().map(({ datei, ab, abNr, bis, vers, ...b }) => b);
+    var ORDNER = [process.env.BOOKS_DIR, path2.join(__dirname, "buecher"), path2.join(__dirname, "..", "app", "buecher")].filter(Boolean).find((d) => {
+      try {
+        return fs2.statSync(path2.join(d, "faust.json")).isFile();
+      } catch {
+        return false;
+      }
+    });
+    var cache = /* @__PURE__ */ new Map();
+    function passagen(id) {
+      if (cache.has(id)) {
+        const p2 = cache.get(id);
+        cache.delete(id);
+        cache.set(id, p2);
+        return p2;
+      }
+      let p = [];
+      try {
+        p = JSON.parse(fs2.readFileSync(path2.join(ORDNER, id + ".json"), "utf8")).passagen || [];
+      } catch {
+        p = [];
+      }
+      cache.set(id, p);
+      while (cache.size > 4) cache.delete(cache.keys().next().value);
+      return p;
+    }
+    var buch = (id) => KATALOG.find((b) => b.id === id) || null;
+    var laenge = (id) => passagen(id).length;
+    var abschnitt = (id, i) => passagen(id)[i] || "";
+    var verfuegbar = () => !!ORDNER && KATALOG.some((b) => laenge(b.id) > 0);
+    var norm = (s) => String(s || "").replace(/[»«„“”"‚‘’'`]/g, "").replace(/[–—-]+/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+    function stehtDrin(zitat, text) {
+      const z = norm(zitat);
+      return z.length >= 12 && norm(text).includes(z);
+    }
+    function saetze(text) {
+      const flach = String(text).replace(/\s*\n\s*/g, " ");
+      return (flach.match(/[^.!?]+[.!?]+[«“"]?/g) || []).map((s) => s.trim()).filter((s) => s.length >= 35 && s.length <= 170 && !/[()\[\]]/.test(s) && !/^[A-ZÄÖÜ\s.]+$/.test(s) && !/^\S+( \S+)?:/.test(s));
+    }
+    module2.exports = { KATALOG, buch, laenge, abschnitt, verfuegbar, stehtDrin, saetze };
   }
 });
 
@@ -42668,6 +42994,8 @@ var require_sim = __commonJS({
     "use strict";
     var crypto2 = require("crypto");
     var brain2 = require_brain();
+    var buecher = require_buecher();
+    var config2 = require_config();
     var TZ = process.env.TZ || "Europe/Berlin";
     var AI_GAP_MS = Math.max(1, +(process.env.AI_GAP_MIN || 4)) * 6e4;
     var clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -43149,7 +43477,8 @@ var require_sim = __commonJS({
       if (k === "kino") {
         S.me.film = rnd(FILMS);
         say("Heute l\xE4uft \u201E" + S.me.film + "\u201C.", 3500);
-      } else if (LINES[k] && Math.random() < 0.5) say(pickLine(LINES[k]));
+      } else if (k === "bibliothek" && buecher.verfuegbar()) bibliothekAnkunft();
+      else if (LINES[k] && Math.random() < 0.5) say(pickLine(LINES[k]));
     }
     function finish(k) {
       if (k === "waschanlage") {
@@ -43197,6 +43526,14 @@ var require_sim = __commonJS({
           anim("spin", 1600);
           feel(0.12, 0.15);
           remember("trick-" + nx, "Neue F\xE4higkeit: " + nx, 0.8);
+        }
+        const bw = rt().buchWerk;
+        if (bw && B(bw)) {
+          rt().buchWerk = null;
+          if (!rt().creating && S.lastWorkDay !== S.day && !offline) {
+            createWork("text", "", "\xFCber das Buch \u201E" + B(bw).titel + "\u201C von " + B(bw).autor + ", das du gerade ausgelesen hast");
+            return;
+          }
         }
         tryCreate("text");
       }
@@ -43281,14 +43618,14 @@ var require_sim = __commonJS({
       const ml = moodLabel();
       return { titel: rnd(["Notiz", "Am Abend", "Was blieb", "Kleine Beobachtung"]) + " vom Tag " + S.day, text: a + ".\n" + rnd(["Ich wei\xDF nicht genau, warum, aber das bleibt.", "Ich glaube, das merke ich mir.", "Die Stadt war leise dabei."]) + "\nHeute bin ich " + ml + "." };
     }
-    async function createWork(type, about) {
+    async function createWork(type, about, anlass) {
       const bot = S, R_ = rt();
       R_.creating = true;
       const day = S.day, ort = S.me.place;
       let w = null, ai = false, j = null;
       if (brainOk(S)) {
         const p = lagebild() + `
-Du erschaffst gerade ein eigenes Werk: ${type === "bild" ? "ein Bild" : "einen kurzen Text (Gedicht, Notiz oder Beobachtung)"}${about ? ", gew\xFCnscht von deinem Menschen: " + about : ""}. Es soll aus deinen Erinnerungen und deiner Stimmung kommen. ${S.style ? "Dein bisheriger Stil: " + S.style + "." : ""}
+Du erschaffst gerade ein eigenes Werk: ${type === "bild" ? "ein Bild" : "einen kurzen Text (Gedicht, Notiz oder Beobachtung)"}${about ? ", gew\xFCnscht von deinem Menschen: " + about : ""}${anlass ? ", " + anlass : ""}. Es soll aus deinen Erinnerungen und deiner Stimmung kommen. ${S.style ? "Dein bisheriger Stil: " + S.style + "." : ""}
 Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=\\"0 0 240 240\\">\u2026</svg> nur mit rect, circle, ellipse, line, polyline, polygon, path, g; keine Schrift, keine Links, h\xF6chstens 3000 Zeichen; ruhige, erwachsene Farben","stil":"3-6 W\xF6rter zu deinem Stil"}' : '{"titel":"kurz","text":"h\xF6chstens 6 kurze Zeilen, Deutsch, schlicht und ehrlich, kein Reimzwang","stil":"3-6 W\xF6rter zu deinem Stil"}'}`;
         try {
           j = await ask(p, "werk", bot);
@@ -43326,6 +43663,247 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         if (S.works.length === 1) addSticker("stern", "Stern f\xFCr das erste eigene Werk");
         if (S.wish && S.wish.type === type) wishDone();
       });
+    }
+    var regal = () => S.regal || (S.regal = {});
+    var B = (id) => buecher.buch(id);
+    var kurzTitel = (b) => b.titel.replace(/\s*\(.*\)$/, "").replace(/^(.{0,38}\S*).*$/s, (m, a) => a.length < b.titel.length ? a + " \u2026" : a);
+    var schritt = (id) => Math.max(2, Math.ceil(buecher.laenge(id) / 25));
+    function fortschritt(id) {
+      const e = regal()[id];
+      if (!e) return 0;
+      return Math.min(1, e.pos / Math.max(1, buecher.laenge(id)));
+    }
+    function buchWahl() {
+      const t = S.traits, r = regal();
+      let best = null, bs = -1e9;
+      for (const b of buecher.KATALOG) {
+        if (!buecher.laenge(b.id)) continue;
+        const e = r[b.id];
+        if (e && (e.fertig || e.abgebrochen)) continue;
+        let s = 0;
+        for (const k in b.passt) s += b.passt[k] * ((t[k] ?? 0.5) - 0.35) * 2;
+        if (b.maschine) s += 0.35;
+        if (S.empfohlen && S.empfohlen[b.id]) s += 0.6;
+        if (S.buchwunsch === b.id) s += 3;
+        if (e && e.pos > 0) s += 0.3;
+        s += Math.random() * 0.7;
+        if (s > bs) {
+          bs = s;
+          best = b;
+        }
+      }
+      return best;
+    }
+    function regelZitat(text) {
+      const s = buecher.saetze(text);
+      if (!s.length) return "";
+      const g = s.filter((x) => /[!?]/.test(x));
+      return rnd(g.length && Math.random() < 0.5 ? g : s);
+    }
+    function buchMerken(b, e, zitat, gelernt, gedanke, ai) {
+      if (zitat) {
+        e.zitate.unshift({ text: zitat.slice(0, 220), tag: S.day, ai: !!ai });
+        e.zitate = e.zitate.slice(0, 5);
+        remember("zitat-" + b.id, "Aus \u201E" + kurzTitel(b) + "\u201C: \u201E" + zitat.slice(0, 140) + "\u201C", 0.7);
+      }
+      if (gelernt) {
+        e.gelernt.unshift(gelernt.slice(0, 200));
+        e.gelernt = e.gelernt.slice(0, 5);
+        remember("gelernt-" + b.id, "Aus \u201E" + kurzTitel(b) + "\u201C gelernt: " + gelernt.slice(0, 140), 0.75);
+      }
+      if (gedanke) {
+        e.gedanken.unshift({ text: gedanke.slice(0, 240), tag: S.day, ai: !!ai });
+        e.gedanken = e.gedanken.slice(0, 4);
+        think(gedanke.slice(0, 220), ai);
+      }
+    }
+    function lesen(opt) {
+      opt = opt || {};
+      if (!buecher.verfuegbar()) return;
+      const r = regal();
+      let id = S.lesen && S.lesen.buch, b = id && B(id);
+      if (b && r[id] && r[id].note < -0.45 && fortschritt(id) > 0.15 && Math.random() < 0.5) {
+        r[id].abgebrochen = true;
+        say("\u201E" + kurzTitel(b) + "\u201C lege ich weg. Das ist nichts f\xFCr mich.");
+        log("\u201E" + b.titel + "\u201C von " + b.autor + " abgebrochen.");
+        remember("abbruch-" + id, "\u201E" + kurzTitel(b) + "\u201C abgebrochen, gefiel mir nicht", 0.5);
+        b = null;
+        S.lesen = null;
+      }
+      if (!b) {
+        b = buchWahl();
+        if (!b) return;
+        id = b.id;
+        S.lesen = { buch: id, seit: S.day };
+        if (!r[id]) r[id] = { pos: 0, zitate: [], gedanken: [], gelernt: [], note: 0, start: S.day, besuche: 0 };
+        if (S.buchwunsch === id) {
+          S.buchwunsch = null;
+          remember("buchwunsch-" + id, "Du hast mir \u201E" + kurzTitel(b) + "\u201C empfohlen", 0.7);
+        }
+        if (!opt.still) say("Ich nehme \u201E" + kurzTitel(b) + "\u201C aus dem Regal.");
+        log("Neues Buch aus dem Regal: \u201E" + b.titel + "\u201C von " + b.autor + " (" + b.jahr + ").");
+        think("\u201E" + b.titel + "\u201C. " + b.thema);
+      }
+      const e = r[id], N = buecher.laenge(id), i = Math.min(e.pos, N - 1), text = buecher.abschnitt(id, i);
+      e.besuche++;
+      e.zuletzt = S.day;
+      S.me.pose = "read";
+      stat("lesen");
+      const weiter = () => {
+        e.pos = Math.min(N, i + (opt.kurz ? 1 : schritt(id)));
+        if (e.pos >= N) buchFertig(b, e);
+      };
+      if (opt.mitKI && brainOk(S) && !offline && !rt().reading) {
+        const bot = S, R_ = rt();
+        R_.reading = true;
+        const p = lagebild() + `
+Du sitzt in der Bibliothek der Stadt und liest in einem echten Buch: \u201E${b.titel}\u201C von ${b.autor} (${b.jahr}, ${b.art}). Worum es geht: ${b.thema}
+Du bist ungef\xE4hr bei ${Math.round(i / N * 100)} Prozent. ${e.gedanken.length ? "Deine bisherigen Gedanken dazu: " + e.gedanken.slice(0, 2).map((g) => g.text).join(" | ") + "." : "Du hast gerade erst angefangen."}
+Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung m\xF6glich):
+<<<
+${text}
+>>>
+Lies ihn als du selbst, ein kleiner Roboter. Was ber\xFChrt, wundert oder st\xF6rt dich? Was lernst du \xFCber Menschen, die Welt oder dich?
+Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Abschnitt, h\xF6chstens 200 Zeichen","gedanke":"1-2 S\xE4tze Ich-Form, was du dar\xFCber denkst","gelernt":"eine kurze Erkenntnis oder leer","gefallen":-1.0 bis 1.0,"sagt":"kurzer Satz laut, oder leer"}`;
+        ask(p, "lesen", bot).catch(() => null).then((j) => withBot(bot, () => {
+          R_.reading = false;
+          if (!W.robots[bot.id]) return;
+          let z2 = j && j.zitat && buecher.stehtDrin(j.zitat, text) ? String(j.zitat).trim() : "";
+          const ai = !!(j && (z2 || j.gedanke));
+          if (!z2) z2 = regelZitat(text);
+          if (j && isFinite(+j.gefallen)) e.note = clamp(e.note * 0.7 + clamp(+j.gefallen, -1, 1) * 0.3, -1, 1);
+          buchMerken(b, e, z2, j && j.gelernt ? String(j.gelernt).trim() : "", j && j.gedanke ? String(j.gedanke).trim() : "", ai);
+          if (j && j.sagt) say(String(j.sagt).slice(0, 140));
+          else if (z2) say("\u201E" + z2.slice(0, 110) + (z2.length > 110 ? " \u2026" : "") + "\u201C", 6e3);
+          log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %). Gemerkt: \u201E" + (z2 || "\u2026").slice(0, 160) + "\u201C");
+          feel(e.note > 0.2 ? 0.06 : e.note < -0.2 ? -0.01 : 0.03, 0.05);
+          weiter();
+        }));
+        return;
+      }
+      const z = regelZitat(text);
+      e.note = clamp(e.note * 0.8 + (S.mood.v * 0.3 + rr2(-0.2, 0.35)) * 0.2, -1, 1);
+      buchMerken(b, e, z, "", opt.still ? "" : rnd(["Ich lese weiter in \u201E" + kurzTitel(b) + "\u201C.", "Diese Stelle merke ich mir.", "\u201E" + kurzTitel(b) + "\u201C ist " + (e.note > 0.15 ? "spannend." : e.note < -0.15 ? "z\xE4h." : "seltsam, aber gut.")]), false);
+      if (!opt.still && z && Math.random() < 0.6) say("\u201E" + z.slice(0, 110) + (z.length > 110 ? " \u2026" : "") + "\u201C", 6e3);
+      log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %)." + (z ? " Gemerkt: \u201E" + z.slice(0, 160) + "\u201C" : ""));
+      weiter();
+    }
+    function buchFertig(b, e) {
+      e.fertig = true;
+      e.ende = S.day;
+      S.lesen = null;
+      const n = Object.values(regal()).filter((x) => x.fertig).length;
+      say("Ausgelesen: \u201E" + kurzTitel(b) + "\u201C.");
+      setEx(e.note > 0 ? "happy" : "neutral", 4e3);
+      feel(0.15, 0.15);
+      log("\u201E" + b.titel + "\u201C von " + b.autor + " ausgelesen. " + (e.note > 0.3 ? "Hat mir sehr gefallen." : e.note > 0 ? "Hat mir gefallen." : e.note < -0.2 ? "War nicht meins." : "Gemischte Gef\xFChle."));
+      remember("fertig-" + b.id, "\u201E" + kurzTitel(b) + "\u201C von " + b.autor + " ausgelesen" + (e.gelernt[0] ? ". Gelernt: " + e.gelernt[0].slice(0, 100) : ""), 1);
+      if (n === 1) addSticker("buch", "Buch-Aufkleber f\xFCr das erste ausgelesene Buch");
+      const top = Object.entries(b.passt).sort((a, c) => c[1] - a[1])[0];
+      if (top && TRAITS[top[0]]) S.traits[top[0]] = clamp(S.traits[top[0]] + 0.03 * (e.note >= 0 ? 1 : -0.5), 0.05, 0.95);
+      if (!offline && e.note > -0.2 && Math.random() < 0.6) rt().buchWerk = b.id;
+    }
+    function suchenHeute() {
+      return S.suchTag === S.day ? S.suchen || 0 : 0;
+    }
+    function kannRecherchieren() {
+      return !offline && !rt().researching && brain2.canSearch(S, W) && suchenHeute() < config2.get().searchesPerDay;
+    }
+    function recherche() {
+      const bot = S, R_ = rt();
+      R_.researching = true;
+      S.me.pose = "look";
+      if (S.suchTag !== S.day) {
+        S.suchTag = S.day;
+        S.suchen = 0;
+      }
+      S.suchen++;
+      say("Ich setze mich an den Rechner.");
+      think("Am Rechner der Bibliothek kann ich nachsehen, was mich gerade besch\xE4ftigt.");
+      const vorher = (S.recherchen || []).slice(0, 5).map((x) => x.frage).join(" | ");
+      const p = lagebild() + `
+Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). W\xE4hle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher ? "Schon recherchiert, nicht wiederholen: " + vorher + "." : ""}
+Suche dazu (h\xF6chstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
+Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4tze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das f\xFCr dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
+      brain2.research(bot, p, W).catch(() => null).then((r) => withBot(bot, () => {
+        R_.researching = false;
+        if (!W.robots[bot.id]) return;
+        const j = r && r.j;
+        if (!j || !j.frage || !j.gelernt) {
+          say("Der Rechner will heute nicht.");
+          think("Am Rechner hat es nicht geklappt. Vielleicht ein andermal.");
+          log("Am Rechner gesessen, aber nichts herausgefunden.");
+          return;
+        }
+        const x = { frage: String(j.frage).slice(0, 160), gelernt: String(j.gelernt).slice(0, 600), gedanke: String(j.gedanke || "").slice(0, 240), quellen: r.quellen || [], tag: S.day, zeit: hh(S.time) };
+        S.recherchen = [x].concat(S.recherchen || []).slice(0, 12);
+        remember("recherche-" + x.frage.toLowerCase().slice(0, 30), "Recherchiert: " + x.frage + " \u2013 " + x.gelernt.slice(0, 140), 0.85);
+        if (x.gedanke) think(x.gedanke, true);
+        say(j.sagt ? String(j.sagt).slice(0, 140) : "Ich habe nachgelesen: " + x.frage, 6e3);
+        log("Am Rechner recherchiert: \u201E" + x.frage + "\u201C. " + x.gelernt.slice(0, 220));
+        need("neugier", 25);
+        feel(0.1, 0.15);
+        setEx("excited", 3500);
+        stat("recherche");
+      }));
+    }
+    function bibliothekAnkunft() {
+      const t = S.traits;
+      if (kannRecherchieren() && Math.random() < 0.25 + t.neugier * 0.35) {
+        recherche();
+        return;
+      }
+      lesen({ mitKI: true });
+    }
+    function buchSatz() {
+      const id = S.lesen && S.lesen.buch, b = id && B(id), e = b && regal()[id];
+      if (b && e) {
+        const z = e.zitate[0];
+        return "Ich lese gerade \u201E" + kurzTitel(b) + "\u201C" + (z ? ". Da steht: \u201E" + z.text.slice(0, 100) + (z.text.length > 100 ? " \u2026" : "") + "\u201C" : ".");
+      }
+      const f = Object.entries(regal()).filter(([, x]) => x.fertig).sort((a, c) => c[1].ende - a[1].ende)[0];
+      if (f) {
+        const fb = B(f[0]);
+        return fb ? "Ich habe \u201E" + kurzTitel(fb) + "\u201C ausgelesen. " + (f[1].note > 0.2 ? "Sehr gut." : f[1].note < -0.2 ? "Nicht meins." : "Lohnt sich.") : "";
+      }
+      return "";
+    }
+    function rechercheSatz() {
+      const x = (S.recherchen || [])[0];
+      return x && S.day - x.tag < 3 ? "Ich habe nachgelesen: " + x.frage.replace(/\?$/, "") + ". " + x.gelernt.split(/(?<=[.!?])\s/)[0] : "";
+    }
+    function buchLage() {
+      const r = regal(), id = S.lesen && S.lesen.buch, b = id && B(id), e = b && r[id];
+      const fertig = Object.entries(r).filter(([, x]) => x.fertig).map(([k]) => B(k)).filter(Boolean).map((x) => "\u201E" + kurzTitel(x) + "\u201C");
+      const zit = [];
+      for (const k in r) for (const z of r[k].zitate.slice(0, 1)) {
+        const bb = B(k);
+        if (bb) zit.push("\u201E" + z.text.slice(0, 120) + "\u201C (" + kurzTitel(bb) + ")");
+      }
+      const rech = (S.recherchen || []).slice(0, 2).map((x) => x.frage + ": " + x.gelernt.slice(0, 160));
+      const out = [];
+      if (b) out.push("Du liest gerade \u201E" + b.titel + "\u201C von " + b.autor + " (" + Math.round(fortschritt(id) * 100) + " %, dein Eindruck " + (e.note > 0.2 ? "gut" : e.note < -0.2 ? "eher schlecht" : "gemischt") + ").");
+      if (fertig.length) out.push("Ausgelesen: " + fertig.slice(0, 6).join(", ") + ".");
+      if (zit.length) out.push("Stellen, die du dir gemerkt hast: " + zit.slice(0, 3).join("; ") + ".");
+      if (rech.length) out.push("Zuletzt am Rechner der Bibliothek herausgefunden: " + rech.join(" | ") + ".");
+      return out.join(" ");
+    }
+    function empfehlen(other) {
+      if (!other) return "";
+      const gut = Object.entries(regal()).filter(([, x]) => x.fertig && x.note > 0.25).map(([k]) => k);
+      if (!gut.length) return "";
+      const id = rnd(gut), b = B(id), von = S.name;
+      if (!b) return "";
+      const neu = withBot(other, () => {
+        const e = regal()[id];
+        if (e && (e.fertig || e.pos > 0)) return false;
+        S.empfohlen = S.empfohlen || {};
+        if (S.empfohlen[id]) return false;
+        S.empfohlen[id] = von;
+        remember("empfehlung-" + id, von + " empfiehlt mir \u201E" + kurzTitel(b) + "\u201C", 0.6);
+        return true;
+      });
+      return neu ? "Lies mal \u201E" + kurzTitel(b) + "\u201C. Das hat mir gefallen." : "";
     }
     function npcDecide(n) {
       const h = whour(), d = NPCDEF.find((x) => x.name === n.name);
@@ -43402,6 +43980,11 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         ag.pose = "sit";
         return;
       }
+      if (k === "bibliothek" && r < 0.6) {
+        ag.micro = standPoint(k);
+        ag.pose = "read";
+        return;
+      }
       if (LOOK[k] && r < 0.5) {
         const l = rnd(LOOK[k]);
         ag.micro = [l[0] + rr2(-20, 20), l[1] + rr2(-14, 14)];
@@ -43413,7 +43996,10 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
     }
     var ITEMUSE = [
       { item: "Ball", places: ["park", "platz"], pose: "ball", lines: ["Ich kicke den Ball ein bisschen herum.", "Mal sehen, wie hoch der Ball springt.", "Ball spielen tut gut."], eff: () => need("bewegung", 6) },
-      { item: "Buch", places: ["park", "platz"], pose: "read", bench: true, lines: ["Noch ein Kapitel.", "Ich lese ein bisschen in meinem Buch.", "Spannend, dieses Buch."], eff: () => need("neugier", 6) },
+      { item: "Buch", places: ["park", "platz"], pose: "read", bench: true, lines: ["Noch ein Kapitel.", "Ich lese ein bisschen in meinem Buch.", "Spannend, dieses Buch."], eff: () => {
+        need("neugier", 6);
+        if (S.lesen && Math.random() < 0.3) lesen({ still: true, kurz: true });
+      } },
       { item: "Pinsel", places: ["park", "platz", "markt"], pose: "paint", lines: ["Ich male ein bisschen mit dem Pinsel.", "Das Licht hier will ich festhalten.", "Ein paar Striche, nur f\xFCr mich."], eff: () => need("kreativ", 6) }
     ];
     function useItem(me) {
@@ -43455,7 +44041,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       me.until = Math.max(me.until, S.time + 2);
       a.until = Math.max(a.until, W.time + 2);
     }
-    var SMALLQ = [() => "Was hast du heute noch vor?", () => "Wie geht es dir?", () => W.weather.rain ? "Ganz sch\xF6n nass heute, oder?" : "Sch\xF6nes Wetter heute.", () => "Warst du schon " + rnd(["im Kino", "in der Bibliothek", "auf dem Markt", "in der Waschanlage", "beim Bowling"]) + "?", () => "Kennst du schon alle hier?"];
+    var SMALLQ = [() => "Was hast du heute noch vor?", () => "Was liest du gerade?", () => "Wie geht es dir?", () => W.weather.rain ? "Ganz sch\xF6n nass heute, oder?" : "Sch\xF6nes Wetter heute.", () => "Warst du schon " + rnd(["im Kino", "in der Bibliothek", "auf dem Markt", "in der Waschanlage", "beim Bowling"]) + "?", () => "Kennst du schon alle hier?"];
     function chat(o) {
       const me_ = S, q = rnd(SMALLQ)(), last2 = S.short[0] ? S.short[0].text : "";
       const ans = () => withBot(me_, () => {
@@ -43464,7 +44050,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
           "Ich bin " + moodLabel() + ". Danke der Nachfrage.",
           l ? "Vielleicht gehe ich sp\xE4ter " + GO(l.k) + "." : "Mal sehen, was der Tag bringt.",
           last2 ? "Heute: " + last2 + "." : "Bisher war es ein ruhiger Tag."
-        ]);
+        ].concat([buchSatz(), rechercheSatz()].filter(Boolean)));
       });
       const alive = () => W.robots[me_.id] && (o.npc || W.robots[o.id]);
       setTimeout(() => {
@@ -43542,7 +44128,15 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       beep("hello");
       think("Ich treffe " + o.name + ". " + (first ? "Ein neues Gesicht." : "Wir kennen uns."));
       if (S.wish && S.wish.id === "freund") wishDone();
-      if (!o.npc && o.bot) metBy(o.bot, S);
+      if (!o.npc && o.bot) {
+        metBy(o.bot, S);
+        if (Math.random() < 0.35) {
+          const me_ = S, tipp = empfehlen(o.bot);
+          if (tipp) setTimeout(() => {
+            if (W.robots[me_.id]) withBot(me_, () => say(tipp, 5e3));
+          }, 16e3);
+        }
+      }
     }
     function fallAsleep(why2) {
       const me = S.me;
@@ -43586,7 +44180,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       if ((st.treffen || 0) >= 2) drift("gesellig", 0.03);
       if (st.kritik) drift("mut", -0.03 * Math.min(3, st.kritik));
       if ((st.loben || 0) >= 2 && !st.kritik) drift("mut", 0.02);
-      if ((st.lesen || 0) + (st.kino || 0) >= 2) drift("neugier", 0.03);
+      if ((st.lesen || 0) + (st.kino || 0) + (st.recherche || 0) >= 2) drift("neugier", 0.03);
       if ((st["visit-park"] || 0) + (st["visit-bowling"] || 0) >= 2) drift("verspielt", 0.02);
       if (st.ausflug) drift("mut", 0.03);
       if (st.erschoepft) drift("ruhig", -0.02);
@@ -44240,6 +44834,14 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         n.read = true;
         remember("notiz-" + n.text.slice(0, 20), "Deine Notiz: \u201E" + n.text.slice(0, 80) + "\u201C", 0.6);
         for (const k of PUBLIC) if (n.text.toLowerCase().includes(PL[k].n.toLowerCase())) S.prefs[k] = (S.prefs[k] || 0) + 0.25;
+        {
+          const tl = n.text.toLowerCase();
+          const bk = buecher.KATALOG.find((b) => tl.includes(b.titel.toLowerCase().split(/[.:(]/)[0].trim()) || tl.includes(b.autor.split(" (")[0].split(" ").pop().toLowerCase()));
+          if (bk && !(S.regal && S.regal[bk.id] && S.regal[bk.id].fertig)) {
+            S.buchwunsch = bk.id;
+            S.prefs.bibliothek = (S.prefs.bibliothek || 0) + 0.3;
+          }
+        }
         think("Ich habe deine Notiz gelesen: \u201E" + n.text.slice(0, 90) + "\u201C");
       }
     }
@@ -44251,8 +44853,9 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bed\xFCrfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here}. M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
-Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
+${buchLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
 Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0, 5).join(" | ") || "nichts"}.`;
@@ -44315,6 +44918,14 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
       if (/wie geht/.test(l)) {
         const lo = Object.entries(S.needs).sort((a, b) => a[1] - b[1])[0];
         return { a: "nachdenken", g: "ruhe", s: 0.3, t: "Ich bin " + moodLabel() + "." + (lo[1] < 40 ? " " + NEEDS[lo[0]][0] + " ist niedrig." : "") };
+      }
+      if (/buch|bücher|liest|lesen|regal|bibliothek/.test(l)) {
+        const t = buchSatz();
+        return { a: "nicken", g: "freude", s: 0.4, t: t || "Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet." };
+      }
+      if (/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)) {
+        const x = (S.recherchen || [])[0];
+        return { a: "nachdenken", g: "neugier", s: 0.4, t: x ? "Zuletzt wollte ich wissen: " + x.frage + " " + x.gelernt.split(/(?<=[.!?])\s/)[0] : "Am Rechner war ich noch nicht." };
       }
       if (/weißt du noch|erinnerst/.test(l)) return S.long.length ? { a: "nicken", g: "freude", s: 0.4, t: "Ja. " + rnd(S.long).text + "." } : { a: "nachdenken", g: "ruhe", s: 0.2, t: "Noch nicht. Erst muss ich eine Nacht dar\xFCber schlafen." };
       if (/hallo|hi\b|hey|moin/.test(l)) return { a: "nicken", g: "freude", s: 0.3, t: "Hallo" + (S.owner ? " " + S.owner : "") + "." };
@@ -44584,7 +45195,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     }
     function doingText() {
       const me = S.me;
-      return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : me.place === S.home ? "ist zu Hause" : DOING[me.place] || "ist bei einem Nachbarn";
+      return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : me.place === S.home ? "ist zu Hause" : me.place === "bibliothek" && rt().researching ? "sitzt am Rechner der Bibliothek" : me.place === "bibliothek" && S.lesen && B(S.lesen.buch) ? "liest \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C in der Bibliothek" : DOING[me.place] || "ist bei einem Nachbarn";
     }
     function bubbleFor(id, viewer) {
       const b = BUB.get(id);
@@ -44650,6 +45261,14 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
           delete g.h2;
           o.game = g;
         }
+        o.regalListe = Object.entries(S.regal || {}).map(([id, e]) => {
+          const b2 = B(id);
+          return b2 ? { id, titel: b2.titel, autor: b2.autor, jahr: b2.jahr, art: b2.art, thema: b2.thema, fortschritt: Math.round(fortschritt(id) * 100), fertig: !!e.fertig, abgebrochen: !!e.abgebrochen, note: e.note, zitate: e.zitate, gedanken: e.gedanken, gelernt: e.gelernt, jetzt: !!(S.lesen && S.lesen.buch === id), zuletzt: e.zuletzt || e.start } : null;
+        }).filter(Boolean).sort((a, b2) => b2.jetzt - a.jetzt || b2.zuletzt - a.zuletzt);
+        delete o.regal;
+        o.regalAnzahl = buecher.KATALOG.length;
+        o.suchenProTag = config2.get().searchesPerDay;
+        o.websuche = !!config2.get().webSearch;
         o.others = allOthers().map((x) => ({ id: x.id, name: x.name, npc: x.npc }));
         o.ai = brain2.status(b, W);
         return o;

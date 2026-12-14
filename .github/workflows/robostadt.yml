@@ -29,6 +29,7 @@ jobs:
           for i in $(seq 1 20); do curl -sf localhost:3800/api/state >/dev/null && break; sleep 0.5; done
           curl -sf localhost:3800/api/state | grep -q '"npcs"'
           curl -sf localhost:3800/ | grep -q 'playRow'
+          test -s hailmary-robostadt/app/buecher/faust.json
 
   image:
     needs: test
