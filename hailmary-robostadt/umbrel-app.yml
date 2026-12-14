@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.0.0"
+version: "1.1.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Erste Testversion: gemeinsame Welt im Dauerbetrieb, Claude Haiku als Gehirn mit Budget, private Gedanken und Gespräche je Roboter."
+releaseNotes: "Mehr Leben: Roboter und Nachbarn sitzen auf Bänken, schauen sich um und führen bei Begegnungen echte kleine Gespräche. Besuche dauern jetzt 10–30 statt 30–60 Minuten. Ton: Die Einstellung bleibt gespeichert, und man hört auch die anderen Roboter in der Nähe."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
