@@ -551,11 +551,11 @@ function startGame(kind,x,y){
     hint("Augen zu! Ich verstecke mich. Dann tippst du dorthin, wo du mich vermutest.");setEx("excited");
   }else if(kind==="ichsehe"){
     const list=(SPY[me.place]||[]).concat(SPY._),o=rnd(list);
-    S.game={kind,ans:o.w,h2:o.h,tries:0,t:Date.now(),until:Date.now()+6*60000};
+    S.game={kind,ans:o.w,h2:o.h,text:"Ich sehe was, was du nicht siehst, und das ist "+o.c+".",tries:0,t:Date.now(),until:Date.now()+6*60000};
     hint("Ich sehe was, was du nicht siehst, und das ist "+o.c+". Schreib mir, was es ist.");setEx("curious");
   }else if(kind==="raetsel"){
     const fresh=RIDDLES.filter(r=>!(S.riddlesDone||[]).includes(r.q)),r=rnd(fresh.length?fresh:RIDDLES);
-    S.game={kind,q:r.q,ans:r.w,tries:0,t:Date.now(),until:Date.now()+6*60000};
+    S.game={kind,q:r.q,text:r.q,ans:r.w,tries:0,t:Date.now(),until:Date.now()+6*60000};
     hint("Rätsel: "+r.q+" Schreib mir die Antwort.");setEx("curious");
   }
   think("Wir spielen "+GAMES[kind]+". Das gefällt mir.");
@@ -579,7 +579,7 @@ function answer(txt){
   if(g.ans.some(w=>t.split(/\s+/).some(x=>x===w||(w.length>4&&x.startsWith(w))))){playDone(g.kind,true);if(g.kind==="raetsel")S.riddlesDone=[...(S.riddlesDone||[]),g.q].slice(-12);anim("hop");return rnd(["Richtig! Gut geraten.","Genau das! Du bist schlau.","Stimmt! Nochmal?"])}
   g.tries++;
   if(g.tries>=5){const a=g.ans[0];playDone(g.kind,false);return"Leider nicht. Es war: "+a[0].toUpperCase()+a.slice(1)+"."}
-  if(g.kind==="ichsehe"&&g.tries===2)return"Nein. Ein Tipp: "+g.h2;
+  if(g.kind==="ichsehe"&&g.tries===2){g.tip=g.h2;return"Nein. Ein Tipp: "+g.h2}
   return rnd(["Nein, das ist es nicht.","Leider falsch. Rate weiter.","Nicht ganz. Noch ein Versuch?"]);
 }
 /* Jede Sekunde: Spielablauf voranbringen. */

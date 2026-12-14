@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Roboter spielen sich gegenseitig den Ball zu: Wer einen Ball hat, fragt Kollegen oder Nachbarn im Park oder auf dem Dorfplatz. Wer Lust hat, spielt mit, und gemeinsames Spielen stärkt die Freundschaft."
+releaseNotes: "Roboter spielen sich gegenseitig den Ball zu: Wer einen Ball hat, fragt Kollegen oder Nachbarn im Park oder auf dem Dorfplatz. Wer Lust hat, spielt mit, und gemeinsames Spielen stärkt die Freundschaft. Rätsel und „Ich sehe was“ bleiben jetzt direkt unter dem Gesprächsfeld stehen, samt Tipp und Versuchen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

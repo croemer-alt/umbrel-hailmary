@@ -117,7 +117,7 @@ body.guest .guestonly{display:block}
 #admin label{display:block;font-size:14px;color:var(--soft);margin-top:10px}
 footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 0 30px;color:var(--soft);font-size:13px}
 footer button{min-height:36px;padding:4px 12px}
-#invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--acc2)}#invite span{flex:1 1 200px;font-weight:600}#invite[hidden]{display:none}h3.sub{font-size:13px;margin:14px 0 6px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}#playRow button.armed{outline:2px solid var(--acc2)}
+#invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--acc2)}#invite span{flex:1 1 200px;font-weight:600}#invite[hidden]{display:none}#gameNote{font-size:15px;color:var(--ink,inherit);background:var(--panel2);border-left:3px solid var(--acc2);padding:8px 10px;border-radius:8px}h3.sub{font-size:13px;margin:14px 0 6px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}#playRow button.armed{outline:2px solid var(--acc2)}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 </style>
 </head>
@@ -146,6 +146,7 @@ footer button{min-height:36px;padding:4px 12px}
   <section class="card">
     <h2>Mit ihm sprechen</h2>
     <form class="inrow" id="talk"><input id="msg" autocomplete="off" placeholder="Sag etwas …"><button class="pri">Sagen</button></form>
+    <p class="note" id="gameNote" hidden></p>
     <form class="inrow" id="noteF"><input id="note" autocomplete="off" placeholder="Notiz hinterlassen, er liest sie später"><button>Hinterlassen</button></form>
     <div class="inrow"><button data-a="loben">Loben</button><button data-a="kritik">Kritisieren</button><button data-a="rufen">Nach Hause bitten</button></div>
     <div class="inrow">
@@ -155,7 +156,6 @@ footer button{min-height:36px;padding:4px 12px}
     <div id="invite" hidden><span id="inviteTxt"></span><button class="pri" id="inviteYes">Ja, gern</button><button id="inviteNo">Jetzt nicht</button></div>
     <h3 class="sub">Spielen</h3>
     <div class="inrow" id="playRow"><button data-g="ball">Ball werfen</button><button data-g="stock">Stöckchen werfen</button><button data-g="versteck">Verstecken</button><button data-g="ichsehe">Ich sehe was …</button><button data-g="raetsel">Rätsel</button></div>
-    <p class="note" id="gameNote" hidden></p>
     <p class="note" id="aiNote">Er entscheidet selbst. Wünsche und Vorschläge kann er ablehnen.</p>
   </section>
   <section class="card">
@@ -767,7 +767,7 @@ $("inviteNo").onclick=()=>doAction({type:"play",game:"nein"});
 function renderPlay(){if(!S)return;const g=S.game,inv=S.invite&&Date.now()<S.invite.until?S.invite:null;
   $("invite").hidden=!inv||!!g;if(inv)$("inviteTxt").textContent=S.name+" fragt: "+(INVQ[inv.game]||"Spielen wir?");
   document.querySelectorAll("#playRow button").forEach(b=>{b.classList.toggle("armed",playMode===b.dataset.g);b.disabled=!!g||(b.dataset.g==="ball"&&!S.items.includes("Ball"));b.title=b.dataset.g==="ball"&&!S.items.includes("Ball")?"Erst einen Ball schenken":""});
-  const t=!g?"":g.kind==="zuspiel"||g.kind==="mitspiel"?S.name+" spielt gerade mit "+(g.withName||"jemandem")+" Ball.":g.kind==="versteck"?(g.phase==="versteckt"?S.name+" hat sich versteckt. Tippe in der Stadt dorthin, wo du ihn vermutest.":S.name+" sucht ein Versteck …"):g.kind==="raetsel"||g.kind==="ichsehe"?"Schreib deine Antwort oben ins Feld. Mit „ich gebe auf“ erfährst du die Lösung.":S.name+" holt "+(g.toy==="ball"?"den Ball":"das Stöckchen")+".";
+  const t=!g?"":g.kind==="zuspiel"||g.kind==="mitspiel"?S.name+" spielt gerade mit "+(g.withName||"jemandem")+" Ball.":g.kind==="versteck"?(g.phase==="versteckt"?S.name+" hat sich versteckt. Tippe in der Stadt dorthin, wo du ihn vermutest.":S.name+" sucht ein Versteck …"):g.kind==="raetsel"||g.kind==="ichsehe"?(g.kind==="raetsel"?"Rätsel: ":"")+(g.text||"")+(g.tip?" Tipp: "+g.tip:"")+(g.tries?" ("+g.tries+" von 5 Versuchen)":"")+" Antwort oben ins Feld schreiben; „ich gebe auf“ zeigt die Lösung.":S.name+" holt "+(g.toy==="ball"?"den Ball":"das Stöckchen")+".";
   $("gameNote").hidden=!t;$("gameNote").textContent=t;
   if(S.lastHint&&S.lastHint.t!==hintSeen){if(hintSeen&&Date.now()-S.lastHint.t<20000)flash(S.lastHint.text);hintSeen=S.lastHint.t}else if(!hintSeen)hintSeen=-1}
 function groundAt(e){const r=renderer.domElement.getBoundingClientRect();const m=new T3.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(m,camera);const v=new T3.Vector3();if(!ray.ray.intersectPlane(new T3.Plane(new T3.Vector3(0,1,0),0),v))return null;return{X:v.x,Z:v.z,x:v.x*20+850,y:v.z*20+575}}
