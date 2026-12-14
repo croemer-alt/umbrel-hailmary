@@ -489,14 +489,14 @@ async function poll(){
 }
 let lastTrainAt=0;
 /* Kurzer Laut, wenn jemand in Kameranähe zu sprechen beginnt. Eigener Roboter lauter. */
-function nearTone(o,mine){if(!soundOn||!camera)return;const[X,Z]=P3(o.x,o.y);const d=Math.hypot(X-controls.target.x,Z-controls.target.z);if(d>(mine?60:28))return;beep(mine?"think":"hello",mine?1:Math.max(.25,.7-d/40))}
+function nearTone(o,mine){if(!soundOn||!camera)return;const[X,Z]=P3(o.x,o.y);const d=Math.hypot(X-controls.target.x,Z-controls.target.z);if(d>(mine?60:28))return;beep(mine?"think":"hello",mine?1:Math.max(.4,.8-d/50))}
 async function loadWorks(){if(!S)return;try{const j=await api("/api/works/"+S.id);myWorks=j.works||[];renderWorks()}catch(e){}}
 let myWorks=[];
 function flash(t){const f=$("flash");f.textContent=t;f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>{f.hidden=true},7000)}
 
 /* ================= Töne ================= */
-function beep(n,vol){if(!soundOn||!AC||!TUNES[n])return;if(AC.state==="suspended")AC.resume();let t=AC.currentTime;for(const[f,d]of TUNES[n]){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.05*(vol||1),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d+.02}}
-function initAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
+function beep(n,vol){if(!soundOn||!AC||!TUNES[n])return;if(AC.state==="suspended")AC.resume();let t=AC.currentTime;for(const[f,d]of TUNES[n]){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.22*(vol||1),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d+.02}}
+function initAudio(){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume()}
 
 /* ================= Darstellung ================= */
 const labelsEl=$("labels");
