@@ -43940,6 +43940,7 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
     async function aiReply(txt, bot) {
       const p = lagebild() + `
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts au\xDFerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
+WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm und kann nichts werfen, fangen, holen oder mit dir spielen. Schlag ihm so etwas nie vor und tu nicht so, als w\xE4re er bei dir. Will er mitspielen, sag ihm freundlich, dass du allein spielst und er dir dabei zusehen kann.
 Dein Mensch sagt \xFCber das Handy zu dir: "${txt.replace(/"/g, "'")}"
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer"}`;
       const j = await ask(p, "gespraech", bot);
@@ -43949,7 +43950,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
           S.owner = j.besitzer_name;
           remember("name", "Du hei\xDFt " + S.owner, 0.9);
         }
-        if (j.merken && String(j.merken).length < 120) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
+        if (j.merken && String(j.merken).length < 120 && !BODILY.test(String(j.merken))) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
         return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: String(j.antwort).slice(0, 220) };
       });
     }
@@ -44008,6 +44009,11 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       W.npcs = newNpcs();
       return W;
     }
+    var BODILY = /\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (ball )?spiel\w*|mitspiel\w*|zusammen (ball )?spiel\w*|vorbeikomm\w*|besuch mich)\b/i;
+    function cleanBodily(b) {
+      for (const k of ["short", "long"]) if (Array.isArray(b[k])) b[k] = b[k].filter((m) => !BODILY.test(m.text || ""));
+      if (Array.isArray(b.said)) b.said = b.said.filter((t) => !BODILY.test(t || ""));
+    }
     function setWorld(w) {
       W = w;
       W.robots = W.robots || {};
@@ -44015,6 +44021,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       for (const id in W.robots) {
         const b = W.robots[id];
         b.fx = b.fx || {};
+        cleanBodily(b);
         if (b.me.until - W.time > 600) b.me.until = W.time;
         if (b.me.state === "walk" && (!b.me.path || !b.me.path.length)) {
           b.me.state = "at";
