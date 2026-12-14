@@ -93,6 +93,7 @@ async function api(req, res, p) {
   const me = botByKey(req);
 
   if (req.method === "GET" && p === "/api/state") {
+    if (me) me.ownerSeen = Date.now();
     return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < 8 });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {

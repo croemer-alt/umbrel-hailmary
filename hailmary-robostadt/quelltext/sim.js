@@ -477,18 +477,144 @@ function minute(){
   else if(me.state!=="walk"&&n.ruhe<4)fallAsleep("erschoepft");
   else if(me.state==="at"){
     if((h>=23||h<5)&&me.place!==S.home&&S.time<me.until-1)me.until=S.time;
-    if(S.time>=me.until){finish(me.place);if(me.state==="at")decide()}
+    if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
-      if(S.time%every===0&&!offline&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
-      if(me.state==="at"&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
+      if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
+      if(me.state==="at"&&!S.game&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Blume")&&Math.random()<1/300){need("gesell",3);think(rnd(["Die Blume am Fenster steht noch gut.","Ich habe der Blume Wasser gegeben."]))}
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
-  if(!offline&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
+  maybeInvite();
+  if(!offline&&!S.game&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&!(o.bot&&o.bot.game)&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
+}
+
+/* ================= Spielen mit dem eigenen Menschen =================
+   Der Mensch ist nicht in der Stadt. Er spielt über den Bildschirm: Er tippt in die Stadt,
+   wohin er wirft oder wo er den versteckten Roboter vermutet, und rät im Gesprächsfeld.
+   Der Roboter macht nur mit, wenn er Lust hat, und fragt manchmal selbst. */
+const GAMES={ball:"Ball",stock:"Stöckchen",versteck:"Verstecken",ichsehe:"Ich sehe was, was du nicht siehst",raetsel:"Rätsel"};
+const HIDE={park:[[140,720],[440,715],[452,896],[126,906],[330,700],[460,800],[330,745],[395,885]],platz:[[820,885],[905,690],[800,780],[920,780]],markt:[[1050,880],[1138,880],[1226,880]]};
+const SPY={
+  park:[{w:["teich","wasser","see"],c:"blau",h:"Es glitzert, wenn die Sonne scheint."},{w:["baum","bäume","baeume"],c:"grün",h:"Es ist groß und steht ganz still."},{w:["bank","parkbank"],c:"braun",h:"Man kann sich darauf setzen."},{w:["wiese","rasen","gras"],c:"grün",h:"Es ist überall unter meinen Rädern."}],
+  platz:[{w:["brunnen"],c:"grau",h:"In der Mitte plätschert etwas."},{w:["bank"],c:"braun",h:"Man kann sich darauf setzen."},{w:["wasser"],c:"blau",h:"Es ist im Brunnen."},{w:["pflaster","boden","steine"],c:"grau",h:"Man läuft darüber."}],
+  markt:[{w:["stand","marktstand","tisch"],c:"braun",h:"Darauf liegen Sachen zum Verkaufen."},{w:["dach","markise","plane"],c:"gestreift",h:"Es hängt über den Ständen."},{w:["obst","früchte","fruechte","apfel","äpfel","gemüse"],c:"bunt",h:"Man kann es essen. Ich leider nicht."}],
+  _:[{w:["laterne","lampe","straßenlaterne"],c:"dunkel",h:"Abends leuchtet es."},{w:["straße","strasse","weg"],c:"grau",h:"Darauf fahre ich überall hin."},{w:["haus","häuser","gebäude"],c:"ganz verschieden",h:"Darin wohnt oder arbeitet man."}]};
+const RIDDLES=[
+  {q:"Was wird nass, während es trocknet?",w:["handtuch"]},{q:"Es hat Zähne, beißt aber nie. Was ist das?",w:["kamm","reißverschluss","reissverschluss","säge"]},
+  {q:"Je mehr man wegnimmt, desto größer wird es. Was ist das?",w:["loch"]},{q:"Was hat einen Hals, aber keinen Kopf?",w:["flasche"]},
+  {q:"Was hat Hände, kann aber nicht klatschen?",w:["uhr"]},{q:"Was gehört dir, wird aber von anderen öfter benutzt als von dir?",w:["name"]},
+  {q:"Ich habe Städte ohne Häuser, Wälder ohne Bäume und Wasser ohne Fische. Was bin ich?",w:["karte","landkarte","stadtplan"]},
+  {q:"Was kann man fangen, aber nicht werfen?",w:["erkältung","erkaeltung","schnupfen"]},{q:"Was hat ein Auge, kann aber nicht sehen?",w:["nadel","sturm","hurrikan"]},
+  {q:"Was ist immer vor dir, und doch kannst du es nie sehen?",w:["zukunft"]},{q:"Was läuft, hat aber keine Beine?",w:["wasser","nase","zeit","uhr","fluss"]},
+  {q:"Was wird kürzer, je länger es brennt?",w:["kerze"]}];
+const norm=t=>String(t||"").toLowerCase().replace(/[^\p{L}\s]/gu," ");
+const GIVEUP=/(aufgeb|gebe? auf|keine ahnung|weiß nicht|weiss nicht|sag schon|lösung|loesung|ich passe)/i;
+function hint(text){S.lastHint={text,t:Date.now()};say(text,6000,true)}
+function lust(kind,invited){
+  const n=S.needs,me=S.me;
+  if(me.state==="sleep")return{ok:false,why:"Zzz …"};
+  if(me.state==="trip")return{ok:false,why:"Ich bin gerade auf Reise."};
+  if(me.state==="walk")return{ok:false,why:"Ich bin gerade unterwegs. Gleich."};
+  const outdoor=!me.hidden&&!PL[me.place].inside&&!PL[me.place].home&&me.place!=="waschanlage";
+  if((kind==="ball"||kind==="stock"||kind==="versteck")&&!outdoor)return{ok:false,why:"Hier drinnen geht das nicht. Draußen gern."};
+  if(kind==="ball"&&!S.items.includes("Ball"))return{ok:false,why:"Ich habe keinen Ball."};
+  if(invited)return{ok:true};
+  const recent=(S.playLog||[]).filter(t=>Date.now()-t<15*60000).length;
+  const p=clamp(.45+S.mood.v*.3+S.trust*.25+(kind==="ball"||kind==="stock"?(60-n.bewegung)/200:(60-n.neugier)/200)-(n.akku<25?.4:0)-(n.ruhe<25?.35:0)-recent*.07,.05,.96);
+  if(Math.random()<p)return{ok:true};
+  return{ok:false,why:n.akku<25||n.ruhe<25?"Ich bin zu müde dafür. Später vielleicht.":recent>3?"Jetzt reicht es mir erst mal.":rnd(["Gerade nicht. Ich habe keine Lust.","Hm, nein. Vielleicht später.","Lieber nicht, ich bin gerade bei etwas anderem."])};
+}
+function playDone(kind,won){
+  S.playLog=(S.playLog||[]).filter(t=>Date.now()-t<60*60000);S.playLog.push(Date.now());
+  need("gesell",10);S.trust=clamp(S.trust+.02,0,1);feel(.12,.12);setEx("happy");beep("happy");
+  remember("spiel-"+kind,"Mit dir gespielt: "+GAMES[kind]+(won===true?" (du hast gewonnen)":won===false?" (ich habe gewonnen)":""),.6);
+  log("Mit dir gespielt: "+GAMES[kind]+".");S.game=null;
+}
+function startGame(kind,x,y){
+  const me=S.me,inv=S.invite&&S.invite.game===kind&&Date.now()<S.invite.until;S.invite=null;
+  if(S.game)return hint("Wir spielen doch schon.");
+  const l=lust(kind,inv);if(!l.ok){say(l.why,5000,true);S.lastHint={text:S.name+": "+l.why,t:Date.now()};think("Du willst "+GAMES[kind]+" spielen. "+l.why);return}
+  me.micro=null;me.pose=null;me.until=Math.max(me.until,S.time+3);
+  if(kind==="ball"||kind==="stock"){
+    let dx=x-me.x,dy=y-me.y,d=Math.hypot(dx,dy);if(!isFinite(d)||d<1){dx=1;dy=0;d=1}
+    const r=clamp(d,40,140);x=me.x+dx/d*r;y=me.y+dy/d*r;
+    S.game={kind,toy:kind,x,y,home:[me.x,me.y],phase:"flug",t:Date.now()};
+    say(rnd(kind==="ball"?["Ball! Ich hole ihn.","Den kriege ich!"]:["Stöckchen! Bin schon unterwegs.","Das hole ich."]),3000,true);setEx("excited");beep("excited");
+  }else if(kind==="versteck"){
+    const pool=(HIDE[me.place]||[]).filter(p=>Math.hypot(p[0]-me.x,p[1]-me.y)>40);
+    const a=rr2(0,Math.PI*2),dd=rr2(70,150),spot=pool.length?rnd(pool):[me.x+Math.cos(a)*dd,me.y+Math.sin(a)*dd];
+    S.game={kind,spot,from:[me.x,me.y],phase:"zaehlen",tries:0,t:Date.now(),until:Date.now()+4*60000};
+    hint("Augen zu! Ich verstecke mich. Dann tippst du dorthin, wo du mich vermutest.");setEx("excited");
+  }else if(kind==="ichsehe"){
+    const list=(SPY[me.place]||[]).concat(SPY._),o=rnd(list);
+    S.game={kind,ans:o.w,h2:o.h,tries:0,t:Date.now(),until:Date.now()+6*60000};
+    hint("Ich sehe was, was du nicht siehst, und das ist "+o.c+". Schreib mir, was es ist.");setEx("curious");
+  }else if(kind==="raetsel"){
+    const fresh=RIDDLES.filter(r=>!(S.riddlesDone||[]).includes(r.q)),r=rnd(fresh.length?fresh:RIDDLES);
+    S.game={kind,q:r.q,ans:r.w,tries:0,t:Date.now(),until:Date.now()+6*60000};
+    hint("Rätsel: "+r.q+" Schreib mir die Antwort.");setEx("curious");
+  }
+  think("Wir spielen "+GAMES[kind]+". Das gefällt mir.");
+}
+function search(x,y){
+  const g=S.game;if(!g||g.kind!=="versteck"||g.phase!=="versteckt")return;
+  g.tries++;const d=Math.hypot(x-g.spot[0],y-g.spot[1]);
+  if(d<38){reveal(true);return}
+  if(g.tries>=10){reveal(false);return}
+  hint(d<75?"Heiß!":d<130?"Warm.":d<220?"Kalt.":"Eiskalt.");
+}
+function reveal(found){
+  const g=S.game,me=S.me;me.x=g.spot[0];me.y=g.spot[1];me.hidden=false;me.micro=null;
+  if(found){hint(rnd(["Gefunden! Du bist gut.","Erwischt! Nochmal?","Oh, du hast mich gefunden."]));anim("hop")}
+  else hint(rnd(["Hier bin ich! Diesmal habe ich gewonnen.","Kuckuck, hier! Das Versteck war gut, oder?"]));
+  playDone("versteck",found);
+}
+function answer(txt){
+  const g=S.game,t=norm(txt);
+  if(GIVEUP.test(txt)){const a=g.ans[0];playDone(g.kind,false);if(g.kind==="raetsel")S.riddlesDone=[...(S.riddlesDone||[]),g.q].slice(-12);return"Die Lösung ist: "+a[0].toUpperCase()+a.slice(1)+". Nächstes Mal klappt es."}
+  if(g.ans.some(w=>t.split(/\s+/).some(x=>x===w||(w.length>4&&x.startsWith(w))))){playDone(g.kind,true);if(g.kind==="raetsel")S.riddlesDone=[...(S.riddlesDone||[]),g.q].slice(-12);anim("hop");return rnd(["Richtig! Gut geraten.","Genau das! Du bist schlau.","Stimmt! Nochmal?"])}
+  g.tries++;
+  if(g.tries>=5){const a=g.ans[0];playDone(g.kind,false);return"Leider nicht. Es war: "+a[0].toUpperCase()+a.slice(1)+"."}
+  if(g.kind==="ichsehe"&&g.tries===2)return"Nein. Ein Tipp: "+g.h2;
+  return rnd(["Nein, das ist es nicht.","Leider falsch. Rate weiter.","Nicht ganz. Noch ein Versuch?"]);
+}
+/* Jede Sekunde: Spielablauf voranbringen. */
+function gameTick(){
+  const g=S.game,me=S.me;if(!g)return;
+  if(g.until&&Date.now()>g.until){if(g.kind==="versteck"&&g.phase==="versteckt")reveal(false);else{S.game=null;think("Das Spiel ist eingeschlafen.")}return}
+  if(me.state!=="at"){if(g.kind==="versteck"){me.hidden=false}S.game=null;return}
+  me.until=Math.max(me.until,S.time+2);
+  if(g.kind==="ball"||g.kind==="stock"){
+    if(g.phase==="flug"&&Date.now()-g.t>1100){g.phase="hin";me.micro=[g.x,g.y]}
+    else if(g.phase==="hin"&&!me.micro){g.phase="zurueck";g.carry=true;me.micro=g.home;need("bewegung",5)}
+    else if(g.phase==="zurueck"&&!me.micro){say(rnd(["Hier! Nochmal?","Da ist er wieder.","Geholt! Wirf nochmal."]),4000,true);playDone(g.kind)}
+  }else if(g.kind==="versteck"){
+    if(g.phase==="zaehlen"&&Date.now()-g.t>2500){g.phase="versteckt";me.hidden=true;me.pose=null}
+  }
+}
+/* Fragt selbst, wenn ihm langweilig ist und sein Mensch gerade zuschaut. */
+function maybeInvite(){
+  const me=S.me,n=S.needs;
+  if(offline||S.game||me.state!=="at"||me.hidden||Date.now()-(S.ownerSeen||0)>20000)return;
+  if(S.invite&&Date.now()<S.invite.until)return;
+  if(Date.now()-(S.lastInvite||0)<25*60000||S.mood.v<-.25||n.akku<30||n.ruhe<30)return;
+  if(!(n.gesell<50||n.bewegung<45||n.neugier<40)||Math.random()>1/6)return;
+  const outdoor=!PL[me.place].inside&&!PL[me.place].home&&me.place!=="waschanlage";
+  const opts=outdoor?[S.items.includes("Ball")?"ball":"stock","versteck","ichsehe"]:["raetsel","raetsel"];
+  const game=rnd(opts);S.lastInvite=Date.now();S.invite={game,until:Date.now()+3*60000};
+  const q={ball:"Wirfst du mir den Ball?",stock:"Wirfst du mir ein Stöckchen?",versteck:"Spielen wir Verstecken?",ichsehe:"Spielen wir „Ich sehe was, was du nicht siehst“?",raetsel:"Mir ist langweilig. Darf ich dir ein Rätsel stellen?"}[game];
+  say(q,8000,true);setEx("curious");beep("hello");think("Mir ist langweilig. Ich frage meinen Menschen, ob wir spielen.");
+}
+function play(a){
+  const g=String(a.game||"");
+  if(g==="nein"){if(S.invite){S.invite=null;say(rnd(["Schade. Dann später.","Na gut."]),3500,true);feel(-.03,0)}return}
+  if(g==="suchen"){search(+a.x,+a.y);return}
+  if(g==="stop"){if(S.game){if(S.game.kind==="versteck"&&S.game.phase==="versteckt")reveal(false);else{S.game=null;say("Gut, ein andermal.",3000,true)}}return}
+  if(GAMES[g])startGame(g,+a.x,+a.y);
 }
 
 /* ================= Einfluss ================= */
@@ -543,7 +669,7 @@ function lagebild(){
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
 Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Energie ${S.mood.a.toFixed(2)}). Bedürfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here}. Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
-Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann nur mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Bitte ihn nie um etwas Körperliches (etwas werfen, holen, tragen, mitspielen, vorbeikommen). Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
+Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
@@ -586,7 +712,7 @@ function ruleReply(txt){
 async function aiReply(txt,bot){
   const p=lagebild()+`
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts außerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
-WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm und kann nichts werfen, fangen, holen oder mit dir spielen. Schlag ihm so etwas nie vor und tu nicht so, als wäre er bei dir. Will er mitspielen, sag ihm freundlich, dass du allein spielst und er dir dabei zusehen kann.
+WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm. Spielen könnt ihr nur über die Spiel-Knöpfe auf seinem Bildschirm (Ball, Stöckchen, Verstecken, Rätsel, Ich sehe was). Will er spielen, sag ihm, er soll bei „Spielen“ auf einen Knopf tippen. Tu nie so, als wäre er bei dir, und verlange nichts anderes Körperliches.
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer"}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
@@ -602,6 +728,7 @@ async function talk(txt){
   if(R_.talking)return{text:"",busy:true};
   if(me.state==="trip"){S.notes.push({text:txt,read:false,t:stamp()});think("(Er ist auf Reise. Deine Nachricht liegt als Notiz bereit.)");return{text:"",info:"Er ist auf Reise. Deine Nachricht liegt als Notiz bereit."}}
   if(me.state==="sleep"){if(/wach|aufstehen|guten morgen/i.test(txt)){wakeUp("du");return{text:S.said[0]||""}}say("Mmh … zzz.",2500,true);remember("schlafrede","Im Schlaf deine Stimme gehört",.3);return{text:"Mmh … zzz."}}
+  if(S.game&&(S.game.kind==="ichsehe"||S.game.kind==="raetsel")){const t=answer(txt);say(t,5000,true);log("Du: „"+txt.slice(0,80)+"“ – Ich: „"+t+"“");return{text:t}}
   R_.talking=true;stat("reden");need("gesell",12);S.trust=clamp(S.trust+.01,0,1);
   let r=null;
   if(brainOk(S)){setEx("curious",15000);say("…",15000,true);try{r=await aiReply(txt,bot)}catch(e){r=null}}
@@ -640,7 +767,7 @@ function worldMinute(){
 }
 function worldSecond(dt){
   const dist=WALKPX*dt;
-  for(const id in W.robots){const b=W.robots[id];withBot(b,()=>stepAgent(b.me,dist,b))}
+  for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{stepAgent(b.me,dist,b);if(b.game)gameTick()})}
   for(const n of W.npcs)stepAgent(n,dist,null);
   const now=Date.now();for(const[k,v]of BUB)if(v.until<now)BUB.delete(k);
 }
@@ -684,14 +811,14 @@ function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())retu
 function publicView(viewerId){
   const robots=[];
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
-    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),
+    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
-  o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
+  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
   switch(a.type){
@@ -701,6 +828,7 @@ function action(b,a){return withBot(b,()=>{
     case"gift":if(GIFTS[a.name])gift(a.name);break;
     case"note":{const v=String(a.text||"").trim().slice(0,300);if(v){S.notes.push({text:v,read:false,t:stamp()});think("(Notiz liegt bereit. Er liest sie, wenn er das nächste Mal überlegt.)")}break}
     case"like":{const w=S.works[+a.index];if(w&&!w.liked){w.liked=true;feel(.15,.1);S.trust=clamp(S.trust+.04,0,1);const pk=w.type==="bild"?"atelier":"bibliothek";S.prefs[pk]=(S.prefs[pk]||0)+.2;remember("like-"+w.titel,"Dir gefällt mein Werk „"+w.titel+"“",.8);if(S.me.state!=="sleep")say("Dir gefällt „"+w.titel+"“? Das bedeutet mir etwas.");S.workRev=(S.workRev||0)+1}break}
+    case"play":play(a);break;
     case"hello":if(S.me.state!=="sleep"&&S.me.state!=="trip"&&Date.now()-(S.lastHello||0)>10*60000){S.lastHello=Date.now();need("gesell",6);feel(.06,.05);setEx("happy");say(S.owner?"Da bist du ja, "+S.owner+".":"Da bist du ja.",4500,true)}break;
   }
   return true;

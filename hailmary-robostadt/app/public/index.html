@@ -117,6 +117,7 @@ body.guest .guestonly{display:block}
 #admin label{display:block;font-size:14px;color:var(--soft);margin-top:10px}
 footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 0 30px;color:var(--soft);font-size:13px}
 footer button{min-height:36px;padding:4px 12px}
+#invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--acc2)}#invite span{flex:1 1 200px;font-weight:600}#invite[hidden]{display:none}h3.sub{font-size:13px;margin:14px 0 6px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}#playRow button.armed{outline:2px solid var(--acc2)}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 </style>
 </head>
@@ -151,6 +152,10 @@ footer button{min-height:36px;padding:4px 12px}
       <select id="wishSel" aria-label="Wunsch"><option value="">Einen Wunsch äußern …</option></select>
       <select id="giftSel" aria-label="Geschenk"><option value="">Etwas schenken …</option></select>
     </div>
+    <div id="invite" hidden><span id="inviteTxt"></span><button class="pri" id="inviteYes">Ja, gern</button><button id="inviteNo">Jetzt nicht</button></div>
+    <h3 class="sub">Spielen</h3>
+    <div class="inrow" id="playRow"><button data-g="ball">Ball werfen</button><button data-g="stock">Stöckchen werfen</button><button data-g="versteck">Verstecken</button><button data-g="ichsehe">Ich sehe was …</button><button data-g="raetsel">Rätsel</button></div>
+    <p class="note" id="gameNote" hidden></p>
     <p class="note" id="aiNote">Er entscheidet selbst. Wünsche und Vorschläge kann er ablehnen.</p>
   </section>
   <section class="card">
@@ -552,6 +557,7 @@ function frame(t){
       o.obj.setFace(r.ex||"neutral",lightFor(r.ex),blink);if(Math.random()<.01)o.obj.setDirt(r.dirt||0,r.rust||0);
       placeAgent(o.obj,{x:o.x,y:o.y,state:mv||r.state==="walk"?"walk":r.state,micro:r.moving&&r.state==="at",hidden:r.hidden},dt,T);
       if(o.animT&&now<o.animUntil){const p=1-(o.animUntil-now)/1800;if(o.animT==="spin")o.obj.inner.rotation.y=p*Math.PI*2;else if(o.animT==="hop")o.obj.g.position.y+=Math.abs(Math.sin(T*10))*.15;else if(o.animT==="shake")o.obj.inner.position.x=Math.sin(T*50)*.04}else{o.obj.inner.position.x=0;idle(o,o.obj,r,dt,T,now)}}
+    updToys(now,T);
     for(const d of NPCDEF){const v=NPV[d.name],o=NPCOBJ[d.name];if(!v||!o)continue;const n=v.d;const mv=glide(v,n.x,n.y,dt);
       o.setFace(n.state==="sleep"?"sleeping":v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(o,{x:v.x,y:v.y,state:mv||n.state==="walk"?"walk":n.state,micro:n.moving&&n.state==="at",hidden:n.hidden},dt,T);idle(v,o,n,dt,T,now)}
     const mine=MYID&&ROB.get(MYID);
@@ -570,12 +576,15 @@ const PROPS={
   paint:()=>{const g=new T3.Group(),w=mat(0x8a6a4a);const c=new T3.Mesh(new T3.BoxGeometry(.75,.6,.04),mat(0xeee6d6));c.position.y=1.15;g.add(c);
     for(const[x,col]of[[-.18,0x6b8f71],[.05,0xc98b4b],[.2,0x5d7aa0]]){const st=new T3.Mesh(new T3.BoxGeometry(.12,.3,.01),mat(col));st.position.set(x,1.15,-.03);g.add(st)}
     for(const x of[-.3,.3]){const l=new T3.Mesh(new T3.BoxGeometry(.05,1.3,.05),w);l.position.set(x,.65,0);g.add(l)}g.position.set(.15,0,1);g.rotation.y=Math.PI;return g},
+  cball:()=>{const m=new T3.Mesh(new T3.SphereGeometry(.2,14,10),mat(0xb8573a));m.position.set(0,.85,.55);return m},
+  cstock:()=>{const m=new T3.Mesh(new T3.CylinderGeometry(.05,.06,1.1,6),mat(0x7a5a3a));m.rotation.z=Math.PI/2;m.position.set(0,.85,.5);return m},
   umb:()=>{const g=new T3.Group(),c=new T3.Mesh(new T3.ConeGeometry(.95,.4,10,1,true),mat(0x2f4a5c,{side:T3.DoubleSide})),st=new T3.Mesh(new T3.CylinderGeometry(.025,.025,1.1,6),mat(0x333333));c.position.y=2.75;st.position.y=2.2;g.add(c,st);return g}};
 function props(st,o,d,T){
   const still=!d.moving&&d.state==="at"&&!d.hidden,want=still&&!d.talk?d.pose:null;o.props=o.props||{};
   const show=(k,on)=>{if(on&&!o.props[k]){o.props[k]=PROPS[k]();o.g.add(o.props[k])}if(o.props[k])o.props[k].visible=on;return on?o.props[k]:null};
   const b=show("ball",want==="ball");if(b){b.position.y=.2+Math.abs(Math.sin(T*3.2))*.55;b.rotation.x=T*4}
   show("read",want==="read");show("paint",want==="paint");show("umb",!!d.umb&&!d.hidden);
+  const c=d.toy&&d.toy.carry&&!d.hidden?d.toy.k:null;show("cball",c==="ball");show("cstock",c==="stock");
 }
 function idle(st,o,d,dt,T,now){
   const inner=o.inner;if(!inner)return;props(st,o,d,T);
@@ -629,7 +638,7 @@ function renderUI(){
   $("title").textContent=S.name;$("hName").textContent=S.name;
   const ml=S.moodLabel;$("hMood").textContent=ml;$("moodName").textContent=ml;$("hCoins").textContent=S.coins;$("hClean").textContent=Math.round(100-S.dirt);$("hRust").textContent=Math.round(S.rust);
   $("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
-  $("hDoing").textContent=S.doing;
+  $("hDoing").textContent=S.doing;renderPlay();
   $("quote").textContent=S.thoughts[0]?"„"+S.thoughts[0].text+"“":"";
   $("needs").innerHTML=Object.entries(NEEDS).map(([k,[n,c]])=>{const v=Math.round(S.needs[k]);return`<div class="row"><span>${n}</span><div class="bar"><i style="width:${v}%;background:${v<20?"var(--bad)":c}"></i></div><b>${v}</b></div>`}).join("");
   $("dot").style.left=((S.mood.v+1)/2*100)+"%";$("dot").style.top=((1-(S.mood.a+1)/2)*100)+"%";
@@ -746,6 +755,37 @@ $("bgo").onclick=async()=>{
 WISHES.forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.label;$("wishSel").appendChild(o)});
 GIFTNAMES.forEach(g=>{const o=document.createElement("option");o.value=g;o.textContent=g;$("giftSel").appendChild(o)});
 $("wishSel").onchange=e=>{const v=e.target.value;e.target.value="";if(v)doAction({type:"wish",id:v})};
+/* ---------- Spielen ---------- */
+let playMode=null,hintSeen=0,marks=[];
+const INVQ={ball:"Wirfst du mir den Ball?",stock:"Wirfst du mir ein Stöckchen?",versteck:"Spielen wir Verstecken?",ichsehe:"Spielen wir „Ich sehe was, was du nicht siehst“?",raetsel:"Darf ich dir ein Rätsel stellen?"};
+function startPlay(g){if(!S)return;initAudio();
+  if(g==="ball"||g==="stock"){playMode=playMode===g?null:g;renderPlay();if(playMode){$("stage").scrollIntoView({behavior:"smooth",block:"center"});flash("Tippe in die Stadt, wohin du "+(g==="ball"?"den Ball":"das Stöckchen")+" werfen willst.")}return}
+  playMode=null;if(g==="versteck")$("stage").scrollIntoView({behavior:"smooth",block:"center"});doAction({type:"play",game:g})}
+document.querySelectorAll("#playRow button").forEach(b=>b.onclick=()=>startPlay(b.dataset.g));
+$("inviteYes").onclick=()=>{if(S&&S.invite)startPlay(S.invite.game)};
+$("inviteNo").onclick=()=>doAction({type:"play",game:"nein"});
+function renderPlay(){if(!S)return;const g=S.game,inv=S.invite&&Date.now()<S.invite.until?S.invite:null;
+  $("invite").hidden=!inv||!!g;if(inv)$("inviteTxt").textContent=S.name+" fragt: "+(INVQ[inv.game]||"Spielen wir?");
+  document.querySelectorAll("#playRow button").forEach(b=>{b.classList.toggle("armed",playMode===b.dataset.g);b.disabled=!!g||(b.dataset.g==="ball"&&!S.items.includes("Ball"));b.title=b.dataset.g==="ball"&&!S.items.includes("Ball")?"Erst einen Ball schenken":""});
+  const t=!g?"":g.kind==="versteck"?(g.phase==="versteckt"?S.name+" hat sich versteckt. Tippe in der Stadt dorthin, wo du ihn vermutest.":S.name+" sucht ein Versteck …"):g.kind==="raetsel"||g.kind==="ichsehe"?"Schreib deine Antwort oben ins Feld. Mit „ich gebe auf“ erfährst du die Lösung.":S.name+" holt "+(g.toy==="ball"?"den Ball":"das Stöckchen")+".";
+  $("gameNote").hidden=!t;$("gameNote").textContent=t;
+  if(S.lastHint&&S.lastHint.t!==hintSeen){if(hintSeen&&Date.now()-S.lastHint.t<20000)flash(S.lastHint.text);hintSeen=S.lastHint.t}else if(!hintSeen)hintSeen=-1}
+function groundAt(e){const r=renderer.domElement.getBoundingClientRect();const m=new T3.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(m,camera);const v=new T3.Vector3();if(!ray.ray.intersectPlane(new T3.Plane(new T3.Vector3(0,1,0),0),v))return null;return{X:v.x,Z:v.z,x:v.x*20+850,y:v.z*20+575}}
+function mark(X,Z){const m=new T3.Mesh(new T3.RingGeometry(.35,.5,24),new T3.MeshBasicMaterial({color:"#f0c674",transparent:true,opacity:.9,side:T3.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(X,.08,Z);scene.add(m);marks.push({m,until:Date.now()+1500})}
+function tapPlay(e){if(!S)return false;const hiding=S.game&&S.game.kind==="versteck"&&S.game.phase==="versteckt";if(!playMode&&!hiding)return false;
+  const g=groundAt(e);if(!g)return true;mark(g.X,g.Z);
+  if(hiding)doAction({type:"play",game:"suchen",x:g.x,y:g.y});else{const k=playMode;playMode=null;doAction({type:"play",game:k,x:g.x,y:g.y})}
+  renderPlay();return true}
+const TOYS=new Map();
+function toyMesh(k){if(k==="ball")return new T3.Mesh(new T3.SphereGeometry(.2,14,10),mat(0xb8573a));const m=new T3.Mesh(new T3.CylinderGeometry(.05,.06,1.1,6),mat(0x7a5a3a));m.rotation.z=Math.PI/2;const g=new T3.Group();g.add(m);return g}
+function updToys(now,T){const seen=new Set();
+  for(const r of WD.robots){if(!r.toy||r.hidden)continue;seen.add(r.id);let t=TOYS.get(r.id);if(!t||t.k!==r.toy.k){if(t)scene.remove(t.m);t={k:r.toy.k,m:toyMesh(r.toy.k)};scene.add(t.m);TOYS.set(r.id,t)}
+    t.m.visible=!r.toy.carry;if(r.toy.carry)continue;
+    const age=r.toy.age+(now-lastState),[X,Z]=P3(r.toy.x,r.toy.y),[FX,FZ]=P3(r.toy.from[0],r.toy.from[1]),gy=r.toy.k==="ball"?.2:.06;
+    if(age<1100){const p=Math.max(0,age/1100);t.m.position.set(FX+(X-FX)*p,1.2+Math.sin(p*Math.PI)*2.2-(1.2-gy)*p,FZ+(Z-FZ)*p);t.m.rotation.y=p*6}
+    else{const b=Math.max(0,1-(age-1100)/700);t.m.position.set(X,gy+Math.abs(Math.sin((age-1100)/90))*.35*b,Z)}}
+  for(const[id,t]of TOYS)if(!seen.has(id)){scene.remove(t.m);TOYS.delete(id)}
+  for(let i=marks.length-1;i>=0;i--){const k=marks[i];const left=(k.until-now)/1500;if(left<=0){scene.remove(k.m);marks.splice(i,1)}else{k.m.material.opacity=left*.9;k.m.scale.setScalar(1+(1-left)*.6)}}}
 $("giftSel").onchange=e=>{const v=e.target.value;e.target.value="";if(v)doAction({type:"gift",name:v})};
 document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>doAction({type:"act",what:b.dataset.a}));
 let talking=false;
@@ -793,7 +833,7 @@ function init3D(){
   let downXY=null;
   cv.addEventListener("pointerdown",e=>{downXY=[e.clientX,e.clientY]});
   cv.addEventListener("pointermove",e=>{if(downXY&&Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>6&&followOn&&e.buttons){setFollow(false)}});
-  cv.addEventListener("pointerup",e=>{if(!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>6||!WD)return;
+  cv.addEventListener("pointerup",e=>{if(!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>6||!WD)return;if(tapPlay(e))return;
     const r=cv.getBoundingClientRect();const m=new T3.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(m,camera);
     const hit=ray.intersectObjects(pickables,true)[0];if(!hit)return;let o=hit.object;while(o&&!o.userData.rid&&!o.userData.place)o=o.parent;if(!o)return;
     if(o.userData.rid)openRobotCard(o.userData.rid);else openCard(o.userData.place)});
