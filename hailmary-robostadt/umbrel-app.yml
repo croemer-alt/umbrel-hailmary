@@ -1,0 +1,34 @@
+manifestVersion: 1
+id: hailmary-robostadt
+category: social
+name: Robo-Stadt (Test)
+icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
+version: "1.0.0"
+tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
+description: >-
+  Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
+  ruhigen 3D-Kleinstadt: Er hat Bedürfnisse, Gefühle und ein Gedächtnis, trifft
+  die Roboter der Kollegen, wird schmutzig, fährt in die Waschanlage und
+  erschafft ab und zu eigene Texte und Bilder.
+
+
+  Das Gehirn ist Claude Haiku über die Anthropic-API, mit Monatsgrenze und
+  Tagesbudget je Roboter. Ohne KI lebt er nach seinen Regeln weiter. Den
+  API-Schlüssel trägst du nach der Installation unten unter „Einstellungen“ ein.
+
+
+  Die Stadt ist ohne Umbrel-Anmeldung erreichbar, damit Kollegen (z. B. über
+  Tailscale) mitmachen können. Platz für 8 Roboter.
+developer: Christian
+website: https://github.com/croemer-alt/umbrel-hailmary/tree/main/hailmary-robostadt
+dependencies: []
+repo: https://github.com/croemer-alt/umbrel-hailmary
+support: https://github.com/croemer-alt/umbrel-hailmary
+port: 3800
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: "Erste Testversion: gemeinsame Welt im Dauerbetrieb, Claude Haiku als Gehirn mit Budget, private Gedanken und Gespräche je Roboter."
+submitter: Christian
+submission: https://github.com/croemer-alt/umbrel-hailmary

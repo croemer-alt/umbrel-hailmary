@@ -1,0 +1,28 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format: <app-id>_<dienst>_1
+      APP_HOST: hailmary-robostadt_server_1
+      APP_PORT: 3800
+      # Kollegen brauchen kein Umbrel-Passwort, um die Stadt zu sehen
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: node:22-alpine
+    # läuft im Container als root, damit der Datenordner immer beschreibbar ist
+    init: true
+    restart: on-failure
+    working_dir: /app
+    command: ["node", "server.js"]
+    environment:
+      PORT: 3800
+      DATA_DIR: /data
+      TZ: Europe/Berlin
+      NODE_ENV: production
+    volumes:
+      - ${APP_DATA_DIR}/app:/app:ro
+      - ${APP_DATA_DIR}/data:/data
+    mem_limit: 256m
+    cpus: 0.5
