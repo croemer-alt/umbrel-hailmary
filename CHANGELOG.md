@@ -3,6 +3,9 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.6.1
+- The extranonce1 search now also works with 2 to 8 bytes (Bassin 2.2 / CKPool 1.9 lets you set `nonce1length`). Before, Share Watch only showed "extranonce1 has 8 bytes, search not possible" after a restart in a running session.
+
 ## 1.6.0
 - Hall of Fame: every share with at least 16 leading zeros (adjustable) and every block is kept forever with date, block height, difficulty, worker and full hash. Existing shares above the threshold are taken over on first start.
 - Pool response time: time between a miner's submit and the pool's answer in milliseconds, as a tile, per miner and as a 24 h chart. Uses the kernel receive time of each packet.

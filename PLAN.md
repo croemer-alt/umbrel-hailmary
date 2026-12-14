@@ -87,7 +87,10 @@ block?      = int(hash) <= target(nbits)
 - `startdiff` Standard 42. Danach regelt vardiff auf etwa 1 Share alle 3–4 s hoch (beim S19 XP Hydro mit 260 TH/s etwa 234K).
 - ZMQ-Blockbenachrichtigung: `tcp://10.21.21.8:28334` (Bitcoin-Node-App im internen Umbrel-Netz).
 - Neue Jobs etwa alle 30 s (`update_interval`).
-- `nonce1length` 4, `nonce2length` 8. **Wird `nonce1length` geändert, funktioniert die Suche nicht mehr.**
+- `nonce1length` 4, `nonce2length` 8. Ab Bassin 2.2 (CKPool 1.9) in den Einstellungen 2–8 einstellbar.
+  CKPool zählt intern eine 64-Bit-Zahl (Start = Pool-Startzeit) und nimmt davon die ersten `nonce1length` Bytes
+  in Little Endian. Bei 8 Bytes ist der extranonce1 also der bekannte 4-Byte-Wert plus `00000000`.
+  Die Suche unterstützt seit v1.6.1 alle Längen von 2 bis 8.
 
 ### Umbrel-Packaging
 - Community-Store: `umbrel-app-store.yml` mit `id` und `name`. App-Ordner und App-ID müssen mit der Store-ID als Präfix beginnen.
@@ -169,6 +172,7 @@ Echte Mitschnitte liegen in `tests/fixtures/`. Erwartete Ergebnisse:
 |---|---|---|
 | `capture_bassin_v1_job_dd78.txt` | `1d3ff76a` (Start `6af73ee1` + 60) | `0000000000001e5b94bb…` → 552.642 · `00000000000032c5ded0…` → 330.431 |
 | `capture_bassin_v2_job_2d.txt` | `3e5a116b` (Start `6b115a3d` + 1) | `0000000000002e4e874e…` → 362.301 · `00000000000039e96067…` → 289.699 |
+| `synthetic_nonce1length8.txt` | `3e5a116b00000000` (nachgebaut: Job aus v2 mit 8-Byte-extranonce1, Nonce per SHA-NI gesucht) | Diff ≥ 1 |
 
 Daraus Unit-Tests bauen:
 - Parser (inklusive Müll vor dem JSON, wie in der tcpdump-Ausgabe)

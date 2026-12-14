@@ -129,6 +129,48 @@ class SearchTest(unittest.TestCase):
             self.assertTrue(0 <= c - exp["pool_start"] <= 0x1000)
 
 
+class Nonce1Length8Test(unittest.TestCase):
+    """Bassin mit CKPool 1.9 erlaubt nonce1length 2-8. Bei 8 Bytes ist extranonce1 der
+    64-Bit-Zaehler: bekannter 4-Byte-Wert plus vier Null-Bytes. Der Mitschnitt ist nachgebaut
+    (Job aus capture_bassin_v2 mit 8-Byte-extranonce1, Nonce mit Diff >= 1 per SHA-NI gesucht)."""
+    NAME = "synthetic_nonce1length8.txt"
+    EN1 = "3e5a116b00000000"
+
+    def setUp(self):
+        reset()
+
+    def tearDown(self):
+        reset()
+
+    def test_candidates_8_bytes(self):
+        c = list(sw.candidates("6b115a3d0000002d", None, 8))
+        self.assertTrue(all(len(x) == 16 and x.endswith("00000000") for x in c))
+        self.assertIn(self.EN1, c)
+        self.assertEqual(list(sw.candidates("6b115a3d0000002d", None))[:3], [x[:8] for x in c[:3]])
+
+    def test_known_enonce1(self):
+        notify, submits = load(self.NAME)
+        h = sw.share_hash(job_tuple(notify), self.EN1, submits[0])
+        self.assertEqual(h[:4], b"\0\0\0\0")
+        self.assertEqual(find_enonce1(notify[0], job_tuple(notify), submits[0]), None)
+
+    def test_search_in_running_session(self):
+        """Ohne Anmeldung: Share Watch erkennt 8 Bytes und findet den Wert im Hintergrund."""
+        notify, submits = load(self.NAME)
+        sw.on_message({"method": "mining.notify", "params": notify}, MINER_A, True)
+        sw.on_message({"id": 5, "method": "mining.submit", "params": submits[0]}, MINER_A, False)
+        conn = sw.conns[MINER_A]
+        for _ in range(300):
+            if not conn.search_running:
+                break
+            time.sleep(0.05)
+        self.assertEqual(conn.enonce1, self.EN1)
+        self.assertEqual(sw.state["shares"], 1)
+        keys = {e.get("key") for e in sw.state["events"]}
+        self.assertIn("en1_found", keys)
+        self.assertNotIn("en1_len", keys)
+
+
 class CoinbaseTest(unittest.TestCase):
     def test_en_len(self):
         for name in CASES:

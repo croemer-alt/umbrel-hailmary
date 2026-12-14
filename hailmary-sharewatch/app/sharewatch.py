@@ -167,15 +167,17 @@ def share_hash(job, en1, params):
     return dsha(hdr)[::-1]
 
 
-def candidates(job_id, start):
+def candidates(job_id, start, length=4):
     """ckpool startet den extranonce1-Zaehler mit der Startzeit des Pools (Unix-Sekunden)
     und zaehlt pro Verbindung hoch. Die Startzeit steht vorne in der Job-ID, kann aber
-    ein paar Sekunden spaeter liegen. extranonce1 = Zaehler in umgekehrter Bytefolge."""
+    ein paar Sekunden spaeter liegen. Der Zaehler ist eine 64-Bit-Zahl in umgekehrter
+    Bytefolge, davon die ersten `length` Bytes (nonce1length, Standard 4, in Bassin 2-8 einstellbar).
+    Bei 8 Bytes haengen also vier Null-Bytes am bekannten 4-Byte-Wert."""
     base = int(job_id[:8], 16)
     seen = set()
     order = []
     if start:  # zuerst rund um einen bekannten Wert (andere Verbindung oder frueher)
-        last = struct.unpack("<I", bytes.fromhex(start))[0]
+        last = struct.unpack("<I", (bytes.fromhex(start) + bytes(4))[:4])[0]
         order += [last + k for k in range(-0x2000, 0x2000)]
     order += [base + k for k in range(-0x1000, 0x1000)]
     order += [base + k for k in range(0x1000, 0x40000)]
@@ -183,7 +185,7 @@ def candidates(job_id, start):
         c &= 0xffffffff
         if c not in seen:
             seen.add(c)
-            yield struct.pack("<I", c).hex()
+            yield struct.pack("<Q", c)[:length].hex()
 
 
 def ip_text(ip):
@@ -313,9 +315,9 @@ def check_payout(m, conn):
             m.warned = False
 
 
-def search_worker(conn, job_id, job, params, start):
+def search_worker(conn, job_id, job, params, start, length=4):
     found = None
-    for en in candidates(job_id, start):
+    for en in candidates(job_id, start, length):
         if share_hash(job, en, params)[:4] == b"\0\0\0\0":
             found = en
             break
@@ -372,7 +374,7 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
         if replay or time.time() < conn.search_pause:
             return
         en1_len = int(job[1][-2:], 16) - len(params[2]) // 2
-        if en1_len != 4:
+        if not 2 <= en1_len <= 8:
             conn.search_pause = time.time() + 300
             event(f"extranonce1 hat {en1_len} Bytes - Suche nicht moeglich, bitte Miner {conn.ip} neu verbinden lassen",
                   "en1_len", ip=conn.ip, n=en1_len)
@@ -380,7 +382,7 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
         conn.search_running = True
         conn.search_pending.append((params, sid))
         event(f"Suche extranonce1 fuer {conn.ip} im Hintergrund ...", "en1_search", ip=conn.ip)
-        threading.Thread(target=search_worker, args=(conn, params[1], job, params, known_enonce1(conn)),
+        threading.Thread(target=search_worker, args=(conn, params[1], job, params, known_enonce1(conn), en1_len),
                          daemon=True).start()
         return
     hv = int.from_bytes(h, "big")
