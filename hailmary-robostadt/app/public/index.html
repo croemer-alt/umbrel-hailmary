@@ -84,7 +84,7 @@ ul.l time{font-weight:700;margin-right:6px;color:var(--soft)}
 .str i{display:block;height:100%;background:var(--acc2)}
 .night{background:#20212b;border-radius:10px;padding:8px 10px!important;margin:6px 0;border:0!important}
 .empty{color:var(--soft);font-size:14px}
-#works{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+#works,#skizzen{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .work{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .work img{width:100%;aspect-ratio:1;border-radius:8px;background:#0e1013;display:block}
 .work pre{white-space:pre-wrap;font:15px/1.5 Inter,sans-serif;margin:0;color:#e3ded5}
@@ -181,6 +181,8 @@ footer button{min-height:36px;padding:4px 12px}
 <section class="card mine" style="margin-bottom:14px">
   <h2>Seine Werke</h2>
   <div id="works"></div>
+  <h3 style="margin-top:18px">Skizzenmappe</h3><p class="note" style="margin-top:0">Skizzen aus dem Atelier. Er verkauft sie auf dem Markt, hier bleibt eine Kopie.</p>
+  <div id="skizzen"></div>
   <p class="note">Etwa ein Werk pro Tag, ein Text oder ein Bild. Mit KI schreibt und zeichnet Claude für ihn, sonst entsteht es aus seinen Erinnerungen und seinem Stil.</p>
 </section>
 
@@ -502,7 +504,8 @@ async function poll(){
 let lastTrainAt=0;
 /* Kurzer Laut, wenn jemand in Kameranähe zu sprechen beginnt. Eigener Roboter lauter. */
 function nearTone(o,mine){if(!soundOn||!camera)return;const[X,Z]=P3(o.x,o.y);const d=Math.hypot(X-controls.target.x,Z-controls.target.z);if(d>(mine?60:28))return;beep(mine?"think":"hello",mine?1:Math.max(.4,.8-d/50))}
-async function loadWorks(){if(!S)return;try{const j=await api("/api/works/"+S.id);myWorks=j.works||[];renderWorks()}catch(e){}}
+async function loadWorks(){if(!S)return;try{const j=await api("/api/works/"+S.id);myWorks=j.works||[];mySketches=j.skizzen||[];renderWorks()}catch(e){}}
+let mySketches=[];
 let myWorks=[];
 function flash(t){const f=$("flash");f.textContent=t;f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>{f.hidden=true},7000)}
 
@@ -691,6 +694,10 @@ function renderWorldList(){
 const svgURI=s=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
 function renderWorks(){
   $("works").innerHTML=myWorks.length?myWorks.map((w,i)=>`<div class="work">${w.svg?`<img alt="${esc(w.titel)}" src="${esc(svgURI(w.svg))}">`:`<pre>${esc(w.text)}</pre>`}<b>${esc(w.titel)}</b><small>Tag ${w.day}, ${esc(w.ort)}, ${esc(w.mood)}${w.ai?" · mit KI":""}</small><button data-like="${i}" ${w.liked?"disabled":""}>${w.liked?"Gefällt dir":"Gefällt mir"}</button></div>`).join(""):`<p class="empty">Noch keine Werke. Er erschafft etwa eins pro Tag, wenn ihm danach ist.</p>`;
+  renderSketches();
+}
+function renderSketches(){
+  $("skizzen").innerHTML=mySketches.length?mySketches.map(w=>`<div class="work"><img alt="${esc(w.titel)}" src="${esc(svgURI(w.svg))}"><b>${esc(w.titel)}${w.ai?' <span class="ai">KI</span>':""}</b>${w.gedanke?`<small style="color:var(--ink)">${esc(w.gedanke)}</small>`:""}<small>Tag ${w.day}, ${esc(w.zeit||"")} · ${w.verkauft?"verkauft"+(w.verkauftTag?" an Tag "+w.verkauftTag:""):"wartet auf den Markt"}</small></div>`).join(""):`<p class="empty">Noch keine Skizzen. Die entstehen, wenn er ins Atelier geht.</p>`;
 }
 const ACTTONE={loben:"happy",kritik:"sad",rufen:"hello"};
 async function doAction(body){if(!S)return;initAudio();if(body.type==="act")beep(ACTTONE[body.what]);if(body.type==="gift")beep("love");try{const j=await api("/api/action",body);S=j.me;renderUI()}catch(e){flash(e.message)}}

@@ -98,7 +98,7 @@ async function api(req, res, p) {
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)]; if (!b) return send(res, 404, { error: "unbekannt" });
-    return send(res, 200, { works: me && me.id === b.id ? b.works : sim.publicWorks(b) });
+    return send(res, 200, me && me.id === b.id ? { works: b.works, skizzen: b.skizzen || [] } : { works: sim.publicWorks(b) });
   }
   if (req.method !== "POST") return send(res, 404, { error: "unbekannt" });
   let body; try { body = await readBody(req); } catch { return send(res, 413, { error: "zu groß" }); }
