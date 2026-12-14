@@ -121,6 +121,9 @@ function remember(key,text,w){
   else{S.short.unshift({key,text,w,count:1,t:hh(S.time)});if(S.short.length>24){let i=0;S.short.forEach((x,j)=>{if(x.w<S.short[i].w)i=j});S.short.splice(i,1)}}
 }
 const maybeMem=(k,t,w)=>{if(Math.random()<.5)remember(k,t,w)};
+/* Kassenbuch: jede Ein- und Ausgabe mit Zeitpunkt, Ort und Kontostand (die neuesten 60). */
+const KASSE={waschanlage:"Waschanlage",bahnhof:"Zugausflug",kino:"Kino",restaurant:"Essen im Restaurant",bowling:"Bowling",werkstatt:"Rost entfernen in der Werkstatt"};
+function buchen(betrag,was){S.coins+=betrag;S.kasse=S.kasse||[];S.kasse.unshift({t:stamp(),betrag,was,stand:S.coins});if(S.kasse.length>60)S.kasse.length=60}
 function addSticker(kind,why){if(S.stickers.length>=8||S.stickers.some(s=>s.kind===kind))return;S.stickers.push({kind,why,day:S.day});log("Neuer Aufkleber am Körper: "+why+".")}
 
 /* ================= Gefühle ================= */
@@ -234,9 +237,9 @@ function decide(){
 }
 function onArrive(k){
   const p=PL[k];stat("visit-"+k);S.visits[k]=(S.visits[k]||0)+1;S.lastAct=k;
-  if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}S.coins-=p.cost}
+  if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n)}
   if(S.visits[k]===1&&!p.home)remember("first-"+k,"Zum ersten Mal: "+p.n,.6);
-  if(k==="markt"&&S.bilder>0){const g=S.bilder*3;S.coins+=g;say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;return}
+  if(k==="markt"&&S.bilder>0){const g=S.bilder*3;buchen(g,(S.bilder>1?S.bilder+" Skizzen":"1 Skizze")+" auf dem Markt verkauft");say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;return}
   if(k==="bahnhof"){S.me.state="trip";S.me.hidden=true;S.me.until=S.time+Math.round(rr2(90,180));S.me.trip=rnd(SOUV);trainRun();say("Ich fahre ein Stück mit dem Zug.");log("Mit dem Zug weggefahren.");S.lastTrip=S.day;stat("ausflug");return}
   if(k==="waschanlage"){const love=S.traits.wasch;say(love>.2?"Endlich! Bürsten!":love<-.2?"Na gut. Aber nur kurz.":"Einmal sauber, bitte.");return}
   if(k==="kino"){S.me.film=rnd(FILMS);say("Heute läuft „"+S.me.film+"“.",3500)}

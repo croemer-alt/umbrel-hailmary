@@ -43226,6 +43226,13 @@ var require_sim = __commonJS({
     var maybeMem = (k, t, w) => {
       if (Math.random() < 0.5) remember(k, t, w);
     };
+    var KASSE = { waschanlage: "Waschanlage", bahnhof: "Zugausflug", kino: "Kino", restaurant: "Essen im Restaurant", bowling: "Bowling", werkstatt: "Rost entfernen in der Werkstatt" };
+    function buchen(betrag, was) {
+      S.coins += betrag;
+      S.kasse = S.kasse || [];
+      S.kasse.unshift({ t: stamp(), betrag, was, stand: S.coins });
+      if (S.kasse.length > 60) S.kasse.length = 60;
+    }
     function addSticker(kind, why2) {
       if (S.stickers.length >= 8 || S.stickers.some((s) => s.kind === kind)) return;
       S.stickers.push({ kind, why: why2, day: S.day });
@@ -43442,12 +43449,12 @@ var require_sim = __commonJS({
           S.me.until = S.time + 3;
           return;
         }
-        S.coins -= p.cost;
+        buchen(-p.cost, KASSE[k] || p.n);
       }
       if (S.visits[k] === 1 && !p.home) remember("first-" + k, "Zum ersten Mal: " + p.n, 0.6);
       if (k === "markt" && S.bilder > 0) {
         const g = S.bilder * 3;
-        S.coins += g;
+        buchen(g, (S.bilder > 1 ? S.bilder + " Skizzen" : "1 Skizze") + " auf dem Markt verkauft");
         say((S.bilder > 1 ? S.bilder + " Skizzen" : "Eine Skizze") + " verkauft. +" + g + " M\xFCnzen.");
         beep("coin");
         feel(0.15, 0.15);
