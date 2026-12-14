@@ -207,6 +207,11 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
    - umgesetzt (v1.5.0): Benachrichtigungen. Der sniffer sendet (host-Netz), web nur die Testnachricht.
      Telegram-Token wird nie an die Oberflaeche, in den Snapshot oder in Fehlermeldungen gegeben (Maske ***1234).
      Bremse pro Art (z. B. Bestwert hoechstens alle 5 min), Block immer sofort.
+   - umgesetzt (v1.6.0): Hall of Fame (Tabelle `fame` in der SQLite-Datenbank, wird nie aufgeraeumt, Schwelle
+     `fame_zeros` Standard 16, beim ersten Start Uebernahme vorhandener Shares und des Allzeit-Bestwerts) und
+     Antwortzeit des Pools (Submit bis Antwort ueber die Stratum-id, Empfangszeit per SIOCGSTAMP, Mittel/Max der
+     letzten 10 min pro Miner, Buckets um Felder 5-7 erweitert). Netzwerk-Schwierigkeit kommt weiter aus `nbits`
+     der Vorlage, keine RPC-Verbindung zum Node noetig.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.

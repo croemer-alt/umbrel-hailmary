@@ -584,8 +584,8 @@ class SeriesAndI18nTest(unittest.TestCase):
         sw.add_to_bucket(base + 20, 1000, 9000.0)
         sw.add_to_bucket(base + 610, 2000, 100.0)
         b = sw.state["buckets"]
-        self.assertEqual(b[0], [base, 2000.0, 9000.0, 2, 1000])
-        self.assertEqual(b[1], [base + 600, 2000.0, 100.0, 1, 2000])
+        self.assertEqual(b[0][:5], [base, 2000.0, 9000.0, 2, 1000])
+        self.assertEqual(b[1][:5], [base + 600, 2000.0, 100.0, 1, 2000])
         sw.add_to_bucket(base + 86400 + 5, None, 1.0)  # 24 h spaeter: alte Bloecke fallen raus
         self.assertEqual([x[0] for x in sw.state["buckets"]], [base + 600, base + 86400])
 
@@ -639,6 +639,191 @@ class SeriesAndI18nTest(unittest.TestCase):
         ev_keys |= set(_re.findall(r'^\s+"(\w+)", (?:\w+=)', src, _re.M))
         for k in ev_keys:
             self.assertIn(k + ":", html, k)
+
+
+class FameTest(unittest.TestCase):
+    """Hall of Fame: besondere Shares dauerhaft in der Datenbank."""
+
+    def setUp(self):
+        import tempfile
+        reset()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.old_settings = sw.state.get("settings")
+
+    def tearDown(self):
+        sw.state["settings"] = self.old_settings
+        reset()
+        self.tmp.cleanup()
+
+    def rec(self, h, zeros, t=None, **kw):
+        return {"t": t or time.time(), "hash": h, "diff": 16.0 ** zeros, "zeros": zeros, "nonce": "1",
+                "worker": "w", "height": 900000, "best": False, "block": False, **kw}
+
+    def test_setting(self):
+        self.assertEqual(sw.clean_settings({})["fame_zeros"], 16)
+        self.assertEqual(sw.clean_settings({"fame_zeros": "12"})["fame_zeros"], 12)
+        for bad in (0, 65):
+            with self.assertRaises(sw.SettingsError) as cm:
+                sw.clean_settings({"fame_zeros": bad})
+            self.assertEqual(cm.exception.code, "fame_range")
+
+    def test_share_goes_to_fame(self):
+        """Beide Shares im Mitschnitt haben 12 Nullen: Schwelle 12 nimmt beide auf, 13 keinen."""
+        sw.state["settings"] = sw.clean_settings({"fame_zeros": 12})
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
+        fame = sw.outbox["fame"]
+        self.assertEqual([f["hash"][:20] for f in fame], ["0000000000001e5b94bb", "00000000000032c5ded0"])
+        self.assertEqual(fame[0]["height"], 978609)
+        self.assertTrue(any(e.get("key") == "fame" for e in sw.state["events"]))
+        reset()
+        sw.state["settings"] = sw.clean_settings({"fame_zeros": 13})
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
+        self.assertEqual(sw.outbox["fame"], [])
+
+    def test_default_threshold_ignores_normal_shares(self):
+        feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
+        self.assertEqual(sw.outbox["fame"], [])
+
+    def test_kept_after_prune_and_status(self):
+        w = sw.store.Writer(self.dir)
+        old = time.time() - 400 * 86400
+        r = self.rec("00" * 8 + "ab" * 24, 16, t=old)
+        w.write({}, [r], fame=[r])
+        w.write({}, fame=[r])  # doppelt -> ignoriert
+        w.write({}, updates=[{"hash": r["hash"], "t": old, "status": "stale", "error": "Stale"}])
+        w.prune(30)
+        n, rows = sw.store.Reader(self.dir).fame()
+        self.assertEqual(n, 1)
+        self.assertEqual((rows[0]["height"], rows[0]["status"], rows[0]["zeros"]), (900000, "stale", 16))
+
+    def test_sorted_by_difficulty(self):
+        w = sw.store.Writer(self.dir)
+        rs = [self.rec("00" * 8 + "01" * 24, 16), self.rec("0" * 34 + "1" * 30, 17), self.rec("block", 18, block=True)]
+        w.write({}, fame=rs)
+        n, rows = sw.store.Reader(self.dir).fame(limit=2)
+        self.assertEqual(n, 3)
+        self.assertEqual([r["zeros"] for r in rows], [18, 17])
+        self.assertTrue(rows[0]["block"])
+
+    def test_backfill_from_existing_shares(self):
+        """Beim ersten Start mit Hall of Fame werden vorhandene Shares ab der Schwelle uebernommen."""
+        import sqlite3
+        w = sw.store.Writer(self.dir)
+        w.write({}, [self.rec("a" * 64, 16), self.rec("b" * 64, 15), self.rec("c" * 64, 9, block=True)])
+        w.db.execute("DROP TABLE fame")  # Zustand wie vor der Hall of Fame
+        w.db.commit()
+        w.db.close()
+        sw.store.Writer(self.dir, fame_zeros=16)
+        n, rows = sw.store.Reader(self.dir).fame()
+        self.assertEqual(sorted(r["hash"][0] for r in rows), ["a", "c"])
+        # zweiter Start: nichts doppelt
+        sw.store.Writer(self.dir, fame_zeros=1)
+        self.assertEqual(sw.store.Reader(self.dir).fame()[0], 2)
+        self.assertIsInstance(sqlite3.sqlite_version, str)
+
+    def test_seed_best_ever(self):
+        w = sw.store.Writer(self.dir)
+        sw.state.update(best_ever=5e19, best_ever_hash="0" * 16 + "f" * 48, best_ever_time=123.0)
+        sw.seed_fame(w, 16)
+        sw.seed_fame(w, 16)
+        n, rows = sw.store.Reader(self.dir).fame()
+        self.assertEqual(n, 1)
+        self.assertEqual((rows[0]["t"], rows[0]["worker"], rows[0]["zeros"]), (123.0, None, 16))
+        sw.state.update(best_ever_hash="0" * 15 + "f" * 49)
+        w2 = sw.store.Writer(self.tmp.name + "/x")
+        sw.seed_fame(w2, 16)
+        self.assertEqual(sw.store.Reader(self.tmp.name + "/x").fame()[0], 0)
+
+    def test_web_endpoint(self):
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+        w = sw.store.Writer(self.dir)
+        w.write({}, fame=[self.rec("0" * 16 + "e" * 48, 16)])
+        sw.reader = sw.store.Reader(self.dir)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), sw.Web)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1])
+            c.request("GET", "/api/fame")
+            d = json.loads(c.getresponse().read())
+            self.assertEqual(d["count"], 1)
+            self.assertEqual(d["fame"][0]["zeros"], 16)
+            self.assertTrue(sw.api_state()["fame_key"].startswith("1-"))
+        finally:
+            srv.shutdown()
+            sw.reader = None
+
+
+class LatencyTest(unittest.TestCase):
+    """Antwortzeit: Submit des Miners bis Antwort des Pools."""
+
+    def setUp(self):
+        reset()
+        sw.state["buckets"] = []
+
+    def tearDown(self):
+        sw.state["buckets"] = []
+        reset()
+
+    def play(self, delays):
+        """Fixture abspielen, Antworten mit den angegebenen Verzoegerungen (s)."""
+        sw.on_message({"id": 1, "result": [[["mining.notify", "x"]], "3e5a116b", 8], "error": None}, MINER_A, True)
+        notify, submits = load("capture_bassin_v2_job_2d.txt")
+        sw.on_message({"method": "mining.notify", "params": notify}, MINER_A, True)
+        now = time.time()
+        for k, (p, d) in enumerate(zip(submits, delays)):
+            t0 = now - 100 + k * 10
+            sw.on_message({"id": 50 + k, "method": "mining.submit", "params": p}, MINER_A, False, t0)
+            sw.on_message({"id": 50 + k, "result": True, "error": None}, MINER_A, True, t0 + d)
+            # Antwort doppelt (zweites Interface) zaehlt nicht noch einmal
+            sw.on_message({"id": 50 + k, "result": True, "error": None}, MINER_A, True, t0 + d + 1)
+
+    def test_latency_per_miner_and_total(self):
+        self.play([0.004, 0.012])
+        m = sw.miners[ADDR + ".192"]
+        self.assertEqual(len(m.lat), 2)
+        avg, mx = m.latency(time.time())
+        self.assertAlmostEqual(avg, 8.0, places=3)
+        self.assertAlmostEqual(mx, 12.0, places=3)
+        self.assertEqual(m.accepted, 2)
+        with sw.lock:
+            snap = sw.snapshot()
+        self.assertAlmostEqual(snap["latency"], 8.0, places=3)
+        self.assertAlmostEqual(snap["latency_max"], 12.0, places=3)
+        self.assertAlmostEqual(snap["miners"][0]["latency"], 8.0, places=3)
+
+    def test_latency_in_buckets(self):
+        self.play([0.004, 0.012])
+        cnt = sum(b[6] for b in sw.state["buckets"])
+        total = sum(b[5] for b in sw.state["buckets"])
+        self.assertEqual(cnt, 2)
+        self.assertAlmostEqual(total, 16.0, places=3)
+        self.assertAlmostEqual(max(b[7] for b in sw.state["buckets"]), 12.0, places=3)
+
+    def test_old_values_expire(self):
+        m = sw.Miner("x")
+        m.lat.extend([(100.0, 50.0), (900.0, 5.0)])
+        self.assertEqual(m.latency(1000.0), (5.0, 5.0))
+        self.assertEqual(m.latency(5000.0), (None, None))
+
+    def test_old_bucket_format_is_extended(self):
+        base = int(time.time()) // 600 * 600
+        sw.state["buckets"] = [[base, 1.0, 2.0, 3, 4]]
+        conn = sw.conn_for(MINER_A)
+        conn.submit_t[9] = base + 1.0
+        sw.add_latency(conn, 9, base + 1.02)
+        self.assertEqual(len(sw.state["buckets"][-1]), 8)
+        self.assertAlmostEqual(sw.state["buckets"][-1][5], 20.0, places=3)
+
+    def test_packet_time_fallback(self):
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            self.assertLess(abs(sw.packet_time(s) - time.time()), 5)
+        finally:
+            s.close()
 
 
 class FakeNtfy:

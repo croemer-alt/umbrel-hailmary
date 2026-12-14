@@ -2,7 +2,7 @@
 """Share Watch - liest den Stratum-V1-Verkehr zwischen Miner und Pool mit
 (nur lesend, per Packet-Socket), rechnet jeden Share nach und zeigt alles
 live im Browser an. Keine Abhaengigkeiten ausser der Python-Standardbibliothek."""
-import hashlib, json, os, re, socket, struct, sys, threading, time
+import fcntl, hashlib, json, os, re, socket, struct, sys, threading, time
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -80,7 +80,7 @@ def target_from_bits(bits_hex):
 
 
 # Neue Shares und Ereignisse, die der sniffer noch in die Datenbank schreiben muss
-outbox = {"shares": [], "events": [], "updates": []}
+outbox = {"shares": [], "events": [], "updates": [], "fame": []}
 
 
 def event(msg, key=None, **args):
@@ -208,6 +208,7 @@ class Conn:
         self.submits = {}            # Stratum-id -> Share-Datensatz (oder None, solange unbekannt)
         self.submit_order = deque()
         self.answers = {}            # Antworten, die vor dem Nachrechnen ankamen
+        self.submit_t = {}           # Stratum-id -> Zeitpunkt des Submits (fuer die Antwortzeit)
         self.search_running = False
         self.search_pending = deque(maxlen=200)
         self.search_pause = 0
@@ -248,6 +249,7 @@ class Miner:
         self.last_share = None
         self.first_share = None
         self.work = deque()          # (Zeit, zugewiesene Schwierigkeit) fuer die Hashrate
+        self.lat = deque()           # (Zeit, Antwortzeit des Pools in ms)
         self.address = address.from_worker(worker)
         self.script = address.script_for(self.address)
         self.payout = None           # None = unbekannt, True = passt, False = falsch
@@ -262,14 +264,25 @@ class Miner:
         span = max(now - self.work[0][0], 60)
         return sum(d for _, d in self.work) * 2 ** 32 / span
 
+    def latency(self, now, window=600):
+        """Antwortzeit des Pools der letzten 10 Minuten: (Mittel, Hoechstwert) in ms oder (None, None)."""
+        while self.lat and now - self.lat[0][0] > window:
+            self.lat.popleft()
+        if not self.lat:
+            return None, None
+        vals = [ms for _, ms in self.lat]
+        return sum(vals) / len(vals), max(vals)
+
     def view(self, now):
         ever = state["miners_ever"].get(self.worker, {})
+        lat, lat_max = self.latency(now)
         return {"worker": self.worker, "ips": self.ips, "pool": self.pool,
                 "shares": self.shares, "accepted": self.accepted, "rejected": self.rejected,
                 "stale": self.stale, "last_error": self.last_error,
                 "best": self.best, "best_hash": self.best_hash,
                 "best_ever": ever.get("best", 0.0), "total_ever": ever.get("total", 0),
                 "last_share": self.last_share, "hashrate": self.hashrate(now),
+                "latency": lat, "latency_max": lat_max,
                 "address": self.address if self.script else None, "payout": self.payout}
 
 
@@ -329,7 +342,7 @@ def known_enonce1(conn):
     return others[0].enonce1 if others else None
 
 
-def on_submit(params, conn=None, sid=None, replay=False):
+def on_submit(params, conn=None, sid=None, replay=False, t=None):
     conn = conn or conn_for(DEFAULT_CONN)
     key = tuple(params[:6])
     if not replay:
@@ -341,11 +354,13 @@ def on_submit(params, conn=None, sid=None, replay=False):
         seen_set.add(key)
         if sid is not None:
             conn.submits[sid] = None
+            conn.submit_t[sid] = t or time.time()
             conn.submit_order.append(sid)
             while len(conn.submit_order) > 500:
                 old = conn.submit_order.popleft()
                 conn.submits.pop(old, None)
                 conn.answers.pop(old, None)
+                conn.submit_t.pop(old, None)
     job = conn.jobs.get(params[1])
     if job is None or is_ignored(conn, params[0]):
         return
@@ -410,6 +425,10 @@ def on_submit(params, conn=None, sid=None, replay=False):
         note("block", 5, "tada", 0, worker=worker, height=job[6], hash=h.hex())
     elif cfg.get("n_zeros") and zeros >= cfg["n_zeros"]:
         note("zeros", 4, "zap", 60, worker=worker, zeros=zeros, diff=diff)
+    if is_block or zeros >= cfg.get("fame_zeros", 16):
+        outbox["fame"].append({**rec, "height": job[6]})
+        event(f"Neu in der Hall of Fame: {zeros} Nullen, {diff:,.0f} ({worker})".replace(",", "."), "fame",
+              zeros=zeros, diff=diff, worker=worker)
     if m.offline_sent:
         m.offline_sent = False
         note("online", 2, "white_check_mark", 0, worker=worker)
@@ -431,17 +450,43 @@ def on_submit(params, conn=None, sid=None, replay=False):
 BUCKET = 600
 
 
-def add_to_bucket(now, assigned, diff):
-    """Zeitreihe fuer die Diagramme: pro 10 Minuten Arbeit (fuer die Hashrate), bester Share,
-    Anzahl Shares und zuletzt zugewiesene Share-Schwierigkeit. Haelt 24 h."""
+def current_bucket(now):
+    """10-Minuten-Block zu now: [t, Arbeit, bester Share, Shares, Share-Diff,
+    Σ Antwortzeit ms, Anzahl Antworten, laengste Antwortzeit ms]. Haelt 24 h."""
     t = int(now // BUCKET * BUCKET)
     b = state["buckets"]
     if not b or b[-1][0] != t:
-        b.append([t, 0.0, 0.0, 0, None])
+        b.append([t, 0.0, 0.0, 0, None, 0.0, 0, 0.0])
         cut = t - 86400
         while b and b[0][0] <= cut:
             b.pop(0)
     cur = b[-1]
+    while len(cur) < 8:  # Bloecke aus aelteren Versionen haben nur 5 Felder
+        cur.append(0)
+    return cur
+
+
+def add_latency(conn, sid, now):
+    """Antwortzeit = Zeit zwischen Submit des Miners und Antwort des Pools (erste Sichtung)."""
+    t0 = conn.submit_t.pop(sid, None)
+    if t0 is None:
+        return
+    ms = max(0.0, (now - t0) * 1000)
+    if ms > 60000:  # keine sinnvolle Antwortzeit mehr (z. B. Uhrsprung)
+        return
+    worker = conn.worker or (conn.submits.get(sid) or {}).get("worker")
+    if worker:
+        miner_for(worker, conn).lat.append((now, ms))
+    cur = current_bucket(now)
+    cur[5] += ms
+    cur[6] += 1
+    cur[7] = max(cur[7], ms)
+
+
+def add_to_bucket(now, assigned, diff):
+    """Zeitreihe fuer die Diagramme: pro 10 Minuten Arbeit (fuer die Hashrate), bester Share,
+    Anzahl Shares und zuletzt zugewiesene Share-Schwierigkeit. Haelt 24 h."""
+    cur = current_bucket(now)
     cur[1] += assigned or 0
     cur[2] = max(cur[2], diff)
     cur[3] += 1
@@ -481,7 +526,7 @@ def apply_answer(conn, sid, ok, err):
     event(f"Share von {rec['worker']} abgelehnt: {text}", "rejected", worker=rec["worker"], error=text)
 
 
-def on_message(o, conn_key=None, from_pool=None):
+def on_message(o, conn_key=None, from_pool=None, t=None):
     meth, res = o.get("method"), o.get("result")
     with lock:
         conn = conn_for(conn_key or DEFAULT_CONN)
@@ -520,7 +565,7 @@ def on_message(o, conn_key=None, from_pool=None):
             if conn.worker != p[0]:
                 conn.worker = p[0]
                 check_payout(miner_for(p[0], conn), conn)
-            on_submit(p, conn, o.get("id"))
+            on_submit(p, conn, o.get("id"), t=t)
         elif from_pool is not False and "result" in o and meth is None:
             sid = o.get("id")
             if isinstance(res, list) and len(res) >= 2 and isinstance(res[1], str):
@@ -529,6 +574,7 @@ def on_message(o, conn_key=None, from_pool=None):
                 state["enonce1"] = conn.enonce1
                 event(f"Miner {conn.ip} angemeldet, extranonce1 = {res[1]}", "subscribed", ip=conn.ip, en1=res[1])
             elif sid in conn.submits:
+                add_latency(conn, sid, t or time.time())
                 apply_answer(conn, sid, res is True, o.get("error"))
 
 
@@ -610,6 +656,19 @@ class Reassembler:
         return lines
 
 
+SIOCGSTAMP = 0x8906
+
+
+def packet_time(sock):
+    """Empfangszeit des letzten Pakets laut Kernel (genauer als die Uhr beim Auswerten,
+    falls Pakete kurz im Puffer warten). Rueckfall: jetzt."""
+    try:
+        sec, usec = struct.unpack("@ll", fcntl.ioctl(sock, SIOCGSTAMP, b"\0" * struct.calcsize("@ll")))
+        return sec + usec / 1e6
+    except (OSError, struct.error):
+        return time.time()
+
+
 def capture():
     s = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
@@ -620,6 +679,7 @@ def capture():
         pkt, addr = s.recvfrom(262144)
         if addr[1] != 0x0800:
             continue
+        ts = packet_time(s)
         p = parse_packet(pkt, addr[0], STRATUM_PORTS)
         if p is None:
             continue
@@ -632,7 +692,7 @@ def capture():
             if o is None:
                 continue
             try:
-                on_message(o, ckey, from_pool)
+                on_message(o, ckey, from_pool, ts)
             except Exception as e:
                 print("Fehler bei Nachricht:", repr(e), flush=True)
 
@@ -651,7 +711,9 @@ def default_settings():
             "language": "auto", "theme": "auto",
             # Benachrichtigungen
             "ntfy_url": "", "telegram_token": "", "telegram_chat": "",
-            "n_block": True, "n_best": True, "n_zeros": 0, "n_payout": True, "n_offline": 10}
+            "n_block": True, "n_best": True, "n_zeros": 0, "n_payout": True, "n_offline": 10,
+            # Hall of Fame: Shares ab so vielen fuehrenden Nullen dauerhaft speichern
+            "fame_zeros": 16}
 
 
 TOKEN_MASK = "***"
@@ -728,7 +790,7 @@ def clean_settings(raw, old=None):
     for k in ("n_block", "n_best", "n_payout"):
         out[k] = bool(raw.get(k, out[k]))
     try:
-        for k in ("n_zeros", "n_offline"):
+        for k in ("n_zeros", "n_offline", "fame_zeros"):
             v = raw.get(k, out[k])
             out[k] = int(v) if v not in (None, "") else 0
     except (TypeError, ValueError):
@@ -737,6 +799,8 @@ def clean_settings(raw, old=None):
         raise SettingsError("Nullen muessen zwischen 0 und 64 liegen", "zeros_range")
     if not 0 <= out["n_offline"] <= 1440:
         raise SettingsError("Minuten muessen zwischen 0 und 1440 liegen", "offline_range")
+    if not 1 <= out["fame_zeros"] <= 64:
+        raise SettingsError("Hall of Fame: Nullen muessen zwischen 1 und 64 liegen", "fame_range")
     return out
 
 
@@ -857,6 +921,9 @@ def snapshot():
                            key=lambda v: -(v["last_share"] or 0))
     rates = [v["hashrate"] for v in out["miners"] if v["hashrate"] and now - (v["last_share"] or 0) < 600]
     out["hashrate"] = sum(rates) if rates else None
+    lats = [ms for m in miners.values() for _, ms in m.lat]   # schon auf 10 min gekuerzt (view)
+    out["latency"] = sum(lats) / len(lats) if lats else None
+    out["latency_max"] = max(lats) if lats else None
     out["best_today"] = state["best_days"].get(time.strftime("%Y-%m-%d", time.localtime(now)), 0.0)
     out["ports"] = sorted(STRATUM_PORTS)
     if out.get("settings"):
@@ -887,10 +954,10 @@ def publisher(writer, interval=1.0):
         with lock:
             check_offline(time.time())
             snap = snapshot()
-            shares, events, updates = outbox["shares"], outbox["events"], outbox["updates"]
-            outbox["shares"], outbox["events"], outbox["updates"] = [], [], []
+            shares, events, updates, fame = outbox["shares"], outbox["events"], outbox["updates"], outbox["fame"]
+            outbox["shares"], outbox["events"], outbox["updates"], outbox["fame"] = [], [], [], []
         try:
-            writer.write(snap, shares, events, updates)
+            writer.write(snap, shares, events, updates, fame)
             if time.time() - last_prune > 3600:
                 writer.prune(HISTORY_DAYS)
                 last_prune = time.time()
@@ -912,7 +979,13 @@ def api_state():
     snap["now"] = now
     snap["snapshot_age"] = None if t is None else now - t
     snap["sniffer_ok"] = t is not None and now - t < STALE_AFTER
+    snap["fame_key"] = reader.fame_key() if reader else None
     return snap
+
+
+def api_fame():
+    n, rows = reader.fame() if reader else (0, [])
+    return {"count": n, "fame": rows}
 
 
 class Web(BaseHTTPRequestHandler):
@@ -966,6 +1039,8 @@ class Web(BaseHTTPRequestHandler):
             out = {"settings": public_settings(load_settings()), "base_ports": sorted(BASE_PORTS),
                    "known_pools": {str(k): v for k, v in KNOWN_POOLS.items()}}
             self.send(200, json.dumps(out).encode(), "application/json")
+        elif self.path.startswith("/api/fame"):
+            self.send(200, json.dumps(api_fame()).encode(), "application/json")
         elif self.path.startswith("/api/state"):
             self.send(200, json.dumps(api_state()).encode(), "application/json")
         elif self.path.startswith("/healthz"):
@@ -980,12 +1055,27 @@ class Web(BaseHTTPRequestHandler):
 # ---------- Start ----------
 def run_sniffer():
     load_state()
-    apply_settings(load_settings())
-    writer = store.Writer(DATA_DIR)
+    cfg = load_settings()
+    apply_settings(cfg)
+    writer = store.Writer(DATA_DIR, cfg["fame_zeros"])
+    seed_fame(writer, cfg["fame_zeros"])
     threading.Thread(target=settings_watcher, daemon=True).start()
     threading.Thread(target=capture, daemon=True).start()
     threading.Thread(target=saver, daemon=True).start()
     publisher(writer)
+
+
+def seed_fame(writer, min_zeros):
+    """Den gespeicherten Allzeit-Bestwert in die Hall of Fame uebernehmen, falls er schon
+    aus der Share-Liste geloescht ist (dann ohne Worker und Blockhoehe)."""
+    h = state.get("best_ever_hash")
+    if not h or not state.get("best_ever"):
+        return
+    zeros = len(h) - len(h.lstrip("0"))
+    if zeros >= min_zeros:
+        with writer.db:
+            writer.add_fame([{"hash": h, "t": state.get("best_ever_time") or time.time(),
+                              "diff": state["best_ever"], "zeros": zeros}])
 
 
 def run_web():

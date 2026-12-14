@@ -16,6 +16,15 @@ CREATE TABLE IF NOT EXISTS events (t REAL NOT NULL, msg TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_t ON events (t);
 """
 
+# Hall of Fame: besondere Shares (ab X Nullen und Bloecke). Wird nie aufgeraeumt.
+FAME_SCHEMA = """
+CREATE TABLE fame (
+    hash TEXT PRIMARY KEY, t REAL NOT NULL, diff REAL NOT NULL, zeros INTEGER NOT NULL,
+    worker TEXT, ip TEXT, height INTEGER, block INTEGER NOT NULL DEFAULT 0, status TEXT, error TEXT);
+CREATE INDEX fame_diff ON fame (diff);
+"""
+FAME_COLS = ("hash", "t", "diff", "zeros", "worker", "ip", "height", "block", "status", "error")
+
 
 def db_path(data_dir):
     return os.path.join(data_dir, "sharewatch.db")
@@ -24,7 +33,7 @@ def db_path(data_dir):
 class Writer:
     """Fuer den sniffer: Snapshot ersetzen, Shares und Ereignisse anhaengen, alte Eintraege loeschen."""
 
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, fame_zeros=16):
         os.makedirs(data_dir, exist_ok=True)
         self.db = sqlite3.connect(db_path(data_dir), check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -36,9 +45,22 @@ class Writer:
             if col not in have:
                 self.db.execute(f"ALTER TABLE shares ADD COLUMN {col} TEXT")
         self.db.execute("CREATE INDEX IF NOT EXISTS shares_hash ON shares (hash)")
+        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fame'").fetchone():
+            # Neu angelegt: die noch vorhandenen Shares ab fame_zeros Nullen uebernehmen
+            self.db.executescript(FAME_SCHEMA)
+            self.db.execute(
+                "INSERT OR IGNORE INTO fame (hash, t, diff, zeros, worker, ip, height, block, status, error) "
+                "SELECT hash, t, diff, zeros, worker, ip, height, block, status, error FROM shares "
+                "WHERE zeros >= ? OR block = 1", (fame_zeros,))
         self.db.commit()
 
-    def write(self, snapshot, shares=(), events=(), updates=()):
+    def add_fame(self, rows):
+        """Eintraege in die Hall of Fame (doppelte Hashes werden ignoriert)."""
+        self.db.executemany(
+            f"INSERT OR IGNORE INTO fame ({', '.join(FAME_COLS)}) VALUES ({', '.join(':' + c for c in FAME_COLS)})",
+            [{**dict.fromkeys(FAME_COLS), "block": False, **r} for r in rows])
+
+    def write(self, snapshot, shares=(), events=(), updates=(), fame=()):
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO snapshot (id, t, data) VALUES (1, ?, ?)",
                             (time.time(), json.dumps(snapshot)))
@@ -47,7 +69,10 @@ class Writer:
                 "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block, :ip, :status, :error)",
                 [{"height": None, "ip": None, "status": None, "error": None, **r} for r in shares])
             # Antworten des Pools (abgelehnt/veraltet) nachtragen
+            self.add_fame(fame)
             self.db.executemany("UPDATE shares SET status = :status, error = :error WHERE hash = :hash",
+                                updates)
+            self.db.executemany("UPDATE fame SET status = :status, error = :error WHERE hash = :hash",
                                 updates)
             self.db.executemany("INSERT INTO events (t, msg) VALUES (:t, :msg)", events)
 
@@ -83,3 +108,34 @@ class Reader:
         if not row:
             return None, None
         return row[0], json.loads(row[1])
+
+    def fame(self, limit=100):
+        """Hall of Fame: (Anzahl, die besten Eintraege nach Schwierigkeit)."""
+        if not os.path.exists(self.path):
+            return 0, []
+        try:
+            db = self._connect()
+            try:
+                n = db.execute("SELECT count(*) FROM fame").fetchone()[0]
+                rows = db.execute(f"SELECT {', '.join(FAME_COLS)} FROM fame ORDER BY diff DESC LIMIT ?",
+                                  (limit,)).fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            return 0, []
+        return n, [dict(zip(FAME_COLS, r)) for r in rows]
+
+    def fame_key(self):
+        """Kurzer Stand der Hall of Fame (Anzahl, letzter Zeitpunkt), damit die Oberflaeche
+        die Liste nur bei Aenderungen neu laedt."""
+        if not os.path.exists(self.path):
+            return None
+        try:
+            db = self._connect()
+            try:
+                n, t, bad = db.execute("SELECT count(*), max(t), count(status) FROM fame").fetchone()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            return None
+        return f"{n}-{t}-{bad}"
