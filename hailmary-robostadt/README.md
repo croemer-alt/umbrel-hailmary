@@ -25,3 +25,14 @@ Weltdaten liegen in `data/`.
 
 Einrichtung nach der Installation: Stadt öffnen → unten „Einstellungen“ → Passwort festlegen,
 Anthropic-API-Schlüssel und Monatsgrenze eintragen.
+
+## Vorhaben: Dinge für das eigene Haus bauen
+
+- Ein Roboter nimmt sich selbst vor, etwas zu bauen (oder sein Mensch wünscht es sich, oder er sagt es im
+  Gespräch zu). Erlaubt sind nur Dinge aus `BAUWERKE` in `sim.js`: Windspiel, Vogelhaus, Blumenkasten,
+  Laterne, Bank, Fahne, Skulptur, Wetterfahne. Die KI bekommt diese Liste und trägt Zusagen als `vorhaben` ein.
+- Er kauft Material (Kassenbuch) und baut in der Werkstatt höchstens 90 Minuten pro Tag, je nach Ding 3–6 Stunden.
+- Fortschritt und fertige Dinge sind öffentlich: Stadt-Liste, Roboter- und Hauskarte, Werkstattkarte.
+  Fertiges steht als 3D-Modell vor seinem Haus (höchstens 6).
+- Beim ersten Start nach dem Update wird einmal geprüft, ob ein Roboter früher angekündigt hat, so etwas zu bauen;
+  daraus wird ein echtes Vorhaben.

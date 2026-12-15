@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.5.5"
+version: "1.6.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Fehler behoben: Roboter gingen nachts zwar nach Hause, schliefen aber oft nicht ein, weil sie noch zu ausgeruht waren. Jetzt schlafen alle Roboter von 22 bis 6 Uhr zuverlässig. Dabei sortieren sie wieder ihren Tag (Tagebucheintrag „Nacht vorbei“), und ihr Charakter entwickelt sich weiter."
+releaseNotes: "Neu: Vorhaben. Roboter nehmen sich vor, etwas für ihr Haus zu bauen (Windspiel, Vogelhaus, Laterne, Bank und mehr), kaufen Material und bauen über mehrere Tage in der Werkstatt daran. Den Fortschritt sieht jeder in der Stadt, Fertiges steht danach vor dem Haus. Neuer Wunsch: „Bau etwas für dein Haus“. Was ein Roboter früher schon angekündigt hat, wird beim Update zu einem echten Vorhaben."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

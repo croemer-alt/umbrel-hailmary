@@ -190,7 +190,7 @@ function scorePlaces(){
     if(k==="markt"&&S.bilder>0)s+=25+S.bilder*10;
     if(k==="bahnhof")s=(S.day<2||S.day-(S.lastTrip||-9)<2)?-99:(100-n.neugier)*.4*(.4+t.mut)+t.fernweh*50-12;
     if(k==="waschanlage")s=S.dirt<30?-99:(S.dirt-35)*(1+t.wasch)*1.3;
-    if(k==="werkstatt")s=S.rust<15?-99:(S.rust-10)*1.6;
+    if(k==="werkstatt"){s=S.rust<15?-99:(S.rust-10)*1.6;const v=S.vorhaben;if(v&&(v.bezahlt||S.coins>=v.mat)&&!(v.heuteTag===S.day&&v.heute>=PRO_TAG))s=Math.max(s,22+(100-n.kreativ)*.45+t.verspielt*15+(S.wish&&S.wish.id==="bauen"?40:0))}
     if(k==="kino")s*=.7+t.neugier*.6;
     if(k==="bibliothek")s*=.6+t.neugier*.8;
     if(k==="bowling")s*=.6+t.verspielt*.8;
@@ -216,7 +216,7 @@ function why(k,info){
   if(k==="markt"&&S.bilder>0)r.push("ich will meine Skizzen verkaufen");
   else if(k==="bahnhof")r.push("ich habe Fernweh");
   else if(k==="waschanlage")r.push("ich bin ziemlich schmutzig"+(S.traits.wasch<-.2?", auch wenn ich das hasse":""));
-  else if(k==="werkstatt")r.push("ich setze Rost an");
+  else if(k==="werkstatt")r.push(S.vorhaben&&S.rust<15?"ich will an „"+S.vorhaben.titel+"“ weiterbauen":"ich setze Rost an");
   else if(low&&n[low]<70)r.push(NEEDWHY[low]);else r.push("ich habe Lust darauf");
   if(info&&info.friends.length)r.push(info.friends.join(" und ")+(info.friends.length>1?" sind":" ist")+" dort");
   if((S.prefs[k]||0)>.2)r.push("das mag ich");
@@ -232,6 +232,8 @@ function decide(){
   const nacht=h>=22||h<6;
   if(me.place===S.home&&nacht){fallAsleep("abend");return}
   if(n.ruhe<22||nacht){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
+  if(S.vorhaben&&!S.vorhaben.bezahlt&&S.day-S.vorhaben.tag>10){log("Vorhaben „"+S.vorhaben.titel+"“ aufgegeben, das Material war zu teuer.");S.vorhaben=null}
+  if(!S.vorhaben&&S.day-(S.lastBauTag||0)>=3&&h>=8&&h<16&&Math.random()<.035*(.5+S.traits.verspielt)*(n.kreativ<60?1.5:1))vorhabenIdee("selbst");
   const list=scorePlaces();
   let pick=list.find(x=>x.afford)||{k:S.home,s:0,friends:[]};
   if(brainOk(S)&&!offline&&Date.now()-S.lastAI>AI_GAP_MS&&!rt().aiBusy){S.lastAI=Date.now();aiDecide(list,pick);return}
@@ -240,6 +242,8 @@ function decide(){
 }
 function onArrive(k){
   const p=PL[k];stat("visit-"+k);S.visits[k]=(S.visits[k]||0)+1;S.lastAct=k;
+  const nurBauen=k==="werkstatt"&&S.vorhaben&&S.rust<15;S.me.rost=k==="werkstatt"&&!nurBauen;
+  if(k==="werkstatt"&&S.vorhaben){S.me.until=S.time+Math.round(rr2(40,70));if(nurBauen){say(S.vorhaben.min?"Weiter an „"+S.vorhaben.titel+"“.":"Jetzt baue ich „"+S.vorhaben.titel+"“.");return}}
   if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n)}
   if(S.visits[k]===1&&!p.home)remember("first-"+k,"Zum ersten Mal: "+p.n,.6);
   if(k==="markt"&&S.bilder>0){const g=S.bilder*3;buchen(g,(S.bilder>1?S.bilder+" Skizzen":"1 Skizze")+" auf dem Markt verkauft");say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;return}
@@ -251,7 +255,7 @@ function onArrive(k){
 }
 function finish(k){
   if(k==="waschanlage"){const love=S.traits.wasch;S.dirt=0;if(love>.2){feel(.2,.2);setEx("excited");say("Herrlich. Wie neu.");remember("wasch","Waschanlage, herrlich",.4)}else if(love<-.2){feel(-.02,.2);setEx("angry");say("Brrr. Nie wieder. Bis zum nächsten Mal.");remember("wasch","Waschanlage, furchtbar",.5)}else{feel(.08,0);say("Sauber.")}stat("wasch")}
-  if(k==="werkstatt"){S.rust=Math.max(0,S.rust-60);feel(.1,0);say("Rost ist weg. Die Kratzer lasse ich dran.");remember("werkstatt","In der Werkstatt den Rost entfernen lassen",.4)}
+  if(k==="werkstatt"&&S.me.rost){S.me.rost=false;S.rust=Math.max(0,S.rust-60);feel(.1,0);say("Rost ist weg. Die Kratzer lasse ich dran.");remember("werkstatt","In der Werkstatt den Rost entfernen lassen",.4)}
   if(k==="atelier"){S.bilder++;skizzieren();maybeMem("atelier","Im Atelier gearbeitet",.35);stat("kreativ");tryCreate("bild")}
   if(k==="kino"&&S.me.film){remember("film-"+S.me.film,"Den Film „"+S.me.film+"“ gesehen",.5);say("Der Film war "+(Math.random()<.7?"gut.":"seltsam."));stat("kino")}
   if(k==="bibliothek"){stat("lesen");const nx=TRICKS.find(x=>!S.tricks.includes(x));if(nx&&Math.random()<.3){S.tricks.push(nx);say("Gelernt: "+nx+".");anim("spin",1600);feel(.12,.15);remember("trick-"+nx,"Neue Fähigkeit: "+nx,.8)}const bw=rt().buchWerk;if(bw&&B(bw)){rt().buchWerk=null;if(!rt().creating&&S.lastWorkDay!==S.day&&!offline){createWork("text","",'über das Buch „'+B(bw).titel+'“ von '+B(bw).autor+', das du gerade ausgelesen hast');return}}tryCreate("text")}
@@ -634,6 +638,79 @@ function meet(o){
   if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
 }
 
+/* ================= Vorhaben: Dinge bauen ================= */
+/* Ein Roboter nimmt sich vor, etwas für sein Haus zu bauen, kauft Material
+   und arbeitet über mehrere Tage in der Werkstatt daran. Fertige Dinge stehen
+   sichtbar vor seinem Haus. Fortschritt und Ergebnis sind öffentlich. */
+const PRO_TAG=90;   // Minuten Bauzeit pro Tag, danach geht es morgen weiter
+const BAUWERKE={
+  windspiel:{n:"Windspiel",mat:3,std:4,warum:"weil ich den Wind hören will"},
+  vogelhaus:{n:"Vogelhaus",mat:3,std:5,warum:"damit die Vögel einen Platz bei mir haben"},
+  blumenkasten:{n:"Blumenkasten",mat:2,std:3,warum:"weil vor meinem Haus etwas wachsen soll"},
+  laterne:{n:"Laterne",mat:4,std:5,warum:"damit es abends vor meiner Tür hell ist"},
+  bank:{n:"Bank",mat:5,std:6,warum:"damit Besuch sich setzen kann"},
+  fahne:{n:"Fahne",mat:2,std:3,warum:"damit man mein Haus von weitem erkennt"},
+  skulptur:{n:"Skulptur",mat:4,std:6,warum:"weil ich etwas Eigenes formen will"},
+  wetterfahne:{n:"Wetterfahne",mat:3,std:5,warum:"weil ich wissen will, woher der Wind kommt"}
+};
+const BAUNAMEN=Object.entries(BAUWERKE).map(([k,b])=>k+" ("+b.n+")").join(", ");
+const BAUWORT={windspiel:/windspiel|klangspiel/i,vogelhaus:/vogelh(au|äu)s/i,blumenkasten:/blumenkast|pflanzkast|blumenbeet/i,laterne:/laterne|lampe/i,bank:/\bbank\b|sitzbank/i,fahne:/\bfahne\b|flagge|wimpel/i,skulptur:/skulptur|statue/i,wetterfahne:/wetterfahne|wetterhahn/i};
+function vorhabenP(){const v=S.vorhaben;return v?Math.min(99,Math.floor(v.min/v.ziel*100)):0}
+function artVon(x){x=String(x||"").toLowerCase().trim();if(!x||x.includes("|"))return null;if(BAUWERKE[x])return x;for(const k in BAUWORT)if(BAUWORT[k].test(x))return k;return null}
+function vorhabenStart(art,titel,warum,quelle){
+  art=artVon(art);if(!art||S.vorhaben)return false;const b=BAUWERKE[art];
+  titel=String(titel||"").replace(/[<>"`]/g,"").trim().slice(0,50)||b.n;warum=String(warum||b.warum).replace(/[<>`]/g,"").trim().slice(0,160);
+  S.vorhaben={art,titel,warum,min:0,ziel:Math.round(b.std*60),mat:b.mat,bezahlt:false,start:stamp(),tag:S.day,quelle:quelle||"selbst",schritt:0};
+  log("Neues Vorhaben: „"+titel+"“ bauen, "+warum.replace(/^(weil|damit)/,m=>m)+". Material kostet "+b.mat+" Münzen, dann arbeite ich in der Werkstatt daran.");
+  remember("vorhaben-"+art,"Vorhaben: „"+titel+"“ bauen",.8);think("Ich baue „"+titel+"“, "+warum+".");
+  S.workRev=(S.workRev||0)+1;return true;
+}
+function vorhabenIdee(quelle){
+  const t=S.traits,schon=new Set((S.deko||[]).map(d=>d.art));
+  const gew={windspiel:.5+t.ruhig,vogelhaus:.5+t.neugier,blumenkasten:.5+t.ruhig*.8,laterne:.4+t.mut*.5,bank:.4+t.gesellig,fahne:.3+t.mut,skulptur:.3+t.verspielt,wetterfahne:.3+t.neugier*.8};
+  const l=Object.keys(gew).filter(k=>!schon.has(k));if(!l.length)return false;
+  let sum=l.reduce((a,k)=>a+gew[k],0),r=Math.random()*sum,art=l[0];for(const k of l){r-=gew[k];if(r<=0){art=k;break}}
+  return vorhabenStart(art,"",quelle==="wunsch"?"weil du dir etwas für mein Haus gewünscht hast":"",quelle);
+}
+function bauLage(){
+  const v=S.vorhaben,d=S.deko||[];
+  return"In der Werkstatt (8–18 Uhr) kannst du Dinge für dein Haus bauen, aber NUR diese: "+BAUNAMEN+". Andere Dinge kannst du nicht bauen, also versprich sie nicht."+
+    (v?" Dein Vorhaben: „"+v.titel+"“ ("+BAUWERKE[v.art].n+"), "+vorhabenP()+" % fertig"+(v.bezahlt?"":", Material ("+v.mat+" Münzen) noch nicht gekauft")+". Erst wenn es fertig ist, fängst du etwas Neues an.":" Gerade hast du kein Bau-Vorhaben.")+
+    (d.length?" Vor deinem Haus stehen schon: "+d.map(x=>"„"+x.titel+"“").join(", ")+".":"");
+}
+function bauSatz(){const v=S.vorhaben;if(v)return"Ich baue an „"+v.titel+"“. "+(v.bezahlt?vorhabenP()+" Prozent sind fertig.":"Für das Material spare ich noch, es kostet "+v.mat+" Münzen.");const d=(S.deko||[]).slice(-1)[0];return d?"Zuletzt habe ich „"+d.titel+"“ gebaut. Es steht vor meinem Haus.":""}
+function bauen(){
+  const v=S.vorhaben,me=S.me;if(!v)return;
+  if(!v.bezahlt){
+    if(S.coins<v.mat){if(!v.geldGesagt){v.geldGesagt=true;say("Für das Material fehlen mir noch Münzen.");log("Für „"+v.titel+"“ fehlen mir noch Münzen ("+S.coins+" von "+v.mat+").")}me.until=S.time;return}
+    buchen(-v.mat,"Material für „"+v.titel+"“");v.bezahlt=true;beep("coin");say("Material gekauft. Jetzt geht es los.");
+  }
+  if(v.heuteTag!==S.day){v.heuteTag=S.day;v.heute=0}
+  if(v.heute>=PRO_TAG){say("Genug für heute. Morgen baue ich weiter.");me.until=S.time;return}
+  v.min++;v.heute++;need("kreativ",24/60);need("bewegung",4/60);
+  const st=Math.floor(vorhabenP()/25);
+  if(st>v.schritt&&st<4){v.schritt=st;log("An „"+v.titel+"“ gebaut: "+st*25+" % fertig.");S.workRev=(S.workRev||0)+1}
+  if(v.min>=v.ziel){vorhabenFertig();return}
+  if(!offline&&Math.random()<.05)say(pickLine(["Noch eine Schraube.","Das passt noch nicht ganz.","Hier etwas abschleifen …","So könnte es gehen.","Gerade halten. Gut."]));
+}
+function vorhabenFertig(){
+  const v=S.vorhaben;S.vorhaben=null;S.deko=S.deko||[];
+  S.deko.push({art:v.art,titel:v.titel,tag:S.day,datum:stamp(),warum:v.warum});
+  if(S.deko.length>6){const alt=S.deko.shift();log("„"+alt.titel+"“ abgebaut, damit Platz für Neues ist.")}
+  S.lastBauTag=S.day;stat("gebaut");feel(.25,.2);setEx("excited",5000);anim("spin",1600);beep("love");
+  say("Fertig: „"+v.titel+"“. Das stelle ich vor mein Haus.",6000);
+  log("Vorhaben fertig: „"+v.titel+"“ steht jetzt vor meinem Haus. Angefangen: "+v.start+".");
+  remember("gebaut-"+v.art,"„"+v.titel+"“ selbst gebaut",1);S.workRev=(S.workRev||0)+1;
+  if(S.wish&&S.wish.id==="bauen")wishDone();
+  S.me.until=S.time+3;
+}
+/* Was ein Roboter früher nur angekündigt hat („ich baue ein Windspiel“), wird einmalig zu einem echten Vorhaben. */
+function angekuendigt(){
+  const texte=[...(S.diary||[]).map(d=>d.text),...(S.thoughts||[]).map(d=>d.text),...(S.said||[]),...(S.short||[]).map(m=>m.text),...(S.long||[]).map(m=>m.text)];
+  for(const t of texte){if(!/\b(bau\w*|gebaut)/i.test(t||""))continue;for(const k in BAUWORT)if(BAUWORT[k].test(t)){if(vorhabenStart(k,"","das hatte ich mir schon vorgenommen","angekuendigt")){log("Ich hatte angekündigt, so etwas zu bauen. Jetzt mache ich es wirklich.");return true}}}
+  return false;
+}
+
 /* ================= Schlaf ================= */
 function fallAsleep(why){
   const me=S.me;if(me.state==="sleep")return;
@@ -696,10 +773,11 @@ function minute(){
   else if(me.state!=="walk"&&n.ruhe<4)fallAsleep("erschoepft");
   else if(me.state==="at"){
     if((h>=22||h<6)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
+    if(me.place==="werkstatt"&&S.vorhaben&&S.time<me.until)bauen();
     if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
-      if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
+      if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"&&!(me.place==="werkstatt"&&S.vorhaben)){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
       if(me.state==="at"&&!S.game&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
@@ -895,7 +973,7 @@ function play(a){
 }
 
 /* ================= Einfluss ================= */
-const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"}];
+const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTS={Blume:{eff:()=>need("gesell",10),line:"Eine Blume. Die stelle ich ans Fenster."},Pinsel:{eff:()=>{S.skill.bild++;need("kreativ",-10)},line:"Ein Pinsel. Damit male ich draußen."},Buch:{eff:()=>need("neugier",20),line:"Ein Buch. Das lese ich auf einer Bank im Park."},"Ölkännchen":{eff:()=>{S.rust=Math.max(0,S.rust-30)},line:"Öl. Meine Gelenke danken dir."},Regenschirm:{eff:()=>{},line:"Ein Schirm. Dann werde ich nicht mehr so nass."},Ball:{eff:()=>need("bewegung",15),line:"Ein Ball. Den nehme ich mit in den Park."}};
 function act(a){
   if(!S)return;initAudio();const me=S.me,sl=me.state==="sleep";
@@ -920,7 +998,8 @@ function wish(id){
   if(me.state==="sleep"||me.state==="trip"){S.notes.push({text:"Wunsch: "+w.label,read:false,t:stamp()});think("(Er schläft oder ist unterwegs. Dein Wunsch liegt als Notiz bereit.)");return}
   const p=clamp(.3+S.trust*.4+S.mood.v*.2+S.traits.gesellig*.15,.1,.95);
   if(Math.random()>p){say(rnd(["Heute nicht.","Vielleicht ein andermal.","Ich habe gerade etwas anderes vor."]));think("Du wünschst dir: „"+w.label+"“. Ich habe gerade keine Lust dazu.");remember("wunsch-nein","Einen Wunsch von dir abgelehnt",.4);return}
-  S.wish={...w,since:S.time,about:""};say("Gut, mache ich.");think("Du wünschst dir: „"+w.label+"“. Ich kümmere mich darum.");remember("wunsch-"+id,"Dein Wunsch: "+w.label,.6);
+  if(id==="bauen"&&!S.vorhaben)vorhabenIdee("wunsch");
+  S.wish={...w,since:S.time,about:""};say(id==="bauen"&&S.vorhaben?"Gut. Ich baue „"+S.vorhaben.titel+"“.":"Gut, mache ich.");think("Du wünschst dir: „"+w.label+"“. Ich kümmere mich darum.");remember("wunsch-"+id,"Dein Wunsch: "+w.label,.6);
   if(me.state==="at"&&me.place!==w.place)me.until=S.time;
 }
 function wishDone(){const w=S.wish;if(!w)return;S.wish=null;S.trust=clamp(S.trust+.05,0,1);feel(.12,.1);say("Dein Wunsch ist erledigt.");log("Wunsch erfüllt: "+w.label+".");remember("wunsch-ok-"+w.id,"Deinen Wunsch erfüllt: "+w.label,.6)}
@@ -950,6 +1029,7 @@ Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.
 Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 ${buchLage()}
+${bauLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
@@ -957,16 +1037,18 @@ Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
 async function aiDecide(list,fallback){
   const bot=S,R_=rt(),me=S.me;R_.aiBusy=true;me.until=S.time+999;think("Ich überlege, was ich als Nächstes mache …");
-  const opts=list.map(x=>`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="werkstatt"?"entfernt Rost":x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
+  const opts=list.map(x=>`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
   const p=lagebild()+`
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schlüssel vorne):
 ${opts}
 Entscheide, was du WILLST, nach Gefühlen und Bedürfnissen. Erst entscheiden, dann sprechen.
-Antworte NUR mit JSON: {"ziel":"Schlüssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"}`;
+${S.vorhaben?"":"Wenn du dir gerade etwas zum Bauen vornimmst (selten, nur aus echtem Wunsch), trag es unter vorhaben ein, sonst lass vorhaben weg."}
+Antworte NUR mit JSON: {"ziel":"Schlüssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"${S.vorhaben?"":',"vorhaben":{"art":"eins von: '+Object.keys(BAUWERKE).join(", ")+'","titel":"kurzer eigener Name","warum":"weil …"}'}}`;
   let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
   withBot(bot,()=>{
     R_.aiBusy=false;if(!W.robots[bot.id]||me.state!=="at")return;
     if(me.until>S.time+600)me.until=S.time;
+    if(j&&j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"ki");
     const ok=j&&list.find(x=>x.k===j.ziel&&x.afford);
     if(j&&j.ziel&&!ok)think("Die Welt sagt nein: "+(PL[j.ziel]?PL[j.ziel].n+" geht gerade nicht":"diesen Ort gibt es nicht")+".");
     if(ok){think(String(j.gedanke||"Ich gehe "+GO(ok.k)+".").slice(0,220),true);if(j.sagt)say(String(j.sagt).slice(0,140));goTo(me,ok.k)}
@@ -986,6 +1068,7 @@ function ruleReply(txt){
   if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(lo[1]<40?" "+NEEDS[lo[0]][0]+" ist niedrig.":"")}}
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
+  if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
   if(/weißt du noch|erinnerst/.test(l))return S.long.length?{a:"nicken",g:"freude",s:.4,t:"Ja. "+rnd(S.long).text+"."}:{a:"nachdenken",g:"ruhe",s:.2,t:"Noch nicht. Erst muss ich eine Nacht darüber schlafen."};
   if(/hallo|hi\b|hey|moin/.test(l))return{a:"nicken",g:"freude",s:.3,t:"Hallo"+(S.owner?" "+S.owner:"")+"."};
   return{a:"nachdenken",g:"neugier",s:.3,t:pickLine(["Darüber muss ich nachdenken.","Erzähl mehr.","Ich bin mir nicht sicher, was du meinst."])};
@@ -995,10 +1078,12 @@ async function aiReply(txt,bot){
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts außerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
 WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm. Spielen könnt ihr nur über die Spiel-Knöpfe auf seinem Bildschirm (Ball, Stöckchen, Verstecken, Rätsel, Ich sehe was). Will er spielen, sag ihm, er soll bei „Spielen“ auf einen Knopf tippen. Tu nie so, als wäre er bei dir, und verlange nichts anderes Körperliches.
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
-Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer"}`;
+Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du trägst es unter vorhaben ein (art = Schlüssel). Hast du schon ein Vorhaben, fängst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
+Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
   return withBot(bot,()=>{
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
+    if(j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"gespraech");
     if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
     return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:String(j.antwort).slice(0,220)};
   });
@@ -1031,7 +1116,8 @@ const BODILY=/\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (b
 function cleanBodily(b){for(const k of ["short","long"])if(Array.isArray(b[k]))b[k]=b[k].filter(m=>!BODILY.test(m.text||""));if(Array.isArray(b.said))b.said=b.said.filter(t=>!BODILY.test(t||""))}
 function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
-  for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}}
+  for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}
+    if(!b.bauGeprueft){b.bauGeprueft=true;b.deko=b.deko||[];if(!b.vorhaben)withBot(b,angekuendigt)}}
 }
 function getWorld(){return W}
 function newDayWeather(){const r=Math.random();W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":"Regen",rain:false}}
@@ -1076,7 +1162,7 @@ function pickHome(){const used=new Set(NPCDEF.map(d=>d.home));for(const id in W.
 function createRobot(cfg,name,keyHash){
   const home=pickHome();if(!home)return null;
   cfg=validCfg(cfg);name=cleanName(name,"Ion");
-  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.createdAt=Date.now();st.workRev=0;
+  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;
   W.robots[st.id]=st;
   withBot(st,()=>{log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000)});
   return st;
@@ -1086,7 +1172,7 @@ function rebuildRobot(b,cfg,name){withBot(b,()=>{
   S.cfg=cfg;S.name=cleanName(name,S.name);remember("umbau","Du hast mich umgebaut",1);log("Ich wurde umgebaut.");feel(.02,.3);setEx("curious",3500);say("Ich fühle mich anders. Ungewohnt.");
 })}
 function deleteRobot(id){delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
-function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":(me.place===S.home?"ist zu Hause":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
+function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":(me.place===S.home?"ist zu Hause":me.place==="werkstatt"&&S.vorhaben?"baut in der Werkstatt an „"+S.vorhaben.titel+"“ ("+vorhabenP()+" %)":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
 function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())return null;if(b.priv&&b.priv!==viewer)return null;return{text:b.text,ms:b.until-Date.now()}}
 /* Was alle sehen dürfen. Gedanken, Tagebuch, Gedächtnis, Gespräche bleiben privat. */
 function publicView(viewerId){
@@ -1094,13 +1180,14 @@ function publicView(viewerId){
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
     robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
-      anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null})})}
+      anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
+      vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag}))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
   if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
-  o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
+  o.vorhabenP=vorhabenP();o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
   switch(a.type){
