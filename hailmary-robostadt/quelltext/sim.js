@@ -1209,11 +1209,17 @@ function redeHalten(){
 function meinung(w,wer,k,d){const M=w.meinung||(w.meinung={}),m=M[wer]||(M[wer]={});m[k]=clamp((m[k]||0)+d,-1,1);return m[k]}
 function wkNotiz(w,text){w.gespraeche=w.gespraeche||[];w.gespraeche.unshift({zeit:hh(W.time),datum:datumIn(0),text});w.gespraeche=w.gespraeche.slice(0,10)}
 /* Wie sehr passt ein Versprechen zu jemandem? Eigener Wunsch, Bedürfnisse, Freundschaft zum Kandidaten. */
+/* Wie gut das Versprechen zu den eigenen Wünschen und Bedürfnissen passt (0 bis etwa 3). Zählt bei der Wahl am stärksten. */
+function versprechenWert(b,k){
+  const art=k.versprechen,d=VB(art);let s=0;
+  if(art&&(b.stadtWuensche||[]).some(x=>x.art===art))s+=2;
+  if(d.fill)for(const q in d.fill)s+=(100-(b.needs[q]||50))/100*1.2;
+  return Math.min(3,s)}
 function passtVersprechen(b,k){
   const art=k.versprechen,d=VB(art);let s=0;
   if((b.stadtWuensche||[]).some(x=>x.art===art))s+=.6;
   if(d.fill)for(const q in d.fill)s+=(100-(b.needs[q]||50))/100*.4;
-  const R=b.rel[k.id];if(R){s+=R.f*.5;if(R.rival||R.streit)s-=.5}
+  const R=b.rel[k.id];if(R){s+=R.f*.3;if(R.rival||R.streit)s-=.3}
   return s-.2+(Math.random()-.5)*.3;
 }
 const WK_FRAGE=["Du willst Bürgermeister werden, {k}? Warum {akk}?","{k}, was hast du eigentlich vor, wenn du gewinnst?","Ich habe gehört, du kandidierst. Was versprichst du?"];
@@ -1288,10 +1294,11 @@ function wahlAuszaehlen(){
   for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
     for(const k of w.kandidaten){let s;
       if(k.id===id)s=1.6+b.traits.mut;
-      else{const R=b.rel[k.id];s=(R?R.f*1.6:0)+((w.gehoert[id]||[]).includes(k.id)?.5:0)+(k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen)?.8:0)-(R&&(R.rival||R.streit)?.6:0)+(b.wahlTipp===k.id?1.2:0)+(((w.meinung||{})[id]||{})[k.id]||0)*1.2+Math.random()*.6}
+      else{const R=b.rel[k.id];   // Reihenfolge (Wunsch des Nutzers): Versprechen vor Freundschaft vor dem Rest
+        s=versprechenWert(b,k)+(R?R.f*1.1:0)-(R&&(R.rival||R.streit)?.4:0)+((w.gehoert[id]||[]).includes(k.id)?.35:0)+(b.wahlTipp===k.id?.8:0)+(((w.meinung||{})[id]||{})[k.id]||0)*.6+Math.random()*.4}
       if(s>bs){bs=s;best=k}}
     stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
-  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(R?R.f*1.5:0)+((w.gehoert[n.name]||[]).includes(k.id)?.5:0)+(((w.meinung||{})[n.name]||{})[k.id]||0)*1.2+Math.random()*.8;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
+  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(((w.meinung||{})[n.name]||{})[k.id]||0)*2+(R?R.f*1.1:0)+((w.gehoert[n.name]||[]).includes(k.id)?.35:0)+Math.random()*.5;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
   const rang=w.kandidaten.slice().sort((a,c)=>stimmen[c.id]-stimmen[a.id]||Math.random()-.5),sieger=rang[0],gesamt=Object.values(stimmen).reduce((a,x)=>a+x,0);
   const festTag=W.day+2+Math.floor(Math.random()*4);
   st.amt={id:sieger.id,name:sieger.name,nr:w.nr,seit:W.day,bis:W.day+7,seitDatum:datumIn(0),bisDatum:datumIn(7),versprechen:sieger.versprechen,festTag,festDatum:datumIn(festTag-W.day),stimmen:stimmen[sieger.id],von:gesamt};

@@ -45570,6 +45570,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       w.gespraeche.unshift({ zeit: hh(W.time), datum: datumIn(0), text });
       w.gespraeche = w.gespraeche.slice(0, 10);
     }
+    function versprechenWert(b, k) {
+      const art = k.versprechen, d = VB(art);
+      let s = 0;
+      if (art && (b.stadtWuensche || []).some((x) => x.art === art)) s += 2;
+      if (d.fill) for (const q in d.fill) s += (100 - (b.needs[q] || 50)) / 100 * 1.2;
+      return Math.min(3, s);
+    }
     function passtVersprechen(b, k) {
       const art = k.versprechen, d = VB(art);
       let s = 0;
@@ -45577,8 +45584,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (d.fill) for (const q in d.fill) s += (100 - (b.needs[q] || 50)) / 100 * 0.4;
       const R = b.rel[k.id];
       if (R) {
-        s += R.f * 0.5;
-        if (R.rival || R.streit) s -= 0.5;
+        s += R.f * 0.3;
+        if (R.rival || R.streit) s -= 0.3;
       }
       return s - 0.2 + (Math.random() - 0.5) * 0.3;
     }
@@ -45694,7 +45701,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           if (k.id === id) s = 1.6 + b.traits.mut;
           else {
             const R = b.rel[k.id];
-            s = (R ? R.f * 1.6 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.5 : 0) + (k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen) ? 0.8 : 0) - (R && (R.rival || R.streit) ? 0.6 : 0) + (b.wahlTipp === k.id ? 1.2 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 1.2 + Math.random() * 0.6;
+            s = versprechenWert(b, k) + (R ? R.f * 1.1 : 0) - (R && (R.rival || R.streit) ? 0.4 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.35 : 0) + (b.wahlTipp === k.id ? 0.8 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 0.6 + Math.random() * 0.4;
           }
           if (s > bs) {
             bs = s;
@@ -45709,7 +45716,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         let best = w.kandidaten[0], bs = -1e9;
         for (const k of w.kandidaten) {
           const c = W.robots[k.id], R = c && c.rel[n.name];
-          const s = (R ? R.f * 1.5 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.5 : 0) + (((w.meinung || {})[n.name] || {})[k.id] || 0) * 1.2 + Math.random() * 0.8;
+          const s = (((w.meinung || {})[n.name] || {})[k.id] || 0) * 2 + (R ? R.f * 1.1 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.35 : 0) + Math.random() * 0.5;
           if (s > bs) {
             bs = s;
             best = k;
