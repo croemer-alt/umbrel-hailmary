@@ -1209,6 +1209,22 @@ function redeHalten(){
 function meinung(w,wer,k,d){const M=w.meinung||(w.meinung={}),m=M[wer]||(M[wer]={});m[k]=clamp((m[k]||0)+d,-1,1);return m[k]}
 function wkNotiz(w,text){w.gespraeche=w.gespraeche||[];w.gespraeche.unshift({zeit:hh(W.time),datum:datumIn(0),text});w.gespraeche=w.gespraeche.slice(0,10)}
 /* Wie sehr passt ein Versprechen zu jemandem? Eigener Wunsch, Bedürfnisse, Freundschaft zum Kandidaten. */
+/* Punkte eines Roboters für einen Kandidaten. Reihenfolge (Wunsch des Nutzers): Versprechen vor Freundschaft vor dem Rest.
+   Liefert auch die Gründe, damit der Besitzer sehen kann, wohin sein Roboter neigt. */
+function wahlPunkte(b,k,w){
+  const R=b.rel[k.id],v=versprechenWert(b,k),wuensch=k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen),d=VB(k.versprechen),g=[];
+  const teile={v,f:R?R.f*1.1:0,streit:R&&(R.rival||R.streit)?-.4:0,rede:(((w.gehoert||{})[b.id])||[]).includes(k.id)?.35:0,tipp:b.wahlTipp===k.id?.8:0,meinung:(((w.meinung||{})[b.id]||{})[k.id]||0)*.6};
+  if(wuensch)g.push(d.akk+" wünscht er sich selbst");else if(v>=.6)g.push(d.akk+" würde ihm guttun");else if(v<.25)g.push(d.akk+" braucht er eigentlich nicht");else g.push(d.akk+" fände er ganz nett");
+  if(R&&R.f>.35)g.push("er mag "+k.name);else if(teile.streit)g.push("er hat Streit mit "+k.name);else if(!R||R.f<.05)g.push("er kennt "+k.name+" kaum");else if(R.f>.15)g.push("er versteht sich ganz gut mit "+k.name);
+  if(teile.tipp)g.push("du hast "+k.name+" empfohlen");if(teile.rede)g.push("er hat die Rede gehört");
+  if(teile.meinung>.15)g.push("das Gespräch über die Wahl hat ihn überzeugt");else if(teile.meinung<-.15)g.push("im Gespräch war er skeptisch");
+  return{s:Object.values(teile).reduce((a,x)=>a+x,0),gruende:g}}
+function wahlNeigung(b){
+  const w=W.stadt&&W.stadt.wahl;if(!w||!w.kandidaten.length)return null;
+  if(w.kandidaten.some(k=>k.id===b.id))return{selbst:true,name:b.name};
+  const L=w.kandidaten.filter(k=>W.robots[k.id]).map(k=>({k,...wahlPunkte(b,k,w)})).sort((x,y)=>y.s-x.s);if(!L.length)return null;
+  const a=L[0],sicher=L.length<2?"ziemlich sicher":a.s-L[1].s>1?"ziemlich sicher":a.s-L[1].s>.4?"eher":"knapp, noch offen";
+  return{name:a.k.name,versprechen:VB(a.k.versprechen).n,sicher,gruende:a.gruende.slice(0,3),andere:L.slice(1).map(x=>({name:x.k.name,gruende:x.gruende.slice(0,2)}))}}
 /* Wie gut das Versprechen zu den eigenen Wünschen und Bedürfnissen passt (0 bis etwa 3). Zählt bei der Wahl am stärksten. */
 function versprechenWert(b,k){
   const art=k.versprechen,d=VB(art);let s=0;
@@ -1294,8 +1310,7 @@ function wahlAuszaehlen(){
   for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
     for(const k of w.kandidaten){let s;
       if(k.id===id)s=1.6+b.traits.mut;
-      else{const R=b.rel[k.id];   // Reihenfolge (Wunsch des Nutzers): Versprechen vor Freundschaft vor dem Rest
-        s=versprechenWert(b,k)+(R?R.f*1.1:0)-(R&&(R.rival||R.streit)?.4:0)+((w.gehoert[id]||[]).includes(k.id)?.35:0)+(b.wahlTipp===k.id?.8:0)+(((w.meinung||{})[id]||{})[k.id]||0)*.6+Math.random()*.4}
+      else s=wahlPunkte(b,k,w).s+Math.random()*.4;
       if(s>bs){bs=s;best=k}}
     stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
   for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(((w.meinung||{})[n.name]||{})[k.id]||0)*2+(R?R.f*1.1:0)+((w.gehoert[n.name]||[]).includes(k.id)?.35:0)+Math.random()*.5;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
@@ -2069,7 +2084,7 @@ function publicView(viewerId){
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
-  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
+  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
   o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{

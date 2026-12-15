@@ -45570,6 +45570,32 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       w.gespraeche.unshift({ zeit: hh(W.time), datum: datumIn(0), text });
       w.gespraeche = w.gespraeche.slice(0, 10);
     }
+    function wahlPunkte(b, k, w) {
+      const R = b.rel[k.id], v = versprechenWert(b, k), wuensch = k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen), d = VB(k.versprechen), g = [];
+      const teile = { v, f: R ? R.f * 1.1 : 0, streit: R && (R.rival || R.streit) ? -0.4 : 0, rede: ((w.gehoert || {})[b.id] || []).includes(k.id) ? 0.35 : 0, tipp: b.wahlTipp === k.id ? 0.8 : 0, meinung: (((w.meinung || {})[b.id] || {})[k.id] || 0) * 0.6 };
+      if (wuensch) g.push(d.akk + " w\xFCnscht er sich selbst");
+      else if (v >= 0.6) g.push(d.akk + " w\xFCrde ihm guttun");
+      else if (v < 0.25) g.push(d.akk + " braucht er eigentlich nicht");
+      else g.push(d.akk + " f\xE4nde er ganz nett");
+      if (R && R.f > 0.35) g.push("er mag " + k.name);
+      else if (teile.streit) g.push("er hat Streit mit " + k.name);
+      else if (!R || R.f < 0.05) g.push("er kennt " + k.name + " kaum");
+      else if (R.f > 0.15) g.push("er versteht sich ganz gut mit " + k.name);
+      if (teile.tipp) g.push("du hast " + k.name + " empfohlen");
+      if (teile.rede) g.push("er hat die Rede geh\xF6rt");
+      if (teile.meinung > 0.15) g.push("das Gespr\xE4ch \xFCber die Wahl hat ihn \xFCberzeugt");
+      else if (teile.meinung < -0.15) g.push("im Gespr\xE4ch war er skeptisch");
+      return { s: Object.values(teile).reduce((a, x) => a + x, 0), gruende: g };
+    }
+    function wahlNeigung(b) {
+      const w = W.stadt && W.stadt.wahl;
+      if (!w || !w.kandidaten.length) return null;
+      if (w.kandidaten.some((k) => k.id === b.id)) return { selbst: true, name: b.name };
+      const L = w.kandidaten.filter((k) => W.robots[k.id]).map((k) => ({ k, ...wahlPunkte(b, k, w) })).sort((x, y) => y.s - x.s);
+      if (!L.length) return null;
+      const a = L[0], sicher = L.length < 2 ? "ziemlich sicher" : a.s - L[1].s > 1 ? "ziemlich sicher" : a.s - L[1].s > 0.4 ? "eher" : "knapp, noch offen";
+      return { name: a.k.name, versprechen: VB(a.k.versprechen).n, sicher, gruende: a.gruende.slice(0, 3), andere: L.slice(1).map((x) => ({ name: x.k.name, gruende: x.gruende.slice(0, 2) })) };
+    }
     function versprechenWert(b, k) {
       const art = k.versprechen, d = VB(art);
       let s = 0;
@@ -45699,10 +45725,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         for (const k of w.kandidaten) {
           let s;
           if (k.id === id) s = 1.6 + b.traits.mut;
-          else {
-            const R = b.rel[k.id];
-            s = versprechenWert(b, k) + (R ? R.f * 1.1 : 0) - (R && (R.rival || R.streit) ? 0.4 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.35 : 0) + (b.wahlTipp === k.id ? 0.8 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 0.6 + Math.random() * 0.4;
-          }
+          else s = wahlPunkte(b, k, w).s + Math.random() * 0.4;
           if (s > bs) {
             bs = s;
             best = k;
@@ -47566,6 +47589,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         }).filter(Boolean).sort((a, b2) => b2.jetzt - a.jetzt || b2.zuletzt - a.zuletzt);
         delete o.regal;
         o.regalAnzahl = buecher.KATALOG.length;
+        o.wahlNeigung = wahlNeigung(b);
         o.suchenProTag = config2.get().searchesPerDay;
         o.websuche = !!config2.get().webSearch;
         o.vorhabenP = vorhabenP();
