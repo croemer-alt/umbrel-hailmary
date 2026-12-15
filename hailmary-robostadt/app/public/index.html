@@ -189,6 +189,7 @@ footer button{min-height:36px;padding:4px 12px}
 <div class="cols" style="padding-bottom:40px">
   <section class="card mine"><h2>Charakter</h2><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
   <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
+  <section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
   <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul></section>
   <section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p><div class="mine"><h3>Besitz</h3><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></div></section>
   <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
@@ -305,7 +306,7 @@ const lightFor=ex=>({sad:"#6a9aff",angry:"#ff6a55",scared:"#ffb020",hungry:"#ff6
 const DOINGX=1;
 let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robostadt-ton")==="an"}catch(e){}
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
-const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"}];
+const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
 /* ================= 3D-Stadt ================= */
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
@@ -525,6 +526,34 @@ function ensureObjs(){
     const mk=JSON.stringify([o.d.stickers,o.d.scratches]);if(mk!==o.marks){o.marks=mk;o.obj.refreshMarks(o.d)}}
   for(const d of NPCDEF){if(!NPCOBJ[d.name]){const o=makeRobot(d.cfg,.95);scene.add(o.g);o.g.traverse(m=>{m.userData.rid=d.name});pickables.push(o.g);NPCOBJ[d.name]=o;o.setDirt(rr2(5,35),rr2(0,15))}}
 }
+
+/* ================= Selbstgebautes vor den Häusern ================= */
+const DEKO=new Map();   // home -> {g,sig}
+const dekoAnim=[];
+const DSLOT=[[-40,14],[40,14],[-58,30],[58,30],[-62,48],[62,48]];
+function dekoMesh(art,col){
+  const g=new T3.Group(),dark=mat("#2b2d30",{metalness:.4,roughness:.5}),wood=mat("#7a5a3a"),c=mat(col||"#a5493d");
+  if(art==="windspiel"){cyl(.04,.05,1.7,dark,0,.85,0,6,g);box(.5,.04,.04,dark,.22,1.68,0,g);const h=new T3.Group();h.position.set(.42,1.66,0);g.add(h);cyl(.16,.16,.04,wood,0,-.02,0,12,h);for(let i=0;i<6;i++){const a=i/6*Math.PI*2;cyl(.035,.035,.34+i*.06,mat("#c9a23a",{metalness:.8,roughness:.25}),Math.cos(a)*.1,-.22-i*.03,Math.sin(a)*.1,8,h)}const kl=new T3.Mesh(new T3.SphereGeometry(.05,8,6),c);kl.position.set(0,-.62,0);h.add(kl);dekoAnim.push({o:h,t:"wind"})}
+  else if(art==="vogelhaus"){cyl(.05,.06,1.2,wood,0,.6,0,6,g);box(.36,.32,.32,c,0,1.36,0,g);const r=new T3.Mesh(new T3.ConeGeometry(.32,.22,4),mat("#4a4440"));r.rotation.y=Math.PI/4;r.position.set(0,1.63,0);r.castShadow=true;g.add(r);const l=new T3.Mesh(new T3.CircleGeometry(.06,12),mat("#1b1c1e"));l.position.set(0,1.38,.161);g.add(l)}
+  else if(art==="blumenkasten"){box(.9,.28,.32,wood,0,.14,0,g);box(.84,.04,.26,mat("#3b2f25"),0,.29,0,g);for(let i=0;i<7;i++){cyl(.012,.012,.18,mat("#56704a"),-.36+i*.12,.38,0,4,g);const f=new T3.Mesh(new T3.SphereGeometry(.06,8,6),mat(["#a5493d","#c9a23a","#8a6aa0","#e8e1d4"][i%4]));f.position.set(-.36+i*.12,.48,(i%2?.05:-.05));g.add(f)}}
+  else if(art==="laterne"){cyl(.05,.07,1.5,dark,0,.75,0,8,g);const lm=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});box(.22,.3,.22,lm,0,1.65,0,g);lampMats.push(lm);const r=new T3.Mesh(new T3.ConeGeometry(.2,.14,4),dark);r.rotation.y=Math.PI/4;r.position.set(0,1.87,0);g.add(r)}
+  else if(art==="bank"){const m=wood;box(1.2,.07,.4,m,0,.42,0,g);box(1.2,.34,.06,m,0,.64,-.18,g);box(.07,.42,.36,c,-.52,.21,0,g);box(.07,.42,.36,c,.52,.21,0,g)}
+  else if(art==="fahne"){cyl(.03,.04,2.3,dark,0,1.15,0,6,g);const f=new T3.Mesh(new T3.PlaneGeometry(.7,.42,6,1),mat(col||"#a5493d",{side:T3.DoubleSide}));f.position.set(.37,2.02,0);f.castShadow=true;g.add(f);dekoAnim.push({o:f,t:"flag"})}
+  else if(art==="skulptur"){box(.4,.5,.4,mat("#b9b2a5"),0,.25,0,g);const a=new T3.Mesh(new T3.TorusGeometry(.22,.06,8,20),c);a.position.set(0,.78,0);a.castShadow=true;g.add(a);const b=new T3.Mesh(new T3.IcosahedronGeometry(.14,0),mat("#c9c3b5",{metalness:.6,roughness:.3,flatShading:true}));b.position.set(0,1.1,0);g.add(b);dekoAnim.push({o:a,t:"turn"})}
+  else if(art==="wetterfahne"){cyl(.03,.04,1.9,dark,0,.95,0,6,g);const h=new T3.Group();h.position.set(0,1.9,0);g.add(h);box(.6,.03,.03,dark,0,0,0,h);const tip=new T3.Mesh(new T3.ConeGeometry(.06,.16,4),c);tip.rotation.z=-Math.PI/2;tip.position.set(.33,0,0);h.add(tip);box(.14,.14,.02,c,-.28,0,0,h);dekoAnim.push({o:h,t:"vane"})}
+  g.traverse(m=>{if(m.isMesh){m.castShadow=true}});return g;
+}
+function updDeko(){
+  if(!WD)return;const seen=new Set();
+  for(const r of WD.robots){const k=r.home,p=PL[k];if(!p)continue;seen.add(k);const list=r.deko||[];const sig=JSON.stringify(list.map(d=>d.art))+(r.cfg&&r.cfg.paint);
+    let e=DEKO.get(k);if(e&&e.sig===sig)continue;if(e)dropDeko(e);
+    const g=new T3.Group();const dir=p.door[1]>=p.y+p.h-1?1:-1;
+    list.slice(-6).forEach((d,i)=>{const[ox,oy]=DSLOT[i];const m=dekoMesh(d.art,r.cfg&&r.cfg.paint);const[X,Z]=P3(p.door[0]+ox,p.door[1]+oy*dir);m.position.set(X,0,Z);if(dir<0)m.rotation.y=Math.PI;m.userData.place=k;g.add(m)});
+    scene.add(g);DEKO.set(k,{g,sig})}
+  for(const[k,e]of DEKO)if(!seen.has(k)){dropDeko(e);DEKO.delete(k)}
+}
+function dropDeko(e){scene.remove(e.g);e.g.traverse(m=>{for(let i=dekoAnim.length-1;i>=0;i--)if(dekoAnim[i].o===m)dekoAnim.splice(i,1)})}
+function animDeko(T){const wind=WD&&WD.weather.rain?1.8:1;for(const a of dekoAnim){if(a.t==="wind")a.o.rotation.z=Math.sin(T*2.1)*.12*wind,a.o.rotation.x=Math.sin(T*1.7+1)*.08*wind;else if(a.t==="flag")a.o.rotation.y=Math.sin(T*2.6)*.25*wind;else if(a.t==="turn")a.o.rotation.y=T*.4;else if(a.t==="vane")a.o.rotation.y=Math.sin(T*.15)*1.2+.6}}
 const v3=T3?new T3.Vector3():null;
 function project(x,y,z){v3.set(x,y,z).project(camera);if(v3.z>1)return null;const r=$("gl").getBoundingClientRect();return[(v3.x+1)/2*r.width,(1-v3.y)/2*r.height]}
 function placeAgent(o,ag,dt,T){
@@ -553,7 +582,7 @@ function skyColors(h){
 function frame(t){
   const dt=Math.min(.25,(t-lastFrame)/1000);lastFrame=t;const T=t/1000;
   if(renderer&&WD&&$("builder").hidden){
-    ensureObjs();
+    ensureObjs();updDeko();animDeko(T);
     const h=wHour(),sc=skyColors(h);scene.background=sc.sky;scene.fog.color.copy(sc.sky);
     const ang=(h-6)/12*Math.PI;sun.position.set(Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),30);sun.intensity=1.15*sc.k*(WD.weather.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
     const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);
@@ -668,6 +697,9 @@ function renderUI(){
   $("stuff").innerHTML=stuff.map(([a,b])=>`<li><span>${a}</span><em style="color:var(--ink);white-space:normal;text-align:right">${esc(b)}</em></li>`).join("");
   $("thoughts").innerHTML=S.thoughts.length?S.thoughts.slice(0,9).map(d=>`<li class="blk"><time>${esc(d.t)}</time>${esc(d.text)}${d.ai?'<span class="ai">KI</span>':""}</li>`).join(""):`<li class="empty">Noch keine Gedanken.</li>`;
   renderRegal();
+  const V=S.vorhaben,BN=S.bauwerke||{};
+  $("vorhaben").innerHTML=V?`<p style="margin:0 0 6px"><b>„${esc(V.titel)}“</b> <span class="note">(${esc(BN[V.art]||V.art)}, seit ${esc(V.start)})</span></p><p class="note" style="margin:0 0 8px">${esc(V.warum)}</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${S.vorhabenP}%;background:var(--acc2)"></i></div><b>${S.vorhabenP}</b></div><p class="note">${V.bezahlt?"Material gekauft. Heute schon "+(V.heuteTag===S.day?V.heute||0:0)+" von 90 Minuten gebaut.":"Material kostet "+V.mat+" Münzen"+(S.coins<V.mat?", dafür spart er noch.":", kauft er beim nächsten Werkstattbesuch.")}</p>`:`<p class="note" style="margin:0">Gerade kein Vorhaben.</p>`;
+  $("deko").innerHTML=(S.deko&&S.deko.length)?S.deko.slice().reverse().map(d=>`<li><span>${esc(d.titel)}</span><em>${esc(BN[d.art]||d.art)} · ${esc(d.datum||"Tag "+d.tag)}</em></li>`).join(""):`<li class="empty">Noch nichts gebaut.</li>`;
   $("kasse").innerHTML=(S.kasse&&S.kasse.length)?S.kasse.slice(0,15).map(x=>`<li><time>${esc(x.t)}</time><span>${esc(x.was)}</span><em style="color:${x.betrag<0?"var(--bad)":"var(--acc2)"}">${x.betrag>0?"+":"−"}${Math.abs(x.betrag)} · Stand ${x.stand}</em></li>`).join(""):`<li class="empty">Noch keine Buchungen. Ab jetzt steht hier jede Ausgabe und Einnahme.</li>`;
   $("diary").innerHTML=S.diary.length?S.diary.slice(0,25).map(d=>`<li class="blk ${d.cls||""}"><time>${esc(d.t)}</time>${esc(d.text)}</li>`).join(""):`<li class="empty">Noch leer.</li>`;
   $("keyLink").value=location.origin+location.pathname+"#key="+KEY;
@@ -688,7 +720,7 @@ function renderRegal(){
 }
 function renderWorldList(){
   const rows=[];
-  for(const r of WD.robots){if(r.id===MYID)continue;const R=S&&S.rel[r.id];rows.push(`<li><span>${esc(r.name)} <span class='ai' style='border-color:var(--acc);color:var(--acc)'>Kollege</span></span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):esc(r.doing)}</em></li>`)}
+  for(const r of WD.robots){if(r.id===MYID)continue;const R=S&&S.rel[r.id];rows.push(`<li><span>${esc(r.name)} <span class='ai' style='border-color:var(--acc);color:var(--acc)'>Kollege</span></span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):esc(r.doing)}${r.vorhaben?" · baut „"+esc(r.vorhaben.titel)+"“ ("+r.vorhaben.p+" %)":""}</em></li>`)}
   for(const d of NPCDEF){const R=S&&S.rel[d.name];const n=NPV[d.name]&&NPV[d.name].d;rows.push(`<li><span>${esc(d.name)}</span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):(n?(n.state==="sleep"?"schläft":n.state==="walk"?"unterwegs":DOING[PL[n.place].home?"home":n.place]||""):"")}</em></li>`)}
   $("world").innerHTML=rows.join("");
 }
@@ -706,6 +738,9 @@ $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-li
 
 /* Karten */
 let cardK=null;
+function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
+  if(v)h+=`<p><b>Vorhaben:</b> „${esc(v.titel)}“ bauen</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${v.p}%;background:var(--acc2)"></i></div><b>${v.p}</b></div>`+(v.material?"":`<p class="note">Spart noch für das Material.</p>`);
+  if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;return h}
 function openCard(k){
   const p=PL[k];cardK=k;const owner=WD.robots.find(r=>r.home===k);
   $("cTitle").textContent=p.home?(owner?owner.name+"s Zuhause":"Wohnhaus"):p.n;
@@ -713,14 +748,14 @@ function openCard(k){
   const rows=[];
   if(k==="bahnhof")rows.push("Zugausflüge. Er kommt mit einem Mitbringsel zurück.");
   else if(k==="waschanlage")rows.push("Wäscht Schmutz ab. Manche Roboter lieben das, manche hassen es.");
-  else if(k==="werkstatt")rows.push("Entfernt Rost. Kratzer bleiben als Erinnerung.");
+  else if(k==="werkstatt"){rows.push("Entfernt Rost. Kratzer bleiben als Erinnerung. Hier bauen die Roboter auch Dinge für ihr Haus.");for(const r of WD.robots)if(r.vorhaben)rows.push(r.name+" baut „"+r.vorhaben.titel+"“: "+r.vorhaben.p+" %"+(r.vorhaben.material?"":" (spart für Material)"))}
   else if(k==="markt")rows.push("Hier verkauft er Skizzen, 3 Münzen pro Stück.");
   else if(k==="bibliothek")rows.push("Ein Regal mit echten Klassikern (Goethe, Kafka, Storm, Spyri und mehr) und ein Rechner mit Internet für Recherchen.");
   else{const f=Object.keys(p.fill||{}).map(q=>NEEDS[q][0]).join(", ");if(f)rows.push("Gut für: "+f)}
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
   if(!p.home)rows.push("Geöffnet "+(p.open[0]===0&&p.open[1]===24?"immer":p.open[0]+" bis "+p.open[1]+" Uhr")+(isOpen(k,h)?"":", gerade zu"));
   rows.push("Gerade hier: "+(here.join(", ")||"niemand"));
-  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("");
+  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner):"");
   $("cGo").hidden=!S||!(PUBLIC.includes(k)||k===S.home);if(S)$("cGo").textContent=k===S.home?"Nach Hause bitten":"Vorschlagen";$("card").hidden=false;
 }
 async function openRobotCard(id){
@@ -729,9 +764,10 @@ async function openRobotCard(id){
   if(n){const d=NPCDEF.find(x=>x.name===id);const R=S&&S.rel[id];$("cTitle").textContent=id;$("cBody").innerHTML=`<p>${esc("Nachbar, "+d.art+". "+(n.state==="sleep"?"Schläft.":n.state==="walk"?"Unterwegs.":DOING[PL[n.place].home?"home":n.place]||""))}</p>`+(S?`<p>${R?esc(S.name)+": "+(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+", "+R.meets+"× getroffen":"Noch nicht getroffen."}</p>`:"");$("card").hidden=false;return}
   const r=WD.robots.find(x=>x.id===id);if(!r)return;
   $("cTitle").textContent=r.name;
-  if(id===MYID){$("cBody").innerHTML=`<p>${esc(r.mood)}, ${esc(r.doing)}</p><p>${esc(r.traits.join(", "))}</p>`;$("card").hidden=false;setFollow(true);return}
+  if(id===MYID){$("cBody").innerHTML=`<p>${esc(r.mood)}, ${esc(r.doing)}</p><p>${esc(r.traits.join(", "))}</p>`+bauInfo(r);$("card").hidden=false;setFollow(true);return}
   const R=S&&S.rel[id];
   let html=`<p>${esc("Roboter eines Kollegen. "+r.mood+", "+r.doing+".")}</p><p>${esc(r.traits.join(", "))}</p>`+(S?`<p>${R?esc(S.name)+": "+(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":"")+", "+R.meets+"× getroffen":"Noch nicht getroffen."}</p>`:"");
+  html+=bauInfo(r);
   $("cBody").innerHTML=html;$("card").hidden=false;
   try{const j=await api("/api/works/"+id);const w=(j.works||[])[0];if(w&&$("cTitle").textContent===r.name)$("cBody").insertAdjacentHTML("beforeend",`<p><b>Neuestes Werk:</b> ${esc(w.titel)}</p>`+(w.svg?`<img alt="" src="${esc(svgURI(w.svg))}">`:w.text?`<p style="white-space:pre-wrap">${esc(String(w.text).slice(0,400))}</p>`:""))}catch(e){}
 }
