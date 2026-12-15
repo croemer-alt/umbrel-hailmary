@@ -43000,6 +43000,14 @@ var require_sim = __commonJS({
     var AI_GAP_MS = Math.max(1, +(process.env.AI_GAP_MIN || 4)) * 6e4;
     var clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     var rnd = (a) => a[Math.floor(Math.random() * a.length)];
+    var kurz = (t, n) => {
+      t = String(t || "").trim();
+      if (t.length <= n) return t;
+      let c = t.slice(0, n);
+      const sp = c.lastIndexOf(" ");
+      if (sp > n * 0.6) c = c.slice(0, sp);
+      return c.replace(/[\s,;:.\-–]+$/, "") + " \u2026";
+    };
     var rr2 = (a, b) => a + Math.random() * (b - a);
     var VORSICHT = 7.5;
     var WALKPX = 26;
@@ -43284,8 +43292,10 @@ var require_sim = __commonJS({
       BUB.set(who, { text, until: Date.now() + (ms || Math.max(4e3, text.length * 80)), priv: priv || null });
     }
     function say(text, ms, priv) {
-      S.said.unshift(text);
-      S.said = S.said.slice(0, 8);
+      if (text !== "\u2026") {
+        S.said.unshift(text);
+        S.said = S.said.slice(0, 8);
+      }
       bubble(S.id, text, ms, priv ? S.id : null);
     }
     function pickLine(arr) {
@@ -43887,7 +43897,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
           buchMerken(b, e, z2, j && j.gelernt ? String(j.gelernt).trim() : "", j && j.gedanke ? String(j.gedanke).trim() : "", ai);
           if (j && j.sagt) say(String(j.sagt).slice(0, 140));
           else if (z2) say("\u201E" + z2.slice(0, 110) + (z2.length > 110 ? " \u2026" : "") + "\u201C", 6e3);
-          log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %). Gemerkt: \u201E" + (z2 || "\u2026").slice(0, 160) + "\u201C");
+          log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %). Gemerkt: \u201E" + (z2 ? kurz(z2, 160) : "\u2026") + "\u201C");
           feel(e.note > 0.2 ? 0.06 : e.note < -0.2 ? -0.01 : 0.03, 0.05);
           if (Math.random() < 0.25) inspiriert(b.thema + " " + (j && j.gedanke || "") + " " + (j && j.gelernt || "") + " " + z2, "buch", "seit ich in \u201E" + kurzTitel(b) + "\u201C davon gelesen habe");
           weiter();
@@ -43898,7 +43908,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
       e.note = clamp(e.note * 0.8 + (S.mood.v * 0.3 + rr2(-0.2, 0.35)) * 0.2, -1, 1);
       buchMerken(b, e, z, "", opt.still ? "" : rnd(["Ich lese weiter in \u201E" + kurzTitel(b) + "\u201C.", "Diese Stelle merke ich mir.", "\u201E" + kurzTitel(b) + "\u201C ist " + (e.note > 0.15 ? "spannend." : e.note < -0.15 ? "z\xE4h." : "seltsam, aber gut.")]), false);
       if (!opt.still && z && Math.random() < 0.6) say("\u201E" + z.slice(0, 110) + (z.length > 110 ? " \u2026" : "") + "\u201C", 6e3);
-      log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %)." + (z ? " Gemerkt: \u201E" + z.slice(0, 160) + "\u201C" : ""));
+      log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %)." + (z ? " Gemerkt: \u201E" + kurz(z, 160) + "\u201C" : ""));
       if (!opt.still && Math.random() < 0.12) inspiriert(b.thema + " " + z, "buch", "seit ich in \u201E" + kurzTitel(b) + "\u201C davon gelesen habe");
       weiter();
     }
@@ -43954,7 +43964,7 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
         remember("recherche-" + x.frage.toLowerCase().slice(0, 30), "Recherchiert: " + x.frage + " \u2013 " + x.gelernt.slice(0, 140), 0.85);
         if (x.gedanke) think(x.gedanke, true);
         say(j.sagt ? String(j.sagt).slice(0, 140) : "Ich habe nachgelesen: " + x.frage, 6e3);
-        log("Am Rechner recherchiert: \u201E" + x.frage + "\u201C. " + x.gelernt.slice(0, 220));
+        log("Am Rechner recherchiert: \u201E" + x.frage + "\u201C. " + kurz(x.gelernt, 220));
         need("neugier", 25);
         feel(0.1, 0.15);
         setEx("excited", 3500);
@@ -44999,6 +45009,11 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       if (e) {
         e.n = (e.n || 1) + 1;
         e.tag = S.day;
+        if (e.quelle === "start" && quelle && quelle !== "start" && warum) {
+          e.warum = warum;
+          e.quelle = quelle;
+          log("Jetzt wei\xDF ich genauer, warum die Stadt " + STADTBAU[art].akk + " braucht: " + warum + ".");
+        }
         return false;
       }
       if (!frei && S.swTag === S.day) return false;
@@ -45022,9 +45037,92 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       let sum = c.reduce((a, x) => a + x[1], 0), r = Math.random() * sum;
       for (const [a, w] of c) {
         r -= w;
-        if (r <= 0) return stadtWunsch(a, STADTBAU[a].warum, "start", true);
+        if (r <= 0) return stadtWunsch(a, grundFuer(a), "start", true);
       }
-      return stadtWunsch(c[0][0], STADTBAU[c[0][0]].warum, "start", true);
+      return stadtWunsch(c[0][0], grundFuer(c[0][0]), "start", true);
+    }
+    function grundFuer(art) {
+      const t = S.traits, v = (k) => S.visits && S.visits[k] || 0, items = S.items || [];
+      const fr = Object.values(S.rel || {}).filter((r) => !r.gone && r.f >= 0.3).sort((a, c2) => c2.f - a.f)[0];
+      const neu = !Object.keys(S.visits || {}).some((k) => !PL[k] || !PL[k].home);
+      const c = [];
+      const add = (ok, s) => {
+        if (ok) c.push(s);
+      };
+      switch (art) {
+        case "lesesaal":
+          add(v("bibliothek") >= 3, "weil ich schon " + v("bibliothek") + "-mal in der Bibliothek war und dort nie in Ruhe zu Ende lesen kann");
+          add(items.includes("Buch"), "weil ich mein Buch gern an einem ruhigen Ort mit gutem Licht lesen w\xFCrde");
+          add(fr, "weil ich mit " + (fr && fr.name) + " gern zusammen lesen und danach dar\xFCber reden w\xFCrde");
+          add(t.neugier > 0.6, "weil ich so viele Fragen habe und daf\xFCr Zeit und Ruhe brauche");
+          add(t.ruhig > 0.55, "weil ich einen stillen Ort suche, an dem mich niemand st\xF6rt");
+          add(t.neugier > 0.45, "weil ein Buch am Tag mir nicht reicht");
+          add(t.gesellig < 0.5, "weil ich beim Lesen am liebsten f\xFCr mich bin");
+          add(true, "weil ich gern lese, auch noch sp\xE4t am Abend");
+          break;
+        case "abendcafe":
+          add(v("restaurant") >= 3, "weil ich im Restaurant immer nur kurz sitze und abends gern l\xE4nger bleiben w\xFCrde");
+          add(fr, "weil ich " + (fr && fr.name) + " abends gern noch treffen w\xFCrde");
+          add(t.gesellig > 0.6, "weil ich abends nicht allein in meinem Haus sitzen will");
+          add(t.gesellig > 0.45, "weil ich gern zuh\xF6re, was die anderen am Tag erlebt haben");
+          add(t.verspielt > 0.5, "weil man abends bei einem \xD6l zusammen Quatsch machen kann");
+          add(neu, "weil ich hier neu bin und Leute kennenlernen m\xF6chte");
+          add(true, "weil der Abend sch\xF6ner ist, wenn man ihn mit anderen verbringt");
+          break;
+        case "sternwarte":
+          add(t.neugier > 0.6, "weil ich wissen will, was hinter den Sternen ist");
+          add(S.weather && S.weather.type === "klar", "weil der Himmel hier oft so klar ist und ich die Sterne genauer sehen m\xF6chte");
+          add(t.ruhig > 0.55, "weil ich nachts gern still nach oben schaue");
+          add(t.mut > 0.5, "weil ich eines Tages wissen will, ob man dorthin reisen kann");
+          add(t.neugier > 0.45, "weil ich die Sterne z\xE4hlen und ihnen Namen geben m\xF6chte");
+          add(true, "weil ich mich frage, wie weit der Himmel reicht");
+          break;
+        case "spielplatz":
+          add(items.includes("Ball"), "weil mein Ball einen richtigen Platz zum Spielen verdient");
+          add(v("park") >= 3, "weil ich im Park oft bin und dort nichts zum Klettern finde");
+          add(t.verspielt > 0.6, "weil ich mich manchmal einfach austoben muss");
+          add(t.verspielt > 0.45, "weil ich gern schaukeln w\xFCrde, bis mir die Antenne wackelt");
+          add(t.mut > 0.5, "weil ich ausprobieren will, wie hoch ich klettern kann");
+          add(fr, "weil ich mit " + (fr && fr.name) + " gern um die Wette rennen w\xFCrde");
+          add(true, "weil Spielen gute Laune macht");
+          break;
+        case "buehne":
+          add((S.works || []).length > 0, "weil ich meine Werke gern einmal allen zeigen w\xFCrde");
+          add(v("atelier") >= 2, "weil im Atelier so viel entsteht, das sonst niemand sieht");
+          add(t.gesellig > 0.6 && t.mut > 0.5, "weil ich mich trauen w\xFCrde, vor allen etwas vorzutragen");
+          add(t.verspielt > 0.45, "weil ich gern etwas vorspielen w\xFCrde, auch wenn es schiefgeht");
+          add(t.gesellig > 0.45, "weil ich sehen m\xF6chte, was die anderen alles k\xF6nnen");
+          add(true, "weil man dort zusammen etwas erleben kann");
+          break;
+        case "garten":
+          add(items.includes("Blume"), "weil meine Blume Gesellschaft von anderen Pflanzen br\xE4uchte");
+          add(v("park") >= 3, "weil ich im Park so gern bei den B\xE4umen bin und selbst etwas wachsen lassen will");
+          add(t.ruhig > 0.55, "weil ich mich um etwas k\xFCmmern m\xF6chte, das langsam w\xE4chst");
+          add(t.neugier > 0.45, "weil ich sehen will, wie aus einem Samen etwas wird");
+          add(t.gesellig > 0.45, "weil man beim G\xE4rtnern gut nebeneinander arbeiten kann");
+          add(fr, "weil ich mit " + (fr && fr.name) + " gern zusammen ein Beet anlegen w\xFCrde");
+          add(true, "weil die Stadt mehr Gr\xFCn vertragen k\xF6nnte");
+          break;
+        case "leuchtturm":
+          add((S.souvenirs || []).some((s) => /meer/i.test(s)), "weil ich am Meer war und seitdem an Leuchtt\xFCrme denke");
+          add(t.fernweh > 0.45, "weil ich von oben in die Ferne schauen m\xF6chte");
+          add(t.mut > 0.6, "weil ich gern ganz hoch hinaufsteigen w\xFCrde");
+          add(t.neugier > 0.45, "weil ich wissen will, was hinter dem Horizont liegt");
+          add(t.ruhig > 0.5, "weil ich mir vorstelle, wie still es da oben ist");
+          add(true, "weil man von oben die ganze Stadt auf einmal sehen k\xF6nnte");
+          break;
+      }
+      if (!c.length) return STADTBAU[art].warum;
+      const vergeben = /* @__PURE__ */ new Set();
+      for (const id in W.robots) {
+        const r = W.robots[id];
+        if (r !== S) {
+          for (const x of r.stadtWuensche || []) if (x.art === art) vergeben.add(x.warum);
+        }
+      }
+      const frei = c.filter((x) => !vergeben.has(x)), pool = frei.length ? frei : c;
+      const konkret = pool.length > 1 && pool[pool.length - 1] === c[c.length - 1] ? pool.slice(0, -1) : pool;
+      return rnd(konkret);
     }
     function rangliste() {
       const m = {};
@@ -46304,7 +46402,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         }
         if (j.vorhaben && typeof j.vorhaben === "object" && j.vorhaben.art) vorhabenStart(j.vorhaben.art, j.vorhaben.titel, j.vorhaben.warum, "gespraech");
         if (j.merken && String(j.merken).length < 120 && !BODILY.test(String(j.merken))) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
-        return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: String(j.antwort).slice(0, 220) };
+        return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: kurz(j.antwort, 220) };
       });
     }
     async function talk(txt) {
@@ -46327,7 +46425,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       if (S.game && (S.game.kind === "ichsehe" || S.game.kind === "raetsel")) {
         const t = answer(txt);
         say(t, 5e3, true);
-        log("Du: \u201E" + txt.slice(0, 80) + "\u201C \u2013 Ich: \u201E" + t + "\u201C");
+        log("Du: \u201E" + kurz(txt, 160) + "\u201C \u2013 Ich: \u201E" + t + "\u201C");
         return { text: t };
       }
       R_.talking = true;
@@ -46353,7 +46451,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         if (ak[1]) anim(ak[1], 2e3);
         beep(ak[0] === "happy" ? "happy" : "think");
         say(r.t, Math.max(4500, r.t.length * 75), true);
-        log("Du: \u201E" + txt.slice(0, 80) + "\u201C \u2013 Ich: \u201E" + r.t + "\u201C");
+        log("Du: \u201E" + kurz(txt, 160) + "\u201C \u2013 Ich: \u201E" + r.t + "\u201C");
         return { text: r.t };
       });
     }
@@ -46372,6 +46470,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     }
     var BODILY = /\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (ball )?spiel\w*|mitspiel\w*|zusammen (ball )?spiel\w*|vorbeikomm\w*|besuch mich)\b/i;
     function cleanBodily(b) {
+      if (Array.isArray(b.said)) b.said = b.said.filter((t) => t !== "\u2026");
       for (const k of ["short", "long"]) if (Array.isArray(b[k])) b[k] = b[k].filter((m) => !BODILY.test(m.text || ""));
       if (Array.isArray(b.said)) b.said = b.said.filter((t) => !BODILY.test(t || ""));
     }
@@ -46415,6 +46514,12 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             wunschIdee(true);
             startStadtWunsch();
             zielSetzen();
+          });
+        }
+        if (!b.v171) {
+          b.v171 = true;
+          withBot(b, () => {
+            for (const x of S.stadtWuensche || []) if (STADTBAU[x.art] && x.warum === STADTBAU[x.art].warum) x.warum = grundFuer(x.art);
           });
         }
       }
@@ -46556,6 +46661,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       st.createdAt = Date.now();
       st.workRev = 0;
       st.v17 = true;
+      st.v171 = true;
       W.robots[st.id] = st;
       withBot(st, () => {
         log("Ich bin aufgewacht. Ich bin " + name + ": " + Object.keys(PARTS).map((k) => partName(k, cfg[k])).join(", ") + ". Ich wohne jetzt in dieser Stadt.");

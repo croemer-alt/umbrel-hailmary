@@ -10,6 +10,8 @@ const TZ=process.env.TZ||"Europe/Berlin";
 const AI_GAP_MS=Math.max(1,+(process.env.AI_GAP_MIN||4))*60000;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
+/* Text kürzen, ohne mitten im Wort abzubrechen; Gekürztes endet mit „…“. */
+const kurz=(t,n)=>{t=String(t||"").trim();if(t.length<=n)return t;let c=t.slice(0,n);const sp=c.lastIndexOf(" ");if(sp>n*.6)c=c.slice(0,sp);return c.replace(/[\s,;:.\-–]+$/,"")+" …"};
 const rr2=(a,b)=>a+Math.random()*(b-a);
 const VORSICHT=7.5,WALKPX=26;
 const FMT=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -156,7 +158,7 @@ function initAudio(){}
 /* ================= Sprechblasen ================= */
 const BUB=new Map();
 function bubble(who,text,ms,priv){if(offline)return;BUB.set(who,{text,until:Date.now()+(ms||Math.max(4000,text.length*80)),priv:priv||null})}
-function say(text,ms,priv){S.said.unshift(text);S.said=S.said.slice(0,8);bubble(S.id,text,ms,priv?S.id:null)}
+function say(text,ms,priv){if(text!=="…"){S.said.unshift(text);S.said=S.said.slice(0,8)}bubble(S.id,text,ms,priv?S.id:null)}
 function pickLine(arr){const f=arr.filter(x=>!S.said.includes(x));return rnd(f.length?f:arr)}
 
 /* ================= Bewegung ================= */
@@ -421,7 +423,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschn
       if(j&&isFinite(+j.gefallen))e.note=clamp(e.note*.7+clamp(+j.gefallen,-1,1)*.3,-1,1);
       buchMerken(b,e,z,j&&j.gelernt?String(j.gelernt).trim():"",j&&j.gedanke?String(j.gedanke).trim():"",ai);
       if(j&&j.sagt)say(String(j.sagt).slice(0,140));else if(z)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
-      log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %). Gemerkt: „"+(z||"…").slice(0,160)+"“");
+      log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %). Gemerkt: „"+(z?kurz(z,160):"…")+"“");
       feel(e.note>.2?.06:e.note<-.2?-.01:.03,.05);if(Math.random()<.25)inspiriert(b.thema+" "+(j&&j.gedanke||"")+" "+(j&&j.gelernt||"")+" "+z,"buch","seit ich in „"+kurzTitel(b)+"“ davon gelesen habe");weiter();
     }));
     return;
@@ -430,7 +432,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschn
   e.note=clamp(e.note*.8+(S.mood.v*.3+rr2(-.2,.35))*.2,-1,1);
   buchMerken(b,e,z,"",opt.still?"":rnd(["Ich lese weiter in „"+kurzTitel(b)+"“.","Diese Stelle merke ich mir.","„"+kurzTitel(b)+"“ ist "+(e.note>.15?"spannend.":e.note<-.15?"zäh.":"seltsam, aber gut.")]),false);
   if(!opt.still&&z&&Math.random()<.6)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
-  log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %)."+(z?" Gemerkt: „"+z.slice(0,160)+"“":""));
+  log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %)."+(z?" Gemerkt: „"+kurz(z,160)+"“":""));
   if(!opt.still&&Math.random()<.12)inspiriert(b.thema+" "+z,"buch","seit ich in „"+kurzTitel(b)+"“ davon gelesen habe");
   weiter();
 }
@@ -466,7 +468,7 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätz
     remember("recherche-"+x.frage.toLowerCase().slice(0,30),"Recherchiert: "+x.frage+" – "+x.gelernt.slice(0,140),.85);
     if(x.gedanke)think(x.gedanke,true);
     say(j.sagt?String(j.sagt).slice(0,140):"Ich habe nachgelesen: "+x.frage,6000);
-    log("Am Rechner recherchiert: „"+x.frage+"“. "+x.gelernt.slice(0,220));
+    log("Am Rechner recherchiert: „"+x.frage+"“. "+kurz(x.gelernt,220));
     need("neugier",25);feel(.1,.15);setEx("excited",3500);stat("recherche");S.rechercheZahl=(S.rechercheZahl||0)+1;
     if(Math.random()<.6)inspiriert(x.frage+" "+x.gelernt,"rechner","seit ich am Rechner darüber gelesen habe ("+x.frage.slice(0,60)+")");
   }));
@@ -960,7 +962,10 @@ function orteAktualisieren(){
 /* Gebäudewünsche: entstehen aus Mangel, Überfüllung, Schließzeiten, Büchern, Recherchen und gemeinsamen Erlebnissen. */
 function stadtWunsch(art,warum,quelle,frei){
   if(!STADTBAU[art]||gebaut(art))return false;const L=S.stadtWuensche||(S.stadtWuensche=[]);
-  const e=L.find(x=>x.art===art);if(e){e.n=(e.n||1)+1;e.tag=S.day;return false}
+  const e=L.find(x=>x.art===art);if(e){e.n=(e.n||1)+1;e.tag=S.day;
+    /* Ein echtes Erlebnis ersetzt den ersten Eindruck als Begründung. */
+    if(e.quelle==="start"&&quelle&&quelle!=="start"&&warum){e.warum=warum;e.quelle=quelle;log("Jetzt weiß ich genauer, warum die Stadt "+STADTBAU[art].akk+" braucht: "+warum+".")}
+    return false}
   if(!frei&&S.swTag===S.day)return false;S.swTag=S.day;
   L.unshift({art,warum,quelle,tag:S.day,datum:stamp(),n:1});if(L.length>3)L.pop();
   const b=STADTBAU[art];
@@ -971,7 +976,77 @@ const INSPIRATION={leuchtturm:/\b(meer|leuchtt|küste|schiff|hafen|see\b|ozean)/
 function inspiriert(text,quelle,warum){for(const art in INSPIRATION)if(INSPIRATION[art].test(text||"")&&!gebaut(art))return stadtWunsch(art,warum,quelle);return false}
 function startStadtWunsch(){
   const t=S.traits,c=[["lesesaal",.3+t.neugier],["sternwarte",.2+t.neugier*.8],["spielplatz",.2+t.verspielt],["abendcafe",.2+t.gesellig],["buehne",.15+t.gesellig*.5+t.verspielt*.3],["garten",.2+t.ruhig],["leuchtturm",.15+t.fernweh]].filter(([a])=>!gebaut(a));
-  if(!c.length)return false;let sum=c.reduce((a,x)=>a+x[1],0),r=Math.random()*sum;for(const[a,w]of c){r-=w;if(r<=0)return stadtWunsch(a,STADTBAU[a].warum,"start",true)}return stadtWunsch(c[0][0],STADTBAU[c[0][0]].warum,"start",true);
+  if(!c.length)return false;let sum=c.reduce((a,x)=>a+x[1],0),r=Math.random()*sum;for(const[a,w]of c){r-=w;if(r<=0)return stadtWunsch(a,grundFuer(a),"start",true)}return stadtWunsch(c[0][0],grundFuer(c[0][0]),"start",true);
+}
+/* Eigene Begründung für einen Stadtwunsch: aus dem, was dieser Roboter schon erlebt hat
+   (Besuche, Freunde, Geschenke, Reisen), sonst aus seinem Wesen. Nie ein Satz für alle. */
+function grundFuer(art){
+  const t=S.traits,v=k=>(S.visits&&S.visits[k])||0,items=S.items||[];
+  const fr=Object.values(S.rel||{}).filter(r=>!r.gone&&r.f>=.3).sort((a,c)=>c.f-a.f)[0];
+  const neu=!Object.keys(S.visits||{}).some(k=>!PL[k]||!PL[k].home);
+  const c=[];const add=(ok,s)=>{if(ok)c.push(s)};
+  switch(art){
+    case"lesesaal":
+      add(v("bibliothek")>=3,"weil ich schon "+v("bibliothek")+"-mal in der Bibliothek war und dort nie in Ruhe zu Ende lesen kann");
+      add(items.includes("Buch"),"weil ich mein Buch gern an einem ruhigen Ort mit gutem Licht lesen würde");
+      add(fr,"weil ich mit "+(fr&&fr.name)+" gern zusammen lesen und danach darüber reden würde");
+      add(t.neugier>.6,"weil ich so viele Fragen habe und dafür Zeit und Ruhe brauche");
+      add(t.ruhig>.55,"weil ich einen stillen Ort suche, an dem mich niemand stört");
+      add(t.neugier>.45,"weil ein Buch am Tag mir nicht reicht");
+      add(t.gesellig<.5,"weil ich beim Lesen am liebsten für mich bin");
+      add(true,"weil ich gern lese, auch noch spät am Abend");break;
+    case"abendcafe":
+      add(v("restaurant")>=3,"weil ich im Restaurant immer nur kurz sitze und abends gern länger bleiben würde");
+      add(fr,"weil ich "+(fr&&fr.name)+" abends gern noch treffen würde");
+      add(t.gesellig>.6,"weil ich abends nicht allein in meinem Haus sitzen will");
+      add(t.gesellig>.45,"weil ich gern zuhöre, was die anderen am Tag erlebt haben");
+      add(t.verspielt>.5,"weil man abends bei einem Öl zusammen Quatsch machen kann");
+      add(neu,"weil ich hier neu bin und Leute kennenlernen möchte");
+      add(true,"weil der Abend schöner ist, wenn man ihn mit anderen verbringt");break;
+    case"sternwarte":
+      add(t.neugier>.6,"weil ich wissen will, was hinter den Sternen ist");
+      add(S.weather&&S.weather.type==="klar","weil der Himmel hier oft so klar ist und ich die Sterne genauer sehen möchte");
+      add(t.ruhig>.55,"weil ich nachts gern still nach oben schaue");
+      add(t.mut>.5,"weil ich eines Tages wissen will, ob man dorthin reisen kann");
+      add(t.neugier>.45,"weil ich die Sterne zählen und ihnen Namen geben möchte");
+      add(true,"weil ich mich frage, wie weit der Himmel reicht");break;
+    case"spielplatz":
+      add(items.includes("Ball"),"weil mein Ball einen richtigen Platz zum Spielen verdient");
+      add(v("park")>=3,"weil ich im Park oft bin und dort nichts zum Klettern finde");
+      add(t.verspielt>.6,"weil ich mich manchmal einfach austoben muss");
+      add(t.verspielt>.45,"weil ich gern schaukeln würde, bis mir die Antenne wackelt");
+      add(t.mut>.5,"weil ich ausprobieren will, wie hoch ich klettern kann");
+      add(fr,"weil ich mit "+(fr&&fr.name)+" gern um die Wette rennen würde");
+      add(true,"weil Spielen gute Laune macht");break;
+    case"buehne":
+      add((S.works||[]).length>0,"weil ich meine Werke gern einmal allen zeigen würde");
+      add(v("atelier")>=2,"weil im Atelier so viel entsteht, das sonst niemand sieht");
+      add(t.gesellig>.6&&t.mut>.5,"weil ich mich trauen würde, vor allen etwas vorzutragen");
+      add(t.verspielt>.45,"weil ich gern etwas vorspielen würde, auch wenn es schiefgeht");
+      add(t.gesellig>.45,"weil ich sehen möchte, was die anderen alles können");
+      add(true,"weil man dort zusammen etwas erleben kann");break;
+    case"garten":
+      add(items.includes("Blume"),"weil meine Blume Gesellschaft von anderen Pflanzen bräuchte");
+      add(v("park")>=3,"weil ich im Park so gern bei den Bäumen bin und selbst etwas wachsen lassen will");
+      add(t.ruhig>.55,"weil ich mich um etwas kümmern möchte, das langsam wächst");
+      add(t.neugier>.45,"weil ich sehen will, wie aus einem Samen etwas wird");
+      add(t.gesellig>.45,"weil man beim Gärtnern gut nebeneinander arbeiten kann");
+      add(fr,"weil ich mit "+(fr&&fr.name)+" gern zusammen ein Beet anlegen würde");
+      add(true,"weil die Stadt mehr Grün vertragen könnte");break;
+    case"leuchtturm":
+      add((S.souvenirs||[]).some(s=>/meer/i.test(s)),"weil ich am Meer war und seitdem an Leuchttürme denke");
+      add(t.fernweh>.45,"weil ich von oben in die Ferne schauen möchte");
+      add(t.mut>.6,"weil ich gern ganz hoch hinaufsteigen würde");
+      add(t.neugier>.45,"weil ich wissen will, was hinter dem Horizont liegt");
+      add(t.ruhig>.5,"weil ich mir vorstelle, wie still es da oben ist");
+      add(true,"weil man von oben die ganze Stadt auf einmal sehen könnte");break;
+  }
+  if(!c.length)return STADTBAU[art].warum;
+  /* Die konkreten Gründe stehen vorne; der letzte ist der allgemeine Rückfall. */
+  /* Gründe, die schon ein anderer Roboter für denselben Wunsch nennt, kommen nur, wenn nichts anderes bleibt. */
+  const vergeben=new Set();for(const id in W.robots){const r=W.robots[id];if(r!==S)for(const x of r.stadtWuensche||[])if(x.art===art)vergeben.add(x.warum)}
+  const frei=c.filter(x=>!vergeben.has(x)),pool=frei.length?frei:c;
+  const konkret=pool.length>1&&pool[pool.length-1]===c[c.length-1]?pool.slice(0,-1):pool;return rnd(konkret);
 }
 function rangliste(){
   const m={};
@@ -1559,7 +1634,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
     if(j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"gespraech");
     if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
-    return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:String(j.antwort).slice(0,220)};
+    return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:kurz(j.antwort,220)};
   });
 }
 /* Gespräch mit dem eigenen Menschen. Antworten sind privat: nur der Besitzer sieht die Sprechblase. */
@@ -1568,7 +1643,7 @@ async function talk(txt){
   if(R_.talking)return{text:"",busy:true};
   if(me.state==="trip"){S.notes.push({text:txt,read:false,t:stamp()});think("(Er ist auf Reise. Deine Nachricht liegt als Notiz bereit.)");return{text:"",info:"Er ist auf Reise. Deine Nachricht liegt als Notiz bereit."}}
   if(me.state==="sleep"){if(/wach|aufstehen|guten morgen/i.test(txt)){wakeUp("du");return{text:S.said[0]||""}}say("Mmh … zzz.",2500,true);remember("schlafrede","Im Schlaf deine Stimme gehört",.3);return{text:"Mmh … zzz."}}
-  if(S.game&&(S.game.kind==="ichsehe"||S.game.kind==="raetsel")){const t=answer(txt);say(t,5000,true);log("Du: „"+txt.slice(0,80)+"“ – Ich: „"+t+"“");return{text:t}}
+  if(S.game&&(S.game.kind==="ichsehe"||S.game.kind==="raetsel")){const t=answer(txt);say(t,5000,true);log("Du: „"+kurz(txt,160)+"“ – Ich: „"+t+"“");return{text:t}}
   R_.talking=true;stat("reden");need("gesell",12);S.trust=clamp(S.trust+.01,0,1);
   let r=null;
   if(brainOk(S)){setEx("curious",15000);say("…",15000,true);try{r=await aiReply(txt,bot)}catch(e){r=null}}
@@ -1576,7 +1651,7 @@ async function talk(txt){
     R_.talking=false;if(!r)r=ruleReply(txt);
     const g=GEF[r.g]||GEF.ruhe,ak=AKT[r.a]||AKT.nachdenken;
     feel(g[0]*(.5+r.s),g[1]*(.5+r.s));setEx(ak[0]||g[2],4500);if(ak[1])anim(ak[1],2000);beep(ak[0]==="happy"?"happy":"think");
-    say(r.t,Math.max(4500,r.t.length*75),true);log("Du: „"+txt.slice(0,80)+"“ – Ich: „"+r.t+"“");
+    say(r.t,Math.max(4500,r.t.length*75),true);log("Du: „"+kurz(txt,160)+"“ – Ich: „"+r.t+"“");
     return{text:r.t};
   });
 }
@@ -1587,7 +1662,7 @@ function newNpcs(){return NPCDEF.map((d,i)=>{const p=PL[d.home].door;return{name
 function newWorld(){W={v:1,time:realMin(),day:1,weather:{day:1,type:"klar",rain:false},npcs:[],robots:{},trainAt:0,epochMin:Math.floor(Date.now()/60000),budget:null};W.npcs=newNpcs();stadt();orteAktualisieren();return W}
 /* Alte Missverständnisse: Erinnerungen, in denen der Mensch etwas Körperliches in der Stadt tun soll. */
 const BODILY=/\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (ball )?spiel\w*|mitspiel\w*|zusammen (ball )?spiel\w*|vorbeikomm\w*|besuch mich)\b/i;
-function cleanBodily(b){for(const k of ["short","long"])if(Array.isArray(b[k]))b[k]=b[k].filter(m=>!BODILY.test(m.text||""));if(Array.isArray(b.said))b.said=b.said.filter(t=>!BODILY.test(t||""))}
+function cleanBodily(b){if(Array.isArray(b.said))b.said=b.said.filter(t=>t!=="…");for(const k of ["short","long"])if(Array.isArray(b[k]))b[k]=b[k].filter(m=>!BODILY.test(m.text||""));if(Array.isArray(b.said))b.said=b.said.filter(t=>!BODILY.test(t||""))}
 function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
   for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}
@@ -1597,7 +1672,9 @@ function setWorld(w){
     if(PL[b.me.place]===undefined){b.me.place=b.home;b.me.state="at";b.me.until=W.time}
     if(!b.v17){b.v17=true;withBot(b,()=>{
       const e=einstieg();if(S.owner)e.done.hallo=1;if(S.notes&&S.notes.length)e.done.notiz=1;if(S.items&&S.items.length)e.done.geschenk=1;if(S.stats&&S.stats.loben)e.done.loben=1;
-      S.begruesst=false;wunschIdee(true);startStadtWunsch();zielSetzen()})}}
+      S.begruesst=false;wunschIdee(true);startStadtWunsch();zielSetzen()})}
+    /* 1.7.1: alte, für alle gleiche Begründungen durch eigene ersetzen. */
+    if(!b.v171){b.v171=true;withBot(b,()=>{for(const x of S.stadtWuensche||[])if(STADTBAU[x.art]&&x.warum===STADTBAU[x.art].warum)x.warum=grundFuer(x.art)})}}
 }
 function getWorld(){return W}
 function newDayWeather(){const r=Math.random();W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":"Regen",rain:false}}
@@ -1643,7 +1720,7 @@ function pickHome(){const used=new Set(NPCDEF.map(d=>d.home));for(const id in W.
 function createRobot(cfg,name,keyHash){
   const home=pickHome();if(!home)return null;
   cfg=validCfg(cfg);name=cleanName(name,"Ion");
-  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;st.v17=true;
+  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;st.v17=true;st.v171=true;
   W.robots[st.id]=st;
   withBot(st,()=>{log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000);einstieg();wunschIdee(true);startStadtWunsch();zielSetzen()});
   return st;
