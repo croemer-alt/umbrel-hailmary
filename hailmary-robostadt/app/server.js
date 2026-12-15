@@ -44506,9 +44506,11 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         metBy(o.bot, S);
         return;
       }
+      const wk = stadt().wahl && Math.random() < 0.7 && wahlkampf(o);
       if (!o.npc && o.bot) {
         metBy(o.bot, S);
-        if (Math.random() < 0.3) {
+        if (wk) {
+        } else if (Math.random() < 0.3) {
           const me_ = S, idee = ideeErzaehlen(o.bot);
           if (idee) setTimeout(() => {
             if (W.robots[me_.id]) withBot(me_, () => say(idee, 6e3));
@@ -45373,6 +45375,102 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       log("Wahlrede auf dem Dorfplatz gehalten" + (hoerer.length ? ", " + hoerer.length + " haben zugeh\xF6rt" : ", aber niemand war da") + ".");
       chronik(S.name + " h\xE4lt eine Wahlrede auf dem Dorfplatz" + (hoerer.length ? " vor " + hoerer.map((o) => o.name).join(", ") : "") + ".");
     }
+    function meinung(w, wer, k, d) {
+      const M = w.meinung || (w.meinung = {}), m = M[wer] || (M[wer] = {});
+      m[k] = clamp((m[k] || 0) + d, -1, 1);
+      return m[k];
+    }
+    function wkNotiz(w, text) {
+      w.gespraeche = w.gespraeche || [];
+      w.gespraeche.unshift({ zeit: hh(W.time), datum: datumIn(0), text });
+      w.gespraeche = w.gespraeche.slice(0, 10);
+    }
+    function passtVersprechen(b, k) {
+      const art = k.versprechen, d = VB(art);
+      let s = 0;
+      if ((b.stadtWuensche || []).some((x) => x.art === art)) s += 0.6;
+      if (d.fill) for (const q in d.fill) s += (100 - (b.needs[q] || 50)) / 100 * 0.4;
+      const R = b.rel[k.id];
+      if (R) {
+        s += R.f * 0.5;
+        if (R.rival || R.streit) s -= 0.5;
+      }
+      return s - 0.2 + (Math.random() - 0.5) * 0.3;
+    }
+    var WK_FRAGE = ["Du willst B\xFCrgermeister werden, {k}? Warum {akk}?", "{k}, was hast du eigentlich vor, wenn du gewinnst?", "Ich habe geh\xF6rt, du kandidierst. Was versprichst du?"];
+    var WK_JA = ["Das gef\xE4llt mir. Ich glaube, ich w\xE4hle dich.", "{akk}? Genau das fehlt hier.", "Gute Idee. Du hast meine Stimme, wahrscheinlich."];
+    var WK_NEIN = ["Hm. {akk} brauche ich eigentlich nicht.", "Ich wei\xDF nicht. Mir w\xE4re etwas anderes wichtiger.", "Klingt nett, aber \xFCberzeugt bin ich noch nicht."];
+    var WK_FRAGE_NPC = ["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.", "\xDCbermorgen ist Wahl, {n}. Ich verspreche {akk}."];
+    function fuell(t, o) {
+      return t.replace("{k}", o.k || "").replace("{n}", o.n || "").replace("{akk}", o.akk || "");
+    }
+    function wahlkampf(o) {
+      const w = stadt().wahl;
+      if (!w || offline && Math.random() < 0.5) return false;
+      const ich = w.kandidaten.find((k) => k.id === S.id), er = w.kandidaten.find((k) => k.id === o.id);
+      const me_ = S, t0 = 17500;
+      const sag = (wer, text, dt) => {
+        if (!offline) setTimeout(() => {
+          if (!W.robots[me_.id]) return;
+          if (wer === me_.id) withBot(me_, () => say(text, 5500));
+          else bubble(wer, text, 5500);
+        }, t0 + dt);
+      };
+      if (er && !ich && !o.npc && o.bot) {
+        const d = VB(er.versprechen), grund = ((o.bot.stadtWuensche || []).find((x) => x.art === er.versprechen) || {}).warum || d.warum || "";
+        const p = passtVersprechen(S, er), wert = meinung(w, S.id, er.id, p > 0 ? 0.45 : -0.35);
+        sag(S.id, fuell(rnd(WK_FRAGE), { k: er.name, akk: d.akk }), 0);
+        sag(er.id, "Ich will " + d.akk + " bauen" + (grund ? ", " + grund.replace(/^,\s*/, "") : "") + ".", 3800);
+        sag(S.id, fuell(rnd(p > 0 ? WK_JA : WK_NEIN), { akk: d.akk[0].toUpperCase() + d.akk.slice(1) }), 7800);
+        remember("wk-" + er.id, er.name + " will " + d.akk + " bauen. Ich finde das " + (p > 0 ? "gut" : "nicht so \xFCberzeugend"), 0.6);
+        log("Mit " + er.name + " \xFCber die Wahl gesprochen. Versprechen: " + d.akk + ". " + (p > 0 ? "Gef\xE4llt mir." : "\xDCberzeugt mich noch nicht."));
+        withBot(o.bot, () => {
+          log(me_.name + " hat mich nach meinem Wahlversprechen gefragt" + (p > 0 ? " und findet es gut." : " und ist noch skeptisch."));
+          if (p > 0) feel(0.08, 0.05);
+        });
+        wkNotiz(w, S.name + " fragt " + er.name + " nach dem Versprechen (" + d.n + ") und ist " + (p > 0 ? "daf\xFCr." : "noch skeptisch."));
+        S.wkGehoert = S.wkGehoert || {};
+        S.wkGehoert[er.id] = { name: er.name, akk: d.akk, gut: p > 0, wahl: w.nr };
+        return true;
+      }
+      if (ich && o.npc && Math.random() < 0.6) {
+        const d = VB(ich.versprechen), R = S.rel[o.id], ja = (R ? R.f : 0) + Math.random() * 0.6 > 0.45;
+        meinung(w, o.id, S.id, ja ? 0.4 : -0.2);
+        sag(S.id, fuell(rnd(WK_FRAGE_NPC), { n: o.name, akk: d.akk }), 0);
+        sag(o.id, ja ? rnd(["Mal sehen. Klingt aber gut.", "Vielleicht. Du warst immer nett zu mir.", "Ich \xFCberleg's mir. Eher ja."]) : rnd(["Hm. Ich w\xE4hle, wen ich will.", "Erst mal sehen, was die anderen sagen."]), 4200);
+        wkNotiz(w, S.name + " wirbt bei " + o.name + " f\xFCr " + d.akk + (ja ? ". " + o.name + " ist angetan." : ". " + o.name + " bleibt zur\xFCckhaltend."));
+        return true;
+      }
+      const G = Object.entries(S.wkGehoert || {}).filter(([id, x]) => x.wahl === w.nr && id !== o.id && w.kandidaten.some((k) => k.id === id));
+      if (G.length && !o.npc && o.bot && !er) {
+        const [kid, x] = rnd(G), gut = x.gut;
+        sag(S.id, "Hast du geh\xF6rt? " + x.name + " will " + x.akk + " bauen. " + (gut ? "Ich finde das gut." : "Ich bin nicht sicher."), 0);
+        const R = o.bot.rel[S.id], vertrauen = R ? R.f : 0.1;
+        const k = w.kandidaten.find((y) => y.id === kid), eigen = passtVersprechen(o.bot, k);
+        const d = (gut ? 0.2 : -0.15) * (0.5 + vertrauen) + (eigen > 0 ? 0.1 : -0.05);
+        meinung(w, o.id, kid, d);
+        sag(o.id, eigen > 0 ? rnd(["Wirklich? Das klingt gut.", "Das w\xE4re nicht schlecht."]) : rnd(["Hm, brauchen wir das?", "Na ja. Mal sehen."]), 4200);
+        withBot(o.bot, () => {
+          remember("wk-" + kid, me_.name + " erz\xE4hlt: " + x.name + " will " + x.akk + " bauen", 0.45);
+          o.bot.wkGehoert = o.bot.wkGehoert || {};
+          if (!o.bot.wkGehoert[kid]) o.bot.wkGehoert[kid] = { name: x.name, akk: x.akk, gut: eigen > 0, wahl: w.nr };
+        });
+        wkNotiz(w, S.name + " erz\xE4hlt " + o.name + ", was " + x.name + " verspricht (" + x.akk + ")" + (eigen > 0 ? ". Das kommt gut an." : ". " + o.name + " ist unsicher."));
+        return true;
+      }
+      return false;
+    }
+    function wahlStimmung(w) {
+      const out = {};
+      for (const k of w.kandidaten) out[k.id] = { dafuer: 0, dagegen: 0 };
+      for (const wer in w.meinung || {}) for (const k in w.meinung[wer]) {
+        if (!out[k]) continue;
+        const v = w.meinung[wer][k];
+        if (v > 0.15) out[k].dafuer++;
+        else if (v < -0.15) out[k].dagegen++;
+      }
+      return out;
+    }
     function wahlAuszaehlen() {
       const st = stadt(), w = st.wahl;
       w.kandidaten = w.kandidaten.filter((k) => W.robots[k.id]);
@@ -45395,7 +45493,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           if (k.id === id) s = 1.6 + b.traits.mut;
           else {
             const R = b.rel[k.id];
-            s = (R ? R.f * 1.6 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.5 : 0) + (k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen) ? 0.8 : 0) - (R && (R.rival || R.streit) ? 0.6 : 0) + (b.wahlTipp === k.id ? 1.2 : 0) + Math.random() * 0.6;
+            s = (R ? R.f * 1.6 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.5 : 0) + (k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen) ? 0.8 : 0) - (R && (R.rival || R.streit) ? 0.6 : 0) + (b.wahlTipp === k.id ? 1.2 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 1.2 + Math.random() * 0.6;
           }
           if (s > bs) {
             bs = s;
@@ -45410,7 +45508,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         let best = w.kandidaten[0], bs = -1e9;
         for (const k of w.kandidaten) {
           const c = W.robots[k.id], R = c && c.rel[n.name];
-          const s = (R ? R.f * 1.5 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.5 : 0) + Math.random() * 0.8;
+          const s = (R ? R.f * 1.5 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.5 : 0) + (((w.meinung || {})[n.name] || {})[k.id] || 0) * 1.2 + Math.random() * 0.8;
           if (s > bs) {
             bs = s;
             best = k;
@@ -47329,7 +47427,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       });
       return {
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
-        wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, kandidaten: w.kandidaten.map((k) => ({ id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
+        wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
         bau: b ? { art: b.art, titel: b.titel, p: Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)), muenzen: b.muenzen, muenzZiel: b.muenzZiel, std: Math.round(b.arbeit / 6) / 10, zielStd: Math.round(b.arbeitZiel / 60), von: b.von, datum: b.datum, gruende: b.gruende || [], helfer: Object.values(b.helfer).map((h) => ({ name: h.name, min: Math.round(h.min), muenzen: h.muenzen, npc: !!h.npc })).sort((x, y) => y.min - x.min) } : null,
         gebaeude: st.gebaeude.map((g) => ({ art: g.art, titel: g.titel, datum: g.datum, von: g.von, helfer: g.helfer })),
