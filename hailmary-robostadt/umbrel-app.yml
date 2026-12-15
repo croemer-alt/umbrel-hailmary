@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.13.0"
+version: "1.14.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Glaubwürdigere Roboter: Jeder Roboter macht sich morgens einen Tagesplan (sichtbar unter Ziele und Wünsche) und schaut abends im Tagebuch zurück, was geklappt hat. Er verabredet sich mit Freunden, merkt sich, wo er heute schon war und was du ihm erzählt hast, und wiederholt sich nicht mehr wörtlich. Statt Zahlen spricht er von Gefühlen. Wer knapp bei Kasse ist, macht sich Sorgen, behält eine kleine Reserve und arbeitet erst, bevor er Geld ausgibt. Lange allein macht einsam, Erfolge machen eine Weile stolz."
+releaseNotes: "Keine starre 22-Uhr-Regel mehr: Jeder Roboter hat jetzt seinen eigenen Schlafrhythmus (Nachteule, Frühaufsteher oder dazwischen, zu sehen unter Charakter). Redest oder spielst du abends mit ihm, bleibt er wach, bis spätestens 1 Uhr. Wer spät ins Bett geht, schläft am nächsten Morgen länger und ist trotzdem etwas müde."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

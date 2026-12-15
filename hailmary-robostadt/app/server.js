@@ -43608,13 +43608,13 @@ var require_sim = __commonJS({
         goTo(me, pk);
         return;
       }
-      const nacht = h >= 22 || h < 6;
+      const nacht = istNacht(h);
       if (me.place === S.home && nacht) {
         fallAsleep("abend");
         return;
       }
       if (n.ruhe < 22 || nacht) {
-        think(n.ruhe < 22 ? "Ich bin ersch\xF6pft. Nach Hause." : "Es ist sp\xE4t. Zeit zu schlafen.");
+        think(n.ruhe < 22 ? "Ich bin ersch\xF6pft. Nach Hause." : schlafTyp() === "fruehaufsteher" ? "F\xFCr mich ist jetzt Schlafenszeit. Morgen geht es fr\xFCh los." : "Es ist sp\xE4t. Zeit zu schlafen.");
         goTo(me, S.home, { sleep: true });
         return;
       }
@@ -46389,10 +46389,49 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         }
       }
     }
+    function chrono() {
+      if (typeof S.chrono !== "number") {
+        const t = S.traits;
+        S.chrono = +clamp((t.verspielt - 0.5) * 1.2 + (t.neugier - 0.5) * 0.8 - (t.ruhig - 0.5) * 1.4 + (Math.random() - 0.5) * 0.8, -1, 1).toFixed(2);
+      }
+      return S.chrono;
+    }
+    function schlafWackeln(k) {
+      const x = Math.sin((S.day || 0) * 12.9898 + chrono() * 78.233 + k) * 43758.5453;
+      return (x - Math.floor(x) - 0.5) * 0.5;
+    }
+    function bettZeit() {
+      return 22 + chrono() + schlafWackeln(1);
+    }
+    function aufstehZeit() {
+      return 6 + chrono() * 0.9 + schlafWackeln(2) + (S.muede || 0) / 60;
+    }
+    function schlafTyp() {
+      const c = chrono();
+      return c > 0.35 ? "nachteule" : c < -0.35 ? "fruehaufsteher" : "normal";
+    }
+    function menschWach() {
+      return !!S.game || Date.now() - (S.menschAktiv || 0) < 12 * 6e4;
+    }
+    function istNacht(h) {
+      h = h == null ? hour() : h;
+      const bett = bettZeit(), auf = Math.min(9, aufstehZeit());
+      const spaet = h >= bett || h < auf;
+      if (!spaet) return false;
+      if (menschWach() && (h >= bett || h < 1)) return false;
+      return true;
+    }
     function fallAsleep(why2) {
       const me = S.me;
       if (me.state === "sleep") return;
       if (hour() >= 19 || hour() < 5 || why2 === "abend") tagesplanRueckblick();
+      {
+        const h = hour(), hh2 = h < 12 ? h + 24 : h, spaet = Math.round((hh2 - bettZeit()) * 60);
+        if (why2 !== "erschoepft" && (h >= 17 || h < 5)) {
+          S.muede = clamp(spaet > 20 ? spaet : 0, 0, 120);
+          if (S.muede >= 30) think(menschWach() ? "Das war sch\xF6n mit dir, aber jetzt bin ich wirklich m\xFCde." : "Viel zu sp\xE4t heute. Morgen bin ich bestimmt m\xFCde.");
+        }
+      }
       me.state = "sleep";
       S.fx.ex = null;
       me.hidden = me.place === S.home;
@@ -46450,6 +46489,14 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         setEx("happy");
         say(pickLine([S.owner ? "Guten Morgen, " + S.owner + "." : "Guten Morgen.", "Systeme laufen.", "Ich habe etwas Seltsames getr\xE4umt."]));
       }
+      if ((S.muede || 0) >= 30 && why2 !== "du") {
+        S.needs.ruhe = Math.min(S.needs.ruhe, 72);
+        feel(-0.04, -0.1);
+        setEx("sleepy");
+        say(pickLine(["*g\xE4hn* \u2026 Guten Morgen.", "Noch ganz verschlafen.", "Gestern war sp\xE4t."]));
+        log("Etwas l\xE4nger geschlafen, weil es gestern sp\xE4t wurde. Trotzdem noch m\xFCde.");
+      }
+      S.muede = 0;
       think("Ein neuer Tag.");
       S.letzteBegegnung = S.time;
       S.einsam = false;
@@ -46590,6 +46637,12 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       } else think("Ein gemischter Tag. Manches hat geklappt, manches nicht.");
       remember("plan-" + S.day, "Tagesr\xFCckblick: " + ok + " von " + N + " Vorhaben geschafft", 0.45);
       S.planGestern = { tag: S.day, ok, N, satz };
+    }
+    function schlafLage() {
+      const t = schlafTyp(), h = hour();
+      let x = t === "nachteule" ? "Du bist eine Nachteule und gehst gern sp\xE4t ins Bett." : t === "fruehaufsteher" ? "Du bist Fr\xFChaufsteher und wirst abends fr\xFCh m\xFCde." : "";
+      if (h >= bettZeit() || h < 1) x += (x ? " " : "") + (menschWach() ? "Eigentlich ist schon Schlafenszeit, aber du bleibst noch auf, weil dein Mensch gerade mit dir redet oder spielt. Du bist schon etwas m\xFCde." : "Es ist Schlafenszeit.");
+      return x;
     }
     function planLage() {
       const P = planHeute();
@@ -46740,12 +46793,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       S.mood.a += (aT - S.mood.a) * 0.03;
       for (const m of S.short) m.w *= 0.9995;
       if (me.state === "sleep") {
-        if (n.ruhe >= 99 && h >= 6 && h < 22 || n.ruhe >= 80 && h >= 7 && h < 21 && Math.random() < 0.03) wakeUp("auto");
+        const auf = aufstehZeit();
+        if (h < bettZeit() - 1 && (n.ruhe >= 99 && h >= auf || n.ruhe >= 80 && h >= auf + 1 && h < 21 && Math.random() < 0.03)) wakeUp("auto");
       } else if (me.state === "trip") {
         if (S.time >= me.until) tripReturn();
       } else if (me.state !== "walk" && n.ruhe < 4) fallAsleep("erschoepft");
       else if (me.state === "at") {
-        if ((h >= 22 || h < 6) && !S.game) {
+        if (istNacht(h) && !S.game) {
           if (me.place !== S.home) {
             if (S.time < me.until - 1) me.until = S.time;
           } else if (me.until > S.time + 15) me.until = S.time + 15;
@@ -47159,6 +47213,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function play(a) {
       const g = String(a.game || "");
+      if (g !== "nein" && g !== "stop") S.menschAktiv = Date.now();
       if (g === "nein") {
         if (S.invite) {
           S.invite = null;
@@ -47386,6 +47441,7 @@ Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "k
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
 ${gedaechtnisLage()}
 ${planLage()}
+${schlafLage()}
 Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).concat(S.thoughts.slice(0, 5).map((x) => x.text)).join(" | ") || "nichts"}.`;
     }
     async function ask(p, kind, bot) {
@@ -47499,6 +47555,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     }
     async function talk(txt) {
       const bot = S, R_ = rt(), me = S.me;
+      if (me.state !== "sleep") S.menschAktiv = Date.now();
       if (R_.talking) return { text: "", busy: true };
       if (me.state === "trip") {
         S.notes.push({ text: txt, read: false, t: stamp() });
@@ -47895,6 +47952,8 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         delete o.regal;
         o.regalAnzahl = buecher.KATALOG.length;
         o.wahlNeigung = wahlNeigung(b);
+        chrono();
+        o.schlaf = { typ: schlafTyp(), bett: bettZeit(), auf: 6 + S.chrono * 0.9, muede: S.muede || 0 };
         o.suchenProTag = config2.get().searchesPerDay;
         o.websuche = !!config2.get().webSearch;
         o.vorhabenP = vorhabenP();
