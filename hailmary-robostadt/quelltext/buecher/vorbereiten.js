@@ -16,7 +16,12 @@ fs.mkdirSync(ZIEL, { recursive: true });
 
 const ENDE = /^(\*\*\* ?END OF|End of (the )?Project Gutenberg|Ende dieses Projekt|\s*\[ Im folgenden werden|Anmerkungen zur Transkription\s*$|\s*\| Anmerkungen zur Transkription|\s*(Gedruckt in der|Druck von) )/;
 
+// Fachbücher: „Druck von …“ ist dort meist Physik, kein Impressum.
+const ENDE_FACH = /^(\*\*\* ?END OF|End of (the )?Project Gutenberg|Ende dieses Projekt)/;
+
 const MARKE = /(^|[\s(»„"'–-])[_=~]([^_=~]{1,400}?)[_=~](?=$|[\s.,;:!?)«“"'–-])/gmu;
+
+const MARKE2 = /(^|[\s(»„"'–-])[$^#*+]([^$^#*+]{1,200}?)[$^#*+](?=$|[\s.,;:!?)«“"'–-])/gmu;
 
 function lesen(datei) {
   const buf = fs.readFileSync(path.join(ROH, datei));
@@ -41,13 +46,15 @@ function aufbereiten(b) {
   if (a < 0) throw new Error(b.id + ": Anfang „" + b.ab + "“ nicht gefunden");
   let e = zeilen.length;
   for (let i = a + 1; i < zeilen.length; i++) {
-    if (ENDE.test(zeilen[i]) || (b.bis && zeilen[i].trim().startsWith(b.bis))) { e = i; break; }
+    if ((b.fach ? ENDE_FACH : ENDE).test(zeilen[i]) || (b.bis && zeilen[i].trim().startsWith(b.bis))) { e = i; break; }
   }
   const text = zeilen.slice(a, e)
     .filter(z => !/^\s*\[(Illustration|Abbildung)[^\]]*\]?\s*$/i.test(z))
     .join("\n")
     .replace(/\[Illustration[^\]]*\]/gi, "")
     .replace(MARKE, "$1$2")                       // _gesperrt_, =fett=, ~Antiqua~
+    .replace(b.fach ? MARKE2 : /(?!)/g, "$1$2")    // Fachbücher: $fett$, ^gesperrt^, #fett#, *Antiqua*
+    .replace(b.fach && !b.sprache ? /[$^#~]/g : /(?!)/g, "")   // übrige Markierungen in deutschen Fachbüchern
     .replace(/(?<=[\p{L}.!?])[_=~]|[_=~](?=\p{L})/gu, "")   // übrige Satzzeichen-Markierungen
     .replace(/(\p{L})\s?--\s?/gu, "$1 – ")
     .replace(/[ \t]+$/gm, "");
@@ -75,7 +82,9 @@ function aufbereiten(b) {
 }
 
 let gesamt = 0;
+const NUR = process.argv.slice(3);   // optional: nur diese Bücher neu erzeugen
 for (const b of KATALOG) {
+  if (NUR.length && !NUR.includes(b.id)) continue;
   const passagen = aufbereiten(b);
   const out = JSON.stringify({ id: b.id, passagen });
   fs.writeFileSync(path.join(ZIEL, b.id + ".json"), out);

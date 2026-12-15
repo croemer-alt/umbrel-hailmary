@@ -949,14 +949,15 @@ function renderRathaus(){
 }
 let regalSig="";
 function renderRegal(){
-  const L=S.regalListe||[],R=S.recherchen||[];const sig=JSON.stringify([L,R,S.websuche,S.suchenProTag]);if(sig===regalSig)return;regalSig=sig;
+  const L=S.regalListe||[],R=S.recherchen||[];const sig=JSON.stringify([L,R,S.websuche,S.suchenProTag,S.fachwissen,S.fachwunsch]);if(sig===regalSig)return;regalSig=sig;
+  const FW=Object.entries(S.fachwissen||{}).filter(([,v])=>v>=.01).map(([g,v])=>g+" "+Math.round(v*100)+" %");
   const st=b=>b.fertig?"ausgelesen":b.abgebrochen?"abgebrochen":b.jetzt?"liest er gerade":"angefangen";
   const eind=n=>n>.3?"gefällt ihm sehr":n>.05?"gefällt ihm":n<-.3?"gefällt ihm nicht":n<-.05?"zäh für ihn":"noch unentschieden";
-  $("regal").innerHTML=L.length?L.map((b,i)=>`<div class="buch"><b>${esc(b.titel)}</b><small>${esc(b.autor)}, ${b.jahr} · ${esc(st(b))} · ${esc(eind(b.note))}</small>
+  $("regal").innerHTML=(FW.length||S.fachwunsch?`<p class="note" style="margin-top:0">${FW.length?"<b>Fachwissen:</b> "+esc(FW.join(", "))+". Hilft beim Reparieren und Bauen. ":""}${S.fachwunsch?"Will mehr über "+esc(S.fachwunsch)+" lesen.":""}</p>`:"")+(L.length?L.map((b,i)=>`<div class="buch"><b>${esc(b.titel)}</b><small>${b.fach?"Fachbuch "+esc(b.fach)+" · ":""}${esc(b.autor)}, ${b.jahr} · ${esc(st(b))} · ${esc(eind(b.note))}</small>
     <div class="bar"><i style="width:${b.fortschritt}%;background:var(--acc2)"></i></div>
     ${b.zitate[0]?`<q>${esc(b.zitate[0].text)}</q>`:""}${b.gedanken[0]?`<p>${esc(b.gedanken[0].text)}${b.gedanken[0].ai?'<span class="ai">KI</span>':""}</p>`:""}${b.gelernt[0]?`<p><small>Gelernt:</small> ${esc(b.gelernt[0])}</p>`:""}
     ${b.zitate.length>1||b.gelernt.length>1?`<details${i===0?"":""}><summary>Mehr gemerkte Stellen</summary>${b.zitate.slice(1).map(z=>`<q>${esc(z.text)}</q>`).join("")}${b.gelernt.slice(1).map(g=>`<p><small>Gelernt:</small> ${esc(g)}</p>`).join("")}</details>`:""}</div>`).join("")
-    :`<p class="empty">Noch kein Buch angefangen. Im Regal stehen ${S.regalAnzahl||15} echte Klassiker, von Goethe bis Kafka. Er sucht sich selbst eins aus, wenn er in die Bibliothek geht. Du kannst ihm per Notiz einen Titel empfehlen.</p>`;
+    :`<p class="empty">Noch kein Buch angefangen. Im Regal stehen ${S.regalAnzahl||24} echte Bücher: Klassiker von Goethe bis Kafka. Dazu Fachbücher über Mechanik, Elektrik, Klempnerei und Physik. Er sucht sich selbst eins aus, wenn er in die Bibliothek geht. Du kannst ihm per Notiz einen Titel empfehlen.</p>`);
   $("rech").innerHTML=R.length?R.slice(0,5).map(x=>`<li class="blk"><time>Tag ${x.tag}</time><b>${esc(x.frage)}</b><br>${esc(x.gelernt)}${x.gedanke?`<br><small>${esc(x.gedanke)}</small>`:""}${x.quellen&&x.quellen.length?"<br>"+x.quellen.map(q=>/^https?:\/\//.test(q.url)?`<a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${esc(q.titel)}</a>`:"").join(" · "):""}</li>`).join("")
     :`<li class="empty">Noch nichts recherchiert.</li>`;
   $("rechNote").textContent=S.websuche===false?"Die Websuche ist in den Einstellungen ausgeschaltet.":"Am Rechner sucht er sich selbst ein Thema und recherchiert im Internet, höchstens "+(S.suchenProTag===1?"einmal":S.suchenProTag+"-mal")+" am Tag. Dafür braucht er die KI und etwas Budget (etwa 1 bis 3 Cent je Recherche).";
@@ -997,7 +998,7 @@ function openCard(k){
   else if(k==="werkstatt"){rows.push("Entfernt Rost. Kratzer bleiben als Erinnerung. Hier bauen die Roboter auch Dinge für ihr Haus.");for(const r of WD.robots)if(r.vorhaben)rows.push(r.name+" baut „"+r.vorhaben.titel+"“: "+r.vorhaben.p+" %"+(r.vorhaben.material?"":" (spart für Material)"))}
   else if(k==="markt")rows.push("Hier verkauft er Skizzen, 3 Münzen pro Stück.");
   else if(k==="rathaus"){rows.push("Hier hängen die Reparaturaufträge aus, auf der Treppe halten die Kandidaten ihre Reden, und am Wahlabend werden hier die Stimmen gezählt.");const st=WD.stadt;if(st){if(st.wahlfeier)rows.unshift("Gerade wird die Wahl von "+st.wahlfeier+" gefeiert!");const of=(st.kaputt||[]).filter(a=>!a.von);rows.push(of.length?"Offene Aufträge: "+of.map(a=>a.n+" ("+a.lohn+" Münzen)").join(", "):"Gerade keine offenen Reparaturaufträge.");rows.push("Stadtkasse: "+st.kasse+" Münzen");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+".");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+".")}}
-  else if(k==="bibliothek")rows.push("Ein Regal mit echten Klassikern (Goethe, Kafka, Storm, Spyri und mehr) und ein Rechner mit Internet für Recherchen.");
+  else if(k==="bibliothek")rows.push("Ein Regal mit echten Klassikern (Goethe, Kafka, Storm, Spyri und mehr), ein Fachregal (Mechanik, Elektrik, Klempnerei, Physik) und ein Rechner mit Internet für Recherchen. Fachbücher machen geschickter beim Reparieren und Bauen.");
   else{const f=Object.keys(p.fill||{}).map(q=>NEEDS[q][0]).join(", ");if(f)rows.push("Gut für: "+f)}
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
   if(!p.home)rows.push("Geöffnet "+(p.open[0]===0&&p.open[1]===24?"immer":p.open[0]+" bis "+p.open[1]+" Uhr")+(isOpen(k,h)?"":", gerade zu"));
