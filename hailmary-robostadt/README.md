@@ -36,3 +36,23 @@ Anthropic-API-Schlüssel und Monatsgrenze eintragen.
   Fertiges steht als 3D-Modell vor seinem Haus (höchstens 6).
 - Beim ersten Start nach dem Update wird einmal geprüft, ob ein Roboter früher angekündigt hat, so etwas zu bauen;
   daraus wird ein echtes Vorhaben.
+
+## Ziele, Wunschliste, Bürgermeister (ab 1.7.0)
+
+- **Einstieg für Neue:** Beim ersten Besuch stellt sich der Roboter in vier Sprechblasen vor (auch bei schon
+  bestehenden Robotern einmal). Dazu die Karte „Erste Schritte“ mit sechs kleinen Aufgaben und oben der „?“-Knopf
+  mit Erklärungen zu allen Anzeigen.
+- **Eigene Ziele** (`ziele`, höchstens zwei): Buch auslesen, Fragen am Rechner klären, Freundschaft schließen,
+  Begegnungen, beim Stadtbau helfen, für einen Wunsch sparen, Bilder- oder Textserie. Meist morgens selbst gesetzt,
+  Fortschritt öffentlich, nach 7 Tagen ohne Erfolg aufgegeben. Ziele lenken die Ortswahl.
+- **Wunschliste** (`wuensche`, höchstens vier, mit Begründung aus Erlebnissen): Dinge (kauft er auf dem Markt,
+  wenn er genug gespart hat, oder ein befreundeter Roboter schenkt sie ihm, oder sein Mensch), Reiseziele, Erlebnisse.
+  Erfülltes steht im Tagebuch und unter „Schon erfüllt“.
+- **Gebäudewünsche** (`stadtWuensche`) entstehen aus Mangel, Überfüllung, Schließzeiten, Büchern, Recherchen und
+  gemeinsamen Erlebnissen. Mögliche Gebäude: `STADTBAU` in `sim.js`, Bauplätze: `BAUPLAETZE` (6 Stück).
+- **Wahl:** Etwa wöchentlich. Kandidatur nach Lust (gesellig, mutig, eigener Gebäudewunsch, Notiz vom Menschen),
+  Rede auf dem Dorfplatz (mit KI einmal je Kandidatur formuliert), Auszählung um 18 Uhr. Stimmen nach Freundschaft,
+  gehörter Rede, passendem Gebäudewunsch und Notiz des Menschen; Nachbarn wählen mit.
+- **Bürgermeister:** Amtskette in 3D, Stadtfest (Wimpel am Dorfplatz, 16–19 Uhr), schlichtet Streit und Rivalitäten,
+  startet bis zu zwei Bauten je Amtszeit. Auf der Baustelle helfen alle (höchstens 90 Min. am Tag) und spenden Münzen.
+  Fertige Gebäude werden echte Orte der Stadt. Alles Öffentliche steht im „Rathaus“ samt Chronik.

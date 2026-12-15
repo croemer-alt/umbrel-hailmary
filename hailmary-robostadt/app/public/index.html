@@ -122,6 +122,19 @@ body.guest .guestonly{display:block}
 footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 0 30px;color:var(--soft);font-size:13px}
 footer button{min-height:36px;padding:4px 12px}
 #invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--acc2)}#invite span{flex:1 1 200px;font-weight:600}#invite[hidden]{display:none}#gameNote{font-size:15px;color:var(--ink,inherit);background:var(--panel2);border-left:3px solid var(--acc2);padding:8px 10px;border-radius:8px}h3.sub{font-size:13px;margin:14px 0 6px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}#playRow button.armed{outline:2px solid var(--acc2)}
+#helpBtn{min-width:44px;padding:8px 0;font-size:18px;font-weight:800}
+#help{position:fixed;inset:0;z-index:26;background:rgba(10,11,13,.78);overflow:auto;padding:20px 12px}#help[hidden]{display:none}#help .card{max-width:720px;margin:0 auto}#help h3{color:var(--acc);font-size:16px;margin:16px 0 6px}#help p,#help li{font-size:15px;color:#d8d3ca;margin:4px 0}#help ul{padding-left:20px;margin:4px 0}
+#einstiegC[hidden]{display:none}.gruss{background:var(--panel2);border-left:3px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-style:italic;color:#e3ded5}.gruss p{margin:3px 0}
+ol.schritte{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
+ol.schritte li{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 38px;position:relative;font-size:14px}ol.schritte li b{display:block;font-size:15px}ol.schritte li small{color:var(--soft)}
+ol.schritte li::before{content:"";position:absolute;left:10px;top:11px;width:18px;height:18px;border-radius:50%;border:2px solid var(--soft)}ol.schritte li.ok{opacity:.6}ol.schritte li.ok::before{background:var(--acc2);border-color:var(--acc2)}ol.schritte li.ok b{text-decoration:line-through}
+.ziel{padding:8px 0;border-bottom:1px solid var(--line)}.ziel b{display:block;font-size:15px}.ziel .bar{height:8px;margin:5px 0 2px}.ziel small{color:var(--soft);font-size:13px}
+.typ{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-right:6px;border:1px solid var(--soft);color:var(--soft);vertical-align:1px}.typ.lernen{border-color:#7fb6c9;color:#7fb6c9}.typ.sozial{border-color:#d98fb0;color:#d98fb0}.typ.sparen{border-color:#e3a45a;color:#e3a45a}.typ.kreativ{border-color:#d9705f;color:#d9705f}
+.wunsch{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.wunsch div{flex:1 1 200px}.wunsch b{display:block;font-size:15px}.wunsch small{color:var(--soft);font-size:13px;display:block}.wunsch button{min-height:38px;padding:4px 12px}
+details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
+.amt{display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.amt .kette{width:40px;height:40px;border-radius:50%;border:4px solid #d4af37;flex:none;display:grid;place-items:center;color:#d4af37;font-weight:800}
+.kand{background:var(--panel2);border-radius:12px;padding:8px 12px;margin:6px 0;border:1px solid var(--line)}.kand q{display:block;font-style:italic;color:#d8d3ca;margin-top:4px;quotes:"„" "“"}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:6px;background:#d4af37;color:#1b1408}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 </style>
 </head>
@@ -131,6 +144,7 @@ footer button{min-height:36px;padding:4px 12px}
   <h1 id="title">Robo-Stadt</h1>
   <span id="clock">Tag 1 · 08:00</span>
     <button id="soundBtn">Ton aus</button>
+  <button id="helpBtn" aria-label="Hilfe: Was bedeutet was?" title="Was bedeutet was?">?</button>
   <button id="newBtn">Roboter erschaffen</button>
 </header>
 
@@ -145,6 +159,13 @@ footer button{min-height:36px;padding:4px 12px}
 </section>
 
 <section class="card guestonly" style="margin-top:14px"><h2>Willkommen in der Robo-Stadt</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button></section>
+<section class="card mine" id="einstiegC" hidden style="margin-top:14px">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
+  <div class="gruss" id="eGruss" hidden></div>
+  <p class="note" style="margin-top:4px">Probier jeden Weg einmal aus. Danach weißt du, wie du ihn begleiten kannst.</p>
+  <ol class="schritte" id="eListe"></ol>
+  <div class="inrow"><button id="eHaus">Sein Zuhause zeigen</button><button id="eHilfe">Was bedeutet was?</button></div>
+</section>
 
 <div class="cols mine">
   <section class="card">
@@ -154,7 +175,7 @@ footer button{min-height:36px;padding:4px 12px}
     <form class="inrow" id="noteF"><input id="note" autocomplete="off" placeholder="Notiz hinterlassen, er liest sie später"><button>Hinterlassen</button></form>
     <div class="inrow"><button data-a="loben">Loben</button><button data-a="kritik">Kritisieren</button><button data-a="rufen">Nach Hause bitten</button></div>
     <div class="inrow">
-      <select id="wishSel" aria-label="Wunsch"><option value="">Einen Wunsch äußern …</option></select>
+      <select id="wishSel" aria-label="Wunsch"><option value="">Um etwas bitten …</option></select>
       <select id="giftSel" aria-label="Geschenk"><option value="">Etwas schenken …</option></select>
     </div>
     <div id="invite" hidden><span id="inviteTxt"></span><button class="pri" id="inviteYes">Ja, gern</button><button id="inviteNo">Jetzt nicht</button></div>
@@ -178,6 +199,26 @@ footer button{min-height:36px;padding:4px 12px}
   </section>
 </div>
 
+<div class="cols">
+  <section class="card mine" id="zwC">
+    <h2>Ziele und Wünsche</h2>
+    <h3 style="margin-top:0">Seine Ziele</h3><div id="zZiele"></div>
+    <details><summary>Schon erreicht</summary><ul class="l" id="zFertig"></ul></details>
+    <h3>Seine Wunschliste</h3><div id="wListe"></div>
+    <details><summary>Schon erfüllt</summary><ul class="l" id="wErfuellt"></ul></details>
+    <h3>Für die Stadt wünscht er sich</h3><ul class="l" id="swListe"></ul>
+    <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
+  </section>
+  <section class="card" id="rathausC">
+    <h2>Rathaus</h2>
+    <div id="rAmt"></div><div id="rWahl"></div><div id="rBau"></div>
+    <h3>Gebäudewünsche der Stadt</h3><ul class="l" id="rWuensche"></ul>
+    <div id="rGebaut"></div>
+    <details open><summary>Chronik der Stadt</summary><ul class="l" id="rChronik"></ul></details>
+    <p class="note">Die Roboter wählen selbst. Euren eigenen Roboter könnt ihr nur per Notiz beeinflussen, zum Beispiel „Wähl doch Neo“ oder „Kandidier doch mal“.</p>
+  </section>
+</div>
+
 <section class="card mine" style="margin-bottom:14px">
   <h2>Seine Werke</h2>
   <div id="works"></div>
@@ -198,6 +239,25 @@ footer button{min-height:36px;padding:4px 12px}
 <footer><span id="netState"></span><span style="margin-right:auto"></span><button id="admBtn">Einstellungen</button></footer>
 </div>
 <div id="flash" hidden></div>
+<div id="help" hidden><section class="card">
+  <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;margin-right:auto">Was bedeutet was?</h2><button id="helpClose">Schließen</button></div>
+  <h3>Worum geht es?</h3>
+  <p>Dein Roboter lebt selbstständig in dieser Stadt, rund um die Uhr, auch wenn die Seite zu ist. Er hat Gefühle, Bedürfnisse, ein Gedächtnis, eigene Ziele und Wünsche. Du bist nicht in der Stadt, sondern schaust zu und begleitest ihn. Er entscheidet immer selbst.</p>
+  <h3>Was kann ich tun?</h3>
+  <ul><li><b>Reden:</b> Schreib ihm etwas. Er antwortet nur dir.</li><li><b>Loben und Kritisieren:</b> Er merkt sich, wofür, und macht das öfter oder seltener.</li><li><b>Notiz:</b> Er liest sie beim nächsten Überlegen. So kannst du ihm Bücher empfehlen oder ihn bei der Wahl beeinflussen.</li><li><b>Um etwas bitten:</b> zum Beispiel „Male mir ein Bild“. Er kann ablehnen.</li><li><b>Schenken:</b> Am meisten freut er sich über Dinge von seiner Wunschliste.</li><li><b>Spielen:</b> Ball, Stöckchen, Verstecken, Rätsel. Nur, wenn er Lust hat.</li><li><b>In der Stadt tippen:</b> auf einen Ort, um ihn vorzuschlagen, oder auf einen Roboter, um zu sehen, was er macht.</li></ul>
+  <h3>Die Anzeigen oben links</h3>
+  <ul><li><b>Münzen:</b> verdient er mit Skizzen auf dem Markt. Er gibt sie für Kino, Essen, Ausflüge, Material und Wünsche aus (siehe Kassenbuch).</li><li><b>Sauber:</b> 100 ist frisch gewaschen. Draußen und im Regen wird er schmutzig.</li><li><b>Rost:</b> entsteht bei Regen und Schmutz. In der Werkstatt oder mit dem Ölkännchen wird er wieder weniger.</li></ul>
+  <h3>Innenleben</h3>
+  <ul><li><b>Bedürfnisse</b> (0 bis 100): Akku, Ausgeruht, Neugier, Gesellschaft, Erschaffen, Bewegung. Sinkt eins, sucht er sich einen Ort, der es wieder füllt.</li><li><b>Stimmungsfeld:</b> links schlecht, rechts gut, oben wach, unten ruhig. Rückschläge zählen stärker als Schönes.</li><li><b>Vertrauen:</b> wächst, wenn du dich kümmerst, und macht ihn offener für deine Bitten.</li><li><b>Gedächtnis:</b> Was ihm wichtig war, behält er nachts im Langzeitgedächtnis.</li></ul>
+  <h3>Ziele und Wünsche</h3>
+  <p>Er setzt sich selbst bis zu zwei Ziele (Lernen, Sozial, Sparen, Kreativ), meist morgens. Der Balken zeigt den Fortschritt. Auf seiner Wunschliste stehen Dinge, die er sich aus seinen Erlebnissen wünscht, jeweils mit Grund. Er spart selbst darauf, ein befreundeter Roboter kann ihm etwas schenken, oder du.</p>
+  <h3>Bürgermeister und gemeinsames Bauen</h3>
+  <p>Etwa einmal pro Woche wählen die Roboter einen Bürgermeister. Wer Lust hat, kandidiert und hält eine Rede auf dem Dorfplatz. Gewählt wird um 18 Uhr, nach Freundschaft und Überzeugung. Der Bürgermeister ruft ein Stadtfest aus, schlichtet Streit und startet ein Bauvorhaben aus den Gebäudewünschen der Roboter. Alle können auf der Baustelle helfen und Münzen spenden, bis das neue Gebäude steht.</p>
+  <h3>Woher kommen die Gebäudewünsche?</h3>
+  <p>Aus dem Alltag: wenn etwas fehlt, wenn ein Ort zu voll ist oder schon zu hat, aus Büchern und Recherchen am Rechner und aus gemeinsamen Erlebnissen wie einem Stadtfest.</p>
+  <h3>KI</h3>
+  <p>Bei wichtigen Entscheidungen, im Gespräch, bei Werken, beim Lesen und bei Wahlreden denkt Claude für ihn mit, im Rahmen eines festen Tagesbudgets. Den Alltag rechnen seine Gefühle und einfache Regeln. Was er denkt und mit dir bespricht, bleibt privat.</p>
+</section></div>
 <div id="admin" hidden><section class="card">
   <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;margin-right:auto">Einstellungen</h2><button id="admClose">Schließen</button></div>
   <p class="note">Nur für den Betreiber der Stadt.</p>
@@ -308,6 +368,7 @@ let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robost
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
+const BAUPLAETZE=[[800,310,170,150],[1010,660,250,105],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105]];
 /* ================= 3D-Stadt ================= */
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
 let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],water,rainPts,trainG,kinoBulbs;
@@ -398,7 +459,7 @@ function buildWorld(){
   const sl=new T3.InstancedMesh(new T3.BoxGeometry(.3,.08,1.6),mat("#4d3d2c"),240);const dm=new T3.Object3D();for(let i=0;i<240;i++){dm.position.set(-84+i*.7,.04,rz);dm.updateMatrix();sl.setMatrixAt(i,dm.matrix)}sl.receiveShadow=true;scene.add(sl);
   trainG=new T3.Group();[["#6e2e2a",0],["#3a4a5a",-4.4],["#3a4a5a",-8.8]].forEach(([c,o])=>{box(4.2,1.9,1.8,mat(c,{metalness:.3,roughness:.5}),o,1.25,0,trainG);const wm=new T3.MeshStandardMaterial({color:"#2c3640",emissive:"#ffd9a0",emissiveIntensity:0});nightMats.push(wm);box(3.6,.5,1.82,wm,o,1.6,0,trainG)});trainG.position.set(-200,0,rz);scene.add(trainG);
   // Bäume, Laternen
-  const occupied=(x,y)=>{for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(x>720&&x<800&&y>580&&y<980)return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
+  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE)if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(x>720&&x<800&&y>580&&y<980)return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
   let placed=0;for(let i=0;i<900&&placed<70;i++){const x=rr2(20,1680),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
   const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990]];
   lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
@@ -406,6 +467,20 @@ function buildWorld(){
   const rg=new T3.BufferGeometry(),N=1600,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=rr2(-30,30);pos[i*3+1]=rr2(0,25);pos[i*3+2]=rr2(-30,30)}rg.setAttribute("position",new T3.BufferAttribute(pos,3));
   rainPts=new T3.Points(rg,new T3.PointsMaterial({color:"#b8c6d4",size:.08,transparent:true,opacity:.6}));rainPts.visible=false;scene.add(rainPts);
   ray=new T3.Raycaster();
+  festDeko();
+}
+/* Wimpelketten und Lichter am Dorfplatz, sichtbar während des Stadtfests. */
+let festG=null;
+function festDeko(){
+  festG=new T3.Group();const pole=mat("#2b2d30",{metalness:.4,roughness:.5});
+  const pts=[[795,655],[925,655],[925,895],[795,895]].map(([x,y])=>P3(x,y));
+  pts.forEach(([X,Z])=>{const c=cyl(.05,.06,3.4,pole,X,1.7,Z,6,festG)});
+  const farben=["#a5493d","#c9a23a","#3f6a73","#7b8b67","#8a6aa0","#e8e1d4"];
+  for(let i=0;i<4;i++){const[a,b]=[pts[i],pts[(i+1)%4]];const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/.7);
+    for(let j=1;j<n;j++){const t=j/n,X=a[0]+(b[0]-a[0])*t,Z=a[1]+(b[1]-a[1])*t,Y=3.3-Math.sin(t*Math.PI)*.6;
+      const f=new T3.Mesh(new T3.ConeGeometry(.16,.32,3),mat(farben[j%farben.length],{side:T3.DoubleSide}));f.rotation.x=Math.PI;f.position.set(X,Y-.18,Z);f.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);festG.add(f);
+      if(j%2){const l=new T3.Mesh(new T3.SphereGeometry(.06,8,6),new T3.MeshBasicMaterial({color:"#ffd08a"}));l.position.set(X,Y,Z);festG.add(l)}}}
+  festG.visible=false;scene.add(festG);
 }
 let trainX=-200,trainOn=false;function trainRun(){if(!trainOn&&!offline){trainOn=true;trainX=-110}}
 
@@ -428,7 +503,7 @@ function drawFace(c,ex,col,blink){
     default:circ(L,Y,8);circ(R,Y,8);ln(56,M,72,M);
   }
 }
-function stickerTex(kind){return canvasTex(64,64,(c)=>{c.fillStyle="#efe8dc";c.beginPath();c.arc(32,32,30,0,7);c.fill();c.fillStyle={stern:"#c9a23a",herz:"#a5493d",zug:"#3f6a73",pin:"#5b4a6b"}[kind]||"#333";c.font="700 34px Inter";c.textAlign="center";c.textBaseline="middle";c.fillText({stern:"★",herz:"♥",zug:"▬",pin:"▮"}[kind]||"●",32,34)})}
+function stickerTex(kind){return canvasTex(64,64,(c)=>{c.fillStyle="#efe8dc";c.beginPath();c.arc(32,32,30,0,7);c.fill();c.fillStyle={stern:"#c9a23a",herz:"#a5493d",zug:"#3f6a73",pin:"#5b4a6b",ziel:"#4f7a4a",amt:"#b8902a",bau:"#c87a2a",buch:"#3f5f7a"}[kind]||"#333";c.font="700 34px Inter";c.textAlign="center";c.textBaseline="middle";c.fillText({stern:"★",herz:"♥",zug:"▬",pin:"▮",ziel:"✓",amt:"◎",bau:"▲",buch:"▤"}[kind]||"●",32,34)})}
 function makeRobot(cfg,s){
   s=s||1;const g=new T3.Group(),inner=new T3.Group();g.add(inner);
   const paint=new T3.Color(cfg.paint),bodyM=new T3.MeshStandardMaterial({color:paint.clone(),metalness:.45,roughness:.45}),dark=new T3.MeshStandardMaterial({color:paint.clone().multiplyScalar(.45),metalness:.5,roughness:.5}),rubber=mat("#1d1f22",{roughness:.9});
@@ -492,6 +567,7 @@ async function poll(){
     if(usedKey!==KEY)return;   // Schlüssel hat sich während der Anfrage geändert (gerade erschaffen)
     if(KEY&&!j.me){if(!robotGone){robotGone=true;try{localStorage.removeItem(LSKEY)}catch(e){}KEY=null;flash("Zu deinem Schlüssel gibt es keinen Roboter mehr. Du kannst einen neuen erschaffen.")}}
     S=j.me;MYID=S?S.id:null;
+    try{syncOrte()}catch(e){console.error(e)}
     for(const r of WD.robots){let o=ROB.get(r.id);if(!o){o={x:r.x,y:r.y};ROB.set(r.id,o)}o.d=r;if(r.bub){if(r.bub.text!==o.bubText&&!firstState)nearTone(o,r.id===MYID);o.bubText=r.bub.text;o.bubUntil=Date.now()+r.bub.ms}if(r.anim&&(!o.animUntil||o.animUntil<Date.now())){o.animT=r.anim.t;o.animUntil=Date.now()+r.anim.ms}}
     for(const[id,o]of ROB)if(!WD.robots.some(r=>r.id===id)){if(o.obj){scene.remove(o.obj.g)}ROB.delete(id)}
     for(const n of WD.npcs){let o=NPV[n.name];if(!o)o=NPV[n.name]={x:n.x,y:n.y};o.d=n;if(n.bub){if(n.bub.text!==o.bubText&&!firstState)nearTone(o,false);o.bubText=n.bub.text;o.bubUntil=Date.now()+n.bub.ms}}
@@ -523,7 +599,9 @@ const ptags={};const NPCOBJ={};
 function ensureObjs(){
   for(const[id,o]of ROB){const cj=JSON.stringify(o.d.cfg);if(o.obj&&o.cfg!==cj){scene.remove(o.obj.g);o.obj=null}
     if(!o.obj){o.obj=makeRobot(o.d.cfg);o.cfg=cj;scene.add(o.obj.g);o.obj.g.traverse(m=>{m.userData.rid=id});pickables.push(o.obj.g);o.obj.refreshMarks(o.d);o.obj.setDirt(o.d.dirt||0,o.d.rust||0);o.marks=JSON.stringify([o.d.stickers,o.d.scratches])}
-    const mk=JSON.stringify([o.d.stickers,o.d.scratches]);if(mk!==o.marks){o.marks=mk;o.obj.refreshMarks(o.d)}}
+    const mk=JSON.stringify([o.d.stickers,o.d.scratches]);if(mk!==o.marks){o.marks=mk;o.obj.refreshMarks(o.d)}
+    if(!!o.d.amt!==!!o.obj.kette){if(o.obj.kette){o.obj.inner.remove(o.obj.kette);o.obj.kette=null}
+      if(o.d.amt){const k=new T3.Group(),gold=mat("#d4af37",{metalness:.85,roughness:.25});const r=new T3.Mesh(new T3.TorusGeometry(.24,.025,8,28),gold);r.rotation.x=Math.PI/2-.25;k.add(r);const m=new T3.Mesh(new T3.CylinderGeometry(.07,.07,.025,16),gold);m.rotation.x=Math.PI/2;m.position.set(0,-.12,o.obj.bodyFront+.02);k.add(m);k.position.y=o.obj.by+.24;o.obj.inner.add(k);o.obj.kette=k}}}
   for(const d of NPCDEF){if(!NPCOBJ[d.name]){const o=makeRobot(d.cfg,.95);scene.add(o.g);o.g.traverse(m=>{m.userData.rid=d.name});pickables.push(o.g);NPCOBJ[d.name]=o;o.setDirt(rr2(5,35),rr2(0,15))}}
 }
 
@@ -554,6 +632,72 @@ function updDeko(){
 }
 function dropDeko(e){scene.remove(e.g);e.g.traverse(m=>{for(let i=dekoAnim.length-1;i>=0;i--)if(dekoAnim[i].o===m)dekoAnim.splice(i,1)})}
 function animDeko(T){const wind=WD&&WD.weather.rain?1.8:1;for(const a of dekoAnim){if(a.t==="wind")a.o.rotation.z=Math.sin(T*2.1)*.12*wind,a.o.rotation.x=Math.sin(T*1.7+1)*.08*wind;else if(a.t==="flag")a.o.rotation.y=Math.sin(T*2.6)*.25*wind;else if(a.t==="turn")a.o.rotation.y=T*.4;else if(a.t==="vane")a.o.rotation.y=Math.sin(T*.15)*1.2+.6}}
+/* ================= Gemeinsam gebaute Orte und Baustelle ================= */
+const STADT3D=new Map();   // k -> {g,sig}
+function stadtModell(k,o){
+  const p=PL[k],g=new T3.Group(),w=p.w/20,d=p.h/20,[cx,cz]=P3(p.x+p.w/2,p.y+p.h/2);g.position.set(cx,0,cz);
+  const fertig=!o.bau,q=fertig?1:Math.max(.06,o.p/100),front=p.door[1]>=p.y+p.h-1?1:-1;
+  const wood=mat("#7a5a3a"),dark=mat("#2b2d30",{metalness:.4,roughness:.5}),beton=mat("#a39d92");
+  const B=(bw,bh,bd,m,x,y,z)=>box(bw,bh,bd,m,x,y,z,g),C=(a,b,h,m,x,y,z,seg)=>cyl(a,b,h,m,x,y,z,seg,g);
+  const art=o.art,haus=["lesesaal","abendcafe","sternwarte"].includes(art);
+  if(haus){
+    const h=p.ht;let mats;
+    if(fertig){const fm=facade(k,w,h,true),sm=facade(k,d,h,false),plain=mat(p.col),roof=mat(new T3.Color(p.col).multiplyScalar(.7));mats=[sm,sm,roof,plain,front>0?fm:plain,front>0?plain:fm]}
+    else mats=beton;
+    const hb=B(w,h*q,d,mats,0,h*q/2,0);
+    if(fertig){B(w+.3,.4,d+.3,mat(new T3.Color(p.col).multiplyScalar(.7)),0,h+.2,0);
+      if(art==="sternwarte"){const dm=new T3.Mesh(new T3.SphereGeometry(Math.min(w,d)*.32,24,12,0,Math.PI*2,0,Math.PI/2),mat("#c9cdd2",{metalness:.6,roughness:.35}));dm.position.set(0,h+.4,0);dm.castShadow=true;g.add(dm);const t=C(.22,.3,2.2,dark,.6,h+1.6,0,12);t.rotation.z=-.8}
+      if(art==="abendcafe"){const z0=front*(d/2+.9);for(let i=0;i<9;i++){const l=new T3.Mesh(new T3.SphereGeometry(.07,8,6),new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0}));lampMats.push(l.material);l.position.set(-w/2+.5+i*(w-1)/8,3.1-Math.sin(i/8*Math.PI)*.35,z0);g.add(l)}
+        [-w/4,w/4].forEach(x=>{C(.45,.45,.05,mat("#d9d3c7"),x,.75,front*(d/2+2.2),14);C(.04,.04,.75,dark,x,.37,front*(d/2+2.2),6)})}
+      if(art==="lesesaal"){for(let i=0;i<3;i++)C(.2,.22,h*.8,mat("#d8d2c4"),-w/3+i*w/3,h*.4,front*(d/2+.4),12)}}
+  }else if(art==="leuchtturm"){
+    const H=p.ht*q;B(3.2,2.4*Math.min(1,q*3),2.4,fertig?mat("#c9c1b1"):beton,-1.6,1.2*Math.min(1,q*3),0);
+    const n=6;for(let i=0;i<n;i++){const hh=H/n,r0=1.25-i*.09,r1=1.25-(i+1)*.09;const s=C(r1,r0,hh,fertig?mat(i%2?"#a5493d":"#efe9df"):beton,1.4,hh*i+hh/2,0,20);s.userData.place=k}
+    if(fertig){C(.95,.95,.15,dark,1.4,H+.08,0,20);const lm=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0,transparent:true,opacity:.85});lampMats.push(lm);C(.6,.6,1,lm,1.4,H+.65,0,16);const r=new T3.Mesh(new T3.ConeGeometry(.75,.7,16),mat("#3b3f44"));r.position.set(1.4,H+1.5,0);r.castShadow=true;g.add(r)}
+  }else{
+    // freie Orte: Spielplatz, Bühne, Garten
+    const bo=new T3.Mesh(new T3.PlaneGeometry(w-.4,d-.4),mat(art==="spielplatz"?"#c8b48a":art==="garten"?"#5f6f45":"#8a857b"));bo.rotation.x=-Math.PI/2;bo.position.y=.045;bo.receiveShadow=true;g.add(bo);
+    const s=new T3.Group();s.scale.y=q;g.add(s);const SB=(bw,bh,bd,m,x,y,z)=>box(bw,bh,bd,m,x,y,z,s),SC=(a,b,h,m,x,y,z,seg)=>cyl(a,b,h,m,x,y,z,seg,s);
+    if(art==="spielplatz"){
+      [-1,1].forEach(sd=>{const a=SC(.06,.06,2.6,dark,-3+sd*1.1,1.2,-.5,6);a.rotation.x=.3;const b=SC(.06,.06,2.6,dark,-3+sd*1.1,1.2,.5,6);b.rotation.x=-.3});SB(2.4,.08,.08,dark,-3,2.45,0);
+      [-3.4,-2.6].forEach(x=>{SB(.02,1.7,.02,dark,x-.15,1.6,0);SB(.02,1.7,.02,dark,x+.15,1.6,0);SB(.45,.06,.25,mat("#a5493d"),x,.75,0)});
+      SB(1,.08,1,mat("#3f6a73"),1.5,1.6,0);[[1.05,-.45],[1.95,-.45],[1.05,.45],[1.95,.45]].forEach(([x,z])=>SC(.05,.05,1.6,dark,x,.8,z,6));const sl=SB(.8,.06,2.6,mat("#c9a23a"),1.5,.85,1.6);sl.rotation.x=.6;
+      const wp=SB(2.4,.08,.25,wood,4,.45,0);wp.rotation.z=.15;SC(.12,.15,.4,dark,4,.2,0,8);
+      const sk=SB(2,.25,2,wood,-3,.12,-2.2*front);sk.material=mat("#8a6a4a");
+    }else if(art==="buehne"){
+      SB(w*.7,.6,d*.55,wood,0,.3,-front*.4);SB(w*.7,2.6,.12,mat("#5a2f2a"),0,1.9,-front*(d*.55/2+.4));
+      [-1,1].forEach(sd=>{SC(.08,.08,3.4,dark,sd*w*.34,1.7,-front*(d*.55/2+.35),8);SC(.08,.08,3.4,dark,sd*w*.34,1.7,front*(d*.55/2-.4),8)});
+      SB(w*.72,.12,d*.6,dark,0,3.45,-front*.4);for(let i=0;i<3;i++){const lm=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});lampMats.push(lm);const l=new T3.Mesh(new T3.SphereGeometry(.14,10,8),lm);l.position.set(-w*.2+i*w*.2,3.25,front*.6);s.add(l)}
+      for(let i=0;i<5;i++)SB(1.2,.35,.35,wood,-2.6+i*1.3,.18,front*(d/2-.6));
+    }else if(art==="garten"){
+      for(let i=0;i<4;i++){const x=-w/2+1.4+i*(w-2.8)/3;SB(1.4,.25,d*.55,mat("#6b5340"),x,.12,0);SB(1.3,.05,d*.5,mat("#3b2f25"),x,.27,0);
+        for(let j=0;j<6;j++){const pl=new T3.Mesh(j%2?new T3.ConeGeometry(.14,.4,6):new T3.SphereGeometry(.15,8,6),mat(["#56704a","#6f8a4a","#4b6342"][j%3]));pl.position.set(x+(j%2?.3:-.3),.45,-d*.22+j*d*.09);pl.castShadow=true;s.add(pl);if(j%3===0){const f=new T3.Mesh(new T3.SphereGeometry(.07,6,5),mat(["#a5493d","#c9a23a","#8a6aa0"][i%3]));f.position.set(pl.position.x,.68,pl.position.z);s.add(f)}}}
+      for(let i=0;i<=8;i++){SB(.06,.5,.06,wood,-w/2+.2+i*(w-.4)/8,.25,front*(d/2-.2))}SB(w-.4,.05,.04,wood,0,.42,front*(d/2-.2));
+    }
+  }
+  if(!fertig){
+    // Bauzaun, Gerüst, Kran, Material
+    const zm=mat("#c87a2a"),wm=mat("#e8e1d4");const fx=w/2+.3,fz=d/2+.3;
+    for(let i=0;i<=Math.round(w/1.2);i++){const x=-fx+i*(2*fx)/Math.round(w/1.2);B(.06,.9,.06,dark,x,.45,-fz);B(.06,.9,.06,dark,x,.45,fz)}
+    for(let i=0;i<=Math.round(d/1.2);i++){const z=-fz+i*(2*fz)/Math.round(d/1.2);B(.06,.9,.06,dark,-fx,.45,z);B(.06,.9,.06,dark,fx,.45,z)}
+    [[2*fx,.12,.05,0,.75,-fz],[2*fx,.12,.05,0,.75,fz],[.05,.12,2*fz,-fx,.75,0],[.05,.12,2*fz,fx,.75,0]].forEach(([a,b,c,x,y,z],i)=>{B(a,b,c,i%2?wm:zm,x,y,z)});
+    const H=Math.max(3,(p.ht||3)*q+1.5);[[-w/2+.3,-d/2+.3],[w/2-.3,-d/2+.3],[-w/2+.3,d/2-.3],[w/2-.3,d/2-.3]].forEach(([x,z])=>C(.04,.04,H,dark,x,H/2,z,6));
+    for(let y=1.5;y<H;y+=1.5)[[-d/2+.3],[d/2-.3]].forEach(([z])=>B(w-.6,.05,.3,wood,0,y,z));
+    const kh=(p.ht||4)+5;C(.12,.12,kh,mat("#c9a23a"),w/2-.6,kh/2,-front*(d/2-.6),8);const jib=B(w*.9,.14,.14,mat("#c9a23a"),w/2-.6-w*.35,kh,-front*(d/2-.6));
+    for(let i=0;i<4;i++)B(1.6,.12,.3,wood,-w/2+1.2,.08+i*.13,front*(d/2-.8));
+  }
+  g.traverse(m=>{m.userData.place=k});g.userData.place=k;pickables.push(g);return g;
+}
+function dropStadt(e){scene.remove(e.g);const i=pickables.indexOf(e.g);if(i>=0)pickables.splice(i,1);e.g.traverse(m=>{for(const mt of [].concat(m.material||[])){let j=lampMats.indexOf(mt);if(j>=0)lampMats.splice(j,1);j=nightMats.indexOf(mt);if(j>=0)nightMats.splice(j,1)}})}
+function syncOrte(){
+  const orte=(WD&&WD.stadt&&WD.stadt.orte)||[],seen=new Set();
+  for(const o of orte){seen.add(o.k);
+    const p={n:o.bau?o.n+" · "+o.p+" %":o.n,x:o.x,y:o.y,w:o.w,h:o.h,door:o.door,open:o.open,fill:o.fill||{},cost:o.cost||0,col:o.col,ht:o.ht,stadt:o.art,bau:o.bau,frei:o.frei,info:o.info};if(o.area)p.area=o.area;
+    PL[o.k]=p;if(!PUBLIC.includes(o.k))PUBLIC.push(o.k);if(o.doing)DOING[o.k]=o.doing;
+    if(scene){const sig=o.art+"|"+(o.bau?Math.floor(o.p/5):"fertig");const e=STADT3D.get(o.k);if(!e||e.sig!==sig){if(e)dropStadt(e);const g=stadtModell(o.k,o);scene.add(g);STADT3D.set(o.k,{g,sig})}}}
+  for(const k of Object.keys(PL))if((k==="bau"||k.startsWith("s_"))&&!seen.has(k)){delete PL[k];const i=PUBLIC.indexOf(k);if(i>=0)PUBLIC.splice(i,1);if(ptags[k])ptags[k].style.display="none"}
+  for(const[k,e]of STADT3D)if(!seen.has(k)){dropStadt(e);STADT3D.delete(k)}
+}
 const v3=T3?new T3.Vector3():null;
 function project(x,y,z){v3.set(x,y,z).project(camera);if(v3.z>1)return null;const r=$("gl").getBoundingClientRect();return[(v3.x+1)/2*r.width,(1-v3.y)/2*r.height]}
 function placeAgent(o,ag,dt,T){
@@ -586,6 +730,7 @@ function frame(t){
     const h=wHour(),sc=skyColors(h);scene.background=sc.sky;scene.fog.color.copy(sc.sky);
     const ang=(h-6)/12*Math.PI;sun.position.set(Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),30);sun.intensity=1.15*sc.k*(WD.weather.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
     const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);
+    if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
     if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>100){trainOn=false;trainG.position.x=-200}}
     const washing=WD.robots.some(r=>r.state==="at"&&r.place==="waschanlage");brushes.forEach((b,i)=>{if(washing)b.rotation.y+=dt*(i?9:-9)});
@@ -651,7 +796,7 @@ function drawLabels(T){
   for(const d of NPCDEF){const v=NPV[d.name];if(v&&NPCOBJ[d.name])doLbl(d.name,d.name,v.d.hidden,NPCOBJ[d.name],false,v.bubText,v.bubUntil)}
   for(const id in LBL)if(!seen.has(id)){LBL[id].tag.style.display="none";LBL[id].bub.style.display="none"}
   const homes=new Map(WD.robots.map(r=>[r.home,r.name]));
-  for(const k of PUBLIC.concat([...homes.keys()])){const p=PL[k];if(!p)continue;const[cx,cy]=center(k);const[X,Z]=P3(cx,cy);const pp=project(X,(p.ht||1)+(p.home?2.6:1.2),Z);if(!ptags[k])ptags[k]=mkLabel("ptag");const el=ptags[k];if(!pp){el.style.display="none";continue}
+  for(const k of PUBLIC.concat([...homes.keys()])){const p=PL[k];if(!p)continue;const[cx,cy]=center(k);const[X,Z]=P3(cx,cy);const pp=project(X,(p.ht||1)*(p.bau?.6:1)+(p.home?2.6:k==="s_leuchtturm"?2.6:1.2),Z);if(!ptags[k])ptags[k]=mkLabel("ptag");const el=ptags[k];if(!pp){el.style.display="none";continue}
     el.style.display="block";el.textContent=(p.home?homes.get(k)+"s Zuhause":p.n)+(isOpen(k,wHour())||p.home?"":" · zu");el.style.left=pp[0]+"px";el.style.top=pp[1]+"px"}
   for(const k in ptags)if(PL[k].home&&!homes.has(k))ptags[k].style.display="none";
 }
@@ -669,6 +814,7 @@ function renderUI(){
     $("hDoing").textContent=others?others+(others>1?" Roboter leben":" Roboter lebt")+" hier, dazu die Nachbarn Kiko, Bolzen und Summ.":"Noch lebt hier nur die Nachbarschaft: Kiko, Bolzen und Summ.";
     $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
     $("quote").hidden=true;
+    renderRathaus();
     $("guestNote").innerHTML=stageFree?"Du siehst die gemeinsame Stadt. Erschaffe deinen eigenen Roboter, dann lebt er hier rund um die Uhr mit den anderen.":"Die Stadt ist voll: alle 8 Häuser sind bewohnt. Du kannst trotzdem zuschauen.";
     renderWorldList();return;
   }
@@ -703,6 +849,55 @@ function renderUI(){
   $("kasse").innerHTML=(S.kasse&&S.kasse.length)?S.kasse.slice(0,15).map(x=>`<li><time>${esc(x.t)}</time><span>${esc(x.was)}</span><em style="color:${x.betrag<0?"var(--bad)":"var(--acc2)"}">${x.betrag>0?"+":"−"}${Math.abs(x.betrag)} · Stand ${x.stand}</em></li>`).join(""):`<li class="empty">Noch keine Buchungen. Ab jetzt steht hier jede Ausgabe und Einnahme.</li>`;
   $("diary").innerHTML=S.diary.length?S.diary.slice(0,25).map(d=>`<li class="blk ${d.cls||""}"><time>${esc(d.t)}</time>${esc(d.text)}</li>`).join(""):`<li class="empty">Noch leer.</li>`;
   $("keyLink").value=location.origin+location.pathname+"#key="+KEY;
+  renderEinstieg();renderZiele();renderRathaus();renderGiftOpts();
+}
+/* ---------- Erste Schritte ---------- */
+function renderEinstieg(){
+  const e=S.einstieg||{done:{}},L=S.erste||[];const zeigen=!e.fertig&&!e.aus&&L.length;$("einstiegC").hidden=!zeigen;if(!zeigen)return;
+  const n=L.filter(([k])=>e.done&&e.done[k]).length;$("eTitle").textContent="Erste Schritte mit "+S.name+" ("+n+" von "+L.length+")";
+  const sig=JSON.stringify([e.done,S.begruessung]);if(sig===renderEinstieg.sig)return;renderEinstieg.sig=sig;
+  $("eGruss").hidden=!(S.begruessung&&S.begruessung.length);$("eGruss").innerHTML=(S.begruessung||[]).map(t=>`<p>„${esc(t)}“</p>`).join("");
+  $("eListe").innerHTML=L.map(([k,t,h])=>`<li class="${e.done&&e.done[k]?"ok":""}"><b>${esc(t)}</b><small>${esc(h)}</small></li>`).join("");
+}
+$("eAus").onclick=()=>doAction({type:"einstieg",aus:true});
+$("eHilfe").onclick=()=>{$("help").hidden=false};
+$("eHaus").onclick=()=>{if(!S)return;const p=PL[S.home];overview=false;setFollow(false);const[X,Z]=P3(p.door[0],p.door[1]);controls.target.set(X,1,Z);camera.position.set(X+4,12,Z+(p.door[1]>=1000?-12:12));$("stage").scrollIntoView({behavior:"smooth",block:"center"});openCard(S.home)};
+$("helpBtn").onclick=()=>{$("help").hidden=false};$("helpClose").onclick=()=>{$("help").hidden=true};
+$("help").addEventListener("click",e=>{if(e.target.id==="help")$("help").hidden=true});
+/* ---------- Ziele und Wünsche ---------- */
+const TYPK={Lernen:"lernen",Sozial:"sozial",Sparen:"sparen",Kreativ:"kreativ"};
+const WIEHELFEN={item:"",reise:"Die Zugfahrt kostet 5 Münzen. Darauf spart er selbst.",freund:"Schlag ihm den Dorfplatz oder den Park vor, dort trifft er andere.",strike:"Das muss er selbst schaffen. Schlag ihm die Bowlingbahn vor.",fest:"Erfüllt sich beim nächsten Stadtfest des Bürgermeisters.",lob:"Tippe bei einem seiner Werke auf „Gefällt mir“."};
+function zielHTML(z){return`<div class="ziel"><b><span class="typ ${TYPK[z.typ]||""}">${esc(z.typ)}</span>${esc(z.titel)}</b><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><small>${z.p} %${z.seit?" · seit "+esc(z.seit):""}</small></div>`}
+function renderZiele(){
+  const sig=JSON.stringify([S.zieleListe,S.zieleFertig,S.wuensche,S.wuenscheErfuellt,S.stadtWuensche,S.coins,S.items]);if(sig===renderZiele.sig)return;renderZiele.sig=sig;
+  const Z=S.zieleListe||[];
+  $("zZiele").innerHTML=Z.length?Z.map(zielHTML).join(""):`<p class="empty">Gerade kein Ziel. Meist nimmt er sich morgens etwas vor.</p>`;
+  const F=S.zieleFertig||[];$("zFertig").innerHTML=F.length?F.map(z=>`<li><span><span class="typ ${TYPK[z.typ]||z.typ||""}">${esc(({lernen:"Lernen",sozial:"Sozial",sparen:"Sparen",kreativ:"Kreativ"})[z.typ]||z.typ||"")}</span>${esc(z.titel)}</span><em>${esc(z.datum||"")}</em></li>`).join(""):`<li class="empty">Noch keins.</li>`;
+  const WL=S.wuensche||[];
+  $("wListe").innerHTML=WL.length?WL.map(w=>{const kann=w.art==="item"&&!S.items.includes(w.item);
+    const geld=w.preis?`Kostet ${w.preis} Münzen, er hat ${S.coins}.`:"";
+    return`<div class="wunsch"><div><b>${esc(w.titel)}</b><small>${esc(w.warum[0].toUpperCase()+w.warum.slice(1))}.</small><small>${esc([geld,WIEHELFEN[w.art]||""].filter(Boolean).join(" "))}${w.art==="item"?" Sonst spart er selbst darauf, oder ein Freund schenkt es ihm.":""}</small></div>${kann?`<button class="pri" data-schenk="${esc(w.item)}">Schenken</button>`:""}</div>`}).join(""):`<p class="empty">Gerade wünscht er sich nichts. Wünsche entstehen aus dem, was er erlebt.</p>`;
+  const E=S.wuenscheErfuellt||[];$("wErfuellt").innerHTML=E.length?E.map(w=>`<li><span>${esc(w.titel)}</span><em>${esc(w.wie)}</em></li>`).join(""):`<li class="empty">Noch keiner.</li>`;
+  const SW=S.stadtWuensche||[],SB=S.stadtbau||{},Q=S.swQuelle||{};
+  $("swListe").innerHTML=SW.length?SW.map(x=>`<li class="blk"><b>${esc(SB[x.art]||x.art)}</b> <span class="typ">${esc(Q[x.quelle]||"")}</span><br><small style="color:var(--soft)">${esc(x.warum[0].toUpperCase()+x.warum.slice(1))}.${x.n>1?" Schon "+x.n+"-mal gedacht.":""}</small></li>`).join(""):`<li class="empty">Noch nichts. Gebäudewünsche entstehen, wenn etwas fehlt, zu voll oder schon zu ist.</li>`;
+}
+$("wListe").addEventListener("click",e=>{const b=e.target.closest("button[data-schenk]");if(!b)return;b.disabled=true;doAction({type:"gift",name:b.dataset.schenk})});
+let giftSig="";
+function renderGiftOpts(){const wl=(S.wuensche||[]).filter(w=>w.art==="item").map(w=>w.item);const sig=JSON.stringify([wl,S.items]);if(sig===giftSig)return;giftSig=sig;
+  const sel=$("giftSel");sel.innerHTML=`<option value="">Etwas schenken …</option>`+GIFTNAMES.map(g=>`<option value="${esc(g)}">${esc(g)}${wl.includes(g)?" (steht auf seiner Wunschliste)":S.items.includes(g)?" (hat er schon)":""}</option>`).join("")}
+if("IntersectionObserver"in window){const io=new IntersectionObserver(es=>{for(const x of es)if(x.isIntersecting&&S&&S.einstieg&&!(S.einstieg.done||{}).liste&&!S.einstieg.fertig){api("/api/action",{type:"gesehen",what:"liste"}).catch(()=>{})}},{threshold:.4});io.observe($("zwC"))}
+/* ---------- Rathaus ---------- */
+let rathausSig="";
+function renderRathaus(){
+  const st=WD.stadt;if(!st)return;const sig=JSON.stringify([st.amt,st.wahl,st.bau&&[st.bau.p,st.bau.muenzen,st.bau.helfer.length],st.gebaeude,st.wuensche,st.chronik[0],st.fest,st.letzteWahl]);if(sig===rathausSig)return;rathausSig=sig;
+  const a=st.amt,w=st.wahl,b=st.bau;
+  $("rAmt").innerHTML=a?`<div class="amt"><div class="kette">◎</div><div><b>Bürgermeister: ${esc(a.name)}</b><br><small class="note">Gewählt mit ${a.stimmen} von ${a.von} Stimmen, im Amt bis ${esc(a.bis)}. Versprochen: ${esc(a.versprechen)}. ${st.fest?"<b style='color:var(--acc)'>Gerade ist Stadtfest auf dem Dorfplatz!</b>":"Stadtfest am "+esc(a.fest)+", 16 bis 19 Uhr."}${a.geschlichtet?" Streit geschlichtet: "+a.geschlichtet+"×.":""}</small></div></div>`:`<p class="note" style="margin-top:0">Noch kein Bürgermeister.</p>`;
+  $("rWahl").innerHTML=w?`<h3>${w.nr}. Bürgermeisterwahl: ${w.heute?"heute":"am "+esc(w.datum)} um 18 Uhr</h3>`+(w.kandidaten.length?w.kandidaten.map(k=>`<div class="kand"><b>${esc(k.name)}</b> <small class="note">verspricht: ${esc(k.versprechen)}${k.gehalten?" · Rede gehalten":" · Rede kommt noch"}</small>${k.rede?`<q>${esc(k.rede)}</q>`:""}</div>`).join(""):`<p class="note">Noch kandidiert niemand. Wer Lust hat, meldet sich im Lauf des Tages.</p>`)
+    :(st.letzteWahl?`<p class="note">Letzte Wahl (${esc(st.letzteWahl.datum)}): ${st.letzteWahl.ergebnis.map(e=>esc(e.name)+" "+e.stimmen).join(", ")}.</p>`:"");
+  $("rBau").innerHTML=b?`<h3>Baustelle: ${esc(b.titel)}</h3><div class="row"><span>Gebaut</span><div class="bar"><i style="width:${b.p}%;background:var(--acc2)"></i></div><b>${b.p}</b></div><div class="row"><span>Münzen</span><div class="bar"><i style="width:${Math.round(b.muenzen/b.muenzZiel*100)}%;background:var(--acc)"></i></div><b>${b.muenzen}</b></div><p class="note">${b.std} von ${b.zielStd} Arbeitsstunden, ${b.muenzen} von ${b.muenzZiel} Münzen. Gestartet von ${esc(b.von)} am ${esc(b.datum)}.${b.gruende.length?" Gewünscht von "+b.gruende.map(g=>esc(g.von)+" („"+esc(g.warum)+"“)").join(", ")+".":""}</p>${b.helfer.length?`<p class="note">Helfer: ${b.helfer.map(h=>esc(h.name)+" ("+h.min+" Min."+(h.muenzen?", "+h.muenzen+" Münzen":"")+")").join(", ")}</p>`:""}`:"";
+  $("rWuensche").innerHTML=st.wuensche.length?st.wuensche.map(x=>`<li class="blk"><b>${esc(x.n)}</b> <small class="note">gewünscht von ${esc(x.von.join(", "))}</small>${x.gruende.slice(0,2).map(g=>`<br><small style="color:var(--soft)">${esc(g.von)}: ${esc(g.warum)}${g.quelle?" ("+esc(g.quelle)+")":""}</small>`).join("")}</li>`).join(""):`<li class="empty">Noch keine.</li>`;
+  $("rGebaut").innerHTML=st.gebaeude.length?`<h3>Gemeinsam gebaut</h3><ul class="l">${st.gebaeude.map(g=>`<li><span>${esc(g.titel)}</span><em>${esc(g.datum)}${g.helfer&&g.helfer.length?" · "+esc(g.helfer.slice(0,4).join(", ")):""}</em></li>`).join("")}</ul>`:"";
+  $("rChronik").innerHTML=st.chronik.length?st.chronik.map(c=>`<li class="blk"><time>${esc(c.datum.replace(/^\w+,\s/,""))} ${esc(c.zeit)}</time>${esc(c.text)}</li>`).join(""):`<li class="empty">Noch nichts passiert.</li>`;
 }
 let regalSig="";
 function renderRegal(){
@@ -720,7 +915,7 @@ function renderRegal(){
 }
 function renderWorldList(){
   const rows=[];
-  for(const r of WD.robots){if(r.id===MYID)continue;const R=S&&S.rel[r.id];rows.push(`<li><span>${esc(r.name)} <span class='ai' style='border-color:var(--acc);color:var(--acc)'>Kollege</span></span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):esc(r.doing)}${r.vorhaben?" · baut „"+esc(r.vorhaben.titel)+"“ ("+r.vorhaben.p+" %)":""}</em></li>`)}
+  for(const r of WD.robots){if(r.id===MYID)continue;const R=S&&S.rel[r.id];rows.push(`<li><span>${esc(r.name)} <span class='ai' style='border-color:var(--acc);color:var(--acc)'>Kollege</span>${r.amt?"<span class='badge'>Bürgermeister</span>":""}</span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):esc(r.doing)}${r.vorhaben?" · baut „"+esc(r.vorhaben.titel)+"“ ("+r.vorhaben.p+" %)":""}</em></li>`)}
   for(const d of NPCDEF){const R=S&&S.rel[d.name];const n=NPV[d.name]&&NPV[d.name].d;rows.push(`<li><span>${esc(d.name)}</span><em>${S?(R?(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":""):"noch nicht getroffen"):(n?(n.state==="sleep"?"schläft":n.state==="walk"?"unterwegs":DOING[PL[n.place].home?"home":n.place]||""):"")}</em></li>`)}
   $("world").innerHTML=rows.join("");
 }
@@ -738,6 +933,9 @@ $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-li
 
 /* Karten */
 let cardK=null;
+function zielInfo(r){let h="";if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
+  if(r.wuensche&&r.wuensche.length)h+=`<p><b>Wünscht sich:</b> ${r.wuensche.map(w=>esc(w.titel)).join(", ")}</p>`;
+  if(r.stadtWuensche&&r.stadtWuensche.length)h+=`<p><b>Für die Stadt:</b> ${r.stadtWuensche.map(esc).join(", ")}</p>`;return h}
 function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
   if(v)h+=`<p><b>Vorhaben:</b> „${esc(v.titel)}“ bauen</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${v.p}%;background:var(--acc2)"></i></div><b>${v.p}</b></div>`+(v.material?"":`<p class="note">Spart noch für das Material.</p>`);
   if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;return h}
@@ -755,7 +953,11 @@ function openCard(k){
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
   if(!p.home)rows.push("Geöffnet "+(p.open[0]===0&&p.open[1]===24?"immer":p.open[0]+" bis "+p.open[1]+" Uhr")+(isOpen(k,h)?"":", gerade zu"));
   rows.push("Gerade hier: "+(here.join(", ")||"niemand"));
-  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner):"");
+  if(p.bau&&WD.stadt&&WD.stadt.bau){const b=WD.stadt.bau;rows.splice(0,rows.length-1,"Hier entsteht gemeinsam: "+b.titel+". Gebaut zu "+b.p+" %, gespendet "+b.muenzen+" von "+b.muenzZiel+" Münzen.","Gestartet von Bürgermeister "+b.von+". Jeder Roboter kann hier helfen (8 bis 18 Uhr) und Münzen spenden.",...(b.helfer.length?["Helfer bisher: "+b.helfer.slice(0,6).map(h=>h.name).join(", ")]:[]))}
+  else if(p.stadt){rows.splice(0,rows.length-(p.cost?3:2),(p.info||"")+" Von allen gemeinsam gebaut.",...(Object.keys(p.fill||{}).length?["Gut für: "+Object.keys(p.fill).map(q=>NEEDS[q][0]).join(", ")]:[]))}
+  if(k==="platz"&&WD.stadt){const st=WD.stadt;if(st.fest)rows.unshift("Gerade ist Stadtfest!");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+". Reden werden hier gehalten.");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+". Stadtfest am "+st.amt.fest+".")}
+  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner)+zielInfo(owner):"");
+  if(S&&k===S.home&&S.einstieg&&!(S.einstieg.done||{}).haus)api("/api/action",{type:"gesehen",what:"haus"}).catch(()=>{});
   $("cGo").hidden=!S||!(PUBLIC.includes(k)||k===S.home);if(S)$("cGo").textContent=k===S.home?"Nach Hause bitten":"Vorschlagen";$("card").hidden=false;
 }
 async function openRobotCard(id){
@@ -764,12 +966,13 @@ async function openRobotCard(id){
   if(n){const d=NPCDEF.find(x=>x.name===id);const R=S&&S.rel[id];$("cTitle").textContent=id;$("cBody").innerHTML=`<p>${esc("Nachbar, "+d.art+". "+(n.state==="sleep"?"Schläft.":n.state==="walk"?"Unterwegs.":DOING[PL[n.place].home?"home":n.place]||""))}</p>`+(S?`<p>${R?esc(S.name)+": "+(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+", "+R.meets+"× getroffen":"Noch nicht getroffen."}</p>`:"");$("card").hidden=false;return}
   const r=WD.robots.find(x=>x.id===id);if(!r)return;
   $("cTitle").textContent=r.name;
-  if(id===MYID){$("cBody").innerHTML=`<p>${esc(r.mood)}, ${esc(r.doing)}</p><p>${esc(r.traits.join(", "))}</p>`+bauInfo(r);$("card").hidden=false;setFollow(true);return}
+  $("cTitle").innerHTML=esc(r.name)+(r.amt?'<span class="badge">Bürgermeister</span>':r.kandidat?'<span class="badge" style="background:var(--acc2)">kandidiert</span>':"");
+  if(id===MYID){$("cBody").innerHTML=`<p>${esc(r.mood)}, ${esc(r.doing)}</p><p>${esc(r.traits.join(", "))}</p>`+bauInfo(r)+zielInfo(r);$("card").hidden=false;setFollow(true);return}
   const R=S&&S.rel[id];
   let html=`<p>${esc("Roboter eines Kollegen. "+r.mood+", "+r.doing+".")}</p><p>${esc(r.traits.join(", "))}</p>`+(S?`<p>${R?esc(S.name)+": "+(R.f>=.5?"Freund":R.f>=.2?"Bekannter":"kennt man")+(R.rival?", Rivale":"")+", "+R.meets+"× getroffen":"Noch nicht getroffen."}</p>`:"");
-  html+=bauInfo(r);
+  html+=bauInfo(r)+zielInfo(r);
   $("cBody").innerHTML=html;$("card").hidden=false;
-  try{const j=await api("/api/works/"+id);const w=(j.works||[])[0];if(w&&$("cTitle").textContent===r.name)$("cBody").insertAdjacentHTML("beforeend",`<p><b>Neuestes Werk:</b> ${esc(w.titel)}</p>`+(w.svg?`<img alt="" src="${esc(svgURI(w.svg))}">`:w.text?`<p style="white-space:pre-wrap">${esc(String(w.text).slice(0,400))}</p>`:""))}catch(e){}
+  try{const j=await api("/api/works/"+id);const w=(j.works||[])[0];if(w&&$("cTitle").textContent.startsWith(r.name))$("cBody").insertAdjacentHTML("beforeend",`<p><b>Neuestes Werk:</b> ${esc(w.titel)}</p>`+(w.svg?`<img alt="" src="${esc(svgURI(w.svg))}">`:w.text?`<p style="white-space:pre-wrap">${esc(String(w.text).slice(0,400))}</p>`:""))}catch(e){}
 }
 $("cardX").onclick=()=>{$("card").hidden=true};
 $("cGo").onclick=()=>{if(!S)return;if(cardK===S.home)doAction({type:"act",what:"rufen"});else if(cardK)doAction({type:"suggest",place:cardK});$("card").hidden=true};
