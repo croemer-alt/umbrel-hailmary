@@ -202,7 +202,8 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 <div class="cols">
   <section class="card mine" id="zwC">
     <h2>Ziele und Wünsche</h2>
-    <h3 style="margin-top:0">Seine Ziele</h3><div id="zZiele"></div>
+    <h3 style="margin-top:0">Heute vorgenommen</h3><ul class="l" id="tPlan"></ul><p class="note" id="tGestern" hidden></p>
+    <h3>Seine Ziele</h3><div id="zZiele"></div>
     <details><summary>Schon erreicht</summary><ul class="l" id="zFertig"></ul></details>
     <h3>Seine Wunschliste</h3><div id="wListe"></div>
     <details><summary>Schon erfüllt</summary><ul class="l" id="wErfuellt"></ul></details>
@@ -915,7 +916,11 @@ const TYPK={Lernen:"lernen",Sozial:"sozial",Sparen:"sparen",Kreativ:"kreativ"};
 const WIEHELFEN={item:"",reise:"Die Zugfahrt kostet 5 Münzen. Darauf spart er selbst.",freund:"Schlag ihm den Dorfplatz oder den Park vor, dort trifft er andere.",strike:"Das muss er selbst schaffen. Schlag ihm die Bowlingbahn vor.",fest:"Erfüllt sich beim nächsten Stadtfest des Bürgermeisters.",lob:"Tippe bei einem seiner Werke auf „Gefällt mir“."};
 function zielHTML(z){return`<div class="ziel"><b><span class="typ ${TYPK[z.typ]||""}">${esc(z.typ)}</span>${esc(z.titel)}</b><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><small>${z.p} %${z.seit?" · seit "+esc(z.seit):""}</small></div>`}
 function renderZiele(){
-  const sig=JSON.stringify([S.zieleListe,S.zieleFertig,S.wuensche,S.wuenscheErfuellt,S.stadtWuensche,S.coins,S.items]);if(sig===renderZiele.sig)return;renderZiele.sig=sig;
+  const sig=JSON.stringify([S.zieleListe,S.zieleFertig,S.wuensche,S.wuenscheErfuellt,S.stadtWuensche,S.coins,S.items,S.plan,S.planGestern,S.geldSorge,S.einsam,S.stolz]);if(sig===renderZiele.sig)return;renderZiele.sig=sig;
+  {const P=S.plan&&S.plan.tag===S.day?S.plan:null,TZ=v=>v<11.5?"vormittags":v<14?"mittags":v<17.5?"nachmittags":"abends";
+   const gef=[S.geldSorge?"macht sich Sorgen ums Geld":"",S.einsam?"fühlt sich einsam":"",S.stolz&&S.day-S.stolz.tag<=1?"ist stolz: "+S.stolz.was:""].filter(Boolean);
+   $("tPlan").innerHTML=(gef.length?`<li class="blk"><b>Gerade:</b> ${esc(gef.join(", "))}</li>`:"")+(P?P.punkte.map(x=>`<li><span>${x.done?"✓":P.rueck?"✗":"○"} ${esc(TZ(x.von))} ${esc(x.text)}${x.allein?` <small class="note">(${esc(x.freund)} war nicht da)</small>`:""}${!x.done&&x.grund&&P.rueck?` <small class="note">(${esc(x.grund)})</small>`:""}</span><em>${x.um?esc(x.um):""}</em></li>`).join(""):`<li class="empty">Noch kein Plan. Den macht er sich morgens nach dem Aufwachen.</li>`);
+   const G=S.planGestern;$("tGestern").hidden=!(G&&G.tag===S.day-1);if(G)$("tGestern").textContent="Gestern: "+G.satz}
   const Z=S.zieleListe||[];
   $("zZiele").innerHTML=Z.length?Z.map(zielHTML).join(""):`<p class="empty">Gerade kein Ziel. Meist nimmt er sich morgens etwas vor.</p>`;
   const F=S.zieleFertig||[];$("zFertig").innerHTML=F.length?F.map(z=>`<li><span><span class="typ ${TYPK[z.typ]||z.typ||""}">${esc(({lernen:"Lernen",sozial:"Sozial",sparen:"Sparen",kreativ:"Kreativ"})[z.typ]||z.typ||"")}</span>${esc(z.titel)}</span><em>${esc(z.datum||"")}</em></li>`).join(""):`<li class="empty">Noch keins.</li>`;

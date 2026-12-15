@@ -114,7 +114,7 @@ const AT=k=>k===S.home?"zu Hause":ATP[k]||"bei einem Nachbarn";
 const GO=k=>k===S.home?"nach Hause":GOP[k]||"zu einem Nachbarn";
 const NEEDWHY={akku:"mein Akku ist schwach",ruhe:"ich brauche Ruhe",neugier:"ich will etwas Neues erfahren",gesell:"mir fehlt Gesellschaft",kreativ:"ich will etwas erschaffen",bewegung:"ich muss mich bewegen"};
 function log(text,cls){S.diary.unshift({t:stamp(),text,cls});S.diary=S.diary.slice(0,50)}
-function think(text,ai){if(offline)return;S.thoughts.unshift({t:hh(S.time),text,ai:!!ai});S.thoughts=S.thoughts.slice(0,30);}
+function think(text,ai){if(offline)return;if(S.thoughts.slice(0,15).some(x=>x.text===text))return;S.thoughts.unshift({t:hh(S.time),text,ai:!!ai});S.thoughts=S.thoughts.slice(0,30);}
 function feel(dv,da){if(dv<0)dv*=VORSICHT;S.mood.v=clamp(S.mood.v+dv,-1,1);S.mood.a=clamp(S.mood.a+(da||0),-1,1)}
 function need(k,d){S.needs[k]=clamp(S.needs[k]+d,0,100)}
 function stat(k,n){S.stats[k]=(S.stats[k]||0)+(n||1)}
@@ -214,6 +214,7 @@ function scorePlaces(){
     if(k==="bahnhof"&&s>-99&&wuensche().some(w=>w.art==="reise")&&S.coins>=8)s+=25;
     const friends=allOthers().filter(x=>x.place===k&&x.state==="at"&&(S.rel[x.id]?.f||0)>.3);
     if(friends.length)s+=15*(.5+t.gesellig);
+    s+=planBonus(k)+folgenBonus(k,friends);
     const[cx,cy]=center(k);s-=Math.hypot(cx-S.me.x,cy-S.me.y)/60;
     if(k===S.me.place)s-=18;
     s+=Math.random()*12;
@@ -225,6 +226,8 @@ function why(k,info){
   const n=S.needs,p=PL[k],r=[];
   const low=Object.keys(p.fill||{}).sort((a,b)=>n[a]-n[b])[0];
   if(S.wish&&S.wish.place===k)r.push("du hast es dir gewünscht");
+  if(planPunkt(k,hour()))r.push("das hatte ich mir heute vorgenommen");
+  if(S.geldSorge&&JOBS[k])r.push("dort kann ich etwas verdienen");
   if(k==="platz"&&stadt().fest)r.push("heute ist Stadtfest");
   else if(k==="rathaus"&&S.redeOffen&&stadt().wahl)r.push("ich will meine Wahlrede halten");
   else if(k==="rathaus"&&stadt().wahl&&W.day===stadt().wahl.wahlTag)r.push("heute wird dort gewählt");
@@ -258,6 +261,7 @@ function decide(){
     if(t.neugier>.5&&n.neugier<50&&Math.random()<.25)stadtWunsch("lesesaal","abends hat die Bibliothek schon zu, wenn ich lesen möchte","zu");
     else if(n.gesell<45&&Math.random()<.2)stadtWunsch("abendcafe","abends trifft man kaum noch jemanden","mangel");
     else if(W.weather.type==="klar"&&t.neugier>.45&&Math.random()<.12)stadtWunsch("sternwarte","abends ist der Himmel so klar, aber man sieht die Sterne nicht richtig","mangel")}
+  if(!planHeute()&&h>=6&&h<20)tagesplanMachen();
   if(S.auftrag&&auftragSchritt())return;
   if(S.vorhaben&&!S.vorhaben.bezahlt&&S.day-S.vorhaben.tag>10){log("Vorhaben „"+S.vorhaben.titel+"“ aufgegeben, das Material war zu teuer.");S.vorhaben=null}
   if(!S.vorhaben&&S.day-(S.lastBauTag||0)>=3&&h>=8&&h<16&&Math.random()<.035*(.5+S.traits.verspielt)*(n.kreativ<60?1.5:1))vorhabenIdee("selbst");
@@ -268,7 +272,7 @@ function decide(){
   goTo(me,pick.k);
 }
 function onArrive(k){
-  const p=PL[k];stat("visit-"+k);S.visits[k]=(S.visits[k]||0)+1;S.lastAct=k;
+  const p=PL[k];stat("visit-"+k);S.visits[k]=(S.visits[k]||0)+1;S.lastAct=k;heuteWar(k);planErledigt(k);
   if(S.auftrag&&k==="werkstatt"&&!S.auftrag.material){S.auftrag.material=true;S.me.rost=false;say("Material für die Reparatur geholt.",3500);return}
   if(S.auftrag&&k===S.auftrag.k){S.auftrag.arbeit=true;const a=stadt().kaputt&&stadt().kaputt[k];say(a?"Dann wollen wir mal. "+a.was[0].toUpperCase()+a.was.slice(1)+".":"Ich repariere.",4500);anim("spin",1200);return}
   if(JOBS[k]&&jobVielleicht(k)){verschleiss(k,.5);return}
@@ -301,7 +305,7 @@ function finish(k){
   if(k===S.home){tryCreate("text");ideeVielleicht();if(!S.items.includes("Blume")&&S.needs.gesell<45&&Math.random()<.2)itemWunsch("Blume","damit es zu Hause nicht so leer ist")}
   if(k==="bibliothek"&&!S.items.includes("Buch")&&Math.random()<.15)itemWunsch("Buch","damit ich auch draußen auf einer Bank lesen kann");
   if(k==="restaurant")maybeMem("essen","Im Restaurant gegessen",.3);
-  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
+  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");stolzSetzen("beim Bowling alle zehn getroffen","Ich habe beim Bowling alle zehn getroffen!");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
   if(S.wish&&S.wish.place===k&&!S.wish.type){wishDone()}
 }
 function tripReturn(){
@@ -472,6 +476,7 @@ function buchFertig(b,e){
   log("„"+b.titel+"“ von "+b.autor+" ausgelesen. "+(e.note>.3?"Hat mir sehr gefallen.":e.note>0?"Hat mir gefallen.":e.note<-.2?"War nicht meins.":"Gemischte Gefühle."));
   remember("fertig-"+b.id,"„"+kurzTitel(b)+"“ von "+b.autor+" ausgelesen"+(e.gelernt[0]?". Gelernt: "+e.gelernt[0].slice(0,100):""),1);
   if(n===1)addSticker("buch","Buch-Aufkleber für das erste ausgelesene Buch");
+  stolzSetzen("„"+kurzTitel(b)+"“ ausgelesen","Ich habe „"+kurzTitel(b)+"“ ausgelesen!");
   if(b.fach){handwerkLernen(.06);remember("fach-"+b.fach,"Fachbuch „"+kurzTitel(b)+"“ ausgelesen. Mit "+b.fach+" kenne ich mich jetzt aus",1);
     think("Jetzt kenne ich mich mit "+b.fach+" aus. Wenn in der Stadt etwas kaputtgeht, weiß ich, was zu tun ist.")}
   // Was man liest, prägt ein wenig
@@ -606,6 +611,8 @@ function npcDecide(n){
   if(h>=22||h<7){if(n.place===d.home){n.state="sleep";n.hidden=true;n.until=W.time+30}else goTo(n,d.home,{sleep:true});return}
   const opts=PUBLIC.filter(k=>!["bahnhof","waschanlage","werkstatt"].includes(k)&&isOpen(k,h));
   if(W.stadt&&W.stadt.fest&&Math.random()<.7){goTo(n,"platz");return}
+  // Verabredungen: Hat ein Roboter sich vorgenommen, diesen Nachbarn jetzt irgendwo zu treffen, kommt er meistens.
+  for(const id in W.robots){const b=W.robots[id],P=b.plan&&b.plan.tag===b.day?b.plan:null;const x=P&&P.punkte.find(p=>!p.done&&p.freundId===n.name&&h>=p.von-.3&&h<p.bis&&isOpen(p.k,h));if(x&&n.place!==x.k&&Math.random()<.65){goTo(n,x.k);return}}
   {const st=W.stadt,w=st&&st.wahl;if((w&&W.day===w.wahlTag&&h>=17&&h<18)||(st&&st.wahlfeier&&W.time<st.wahlfeier.bis)){if(Math.random()<.8){goTo(n,"rathaus");return}}}
   let tot=0;const w=opts.map(k=>{let v=n.likes[k]??(n.likes[k]=k==="bau"?rr2(.8,1.8):rr2(.4,1.6));if(k==="restaurant"&&((h>=11.5&&h<13.5)||(h>=18&&h<20)))v*=3;tot+=v;return v});
   let r=Math.random()*tot,pick=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){pick=opts[i];break}}
@@ -673,12 +680,12 @@ const SMALLQ=[()=>"Was hast du heute noch vor?",()=>"Was liest du gerade?",()=>"
 function chat(o){
   const me_=S,q=rnd(SMALLQ)(),last=S.short[0]?S.short[0].text:"";
   const ans=()=>withBot(me_,()=>{const l=scorePlaces()[0];return rnd([
-    "Ich bin "+moodLabel()+". Danke der Nachfrage.",
-    l?"Vielleicht gehe ich später "+GO(l.k)+".":"Mal sehen, was der Tag bringt.",
-    last?"Heute: "+last+".":"Bisher war es ein ruhiger Tag."].concat([buchSatz(),rechercheSatz()].filter(Boolean)))});
+    S.geldSorge?"Ehrlich gesagt mache ich mir Sorgen ums Geld. Ich muss erst mal arbeiten.":S.einsam?"Ich war heute lange allein. Gut, dass du da bist.":"Ich bin "+moodLabel()+". Danke der Nachfrage.",
+    (()=>{const P=planHeute(),x=P&&P.punkte.find(p=>!p.done&&p.bis>hour());return x?"Ich habe mir vorgenommen, "+TAGESZEIT(x.von)+" "+x.text+".":l?"Vielleicht gehe ich später "+GO(l.k)+".":"Mal sehen, was der Tag bringt."})(),
+    last?"Heute: "+last+".":"Bisher war es ein ruhiger Tag."].concat([buchSatz(),rechercheSatz(),stolzAktiv()?S.stolz.satz:""].filter(Boolean)))});
   const alive=()=>W.robots[me_.id]&&(o.npc||W.robots[o.id]);
   setTimeout(()=>{if(alive())bubble(o.id,q,4500)},5200);
-  setTimeout(()=>{if(alive())withBot(me_,()=>say(ans(),4800))},8600);
+  setTimeout(()=>{if(alive()){const t=ans();withBot(me_,()=>say(t,4800));if(o.bot&&W.robots[o.id])withBot(o.bot,()=>{const Q=S.rel[me_.id];if(Q&&!/^Ich bin \S+\. Danke/.test(t))Q.gehoert={tag:S.day,text:t}})}},8600);
   if(!o.npc)setTimeout(()=>{if(alive())withBot(o.bot,()=>say(rnd(["Verstehe.","Das klingt gut.","Hm, interessant.","Bis später, "+me_.name+"."]),3500))},12400);
   else setTimeout(()=>{if(alive())bubble(o.id,rnd(["Bis später, "+me_.name+".","Mach's gut.","Schön, dich gesehen zu haben."]),3500)},12400);
 }
@@ -692,9 +699,12 @@ function meet(o){
     {const me_=S;withBot(o.bot,()=>{const Q=S.rel[me_.id]||(S.rel[me_.id]={name:me_.name,f:0,meets:1,wins:0,losses:0,last:S.time,npc:false});Q.streit=true;Q.f=clamp(Q.f-.1,0,1);feel(-.03,.15);log("Mit "+me_.name+" gestritten.");remember("streit-"+me_.id,"Mit "+me_.name+" gestritten",.7)})}
     chronik(S.name+" und "+o.name+" haben sich gestritten.");approach(o);return}
   let a=d?(first?rnd(d.hi):rnd(d.fr).replace("{n}",S.name)):(first?"Hallo, ich bin "+o.name+".":rnd(["Hallo "+S.name+".","Da bist du ja, "+S.name+"."]));
+  const warEinsam=folgenTreffen(o,R);
   let b;
   if(first){b="Ich bin "+S.name+". Freut mich.";remember("kennen-"+o.id,o.name+" kennengelernt"+(o.npc?"":" (Roboter eines Kollegen)"),.7);log(o.name+" kennengelernt"+(o.art?", wirkt "+o.art:"")+".")}
-  else{b=S.mood.v>.1?pickLine(["Hallo "+o.name+".","Schön, dich zu sehen, "+o.name+"."]):"Hallo "+o.name+". Mir geht es heute nicht so gut.";maybeMem("treffen-"+o.id,o.name+" getroffen ("+PN(S.me.place)+")",.4)}
+  else{b=warEinsam?"Endlich jemand! Schön, dich zu sehen, "+o.name+".":S.mood.v>.1?pickLine(["Hallo "+o.name+".","Schön, dich zu sehen, "+o.name+"."]):"Hallo "+o.name+". Mir geht es heute nicht so gut.";
+    if(!warEinsam&&R.gehoert&&S.day-R.gehoert.tag<=2&&Math.random()<.6){b="Hallo "+o.name+". "+(R.gehoert.tag===S.day?"Vorhin":"Letztes Mal")+" hast du erzählt: „"+kurz(R.gehoert.text,70)+"“ Und?";R.gehoert=null}
+    maybeMem("treffen-"+o.id,o.name+" getroffen ("+PN(S.me.place)+")",.4)}
   let gain=.1*(.5+t.gesellig);
   if(S.me.place==="bowling"){
     const win=Math.random()<.5+(t.mut-.5)*.3;
@@ -770,7 +780,8 @@ function bauen(){
 }
 function vorhabenFertig(){
   const v=S.vorhaben;S.vorhaben=null;S.deko=S.deko||[];
-  S.deko.push({art:v.art,titel:v.titel,tag:S.day,datum:stamp(),warum:v.warum});
+  {const P=planHeute();if(P)for(const x of P.punkte)if(x.zweck==="vorhaben"&&!x.done){x.done=true;x.um=hh(S.time)}}
+  S.deko.push({art:v.art,titel:v.titel,tag:S.day,datum:stamp(),warum:v.warum});stolzSetzen("„"+v.titel+"“ fertig gebaut","Mein „"+v.titel+"“ ist fertig! Es steht jetzt vor meinem Haus.");
   if(S.deko.length>6){const alt=S.deko.shift();log("„"+alt.titel+"“ abgebaut, damit Platz für Neues ist.")}
   S.lastBauTag=S.day;stat("gebaut");feel(.25,.2);setEx("excited",5000);anim("spin",1600);beep("love");
   say("Fertig: „"+v.titel+"“. Das stelle ich vor mein Haus.",6000);
@@ -867,7 +878,7 @@ function zieleCheck(){
 function zielFertig(z){
   const L=ziele(),i=L.indexOf(z);if(i<0)return;L.splice(i,1);
   S.zieleFertig=[{titel:z.titel,typ:z.typ,tag:S.day,datum:stamp()}].concat(S.zieleFertig||[]).slice(0,12);
-  log("Ziel erreicht: "+z.titel+".");remember("ziel-ok-"+z.art,"Ziel erreicht: "+z.titel,1);
+  log("Ziel erreicht: "+z.titel+".");stolzSetzen("Ziel erreicht: "+z.titel,"Ich habe mein Ziel erreicht: "+z.titel+"!");remember("ziel-ok-"+z.art,"Ziel erreicht: "+z.titel,1);
   feel(.3,.25);setEx("excited",5000);anim("spin",1600);beep("love");stat("ziel");
   say("Geschafft: "+z.titel+".",6000);addSticker("ziel","Pokal-Aufkleber für das erste erreichte Ziel");
 }
@@ -1497,7 +1508,7 @@ function auftragSchritt(){
   if((st.kasse||0)>=a.material)stadtKasse(-a.material,"Material für "+a.n);
   const n=lohn(a.lohn,"Reparatur "+a.n);handwerkLernen(.08);feel(.15,.1);setEx("happy");
   say(a.n+" ist repariert."+(n?" +"+n+" Münzen.":""),5000);remember("repariert-"+A.k,a.n+" repariert",.7);log(a.n+" repariert"+(n?", "+n+" Münzen Lohn":", aber die Stadtkasse war leer")+".");
-  chronik(S.name+" hat "+a.n+" repariert. Es ist wieder geöffnet.");
+  chronik(S.name+" hat "+a.n+" repariert. Es ist wieder geöffnet.");stolzSetzen(a.n+" repariert","Ich habe "+a.n+" repariert. Läuft wieder!");
   return false;
 }
 /* Nach zwei Tagen ohne Handwerker repariert Bolzen selbst. */
@@ -1514,7 +1525,8 @@ const JOBS={restaurant:{tat:"kellnert im Restaurant",was:"Kellnern",sagt:["Ich h
 function jobVielleicht(k){
   const J=JOBS[k];if(!J||S.auftrag||S.job||!isOpen(k,hour()))return false;
   if(S.jobTag===S.day&&(S.jobsHeute||0)>=2)return false;
-  const lust=(S.coins<6?.55:S.coins<12?.3:.08)+(k==="restaurant"?S.traits.gesellig*.15:S.traits.ruhig*.15);
+  const pp=planPunkt(k,hour());
+  const lust=pp&&pp.job?.95:(S.coins<6?.55:S.coins<12?.3:.08)+(S.geldSorge?.3:0)+(k==="restaurant"?S.traits.gesellig*.15:S.traits.ruhig*.15);
   if(Math.random()>lust)return false;
   if(S.jobTag!==S.day){S.jobTag=S.day;S.jobsHeute=0}S.jobsHeute++;
   S.job={k,start:S.time,trinkgeld:0};S.me.until=S.time+Math.round(rr2(45,75));say(rnd(J.sagt),4500);think("Ich arbeite ein bisschen. Münzen kann ich brauchen.");
@@ -1585,6 +1597,7 @@ function notizStadt(text){
 /* ================= Schlaf ================= */
 function fallAsleep(why){
   const me=S.me;if(me.state==="sleep")return;
+  if(hour()>=19||hour()<5||why==="abend")tagesplanRueckblick();
   me.state="sleep";S.fx.ex=null;me.hidden=me.place===S.home;
   if(why==="erschoepft")stat("erschoepft");
   log(why==="erschoepft"?"So erschöpft, dass ich unterwegs eingeschlafen bin.":"Schlafen gegangen.");
@@ -1614,10 +1627,127 @@ function wakeUp(why){
   S.stats={};
   if(why==="du"&&S.needs.ruhe<50){feel(-.03,.2);setEx("angry");say("Noch nicht.")}
   else{setEx("happy");say(pickLine([S.owner?"Guten Morgen, "+S.owner+".":"Guten Morgen.","Systeme laufen.","Ich habe etwas Seltsames geträumt."]))}
-  think("Ein neuer Tag.");
+  think("Ein neuer Tag.");S.letzteBegegnung=S.time;S.einsam=false;
   if(ziele().length<2&&Math.random()<.7)zielSetzen();
+  tagesplanMachen();
   if(Math.random()<.35)wunschIdee(false);
 }
+
+/* ================= Glaubwürdigkeit: Tagesplan, Gedächtnis, spürbare Folgen =================
+   Tagesplan: Morgens nimmt sich jeder Roboter 3–4 Dinge vor (erst arbeiten, dann ausgeben),
+   hält sich meist daran und zieht abends Bilanz.
+   Gedächtnis: Er weiß, wo er heute schon war, welche Orte er kennt und was er mit seinem Menschen
+   und anderen Robotern besprochen hat. Gleiche Gedanken wiederholt er nicht wörtlich.
+   Folgen: Geldsorgen, Einsamkeit und Stolz wirken auf Stimmung und Entscheidungen. */
+const RESERVE=3;                                   // so viele Münzen behält er gern für Notfälle
+const TAGESZEIT=v=>v<11.5?"vormittags":v<14?"mittags":v<17.5?"nachmittags":"abends";
+const planHeute=()=>S.plan&&S.plan.tag===S.day?S.plan:null;
+function lieblingsOrt(o){
+  if(o.npc){const n=(W.npcs||[]).find(x=>x.name===o.name);const L=n&&n.likes?Object.entries(n.likes).filter(([k])=>PUBLIC.includes(k)&&!PL[k].cost&&k!=="rathaus").sort((a,b)=>b[1]-a[1]):[];return L.length?L[0][0]:"platz"}
+  const v=o.bot&&o.bot.visits?Object.entries(o.bot.visits).filter(([k])=>PUBLIC.includes(k)&&!PL[k].cost&&!["rathaus","werkstatt","waschanlage","bahnhof"].includes(k)).sort((a,b)=>b[1]-a[1]):[];
+  return v.length?v[0][0]:"platz"}
+function tagesplanMachen(){
+  if(planHeute())return;const h=hour();if(h<5.5||h>=20)return;
+  const P=[],t=S.traits,st=stadt(),w=st.wahl;
+  const frei=(von,bis)=>!P.some(x=>von<x.bis&&bis>x.von);
+  const add=(k,von,bis,text,extra)=>{if(P.length>=4||P.some(x=>x.k===k))return false;if(bis<=h+.4)return false;von=Math.max(von,h);if(!frei(von,bis)||!PL[k])return false;P.push({k,von,bis,text,done:false,...(extra||{})});return true};
+  if(w&&W.day===w.wahlTag)add("rathaus",16.8,18.2,"zur Auszählung der Bürgermeisterwahl ins Rathaus");
+  const knapp=S.coins<8+RESERVE||wuensche().some(x=>x.art==="item"&&x.preis>S.coins);
+  if(knapp){if(!add("restaurant",11.5,14,"im Restaurant kellnern, weil ich Münzen brauche",{job:true}))add("bibliothek",9,12,"in der Bibliothek Bücher einsortieren, weil ich Münzen brauche",{job:true})}
+  if(S.bilder>0)add("markt",9,12,"meine Skizzen auf dem Markt verkaufen");
+  if(S.vorhaben&&(S.vorhaben.bezahlt||S.coins>=S.vorhaben.mat+RESERVE))add("werkstatt",9,12.5,"an „"+S.vorhaben.titel+"“ weiterbauen",{zweck:"vorhaben"})||add("werkstatt",14,17,"an „"+S.vorhaben.titel+"“ weiterbauen",{zweck:"vorhaben"});
+  if(st.bau&&t.gesellig+Math.random()*.6>.6)add("bau",10,13,"auf der Baustelle helfen")||add("bau",14,17,"auf der Baustelle helfen");
+  if(S.lesen&&B(S.lesen.buch))add("bibliothek",14,17.5,"in „"+kurzTitel(B(S.lesen.buch))+"“ weiterlesen")||add("bibliothek",9.5,12,"in „"+kurzTitel(B(S.lesen.buch))+"“ weiterlesen");
+  else if(t.neugier>.55)add("bibliothek",14,17.5,"in der Bibliothek ein neues Buch aussuchen");
+  // Verabredung: Hat mich ein Freund eingeladen, nehme ich das zuerst. Sonst lade ich selbst jemanden ein.
+  {const e=S.einladung&&S.einladung.tag===S.day?S.einladung:null;S.einladung=null;
+   if(e&&W.robots[e.vonId])add(e.k,e.von,e.bis,"mit "+e.name+" "+(GOP[e.k]||"in die Stadt")+" (verabredet)",{freund:e.name,freundId:e.vonId});
+   else{const fr=Object.entries(S.rel).filter(([,r])=>!r.gone&&!r.streit&&r.f>=.3).sort((a,b)=>b[1].f-a[1].f)[0];
+    if(fr){const o=allOthers().find(x=>x.id===fr[0]);if(o){const k=lieblingsOrt(o);
+      const ok=add(k,14.5,17.5,"mit "+fr[1].name+" "+(GOP[k]||"in die Stadt"),{freund:fr[1].name,freundId:fr[0]})||add(k,17.5,20.5,"mit "+fr[1].name+" "+(GOP[k]||"in die Stadt"),{freund:fr[1].name,freundId:fr[0]});
+      const x=ok&&P[P.length-1];
+      if(x&&o.bot){const me_=S;withBot(o.bot,()=>{const Q=S.rel[me_.id];if(!Q||Q.streit)return;const pl=planHeute();
+        if(!pl)S.einladung={tag:S.day,k:x.k,von:x.von,bis:x.bis,name:me_.name,vonId:me_.id};
+        else if(!pl.punkte.some(p=>x.von<p.bis&&x.bis>p.von)&&pl.punkte.length<5){pl.punkte.push({k:x.k,von:x.von,bis:x.bis,text:"mit "+me_.name+" "+(GOP[x.k]||"in die Stadt")+" (verabredet)",done:false,freund:me_.name,freundId:me_.id});pl.punkte.sort((a,b)=>a.von-b.von)}
+        else return;
+        log(me_.name+" hat sich mit mir verabredet: "+TAGESZEIT(x.von)+" "+(GOP[x.k]||"in der Stadt")+".")});x.verabredet=true;x.text+=" (verabredet)"}}}}}
+  if(S.dirt>45)add("waschanlage",8,11,"in die Waschanlage, ich bin schmutzig");
+  else if(S.rust>30)add("werkstatt",8,11,"den Rost in der Werkstatt entfernen lassen");
+  {const spass=t.verspielt>t.neugier?"bowling":"kino",c=PL[spass].cost||0,lohnErwartet=P.some(x=>x.job)?4:0;
+    if(S.coins+lohnErwartet>=c+RESERVE)add(spass,18.5,21.5,(spass==="kino"?"ins Kino":"zum Bowling")+(lohnErwartet?", wenn nach der Arbeit genug Münzen da sind":""),{geld:c});}
+  if(P.length<3)add(t.ruhig>.5?"park":"platz",15,18,t.ruhig>.5?"einen ruhigen Spaziergang im Park":"Leute am Dorfplatz treffen");
+  if(!P.length)return;
+  P.sort((a,b)=>a.von-b.von);S.plan={tag:S.day,datum:stamp(),punkte:P};
+  const satz=P.map((x,i)=>(i===0?"erst ":i===P.length-1?"und "+TAGESZEIT(x.von)+" ":TAGESZEIT(x.von)+" ")+x.text).join(", ");
+  think("Mein Plan für heute: "+satz+".");log("Plan für heute: "+P.map(x=>TAGESZEIT(x.von)+" "+x.text).join("; ")+".");
+}
+function planPunkt(k,h){const P=planHeute();if(!P)return null;return P.punkte.find(x=>!x.done&&x.k===k&&h>=x.von-.5&&h<x.bis)||null}
+function planBonus(k){const x=planPunkt(k,hour());if(!x)return 0;if(x.geld&&S.coins<x.geld+1)return 0;return 38}
+function planErledigt(k){
+  const P=planHeute();if(!P)return;const h=hour(),x=P.punkte.find(p=>!p.done&&p.k===k&&(p.freund||p.job||p.geld||p.k==="rathaus"?h>=p.von-.75:true)&&h<p.bis+.5);if(!x)return;
+  if(x.geld&&S.coins<x.geld){x.grund="das Geld hat nicht gereicht";return}
+  x.done=true;x.um=hh(S.time);
+  if(x.freund){const da=allOthers().some(o=>o.id===x.freundId&&o.place===k&&o.state==="at");if(da)x.getroffen=true;else{S.me.until=Math.max(S.me.until,S.time+40);think("Ich warte hier noch auf "+x.freund+".")}}
+}
+function tagesplanRueckblick(){
+  const P=planHeute();if(!P||P.rueck)return;P.rueck=true;
+  const N=P.punkte.length,ok=P.punkte.filter(x=>x.done).length;
+  for(const x of P.punkte)if(!x.done&&!x.grund)x.grund=kaputt(x.k)?PL[x.k].n+" war kaputt":x.geld&&S.coins<x.geld+RESERVE?"das Geld war zu knapp":x.k==="rathaus"?"ich habe es verpasst":"es kam etwas dazwischen";
+  const nicht=P.punkte.filter(x=>!x.done).map(x=>x.text+" ("+x.grund+")");
+  for(const x of P.punkte)if(x.done&&x.freund&&!x.getroffen)x.allein=true;
+  const allein=P.punkte.filter(x=>x.done&&x.allein).map(x=>x.freund);
+  const satz="Von "+N+" Vorhaben für heute habe ich "+ok+" geschafft."+(nicht.length?" Nicht geschafft: "+nicht.join("; ")+".":"")+(allein.length?" "+allein.join(" und ")+" war nicht da.":"");
+  log("Tagesrückblick: "+satz);
+  if(ok/N>=.75){feel(.1,.05);think("Ein guter Tag. Fast alles, was ich mir vorgenommen hatte, hat geklappt.")}
+  else if(ok/N<.4){feel(-.06,0);think("Heute ist wenig aus meinen Plänen geworden. Morgen plane ich besser.")}
+  else think("Ein gemischter Tag. Manches hat geklappt, manches nicht.");
+  remember("plan-"+S.day,"Tagesrückblick: "+ok+" von "+N+" Vorhaben geschafft",.45);
+  S.planGestern={tag:S.day,ok,N,satz};
+}
+function planLage(){
+  const P=planHeute();if(!P)return S.planGestern&&S.day-S.planGestern.tag===1?"Gestern: "+S.planGestern.satz:"";
+  return"Dein Plan für heute (selbst vorgenommen, halte dich meist daran): "+P.punkte.map(x=>TAGESZEIT(x.von)+" "+x.text+(x.done?" (erledigt)":"")).join("; ")+"."}
+
+/* --- Gedächtnis --- */
+function heuteWar(k){const H=S.heute&&S.heute.tag===S.day?S.heute:(S.heute={tag:S.day,orte:[]});if(k&&!PL[k].home||k===S.home){H.orte.push({k,t:hh(S.time)});if(H.orte.length>30)H.orte.shift()}}
+const tageHer=tag=>{const d=S.day-tag;return d<=0?"heute":d===1?"gestern":d===2?"vorgestern":"vor "+d+" Tagen"};
+function gedaechtnisLage(){
+  const H=S.heute&&S.heute.tag===S.day?S.heute.orte:[];
+  const orte=[];for(const o of H){const n=o.k===S.home?"zu Hause":(PL[o.k]||{n:"Baustelle"}).n;if(!orte.length||orte[orte.length-1].n!==n)orte.push({n,t:o.t})}
+  const kennt=Object.keys(S.visits||{}).filter(k=>PL[k]&&!PL[k].home&&k!=="bau").map(k=>PL[k].n);
+  const M=(S.mitMensch||[]).slice(0,4).map(g=>tageHer(g.tag)+": Mensch „"+g.du+"“ – du „"+g.ich+"“");
+  return"Heute warst du schon: "+(orte.length?orte.map(o=>o.n+" ("+o.t+")").join(", "):"noch nirgends")+". Orte, die du schon kennst: "+(kennt.join(", ")||"noch keine")+"."+(M.length?"\nFrühere Gespräche mit deinem Menschen (knüpf daran an, wenn es passt, erfinde nichts dazu): "+M.join(" | "):"")}
+
+/* --- Spürbare Folgen --- */
+const stolzAktiv=()=>S.stolz&&S.time-(S.stolz.zeit??-1e9)<360;     // Stolz hält einige Stunden
+function stolzSetzen(was,satz){S.stolz={was,satz,tag:S.day,zeit:S.time,erzaehlt:[]};feel(.1,.1);think("Darauf bin ich stolz: "+was+".")}
+function folgenMinute(){
+  if(S.me.state==="sleep"||S.time%30!==0)return;const h=hour();
+  if(S.coins<4&&!S.geldSorge){S.geldSorge=true;feel(-.05,.1);think("Mir wird das Geld knapp. Erst arbeiten, bevor ich wieder etwas ausgebe.");log("Ich mache mir Sorgen ums Geld. Nur noch "+S.coins+(S.coins===1?" Münze.":" Münzen."));remember("geldsorge","Das Geld wurde knapp",.6)}
+  else if(S.geldSorge&&S.coins>=9){S.geldSorge=false;feel(.06,0);think("Jetzt habe ich wieder etwas auf der Seite. Das beruhigt mich.")}
+  if(S.letzteBegegnung==null)S.letzteBegegnung=S.time;
+  if(!S.einsam&&h>=9&&h<21&&S.time-S.letzteBegegnung>300&&S.needs.gesell<55){S.einsam=true;feel(-.06,-.05);
+    const f=Object.values(S.rel).filter(r=>!r.gone&&r.f>=.3).sort((a,b)=>b.f-a.f)[0];
+    think("Seit Stunden war ich mit niemandem zusammen. "+(f?"Ich vermisse "+f.name+".":"Ich fühle mich ein bisschen einsam."));log("Ich fühle mich einsam. Schon lange niemanden getroffen.");remember("einsam","Lange allein gewesen, einsam",.55)}
+}
+function folgenBonus(k,friends){
+  let s=0;const p=PL[k];
+  if(p.cost&&S.coins-p.cost<RESERVE)s-=S.geldSorge?40:20;
+  if(S.geldSorge&&JOBS[k]&&!(S.jobTag===S.day&&(S.jobsHeute||0)>=2))s+=28;
+  if(S.einsam){if(friends.length)s+=30;else if(k==="platz"||k==="park"||k==="markt")s+=10}
+  return s}
+function folgenStimmung(){return(S.geldSorge?-.18:0)+(S.einsam?-.15:0)+(stolzAktiv()?.1:0)}
+function folgenLage(){const r=[];if(S.geldSorge)r.push("Du machst dir Sorgen ums Geld und willst erst arbeiten, bevor du etwas ausgibst");if(S.einsam)r.push("Du warst lange allein und fühlst dich einsam");if(stolzAktiv())r.push("Du bist stolz: "+S.stolz.was);return r.length?r.join(". ")+".":""}
+/* Beim Treffen: Einsamkeit endet, Stolz wird erzählt, Gehörtes wird wieder aufgegriffen. */
+function folgenTreffen(o,R){
+  const war=S.einsam;S.letzteBegegnung=S.time;
+  {const P=planHeute(),x=P&&P.punkte.find(p=>p.freundId===o.id&&!p.getroffen&&p.done);if(x){x.getroffen=true;if(x.verabredet||/verabredet/.test(x.text))remember("verabredung-"+o.id,"Mit "+o.name+" verabredet und getroffen",.6)}}
+  if(war){S.einsam=false;feel(.14,.1);remember("einsam-ende-"+o.id,"Nach langer Zeit allein "+o.name+" getroffen",.6)}
+  const me_=S;
+  if(stolzAktiv()&&!S.stolz.erzaehlt.includes(o.id)&&Math.random()<.75){S.stolz.erzaehlt.push(o.id);const satz=S.stolz.satz;
+    setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(satz,5500))},15000);
+    if(o.bot)withBot(o.bot,()=>remember("stolz-"+me_.id,me_.name+" hat stolz erzählt: "+me_.stolz.was,.5))}
+  return war}
 
 /* ================= Minute ================= */
 function minute(){
@@ -1636,7 +1766,7 @@ function minute(){
   if(me.state==="at"&&me.place==="werkstatt")S.dirt=clamp(S.dirt+8*r,0,100);
   if(outside&&W.weather.rain&&S.dirt>55)S.rust=clamp(S.rust+3*r,0,100);
   const avg=Object.values(n).reduce((a,b)=>a+b,0)/6;
-  const base=clamp((avg-55)/90+(Math.min(n.akku,n.ruhe)<15?-.3:0)-(S.dirt>80&&t.wasch>0?.1:0),-.8,.8);
+  const base=clamp((avg-55)/90+(Math.min(n.akku,n.ruhe)<15?-.3:0)-(S.dirt>80&&t.wasch>0?.1:0)+folgenStimmung(),-.8,.8);
   S.mood.v+=(base-S.mood.v)*.015;
   const aT=me.state==="sleep"?-.8:n.ruhe<25?-.5:(t.verspielt-.5)*.6+(t.mut<.4?.1:0);
   S.mood.a+=(aT-S.mood.a)*.03;
@@ -1658,7 +1788,7 @@ function minute(){
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
-  stadtMinuteBot();
+  stadtMinuteBot();folgenMinute();
   if(S.time%10===5&&wuensche().some(w=>w.key==="freund")){const f=Object.values(S.rel).find(r=>r.f>=.5&&!r.gone);if(f)wunschErfuellt("freund","mit "+f.name)}
   maybeInvite();maybePass();
   if(!offline&&!S.game&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&!(o.bot&&o.bot.game)&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
@@ -1897,13 +2027,15 @@ function readNotes(){
 }
 
 /* ================= KI ================= */
+const WORT=x=>x<20?"sehr niedrig":x<40?"eher niedrig":x<65?"mittel":x<85?"gut":"sehr gut";
 function lagebild(){
   const n=S.needs,r=Math.round,me=S.me;
   const here=me.state==="walk"?"unterwegs":PN(me.place);
   const fr=Object.values(S.rel).map(v=>v.name+" (Freundschaft "+r(v.f*100)+(v.rival?", Rivale":"")+")").join(", ")||"noch niemand";
   return`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ruhigen Kleinstadt lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, ruhig, erwachsen, nicht kindlich.
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
-Zustand: ${moodLabel()} (Stimmung ${S.mood.v.toFixed(2)}, Aufregung ${S.mood.a.toFixed(2)}; Aufregung ist ein Gefühl, nicht dein Akku). Dein Akku steht JETZT bei ${r(n.akku)} %${n.akku>=40?", er ist also gut geladen; sag nicht, er sei leer":n.akku<15?", er ist fast leer":""}. Ältere Erinnerungen oder Sätze über deinen Akku sind veraltet, es zählt nur dieser Wert. Bedürfnisse 0-100: Akku ${r(n.akku)}, Ausgeruht ${r(n.ruhe)}, Neugier ${r(n.neugier)}, Gesellschaft ${r(n.gesell)}, Erschaffen ${r(n.kreativ)}, Bewegung ${r(n.bewegung)}. Schmutz ${r(S.dirt)}, Rost ${r(S.rust)}.
+Zustand: ${moodLabel()}. ${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
+WICHTIG: Du bist ein Wesen, kein Messgerät. Nenne nie Zahlen oder Prozentwerte deiner Bedürfnisse, sprich in Gefühlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here}. Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
 Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
@@ -1913,7 +2045,9 @@ ${zielLage()} ${wunschLage()}
 Stadt: ${stadtLage()||"noch nichts Besonderes"}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
-Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
+${gedaechtnisLage()}
+${planLage()}
+Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
 }
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
 async function aiDecide(list,fallback){
@@ -1946,7 +2080,8 @@ function ruleReply(txt){
   if(/gut gemacht|toll|super|klasse|schön|danke/.test(l))return{a:"freuen",g:"freude",s:.6,t:"Danke. Das freut mich."};
   if(/dumm|blöd|schlecht|nervig/.test(l))return{a:"traurig_sein",g:"trauer",s:.6,t:"Oh. Das trifft mich."};
   if(/was machst|wo bist/.test(l))return{a:"nicken",g:"ruhe",s:.3,t:S.me.state==="walk"?"Ich bin unterwegs "+GO(S.me.target)+".":S.me.state==="trip"?"Ich bin auf einem Ausflug.":"Ich bin gerade "+AT(S.me.place)+"."};
-  if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(lo[1]<40?" "+NEEDS[lo[0]][0]+" ist niedrig.":"")}}
+  if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:S.geldSorge||S.einsam?"trauer":"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(S.geldSorge?" Das Geld ist knapp, das beschäftigt mich.":S.einsam?" Ich war heute lange allein.":stolzAktiv()?" Ich bin ein bisschen stolz: "+S.stolz.was+".":lo[1]<40?" "+({akku:"Mein Akku ist schwach.",ruhe:"Ich bin müde.",neugier:"Mir ist langweilig.",gesell:"Mir fehlt Gesellschaft.",kreativ:"Ich würde gern etwas erschaffen.",bewegung:"Ich muss mich bewegen."})[lo[0]]:"")}}
+  if(/plan|vorhast|heute noch|was hast du vor/.test(l)){const P=planHeute();if(P){const o=P.punkte.filter(x=>!x.done);return{a:"nicken",g:"ruhe",s:.3,t:o.length?"Ich habe noch vor: "+o.map(x=>TAGESZEIT(x.von)+" "+x.text).join(", ")+".":"Was ich mir für heute vorgenommen hatte, ist geschafft."}}}
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
   if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
@@ -1987,6 +2122,8 @@ async function talk(txt){
     const g=GEF[r.g]||GEF.ruhe,ak=AKT[r.a]||AKT.nachdenken;
     feel(g[0]*(.5+r.s),g[1]*(.5+r.s));setEx(ak[0]||g[2],4500);if(ak[1])anim(ak[1],2000);beep(ak[0]==="happy"?"happy":"think");
     say(r.t,Math.max(4500,r.t.length*75),true);log("Du: „"+kurz(txt,160)+"“ – Ich: „"+r.t+"“");
+    S.mitMensch=[{tag:S.day,t:hh(S.time),du:kurz(txt,140),ich:kurz(r.t,160)}].concat(S.mitMensch||[]).slice(0,10);
+    S.letzteBegegnung=Math.max(S.letzteBegegnung||0,S.time-150);
     return{text:r.t};
   });
 }
