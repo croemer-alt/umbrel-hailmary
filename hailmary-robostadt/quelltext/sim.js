@@ -254,9 +254,9 @@ function decide(){
   if(S.pending){const pk=S.pending;S.pending=null;think("Ich gehe "+GO(pk)+", weil du mich darum gebeten hast.");goTo(me,pk);return}
   // Nachts (22–6 Uhr) wird immer geschlafen, auch wenn die Ruhe noch hoch ist:
   // Schlaf ist auch die Zeit, in der der Tag sortiert wird (Gedächtnis, Charakter).
-  const nacht=h>=22||h<6;
+  const nacht=istNacht(h);
   if(me.place===S.home&&nacht){fallAsleep("abend");return}
-  if(n.ruhe<22||nacht){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
+  if(n.ruhe<22||nacht){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":schlafTyp()==="fruehaufsteher"?"Für mich ist jetzt Schlafenszeit. Morgen geht es früh los.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
   if(h>=19&&h<22&&!offline){const t=S.traits;
     if(t.neugier>.5&&n.neugier<50&&Math.random()<.25)stadtWunsch("lesesaal","abends hat die Bibliothek schon zu, wenn ich lesen möchte","zu");
     else if(n.gesell<45&&Math.random()<.2)stadtWunsch("abendcafe","abends trifft man kaum noch jemanden","mangel");
@@ -1595,9 +1595,33 @@ function notizStadt(text){
 }
 
 /* ================= Schlaf ================= */
+/* Eigene Schlafzeiten: Jeder Roboter hat einen Rhythmus (S.chrono, -1 = Frühaufsteher, +1 = Nachteule),
+   abgeleitet aus seinem Charakter. Bettzeit 21–23 Uhr, Aufstehen 5–7 Uhr.
+   Wer mit seinem Menschen redet oder spielt, bleibt auf (bis spätestens 1 Uhr).
+   Wer später als gewohnt ins Bett geht, ist morgens müde und schläft entsprechend länger (max. 2 Std.). */
+function chrono(){
+  if(typeof S.chrono!=="number"){const t=S.traits;S.chrono=+clamp((t.verspielt-.5)*1.2+(t.neugier-.5)*.8-(t.ruhig-.5)*1.4+(Math.random()-.5)*.8,-1,1).toFixed(2)}
+  return S.chrono;
+}
+/* kleine tägliche Schwankung (±15 Min.), damit nicht jeder Tag auf die Minute gleich ist */
+function schlafWackeln(k){const x=Math.sin((S.day||0)*12.9898+chrono()*78.233+k)*43758.5453;return((x-Math.floor(x))-.5)*.5}
+function bettZeit(){return 22+chrono()+schlafWackeln(1)}
+function aufstehZeit(){return 6+chrono()*.9+schlafWackeln(2)+(S.muede||0)/60}
+function schlafTyp(){const c=chrono();return c>.35?"nachteule":c<-.35?"fruehaufsteher":"normal"}
+/* Mensch ist gerade mit ihm beschäftigt: Spiel läuft oder in den letzten 12 Minuten geredet/gespielt. */
+function menschWach(){return !!S.game||Date.now()-(S.menschAktiv||0)<12*60000}
+/* Nachtzeit für diesen Roboter. Bis 1 Uhr darf ihn sein Mensch wach halten. */
+function istNacht(h){
+  h=h==null?hour():h;const bett=bettZeit(),auf=Math.min(9,aufstehZeit());
+  const spaet=h>=bett||h<auf;if(!spaet)return false;
+  if(menschWach()&&(h>=bett||h<1))return false;
+  return true;
+}
 function fallAsleep(why){
   const me=S.me;if(me.state==="sleep")return;
   if(hour()>=19||hour()<5||why==="abend")tagesplanRueckblick();
+  {const h=hour(),hh=h<12?h+24:h,spaet=Math.round((hh-bettZeit())*60);
+   if(why!=="erschoepft"&&(h>=17||h<5)){S.muede=clamp(spaet>20?spaet:0,0,120);if(S.muede>=30)think(menschWach()?"Das war schön mit dir, aber jetzt bin ich wirklich müde.":"Viel zu spät heute. Morgen bin ich bestimmt müde.")}}
   me.state="sleep";S.fx.ex=null;me.hidden=me.place===S.home;
   if(why==="erschoepft")stat("erschoepft");
   log(why==="erschoepft"?"So erschöpft, dass ich unterwegs eingeschlafen bin.":"Schlafen gegangen.");
@@ -1627,6 +1651,8 @@ function wakeUp(why){
   S.stats={};
   if(why==="du"&&S.needs.ruhe<50){feel(-.03,.2);setEx("angry");say("Noch nicht.")}
   else{setEx("happy");say(pickLine([S.owner?"Guten Morgen, "+S.owner+".":"Guten Morgen.","Systeme laufen.","Ich habe etwas Seltsames geträumt."]))}
+  if((S.muede||0)>=30&&why!=="du"){S.needs.ruhe=Math.min(S.needs.ruhe,72);feel(-.04,-.1);setEx("sleepy");say(pickLine(["*gähn* … Guten Morgen.","Noch ganz verschlafen.","Gestern war spät."]));log("Etwas länger geschlafen, weil es gestern spät wurde. Trotzdem noch müde.")}
+  S.muede=0;
   think("Ein neuer Tag.");S.letzteBegegnung=S.time;S.einsam=false;
   if(ziele().length<2&&Math.random()<.7)zielSetzen();
   tagesplanMachen();
@@ -1704,6 +1730,9 @@ function tagesplanRueckblick(){
   remember("plan-"+S.day,"Tagesrückblick: "+ok+" von "+N+" Vorhaben geschafft",.45);
   S.planGestern={tag:S.day,ok,N,satz};
 }
+function schlafLage(){const t=schlafTyp(),h=hour();let x=t==="nachteule"?"Du bist eine Nachteule und gehst gern spät ins Bett.":t==="fruehaufsteher"?"Du bist Frühaufsteher und wirst abends früh müde.":"";
+  if(h>=bettZeit()||h<1)x+=(x?" ":"")+(menschWach()?"Eigentlich ist schon Schlafenszeit, aber du bleibst noch auf, weil dein Mensch gerade mit dir redet oder spielt. Du bist schon etwas müde.":"Es ist Schlafenszeit.");
+  return x}
 function planLage(){
   const P=planHeute();if(!P)return S.planGestern&&S.day-S.planGestern.tag===1?"Gestern: "+S.planGestern.satz:"";
   return"Dein Plan für heute (selbst vorgenommen, halte dich meist daran): "+P.punkte.map(x=>TAGESZEIT(x.von)+" "+x.text+(x.done?" (erledigt)":"")).join("; ")+"."}
@@ -1771,11 +1800,11 @@ function minute(){
   const aT=me.state==="sleep"?-.8:n.ruhe<25?-.5:(t.verspielt-.5)*.6+(t.mut<.4?.1:0);
   S.mood.a+=(aT-S.mood.a)*.03;
   for(const m of S.short)m.w*=.9995;
-  if(me.state==="sleep"){if((n.ruhe>=99&&h>=6&&h<22)||(n.ruhe>=80&&h>=7&&h<21&&Math.random()<.03))wakeUp("auto")}
+  if(me.state==="sleep"){const auf=aufstehZeit();if(h<bettZeit()-1&&((n.ruhe>=99&&h>=auf)||(n.ruhe>=80&&h>=auf+1&&h<21&&Math.random()<.03)))wakeUp("auto")}
   else if(me.state==="trip"){if(S.time>=me.until)tripReturn()}
   else if(me.state!=="walk"&&n.ruhe<4)fallAsleep("erschoepft");
   else if(me.state==="at"){
-    if((h>=22||h<6)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
+    if(istNacht(h)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
     if(me.place==="werkstatt"&&S.vorhaben&&S.time<me.until)bauen();
     if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
     else{
@@ -1971,7 +2000,7 @@ function maybeInvite(){
   say(q,8000,true);setEx("curious");beep("hello");think("Mir ist langweilig. Ich frage meinen Menschen, ob wir spielen.");
 }
 function play(a){
-  const g=String(a.game||"");
+  const g=String(a.game||"");if(g!=="nein"&&g!=="stop")S.menschAktiv=Date.now();
   if(g==="nein"){if(S.invite){S.invite=null;say(rnd(["Schade. Dann später.","Na gut."]),3500,true);feel(-.03,0)}return}
   if(g==="suchen"){search(+a.x,+a.y);return}
   if(g==="stop"){if(S.game){if(S.game.kind==="versteck"&&S.game.phase==="versteckt")reveal(false);else{S.game=null;say("Gut, ein andermal.",3000,true)}}return}
@@ -2047,6 +2076,7 @@ Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 ${gedaechtnisLage()}
 ${planLage()}
+${schlafLage()}
 Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
 }
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
@@ -2109,7 +2139,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
 }
 /* Gespräch mit dem eigenen Menschen. Antworten sind privat: nur der Besitzer sieht die Sprechblase. */
 async function talk(txt){
-  const bot=S,R_=rt(),me=S.me;
+  const bot=S,R_=rt(),me=S.me;if(me.state!=="sleep")S.menschAktiv=Date.now();
   if(R_.talking)return{text:"",busy:true};
   if(me.state==="trip"){S.notes.push({text:txt,read:false,t:stamp()});think("(Er ist auf Reise. Deine Nachricht liegt als Notiz bereit.)");return{text:"",info:"Er ist auf Reise. Deine Nachricht liegt als Notiz bereit."}}
   if(me.state==="sleep"){if(/wach|aufstehen|guten morgen/i.test(txt)){wakeUp("du");return{text:S.said[0]||""}}say("Mmh … zzz.",2500,true);remember("schlafrede","Im Schlaf deine Stimme gehört",.3);return{text:"Mmh … zzz."}}
@@ -2222,7 +2252,7 @@ function publicView(viewerId){
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
-  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
+  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);chrono();o.schlaf={typ:schlafTyp(),bett:bettZeit(),auf:6+S.chrono*.9,muede:S.muede||0};o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
   o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
