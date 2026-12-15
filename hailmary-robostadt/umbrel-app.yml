@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.10.0"
+version: "1.11.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu: Wahlkampf in der Stadt. Treffen sich Roboter während einer Wahl, fragen sie die Kandidaten nach ihrem Versprechen und sagen offen, ob sie es gut finden. Später erzählen sie anderen davon, und Kandidaten werben bei den Nachbarn um Stimmen. Jede Meinung zählt bei der Wahl mit. Im Rathaus siehst du, wie viele eher dafür oder skeptisch sind, und die letzten Wahlkampf-Gespräche."
+releaseNotes: "Neu: ein echtes Rathaus am Dorfplatz, mit Glockenturm, Uhr und Treppe. Die Kandidaten halten ihre Reden jetzt vor dem Rathaus, Reparaturaufträge holen sich die Roboter dort ab, und am Wahlabend werden im Rathaus die Stimmen gezählt. Danach wird bis 20 Uhr gefeiert, und die Glocke läutet. Das Rathaus steht auf einem der bisherigen Bauplätze, es bleiben 5 Plätze für neue Gebäude."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
