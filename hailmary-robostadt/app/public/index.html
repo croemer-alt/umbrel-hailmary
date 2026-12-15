@@ -639,8 +639,33 @@ function stadtModell(k,o){
   const fertig=!o.bau,q=fertig?1:Math.max(.06,o.p/100),front=p.door[1]>=p.y+p.h-1?1:-1;
   const wood=mat("#7a5a3a"),dark=mat("#2b2d30",{metalness:.4,roughness:.5}),beton=mat("#a39d92");
   const B=(bw,bh,bd,m,x,y,z)=>box(bw,bh,bd,m,x,y,z,g),C=(a,b,h,m,x,y,z,seg)=>cyl(a,b,h,m,x,y,z,seg,g);
-  const art=o.art,haus=["lesesaal","abendcafe","sternwarte"].includes(art);
-  if(haus){
+  const art=o.art,F=o.form,haus=["lesesaal","abendcafe","sternwarte"].includes(art);
+  if(F){
+    // Eigene Gebäudeidee der Roboter: Aussehen aus dem Baukasten (Form, Farbe, Höhe, Schmuck)
+    const col=F.farbe||p.col||"#8c7b6a",dunkel=mat(new T3.Color(col).multiplyScalar(.7));
+    let top=0,fx=w/2-.6,fy=0;
+    if(F.typ==="frei"){
+      const bo=new T3.Mesh(new T3.PlaneGeometry(w-.4,d-.4),mat(new T3.Color(col).lerp(new T3.Color("#8a857b"),.55)));bo.rotation.x=-Math.PI/2;bo.position.y=.045;bo.receiveShadow=true;g.add(bo);
+      const s=new T3.Group();s.scale.y=q;g.add(s);
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>cyl(.1,.1,2.6,wood,a*w*.18,1.3,b*d*.18,8,s));box(w*.42,.14,d*.42,mat(col),0,2.66,0,s);box(w*.3,.35,d*.3,wood,0,.18,0,s);top=2.7;fx=0;fy=top;
+    }else{
+      const h=(F.hoehe||p.ht||5)*q,fm=fertig?facade(k,w,F.hoehe||5,true):beton,sm=fertig?facade(k,d,F.hoehe||5,false):beton,plain=fertig?mat(col):beton,roof=fertig?dunkel:beton;
+      const mats=[sm,sm,roof,plain,front>0?fm:plain,front>0?plain:fm];
+      if(F.typ==="turm"){const tw=Math.min(w,d)*.5;B(tw,h,tw,mats,0,h/2,0);B(w*.8,Math.min(h,2.6),d*.7,fertig?mat(col):beton,0,Math.min(h,2.6)/2,0);
+        if(fertig){const r=new T3.Mesh(new T3.ConeGeometry(tw*.8,1.6,4),dunkel);r.rotation.y=Math.PI/4;r.position.set(0,h+.8,0);r.castShadow=true;g.add(r)}top=h+1.6;fx=w*.3;fy=Math.min(h,2.6);}
+      else if(F.typ==="kuppel"){const hh=h*.7;B(w,hh,d,mats,0,hh/2,0);if(fertig){B(w+.3,.3,d+.3,dunkel,0,hh+.15,0);const dm=new T3.Mesh(new T3.SphereGeometry(Math.min(w,d)*.42,24,12,0,Math.PI*2,0,Math.PI/2),mat(new T3.Color(col).lerp(new T3.Color("#d8d2c4"),.5),{metalness:.3,roughness:.5}));dm.position.set(0,hh+.3,0);dm.castShadow=true;g.add(dm)}top=hh+Math.min(w,d)*.42;fy=hh+.3;}
+      else{B(w,h,d,mats,0,h/2,0);if(fertig)B(w+.3,.4,d+.3,dunkel,0,h+.2,0);top=h+.4;fy=top;}
+    }
+    if(fertig){
+      const S_=F.schmuck||[];
+      if(S_.includes("laternen"))[-1,1].forEach(sd=>{C(.05,.07,2,dark,sd*(w/2-.4),1,front*(d/2+.7),8);const lm=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});lampMats.push(lm);B(.22,.3,.22,lm,sd*(w/2-.4),2.1,front*(d/2+.7))});
+      if(S_.includes("fahne")){C(.03,.04,2.2,dark,fx,fy+1.1,0,6);const f=new T3.Mesh(new T3.PlaneGeometry(.8,.48),mat(new T3.Color(col).multiplyScalar(.6),{side:T3.DoubleSide}));f.position.set(fx+.42,fy+1.9,0);f.castShadow=true;g.add(f)}
+      if(S_.includes("baenke"))[-w/4,w/4].forEach(x=>{B(1.2,.07,.4,wood,x,.42,front*(d/2+1.6));B(1.2,.3,.06,wood,x,.62,front*(d/2+1.8))});
+      if(S_.includes("pflanzen"))for(let i=0;i<4;i++){const b=new T3.Mesh(new T3.SphereGeometry(.38,10,8),mat(["#56704a","#6f8a4a","#4b6342"][i%3]));b.position.set(-w/2+.6+i*(w-1.2)/3,.35,front*(d/2+.45));b.castShadow=true;g.add(b)}
+      if(S_.includes("saeulen"))for(let i=0;i<4;i++)C(.18,.2,Math.min(3.2,Math.max(2,top*.6)),mat("#d8d2c4"),-w*.36+i*w*.24,Math.min(3.2,Math.max(2,top*.6))/2,front*(d/2+.35),12);
+      if(S_.includes("lichterkette"))for(let i=0;i<9;i++){const l=new T3.Mesh(new T3.SphereGeometry(.07,8,6),new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0}));lampMats.push(l.material);l.position.set(-w/2+.5+i*(w-1)/8,2.9-Math.sin(i/8*Math.PI)*.35,front*(d/2+.9));g.add(l)}
+    }
+  }else if(haus){
     const h=p.ht;let mats;
     if(fertig){const fm=facade(k,w,h,true),sm=facade(k,d,h,false),plain=mat(p.col),roof=mat(new T3.Color(p.col).multiplyScalar(.7));mats=[sm,sm,roof,plain,front>0?fm:plain,front>0?plain:fm]}
     else mats=beton;
@@ -895,7 +920,7 @@ function renderRathaus(){
   $("rWahl").innerHTML=w?`<h3>${w.nr}. Bürgermeisterwahl: ${w.heute?"heute":"am "+esc(w.datum)} um 18 Uhr</h3>`+(w.kandidaten.length?w.kandidaten.map(k=>`<div class="kand"><b>${esc(k.name)}</b> <small class="note">verspricht: ${esc(k.versprechen)}${k.gehalten?" · Rede gehalten":" · Rede kommt noch"}</small>${k.rede?`<q>${esc(k.rede)}</q>`:""}</div>`).join(""):`<p class="note">Noch kandidiert niemand. Wer Lust hat, meldet sich im Lauf des Tages.</p>`)
     :(st.letzteWahl?`<p class="note">Letzte Wahl (${esc(st.letzteWahl.datum)}): ${st.letzteWahl.ergebnis.map(e=>esc(e.name)+" "+e.stimmen).join(", ")}.</p>`:"");
   $("rBau").innerHTML=b?`<h3>Baustelle: ${esc(b.titel)}</h3><div class="row"><span>Gebaut</span><div class="bar"><i style="width:${b.p}%;background:var(--acc2)"></i></div><b>${b.p}</b></div><div class="row"><span>Münzen</span><div class="bar"><i style="width:${Math.round(b.muenzen/b.muenzZiel*100)}%;background:var(--acc)"></i></div><b>${b.muenzen}</b></div><p class="note">${b.std} von ${b.zielStd} Arbeitsstunden, ${b.muenzen} von ${b.muenzZiel} Münzen. Gestartet von ${esc(b.von)} am ${esc(b.datum)}.${b.gruende.length?" Gewünscht von "+b.gruende.map(g=>esc(g.von)+" („"+esc(g.warum)+"“)").join(", ")+".":""}</p>${b.helfer.length?`<p class="note">Helfer: ${b.helfer.map(h=>esc(h.name)+" ("+h.min+" Min."+(h.muenzen?", "+h.muenzen+" Münzen":"")+")").join(", ")}</p>`:""}`:"";
-  $("rWuensche").innerHTML=st.wuensche.length?st.wuensche.map(x=>`<li class="blk"><b>${esc(x.n)}</b> <small class="note">gewünscht von ${esc(x.von.join(", "))}</small>${x.gruende.slice(0,2).map(g=>`<br><small style="color:var(--soft)">${esc(g.von)}: ${esc(g.warum)}${g.quelle?" ("+esc(g.quelle)+")":""}</small>`).join("")}</li>`).join(""):`<li class="empty">Noch keine.</li>`;
+  $("rWuensche").innerHTML=st.wuensche.length?st.wuensche.map(x=>`<li class="blk"><b>${esc(x.n)}</b> <small class="note">gewünscht von ${esc(x.von.join(", "))}</small>${x.idee?`<br><small class="note">Eigene Idee von ${esc(x.idee.von)}: ${esc(x.idee.info)}</small>`:""}${x.gruende.slice(0,2).map(g=>`<br><small style="color:var(--soft)">${esc(g.von)}: ${esc(g.warum)}${g.quelle?" ("+esc(g.quelle)+")":""}</small>`).join("")}</li>`).join(""):`<li class="empty">Noch keine.</li>`;
   $("rGebaut").innerHTML=st.gebaeude.length?`<h3>Gemeinsam gebaut</h3><ul class="l">${st.gebaeude.map(g=>`<li><span>${esc(g.titel)}</span><em>${esc(g.datum)}${g.helfer&&g.helfer.length?" · "+esc(g.helfer.slice(0,4).join(", ")):""}</em></li>`).join("")}</ul>`:"";
   $("rChronik").innerHTML=st.chronik.length?st.chronik.map(c=>`<li class="blk"><time>${esc(c.datum.replace(/^\w+,\s/,""))} ${esc(c.zeit)}</time>${esc(c.text)}</li>`).join(""):`<li class="empty">Noch nichts passiert.</li>`;
 }

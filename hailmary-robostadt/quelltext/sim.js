@@ -284,7 +284,7 @@ function finish(k){
   if(k==="kino"&&S.me.film){remember("film-"+S.me.film,"Den Film „"+S.me.film+"“ gesehen",.5);say("Der Film war "+(Math.random()<.7?"gut.":"seltsam."));stat("kino")}
   if(k==="bibliothek"){stat("lesen");const nx=TRICKS.find(x=>!S.tricks.includes(x));if(nx&&Math.random()<.3){S.tricks.push(nx);say("Gelernt: "+nx+".");anim("spin",1600);feel(.12,.15);remember("trick-"+nx,"Neue Fähigkeit: "+nx,.8)}const bw=rt().buchWerk;if(bw&&B(bw)){rt().buchWerk=null;if(!rt().creating&&S.lastWorkDay!==S.day&&!offline){createWork("text","",'über das Buch „'+B(bw).titel+'“ von '+B(bw).autor+', das du gerade ausgelesen hast');return}}tryCreate("text")}
   if(k==="park"){if(!S.items.includes("Ball")&&S.traits.verspielt>.45&&Math.random()<.25)itemWunsch("Ball","weil ich im Park gern spielen würde");else if(S.traits.verspielt>.55&&S.needs.bewegung<55&&Math.random()<.15)stadtWunsch("spielplatz","im Park fehlt etwas zum Toben","mangel");maybeMem("park","Im Park spazieren gewesen",.35);if(Math.random()<.04){S.scratches++;say("Autsch, an einem Ast hängengeblieben.");feel(-.01,.2);remember("kratzer","Im Park einen Kratzer geholt",.6)}tryCreate("text")}
-  if(k===S.home){tryCreate("text");if(!S.items.includes("Blume")&&S.needs.gesell<45&&Math.random()<.2)itemWunsch("Blume","damit es zu Hause nicht so leer ist")}
+  if(k===S.home){tryCreate("text");ideeVielleicht();if(!S.items.includes("Blume")&&S.needs.gesell<45&&Math.random()<.2)itemWunsch("Blume","damit es zu Hause nicht so leer ist")}
   if(k==="bibliothek"&&!S.items.includes("Buch")&&Math.random()<.15)itemWunsch("Buch","damit ich auch draußen auf einer Bank lesen kann");
   if(k==="restaurant")maybeMem("essen","Im Restaurant gegessen",.3);
   if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
@@ -676,7 +676,8 @@ function meet(o){
   think("Ich treffe "+o.name+". "+(first?"Ein neues Gesicht.":"Wir kennen uns."));
   if(S.wish&&S.wish.id==="freund")wishDone();
   if(!o.npc&&o.bot&&freundSchenkt(o)){metBy(o.bot,S);return}
-  if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
+  if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.3){const me_=S,idee=ideeErzaehlen(o.bot);if(idee)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(idee,6000))},16000)}
+    else if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
 }
 
 /* ================= Vorhaben: Dinge bauen ================= */
@@ -937,7 +938,7 @@ const BAUPLAETZE=[
   {id:"D",x:500,y:95,w:200,h:105,door:[600,200]},
   {id:"E",x:1360,y:95,w:150,h:105,door:[1435,200]},
   {id:"F",x:185,y:95,w:150,h:105,door:[260,200]}];
-const SWQUELLE={mangel:"Etwas fehlt",voll:"Zu voll",zu:"Schon geschlossen",buch:"Aus einem Buch",rechner:"Vom Rechner",erlebnis:"Gemeinsames Erlebnis",start:"Erster Eindruck"};
+const SWQUELLE={mangel:"Etwas fehlt",voll:"Zu voll",zu:"Schon geschlossen",buch:"Aus einem Buch",rechner:"Vom Rechner",erlebnis:"Gemeinsames Erlebnis",start:"Erster Eindruck",idee:"Eigene Idee",erzaehlt:"Von anderen gehört"};
 const KEINBAU={n:"Feste und gute Nachbarschaft",akk:"mehr Feste und gute Nachbarschaft"};
 const VB=art=>STADTBAU[art]||KEINBAU;
 function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.chronik=st.chronik||[];st.nr=st.nr||0;return st}
@@ -947,7 +948,7 @@ function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!
 function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["B","A","C","F","D","E"]:["A","D","E","F","C","B"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
 /* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
 function ortFuer(slot,art,bau){
-  const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};
+  const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
   if(bau){Object.assign(p,{fill:{},dur:[40,70],open:[8,18],bau:true})}
   else{Object.assign(p,{fill:b.fill,dur:b.dur,open:b.open});if(b.cost)p.cost=b.cost;if(b.typ==="frei"){p.area=[slot.x,slot.y,slot.w,slot.h];p.frei=true}}
   if(bau||b.typ==="frei")p.stand=[slot.x+22,slot.y+18,slot.x+slot.w-22,slot.y+slot.h-18];else if(slot.stand)p.stand=slot.stand;
@@ -1048,9 +1049,82 @@ function grundFuer(art){
   const frei=c.filter(x=>!vergeben.has(x)),pool=frei.length?frei:c;
   const konkret=pool.length>1&&pool[pool.length-1]===c[c.length-1]?pool.slice(0,-1):pool;return rnd(konkret);
 }
+/* ---------- Eigene Gebäudeideen ----------
+   Ab und zu erfindet ein Roboter (mit KI) ein ganz eigenes Gebäude: Name, Grund, Zweck, Öffnungszeiten und Aussehen
+   aus einem Baukasten. Die Idee landet auf seiner Wunschliste für die Stadt, er erzählt anderen davon, und wer sie gut
+   findet, wünscht sie sich auch. Gebaut wird sie wie die festen Gebäude: über Wahl und gemeinsamen Bau. */
+const IDEE_FORMEN=["haus","turm","kuppel","frei"],IDEE_SCHMUCK=["laternen","fahne","baenke","pflanzen","saeulen","lichterkette"];
+const IDEE_ABSTAND=7;   // Tage zwischen zwei Ideen desselben Roboters
+const IDEE_MAX=10;      // höchstens so viele ungebaute Ideen gleichzeitig in der Stadt
+function ideen(){const st=stadt();return st.ideen||(st.ideen={})}
+function ideeRegistrieren(id,d){STADTBAU[id]=d}
+function ideenLaden(){for(const id in ideen())ideeRegistrieren(id,ideen()[id])}
+function ideeBenutzt(id){const st=stadt();if(st.gebaeude.some(g=>g.art===id)||(st.bau&&st.bau.art===id))return true;if(st.wahl&&st.wahl.kandidaten.some(k=>k.versprechen===id))return true;if(st.amt&&st.amt.versprechen===id)return true;
+  for(const rid in W.robots)if((W.robots[rid].stadtWuensche||[]).some(x=>x.art===id))return true;return false}
+function ideenAufraeumen(){const I=ideen();for(const id in I)if(!ideeBenutzt(id)){delete I[id];delete STADTBAU[id]}}
+const ideeText=(s,n)=>String(s||"").replace(/[<>"`{}]/g,"").replace(/\s+/g," ").trim().slice(0,n);
+function ideePruefen(j){
+  if(!j||typeof j!=="object")return null;
+  const n=ideeText(j.name,24);if(n.length<3)return null;
+  if(Object.values(STADTBAU).some(b=>b.n.toLowerCase()===n.toLowerCase())||Object.values(PL).some(p=>p.n&&p.n.toLowerCase()===n.toLowerCase()))return null;
+  const f=j.form&&typeof j.form==="object"?j.form:{};
+  const typ=IDEE_FORMEN.includes(f.typ)?f.typ:"haus";
+  const farbe=/^#[0-9a-fA-F]{6}$/.test(f.farbe||"")?f.farbe:rnd(["#8c7b6a","#6f7f8a","#9a8468","#7a6a80","#6f8063"]);
+  const hoehe=typ==="frei"?0:clamp(Math.round((+f.hoehe||5)*2)/2,3,typ==="turm"?11:8);
+  const schmuck=(Array.isArray(f.schmuck)?f.schmuck:[]).filter(x=>IDEE_SCHMUCK.includes(x)).slice(0,3);
+  let o=Array.isArray(j.open)?j.open.map(x=>Math.round(+x)):[9,20];let von=clamp(o[0]||9,6,20),bis=clamp(o[1]||20,von+3,23);
+  const fill={};for(const k of (Array.isArray(j.beduerfnisse)?j.beduerfnisse:[]).filter(k=>NEEDS[k]&&k!=="akku").slice(0,2))fill[k]=Object.keys(fill).length?14:26;
+  if(!Object.keys(fill).length)fill.gesell=20;
+  const gross=typ==="frei"?4:hoehe;
+  const def={n,akk:ideeText(j.akk,32)||n,typ:typ==="frei"?"frei":"haus",fill,open:[von,bis],dur:[25,45],col:farbe,ht:hoehe,
+    muenzen:Math.round(14+gross*2),arbeit:Math.round(360+gross*30),
+    warum:ideeText(j.warum,140)||"weil ich mir das selbst ausgedacht habe",
+    doing:ideeText(j.doing,60)||"ist im "+n,at:ideeText(j.at,40)||"im "+n,go:ideeText(j.go,40)||"zum "+n,tat:ideeText(j.tat,30)||"Besuch: "+n,
+    info:ideeText(j.info,120)||"Eine eigene Idee der Roboter.",form:{typ,farbe,hoehe,schmuck}};
+  if(!/^(weil|damit|seit|denn)\b/i.test(def.warum))def.warum="weil "+def.warum.replace(/^./,c=>c.toLowerCase());
+  if(+j.preis>0)def.cost=Math.min(3,Math.round(+j.preis));
+  return def;
+}
+function ideeVielleicht(){
+  if(!brainOk(S)||offline||rt().ideeLaeuft)return;
+  if(S.day<2||S.day-(S.ideeTag||-99)<IDEE_ABSTAND)return;
+  if(Math.random()>.12)return;
+  ideenAufraeumen();if(Object.keys(ideen()).filter(id=>!gebaut(id)).length>=IDEE_MAX)return;
+  const bot=S,R_=rt();R_.ideeLaeuft=true;S.ideeTag=S.day;
+  const vorhanden=[...Object.values(PL).filter(p=>p.n&&!p.home).map(p=>p.n),...Object.values(STADTBAU).map(b=>b.n)];
+  const p=lagebild()+`
+Du denkst darüber nach, was der Stadt noch fehlt. Erfinde ein eigenes Gebäude oder einen Ort für alle, der zu dir und deinen echten Erlebnissen passt. Kein Gebäude, das es schon gibt oder schon gewünscht wird: ${[...new Set(vorhanden)].join(", ")}.
+Es muss für kleine Roboter in einer ruhigen Kleinstadt Sinn ergeben. Begründe nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
+Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fläche ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
+Bedürfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter(k=>k!=="akku").join(", ")}.
+Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 Wörter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil … (1 Satz, deine eigene Begründung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. hört Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 Wörter, z. B. Musik hören","open":[von,bis],"beduerfnisse":["…"],"preis":0,"form":{"typ":"…","farbe":"#……","hoehe":5,"schmuck":["…"]},"gedanke":"1 Satz Ich-Form"}`;
+  ask(p,"idee",bot).catch(()=>null).then(j=>withBot(bot,()=>{
+    R_.ideeLaeuft=false;if(!W.robots[bot.id])return;
+    const d=ideePruefen(j);if(!d)return;
+    const id="i_"+crypto.randomBytes(3).toString("hex");Object.assign(d,{von:S.name,vonId:S.id,datum:stamp(),tag:W.day});
+    ideen()[id]=d;ideeRegistrieren(id,d);
+    S.stadtWuensche=(S.stadtWuensche||[]);stadtWunsch(id,d.warum,"idee",true);
+    if(j.gedanke)think(ideeText(j.gedanke,200),true);
+    say("Ich habe eine Idee für die Stadt: "+d.akk+".",6000);setEx("excited",4000);
+    remember("idee-"+id,"Meine eigene Idee: "+d.n,.9);
+    chronik(S.name+" hat eine Idee für die Stadt: "+d.akk+". "+d.info);
+  }));
+}
+/* Beim Treffen erzählt er manchmal von einer Gebäudeidee. Passt sie zum anderen, wünscht der sie sich auch. */
+function ideeErzaehlen(other){
+  const meine=(S.stadtWuensche||[]).filter(x=>x.art.startsWith("i_")&&STADTBAU[x.art]&&!gebaut(x.art));if(!meine.length)return"";
+  const x=rnd(meine),d=STADTBAU[x.art],von=S.name;
+  const passt=withBot(other,()=>{if((S.stadtWuensche||[]).some(y=>y.art===x.art))return false;
+    const lust=Object.keys(d.fill).reduce((a,k)=>a+(100-(S.needs[k]||50))/100,0)/Object.keys(d.fill).length;
+    if(Math.random()>.25+lust*.5)return false;
+    const wer=d.von===von?von+" sich das ausgedacht hat":von+" mir davon erzählt hat";
+    return stadtWunsch(x.art,"weil "+wer+" und ich "+(lust>.5?"das gerade gut brauchen könnte":"die Idee mag"),"erzaehlt",true)});
+  if(passt)withBot(other,()=>{log(von+" hat mir von "+d.akk+" erzählt. Das wünsche ich mir jetzt auch.");remember("idee-gehoert-"+x.art,von+" hat die Idee: "+d.n,.6)});
+  return d.vonId===S.id?"Ich habe da eine Idee: "+d.akk+". "+d.info:"Hast du schon von der Idee gehört? "+d.akk[0].toUpperCase()+d.akk.slice(1)+".";
+}
 function rangliste(){
   const m={};
-  for(const id in W.robots){const b=W.robots[id];for(const x of b.stadtWuensche||[]){if(gebaut(x.art))continue;const e=m[x.art]||(m[x.art]={art:x.art,n:STADTBAU[x.art].n,punkte:0,von:[],gruende:[]});e.punkte+=1+Math.min(2,((x.n||1)-1)*.25);e.von.push(b.name);if(e.gruende.length<3)e.gruende.push({von:b.name,warum:x.warum,quelle:SWQUELLE[x.quelle]||""})}}
+  for(const id in W.robots){const b=W.robots[id];for(const x of b.stadtWuensche||[]){if(gebaut(x.art))continue;const e=m[x.art]||(m[x.art]={art:x.art,n:STADTBAU[x.art].n,punkte:0,von:[],gruende:[]});e.punkte+=1+Math.min(2,((x.n||1)-1)*.25);e.von.push(b.name);if(STADTBAU[x.art].vonId&&!e.idee)e.idee={von:STADTBAU[x.art].von,info:STADTBAU[x.art].info};if(e.gruende.length<3)e.gruende.push({von:b.name,warum:x.warum,quelle:SWQUELLE[x.quelle]||""})}}
   return Object.values(m).sort((a,c)=>c.punkte-a.punkte);
 }
 function meinVersprechen(){
@@ -1667,7 +1741,7 @@ function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
   for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}
     if(!b.bauGeprueft){b.bauGeprueft=true;b.deko=b.deko||[];if(!b.vorhaben)withBot(b,angekuendigt)}}
-  stadt();orteAktualisieren();
+  stadt();ideenLaden();orteAktualisieren();
   for(const id in W.robots){const b=W.robots[id];
     if(PL[b.me.place]===undefined){b.me.place=b.home;b.me.state="at";b.me.until=W.time}
     if(!b.v17){b.v17=true;withBot(b,()=>{
@@ -1768,14 +1842,14 @@ function action(b,a){return withBot(b,()=>{
 function talkTo(b,txt){return withBot(b,()=>{ersterSchritt("hallo");return talk(String(txt||"").slice(0,400))})}
 function stadtView(){
   const st=stadt(),a=st.amt,w=st.wahl,b=st.bau;
-  const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
+  const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,form:p.form||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
   return{
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,kandidaten:w.kandidaten.map(k=>({id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
     bau:b?{art:b.art,titel:b.titel,p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
     gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
-    wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende})),
+    wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende,idee:r.idee||null})),
     chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
 }
 
