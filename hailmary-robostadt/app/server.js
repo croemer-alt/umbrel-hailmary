@@ -43078,7 +43078,8 @@ var require_sim = __commonJS({
       atelier: { n: "Atelier", x: 540, y: 740, w: 200, h: 160, door: [640, 900], fill: { kreativ: 42 }, dur: [40, 70], open: [7, 21], col: "#c4c1b9", ht: 6 },
       markt: { n: "Markt", x: 1e3, y: 780, w: 270, h: 120, door: [1135, 900], fill: { gesell: 22, neugier: 8 }, dur: [20, 40], open: [8, 18] },
       bowling: { n: "Bowlingbahn", x: 1320, y: 740, w: 240, h: 160, door: [1440, 900], fill: { bewegung: 36, gesell: 18 }, dur: [30, 50], open: [15, 23], cost: 2, col: "#584a63", ht: 5.5 },
-      werkstatt: { n: "Werkstatt", x: 560, y: 1e3, w: 200, h: 120, door: [660, 1e3], fill: {}, dur: [20, 30], open: [8, 18], cost: 2, col: "#66635c", ht: 5 }
+      werkstatt: { n: "Werkstatt", x: 560, y: 1e3, w: 200, h: 120, door: [660, 1e3], fill: {}, dur: [20, 30], open: [8, 18], cost: 2, col: "#66635c", ht: 5 },
+      rathaus: { n: "Rathaus", x: 1010, y: 660, w: 250, h: 105, door: [1135, 660], fill: { gesell: 12, neugier: 6 }, dur: [15, 30], open: [7, 22], col: "#b5aa94", ht: 6.5 }
     };
     var HOUSECOL = ["#9c8f7e", "#7f8a86", "#a08470", "#8a8f9c", "#9a9a88", "#8c7f8f", "#a39783", "#7d8a79", "#958b80", "#8f8574", "#857d76"];
     [100, 415, 985, 1270, 1590].forEach((dx, i) => {
@@ -43088,11 +43089,11 @@ var require_sim = __commonJS({
       const k = "h" + (i + 5);
       PL[k] = { n: "Haus", x: dx - 65, y: 1e3, w: 130, h: 100, door: [dx, 1e3], fill: { akku: 30, ruhe: 6 }, dur: [30, 60], open: [0, 24], home: 1, col: HOUSECOL[i + 5], ht: 3.4 };
     });
-    var PUBLIC = ["waschanlage", "bibliothek", "bahnhof", "kino", "restaurant", "park", "platz", "atelier", "markt", "bowling", "werkstatt"];
+    var PUBLIC = ["waschanlage", "bibliothek", "bahnhof", "kino", "restaurant", "park", "platz", "atelier", "markt", "bowling", "werkstatt", "rathaus"];
     var HOMESLOTS = ["h3", "h4", "h7", "h8", "h9", "h10", "h6", "h5"];
-    var DOING = { home: "ruht sich zu Hause aus", bibliothek: "liest in der Bibliothek", kino: "sitzt im Kino", restaurant: "isst im Restaurant", park: "streift durch den Park", platz: "sitzt am Dorfplatz", atelier: "arbeitet im Atelier", markt: "bummelt \xFCber den Markt", bowling: "spielt Bowling", bahnhof: "steht am Bahnhof", waschanlage: "ist in der Waschanlage", werkstatt: "ist in der Werkstatt" };
-    var ACTN = { home: "Ausruhen", bibliothek: "Lesen", kino: "Kinogehen", restaurant: "Essengehen", park: "Spazieren im Park", platz: "Leutetreffen", atelier: "Arbeiten im Atelier", markt: "Verkaufen", bowling: "Bowling", bahnhof: "Ausfl\xFCge", waschanlage: "Waschen", werkstatt: "Reparieren" };
-    var LINES = { home: ["Ruhe tut gut.", "Ich sortiere meine Gedanken."], bibliothek: ["Ein Buch \xFCber alte Br\xFCcken.", "Hier ist es still.", "Ich lese \xFCber Z\xFCge."], restaurant: ["Die Suppe ist heute gut.", "Noch ein Glas \xD6l, bitte."], park: ["Die Ente ist wieder da.", "Das Laub raschelt.", "Eine Runde um den Teich."], platz: ["Der Brunnen klingt beruhigend.", "Mal sehen, wer heute vorbeikommt."], atelier: ["Das Licht ist gut heute.", "Noch ein Strich, dann ist es fertig.", "Ich probiere etwas Neues."], markt: ["Viel los heute.", "Was die wohl verkaufen?"], bowling: ["Die Kugel ist schwer.", "Konzentration."], bahnhof: ["Wohin der Zug wohl f\xE4hrt?"], werkstatt: ["Riecht nach \xD6l hier."] };
+    var DOING = { rathaus: "ist im Rathaus", home: "ruht sich zu Hause aus", bibliothek: "liest in der Bibliothek", kino: "sitzt im Kino", restaurant: "isst im Restaurant", park: "streift durch den Park", platz: "sitzt am Dorfplatz", atelier: "arbeitet im Atelier", markt: "bummelt \xFCber den Markt", bowling: "spielt Bowling", bahnhof: "steht am Bahnhof", waschanlage: "ist in der Waschanlage", werkstatt: "ist in der Werkstatt" };
+    var ACTN = { rathaus: "Ins Rathaus", home: "Ausruhen", bibliothek: "Lesen", kino: "Kinogehen", restaurant: "Essengehen", park: "Spazieren im Park", platz: "Leutetreffen", atelier: "Arbeiten im Atelier", markt: "Verkaufen", bowling: "Bowling", bahnhof: "Ausfl\xFCge", waschanlage: "Waschen", werkstatt: "Reparieren" };
+    var LINES = { rathaus: ["Mal sehen, was am Brett h\xE4ngt.", "Die Glocke schl\xE4gt gleich.", "Ordnung muss sein."], home: ["Ruhe tut gut.", "Ich sortiere meine Gedanken."], bibliothek: ["Ein Buch \xFCber alte Br\xFCcken.", "Hier ist es still.", "Ich lese \xFCber Z\xFCge."], restaurant: ["Die Suppe ist heute gut.", "Noch ein Glas \xD6l, bitte."], park: ["Die Ente ist wieder da.", "Das Laub raschelt.", "Eine Runde um den Teich."], platz: ["Der Brunnen klingt beruhigend.", "Mal sehen, wer heute vorbeikommt."], atelier: ["Das Licht ist gut heute.", "Noch ein Strich, dann ist es fertig.", "Ich probiere etwas Neues."], markt: ["Viel los heute.", "Was die wohl verkaufen?"], bowling: ["Die Kugel ist schwer.", "Konzentration."], bahnhof: ["Wohin der Zug wohl f\xE4hrt?"], werkstatt: ["Riecht nach \xD6l hier."] };
     var FILMS = ["Die stille Fabrik", "Signal aus dem Norden", "Der letzte Zug nach Ostende", "Rost und Regen"];
     var TRICKS = ["Pirouette", "R\xFCckw\xE4rtsfahren auf einem Rad", "Zeitlupen-Winken", "Kopfnicken im Takt"];
     var SOUV = [["am Meer", "eine Muschel"], ["in den Bergen", "einen Bergkristall"], ["in der gro\xDFen Stadt", "eine Fahrkarte"], ["im Wald", "einen Tannenzapfen"], ["an einem See", "einen glatten Stein"]];
@@ -43191,8 +43192,8 @@ var require_sim = __commonJS({
     var hour = () => S.time / 60 % 24;
     var stamp = () => "Tag " + S.day + ", " + hh(S.time);
     var PN = (k) => k === S.home ? "Zuhause" : !PL[k] ? "in der Stadt" : PL[k].home ? "bei einem Nachbarn" : PL[k].n;
-    var GOP = { waschanlage: "zur Waschanlage", bibliothek: "in die Bibliothek", bahnhof: "zum Bahnhof", kino: "ins Kino", restaurant: "ins Restaurant", park: "in den Park", platz: "zum Dorfplatz", atelier: "ins Atelier", markt: "zum Markt", bowling: "zur Bowlingbahn", werkstatt: "in die Werkstatt" };
-    var ATP = { waschanlage: "in der Waschanlage", bibliothek: "in der Bibliothek", bahnhof: "am Bahnhof", kino: "im Kino", restaurant: "im Restaurant", park: "im Park", platz: "am Dorfplatz", atelier: "im Atelier", markt: "auf dem Markt", bowling: "auf der Bowlingbahn", werkstatt: "in der Werkstatt" };
+    var GOP = { rathaus: "ins Rathaus", waschanlage: "zur Waschanlage", bibliothek: "in die Bibliothek", bahnhof: "zum Bahnhof", kino: "ins Kino", restaurant: "ins Restaurant", park: "in den Park", platz: "zum Dorfplatz", atelier: "ins Atelier", markt: "zum Markt", bowling: "zur Bowlingbahn", werkstatt: "in die Werkstatt" };
+    var ATP = { rathaus: "im Rathaus", waschanlage: "in der Waschanlage", bibliothek: "in der Bibliothek", bahnhof: "am Bahnhof", kino: "im Kino", restaurant: "im Restaurant", park: "im Park", platz: "am Dorfplatz", atelier: "im Atelier", markt: "auf dem Markt", bowling: "auf der Bowlingbahn", werkstatt: "in der Werkstatt" };
     var AT = (k) => k === S.home ? "zu Hause" : ATP[k] || "bei einem Nachbarn";
     var GO = (k) => k === S.home ? "nach Hause" : GOP[k] || "zu einem Nachbarn";
     var NEEDWHY = { akku: "mein Akku ist schwach", ruhe: "ich brauche Ruhe", neugier: "ich will etwas Neues erfahren", gesell: "mir fehlt Gesellschaft", kreativ: "ich will etwas erschaffen", bewegung: "ich muss mich bewegen" };
@@ -43410,7 +43411,13 @@ var require_sim = __commonJS({
         if (S.wish && S.wish.place === k) s += 70;
         s += zielBonus(k);
         if (k === "platz" && stadt().fest) s += 80;
-        if (k === "platz" && S.redeOffen && stadt().wahl) s += 55;
+        if (k === "rathaus" && S.redeOffen && stadt().wahl) s += 55;
+        if (k === "rathaus") {
+          const st = stadt(), w = st.wahl, h0 = hour();
+          if (w && W.day === w.wahlTag && h0 >= 17 && h0 < 18) s += 45;
+          if (st.wahlfeier && W.time < st.wahlfeier.bis) s += 40;
+          if (Object.values(st.kaputt || {}).some((a) => !a.von) && !S.auftrag && h0 >= 8 && h0 < 17) s += 12 + handwerk() * 30 + (S.coins < 10 ? 15 : 0);
+        }
         if (k === "markt" && wuensche().some((w) => w.art === "item" && S.coins >= w.preis + 5 && S.day - w.tag >= 2)) s += 40;
         if (k === "bahnhof" && s > -99 && wuensche().some((w) => w.art === "reise") && S.coins >= 8) s += 25;
         const friends = allOthers().filter((x) => x.place === k && x.state === "at" && (S.rel[x.id]?.f || 0) > 0.3);
@@ -43428,7 +43435,10 @@ var require_sim = __commonJS({
       const low = Object.keys(p.fill || {}).sort((a, b) => n[a] - n[b])[0];
       if (S.wish && S.wish.place === k) r.push("du hast es dir gew\xFCnscht");
       if (k === "platz" && stadt().fest) r.push("heute ist Stadtfest");
-      else if (k === "platz" && S.redeOffen && stadt().wahl) r.push("ich will meine Wahlrede halten");
+      else if (k === "rathaus" && S.redeOffen && stadt().wahl) r.push("ich will meine Wahlrede halten");
+      else if (k === "rathaus" && stadt().wahl && W.day === stadt().wahl.wahlTag) r.push("heute wird dort gew\xE4hlt");
+      else if (k === "rathaus" && stadt().wahlfeier && W.time < stadt().wahlfeier.bis) r.push("dort wird die Wahl gefeiert");
+      else if (k === "rathaus" && Object.values(stadt().kaputt || {}).some((a) => !a.von)) r.push("dort h\xE4ngt ein Reparaturauftrag");
       if (k === "bau" && stadt().bau) {
         r.push("ich helfe beim Bau: " + stadt().bau.titel);
         return r.join(", ");
@@ -43536,9 +43546,12 @@ var require_sim = __commonJS({
       }
       verschleiss(k, 1);
       if (S.visits[k] === 1 && !p.home) remember("first-" + k, "Zum ersten Mal: " + p.n, 0.6);
-      if (k === "platz" && S.redeOffen && stadt().wahl) {
+      if (k === "rathaus" && S.redeOffen && stadt().wahl) {
         redeHalten();
         return;
+      }
+      if (k === "rathaus") {
+        rathausBesuch();
       }
       if (k === "platz" && stadt().bau && !stadt().fest && Math.random() < 0.25) spende(1);
       if (k === "bau" && stadt().bau) {
@@ -44259,6 +44272,15 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         goTo(n, "platz");
         return;
       }
+      {
+        const st = W.stadt, w2 = st && st.wahl;
+        if (w2 && W.day === w2.wahlTag && h >= 17 && h < 18 || st && st.wahlfeier && W.time < st.wahlfeier.bis) {
+          if (Math.random() < 0.8) {
+            goTo(n, "rathaus");
+            return;
+          }
+        }
+      }
       let tot = 0;
       const w = opts.map((k) => {
         let v = n.likes[k] ?? (n.likes[k] = k === "bau" ? rr2(0.8, 1.8) : rr2(0.4, 1.6));
@@ -44955,7 +44977,6 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     };
     var BAUPLAETZE = [
       { id: "A", x: 800, y: 310, w: 170, h: 150, door: [885, 460] },
-      { id: "B", x: 1010, y: 660, w: 250, h: 105, door: [1135, 660], stand: [1055, 634, 1215, 652] },
       { id: "C", x: 385, y: 1005, w: 150, h: 100, door: [460, 1005] },
       { id: "D", x: 500, y: 95, w: 200, h: 105, door: [600, 200] },
       { id: "E", x: 1360, y: 95, w: 150, h: 105, door: [1435, 200] },
@@ -44986,7 +45007,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     function platzFrei(art) {
       const st = stadt(), used = new Set(st.gebaeude.map((g) => g.slot));
       if (st.bau) used.add(st.bau.slot);
-      const ord = STADTBAU[art].typ === "frei" ? ["B", "A", "C", "F", "D", "E"] : ["A", "D", "E", "F", "C", "B"];
+      const ord = STADTBAU[art].typ === "frei" ? ["A", "C", "F", "D", "E"] : ["A", "D", "E", "F", "C"];
       return ord.map((id) => BAUPLAETZE.find((p) => p.id === id)).find((p) => !used.has(p.id)) || null;
     }
     function ortFuer(slot, art, bau) {
@@ -45308,7 +45329,7 @@ Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artik
       st.nr++;
       const tag = st.amt ? Math.max(W.day, st.amt.bis) : W.day + (whour() < 10 ? 0 : 1);
       st.wahl = { nr: st.nr, start: W.day, wahlTag: tag, datum: datumIn(tag - W.day), kandidaten: [], gehoert: {} };
-      chronik("Die " + st.nr + ". B\xFCrgermeisterwahl beginnt. Gew\xE4hlt wird " + (tag === W.day ? "heute" : "am " + st.wahl.datum) + " um 18 Uhr. Wer will, kandidiert und h\xE4lt eine Rede auf dem Dorfplatz.");
+      chronik("Die " + st.nr + ". B\xFCrgermeisterwahl beginnt. Gew\xE4hlt wird " + (tag === W.day ? "heute" : "am " + st.wahl.datum) + " um 18 Uhr. Wer will, kandidiert und h\xE4lt eine Rede vor dem Rathaus.");
       for (const id in W.robots) withBot(W.robots[id], () => {
         log("B\xFCrgermeisterwahl angek\xFCndigt: gew\xE4hlt wird " + (tag === W.day ? "heute" : "am " + st.wahl.datum) + " um 18 Uhr.");
         remember("wahl-" + st.nr, "B\xFCrgermeisterwahl angek\xFCndigt", 0.6);
@@ -45335,7 +45356,7 @@ Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artik
       if (!ueberredet && brainOk(S) && !offline) {
         const bot = S, p = lagebild() + `
 Du kandidierst als B\xFCrgermeister der Stadt. Dein Wahlversprechen: ${b.akk} bauen (${grund}). Die Roboter w\xE4hlen nach Freundschaft und \xDCberzeugung.
-Schreib deine kurze Wahlrede f\xFCr den Dorfplatz: 2 bis 3 S\xE4tze, h\xF6chstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen au\xDFer dem Bau.
+Schreib deine kurze Wahlrede f\xFCr die Rathaustreppe: 2 bis 3 S\xE4tze, h\xF6chstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen au\xDFer dem Bau.
 Antworte NUR mit JSON: {"rede":"..."}`;
         ask(p, "gespraech", bot).catch(() => null).then((j) => {
           if (j && j.rede && String(j.rede).length > 20) {
@@ -45359,21 +45380,21 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!offline) saetze.forEach((t, i) => setTimeout(() => {
         if (W.robots[me_.id]) withBot(me_, () => say(t, 6500));
       }, i * 6800));
-      const hoerer = allOthers().filter((o) => o.place === "platz" && o.state === "at");
+      const hoerer = allOthers().filter((o) => (o.place === "rathaus" || o.place === "platz") && o.state === "at");
       for (const o of hoerer) {
         const L = w.gehoert[o.id] || (w.gehoert[o.id] = []);
         if (!L.includes(S.id)) L.push(S.id);
         if (o.bot) withBot(o.bot, () => {
           remember("rede-" + me_.id, me_.name + " hielt eine Wahlrede, Versprechen: " + VB(k.versprechen).akk, 0.6);
-          log(me_.name + " hat auf dem Dorfplatz eine Wahlrede gehalten. Versprechen: " + VB(k.versprechen).akk + ".");
+          log(me_.name + " hat vor dem Rathaus eine Wahlrede gehalten. Versprechen: " + VB(k.versprechen).akk + ".");
         });
       }
       if (!offline && hoerer.length) {
         const o = rnd(hoerer);
         setTimeout(() => bubble(o.id, rnd(["H\xF6rt, h\xF6rt.", "Gute Idee!", "Hm, mal sehen.", "Klingt vern\xFCnftig."]), 3500), saetze.length * 6800);
       }
-      log("Wahlrede auf dem Dorfplatz gehalten" + (hoerer.length ? ", " + hoerer.length + " haben zugeh\xF6rt" : ", aber niemand war da") + ".");
-      chronik(S.name + " h\xE4lt eine Wahlrede auf dem Dorfplatz" + (hoerer.length ? " vor " + hoerer.map((o) => o.name).join(", ") : "") + ".");
+      log("Wahlrede vor dem Rathaus gehalten" + (hoerer.length ? ", " + hoerer.length + " haben zugeh\xF6rt" : ", aber niemand war da") + ".");
+      chronik(S.name + " h\xE4lt eine Wahlrede vor dem Rathaus" + (hoerer.length ? ". Es h\xF6ren zu: " + hoerer.map((o) => o.name).join(", ") : "") + ".");
     }
     function meinung(w, wer, k, d) {
       const M = w.meinung || (w.meinung = {}), m = M[wer] || (M[wer] = {});
@@ -45471,6 +45492,22 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
       return out;
     }
+    function rathausBesuch() {
+      const st = stadt(), w = st.wahl;
+      auftragNehmen(true);
+      if (w && W.day === w.wahlTag && hour() >= 17 && hour() < 18) {
+        S.me.until = Math.max(S.me.until, S.time + Math.round(60 - (hour() - 17) * 60) + 5);
+        if (!offline) say(rnd(["Gleich wird gez\xE4hlt.", "Ich bin gespannt.", "Wer es wohl wird?"]), 4e3);
+      }
+      const f = st.wahlfeier;
+      if (f && W.time < f.bis) {
+        S.me.until = Math.max(S.me.until, S.time + 40);
+        need("gesell", 15);
+        feel(0.1, 0.15);
+        if (!offline) say(f.id === S.id ? rnd(["Danke euch allen!", "Ich gebe mein Bestes.", "Auf eine gute Amtszeit!"]) : rnd(["Gl\xFCckwunsch, " + f.name + "!", "Auf den neuen B\xFCrgermeister!", "Ein Glas \xD6l auf " + f.name + "!"]), 4500);
+        remember("wahlfeier-" + f.tag, "Bei der Wahlfeier im Rathaus gewesen", 0.6);
+      }
+    }
     function wahlAuszaehlen() {
       const st = stadt(), w = st.wahl;
       w.kandidaten = w.kandidaten.filter((k) => W.robots[k.id]);
@@ -45520,7 +45557,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const festTag = W.day + 2 + Math.floor(Math.random() * 4);
       st.amt = { id: sieger.id, name: sieger.name, nr: w.nr, seit: W.day, bis: W.day + 7, seitDatum: datumIn(0), bisDatum: datumIn(7), versprechen: sieger.versprechen, festTag, festDatum: datumIn(festTag - W.day), stimmen: stimmen[sieger.id], von: gesamt };
       st.letzteWahl = { nr: w.nr, datum: datumIn(0), ergebnis: rang.map((k) => ({ name: k.name, stimmen: stimmen[k.id], versprechen: VB(k.versprechen).n })) };
-      chronik("Wahl entschieden: " + sieger.name + " ist B\xFCrgermeister mit " + stimmen[sieger.id] + " von " + gesamt + " Stimmen" + (rang.length > 1 ? " (" + rang.slice(1).map((k) => k.name + ": " + stimmen[k.id]).join(", ") + ")" : ", ohne Gegenkandidaten") + ". Stadtfest am " + st.amt.festDatum + ".");
+      st.wahlfeier = { tag: W.day, bis: W.time + 120, name: sieger.name, id: sieger.id };
+      chronik("Im Rathaus wurden die Stimmen gez\xE4hlt. Wahl entschieden: " + sieger.name + " ist B\xFCrgermeister mit " + stimmen[sieger.id] + " von " + gesamt + " Stimmen" + (rang.length > 1 ? " (" + rang.slice(1).map((k) => k.name + ": " + stimmen[k.id]).join(", ") + ")" : ", ohne Gegenkandidaten") + ". Stadtfest am " + st.amt.festDatum + ".");
       for (const id in W.robots) {
         const b = W.robots[id];
         withBot(b, () => {
@@ -45545,6 +45583,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           S.redeOffen = false;
         });
       }
+      chronik("Wahlfeier im Rathaus bis 20 Uhr. Alle sind eingeladen.");
       const a = st.amt;
       if (!st.bau) bauStart(a.versprechen, a.name);
     }
@@ -45878,22 +45917,22 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         alleLog(PL[k].n + " ist kaputt (" + was + "). Im Rathaus h\xE4ngt ein Reparaturauftrag.");
       }
     }
-    function auftragNehmen() {
+    function auftragNehmen(imRathaus) {
       const st = stadt();
       if (!st.kaputt || S.auftrag || S.job) return;
       const h = hour();
       if (h < 8 || h >= 18) return;
       const offen = Object.values(st.kaputt).filter((a2) => !a2.von);
       if (!offen.length) return;
-      const p = (0.3 + handwerk() * 0.8 + (S.coins < 10 ? 0.4 : 0) + S.traits.mut * 0.2) / 90;
-      if (Math.random() > p) return;
+      const p = Math.min(0.9, 0.3 + handwerk() * 0.6 + (S.coins < 10 ? 0.3 : 0) + S.traits.mut * 0.2);
+      if (!imRathaus || Math.random() > p) return;
       const a = offen[0];
       a.von = S.name;
       a.vonId = S.id;
       S.auftrag = { k: a.k, material: false, arbeit: false };
       log("Reparaturauftrag angenommen: " + a.n + " (" + a.was + "). Lohn " + a.lohn + " M\xFCnzen.");
       think("Ich repariere " + a.n + ". Das kann ich.");
-      chronik(S.name + " \xFCbernimmt die Reparatur: " + a.n + ".");
+      chronik(S.name + " holt sich im Rathaus den Reparaturauftrag: " + a.n + ".");
     }
     function auftragSchritt() {
       const A = S.auftrag, st = stadt(), a = st.kaputt && st.kaputt[A.k];
@@ -46053,7 +46092,6 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (S.time % 10 === 0) zieleCheck();
       if (!wach) return;
       const w = st.wahl;
-      auftragNehmen();
       if (w && !w.kandidaten.some((k) => k.id === S.id) && S.kandTag !== W.day && h >= 8 && h < 17 && Math.random() < 1 / 120) {
         S.kandTag = W.day;
         const t = S.traits, n = S.needs;
@@ -47037,6 +47075,18 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       }
       stadt();
       ideenLaden();
+      {
+        const st = stadt();
+        const umzug = (x) => {
+          if (x && x.slot === "B") {
+            const used = new Set([...st.gebaeude.map((g) => g.slot), st.bau && st.bau.slot].filter(Boolean));
+            const f = ["A", "C", "F", "D", "E"].find((i) => !used.has(i));
+            if (f) x.slot = f;
+          }
+        };
+        st.gebaeude.forEach(umzug);
+        umzug(st.bau);
+      }
       orteAktualisieren();
       for (const id in W.robots) {
         const b = W.robots[id];
@@ -47440,6 +47490,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         gaesteHeute: st.gaesteTag === W.day ? st.gaesteHeute || 0 : 0,
         gaesteEinnahmen: st.gaesteTag === W.day ? st.gaesteEinnahmen || 0 : 0,
         kaputt: Object.values(st.kaputt || {}).map((a2) => ({ k: a2.k, n: a2.n, was: a2.was, datum: a2.datum, lohn: a2.lohn, von: a2.von || null })),
+        wahlfeier: st.wahlfeier && W.time < st.wahlfeier.bis ? st.wahlfeier.name : null,
         freiePlaetze: BAUPLAETZE.length - st.gebaeude.length - (b ? 1 : 0)
       };
     }

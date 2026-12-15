@@ -253,7 +253,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <h3>Ziele und Wünsche</h3>
   <p>Er setzt sich selbst bis zu zwei Ziele (Lernen, Sozial, Sparen, Kreativ), meist morgens. Der Balken zeigt den Fortschritt. Auf seiner Wunschliste stehen Dinge, die er sich aus seinen Erlebnissen wünscht, jeweils mit Grund. Er spart selbst darauf, ein befreundeter Roboter kann ihm etwas schenken, oder du.</p>
   <h3>Bürgermeister und gemeinsames Bauen</h3>
-  <p>Etwa einmal pro Woche wählen die Roboter einen Bürgermeister. Wer Lust hat, kandidiert und hält eine Rede auf dem Dorfplatz. Gewählt wird um 18 Uhr, nach Freundschaft und Überzeugung. Der Bürgermeister ruft ein Stadtfest aus, schlichtet Streit und startet ein Bauvorhaben aus den Gebäudewünschen der Roboter. Alle können auf der Baustelle helfen und Münzen spenden, bis das neue Gebäude steht.</p>
+  <p>Etwa einmal pro Woche wählen die Roboter einen Bürgermeister. Wer Lust hat, kandidiert und hält eine Rede auf der Treppe des Rathauses am Dorfplatz. Dort hängen auch die Reparaturaufträge aus, und am Wahlabend werden im Rathaus die Stimmen gezählt und gefeiert. Gewählt wird um 18 Uhr, nach Freundschaft und Überzeugung. Der Bürgermeister ruft ein Stadtfest aus, schlichtet Streit und startet ein Bauvorhaben aus den Gebäudewünschen der Roboter. Alle können auf der Baustelle helfen und Münzen spenden, bis das neue Gebäude steht.</p>
   <h3>Woher kommen die Gebäudewünsche?</h3>
   <p>Aus dem Alltag: wenn etwas fehlt, wenn ein Ort zu voll ist oder schon zu hat, aus Büchern und Recherchen am Rechner und aus gemeinsamen Erlebnissen wie einem Stadtfest.</p>
   <h3>KI</h3>
@@ -341,16 +341,17 @@ const PL={
   atelier:{n:"Atelier",x:540,y:740,w:200,h:160,door:[640,900],fill:{kreativ:42},dur:[40,70],open:[7,21],col:"#c4c1b9",ht:6},
   markt:{n:"Markt",x:1000,y:780,w:270,h:120,door:[1135,900],fill:{gesell:22,neugier:8},dur:[20,40],open:[8,18]},
   bowling:{n:"Bowlingbahn",x:1320,y:740,w:240,h:160,door:[1440,900],fill:{bewegung:36,gesell:18},dur:[30,50],open:[15,23],cost:2,col:"#584a63",ht:5.5},
-  werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5}
+  werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5},
+  rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],col:"#b5aa94",ht:6.5}
 };
 const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76"];
 [100,415,985,1270,1590].forEach((dx,i)=>{PL["h"+i]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i],ht:3.4}});
 [120,300,900,1100,1300,1500].forEach((dx,i)=>{const k="h"+(i+5);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i+5],ht:3.4}});
-const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt"];
+const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt","rathaus"];
 const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5"];
-const DOING={home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
-const ACTN={home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
-const LINES={home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
+const DOING={rathaus:"ist im Rathaus",home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
+const ACTN={rathaus:"Ins Rathaus",home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
+const LINES={rathaus:["Mal sehen, was am Brett hängt.","Die Glocke schlägt gleich.","Ordnung muss sein."],home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
 const FILMS=["Die stille Fabrik","Signal aus dem Norden","Der letzte Zug nach Ostende","Rost und Regen"];
 const TRICKS=["Pirouette","Rückwärtsfahren auf einem Rad","Zeitlupen-Winken","Kopfnicken im Takt"];
 const SOUV=[["am Meer","eine Muschel"],["in den Bergen","einen Bergkristall"],["in der großen Stadt","eine Fahrkarte"],["im Wald","einen Tannenzapfen"],["an einem See","einen glatten Stein"]];
@@ -370,10 +371,10 @@ let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robost
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
-const BAUPLAETZE=[[800,310,170,150],[1010,660,250,105],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105]];
+const BAUPLAETZE=[[800,310,170,150],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105]];
 /* ================= 3D-Stadt ================= */
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
-let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],water,rainPts,trainG,kinoBulbs;
+let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],rhGlocke,rhZeiger,water,rainPts,trainG,kinoBulbs;
 const pickables=[];
 function canvasTex(w,h,draw){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.anisotropy=4;return t}
 function mat(col,o){return new T3.MeshStandardMaterial(Object.assign({color:col,roughness:.85,metalness:.05},o||{}))}
@@ -450,6 +451,16 @@ function buildWorld(){
     if(k==="bahnhof"){const ck=cyl(.7,.7,.12,mat("#efe8dc",{emissive:"#ffe9c0",emissiveIntensity:0}),b.cx,b.h-1.2,b.cz+b.d/2+.07,24);ck.rotation.x=Math.PI/2;nightMats.push(ck.material);box(14,.5,2.6,mat("#8c877d"),b.cx,.25,b.cz-b.d/2-1.3)}
     if(k==="waschanlage"){const fr=mat("#5d656b",{metalness:.4,roughness:.5});const z0=b.cz+b.d/2+2.2;box(.3,3.6,.3,fr,b.cx-2.2,1.8,z0);box(.3,3.6,.3,fr,b.cx+2.2,1.8,z0);box(4.7,.35,.5,fr,b.cx,3.6,z0);
       [-1.3,1.3].forEach(o=>{const br=cyl(.55,.55,3,mat("#3f6f8f",{roughness:1}),b.cx+o,1.7,z0,10);brushes.push(br)})}
+    if(k==="rathaus"){const st=mat("#9d9282"),dk=mat("#5e4f44",{roughness:.8}),zf=b.cz+b.front*b.d/2;
+      for(let i=0;i<3;i++)box(4.2-i*.5,.18,.9-i*.25,st,b.cx,.09+i*.18,zf+b.front*(.9-i*.3)/2+b.front*.05*(2-i));
+      [-1.6,1.6].forEach(o=>cyl(.18,.22,2.45,mat("#d8d2c4"),b.cx+o,1.22,zf+b.front*.6,12));box(3.9,.22,1.4,mat("#d8d2c4"),b.cx,2.53,zf+b.front*.55);
+      const T=b.h,tw=2.6;box(tw,4.2,tw,mat("#bdb39f"),b.cx,T+2.1,b.cz);
+      const zk=b.cz+b.front*(tw/2+.04);const ck=cyl(.95,.95,.1,mat("#efe8dc",{emissive:"#ffe9c0",emissiveIntensity:0}),b.cx,T+2.6,zk,28);ck.rotation.x=Math.PI/2;nightMats.push(ck.material);
+      const hm=mat("#2b2d30");const z2=zk+b.front*.07;const hH=box(.09,.5,.05,hm,b.cx,T+2.6,z2),hM=box(.06,.78,.05,hm,b.cx,T+2.6,z2);hH.geometry.translate(0,.25,0);hH.position.y=T+2.6;hM.geometry.translate(0,.39,0);hM.position.y=T+2.6;rhZeiger=[hH,hM,b.front];
+      const yb=T+4.2;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,c])=>box(.3,1.8,.3,mat("#bdb39f"),b.cx+a*(tw/2-.15),yb+.9,b.cz+c*(tw/2-.15)));box(tw+.2,.2,tw+.2,dk,b.cx,yb+1.9,b.cz);
+      const pts=[];for(let i=0;i<=8;i++){const t=i/8;pts.push(new T3.Vector2(.18+.5*Math.pow(t,1.6),-t*.9))}const gl=new T3.Mesh(new T3.LatheGeometry(pts,16),mat("#b08d3c",{metalness:.7,roughness:.35}));gl.position.set(b.cx,yb+1.7,b.cz);gl.castShadow=true;scene.add(gl);rhGlocke=gl;
+      const sp=new T3.Mesh(new T3.ConeGeometry(tw*.78,2.6,4),dk);sp.rotation.y=Math.PI/4;sp.position.set(b.cx,yb+3.3,b.cz);sp.castShadow=true;scene.add(sp);sp.userData.place=k;pickables.push(sp);
+      cyl(.03,.03,1.4,mat("#2b2d30"),b.cx,yb+5.2,b.cz,6);const fl=box(.8,.5,.03,mat("#7d3a30"),b.cx+.42,yb+5.6,b.cz);fl.castShadow=false}
     if(k==="werkstatt"){[[-3.6,0],[-3,.7],[3.4,.4]].forEach(([o,q])=>cyl(.35,.35,1,mat(rnd(["#7d3a30","#3f6f8f","#6b6b3a"]),{metalness:.3}),b.cx+o,.5,b.cz-b.d/2-1-q,12))}
   }
   // Markt
@@ -763,6 +774,8 @@ function frame(t){
     if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
     if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>100){trainOn=false;trainG.position.x=-200}}
+    if(rhZeiger){const[hH,hM,f]=rhZeiger;hH.rotation.z=-f*(h%12)/12*Math.PI*2;hM.rotation.z=-f*(h%1)*Math.PI*2}
+    if(rhGlocke){const feier=!!(WD.stadt&&WD.stadt.wahlfeier),m=(h%1)*60;rhGlocke.rotation.z=(feier||m<.5)?Math.sin(T*5)*.45:0}
     const washing=WD.robots.some(r=>r.state==="at"&&r.place==="waschanlage");brushes.forEach((b,i)=>{if(washing)b.rotation.y+=dt*(i?9:-9)});
     rainPts.visible=!!WD.weather.rain;if(rainPts.visible){const p=rainPts.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*18;if(y<0)y=25;p.setY(i,y)}p.needsUpdate=true;rainPts.position.set(controls.target.x,0,controls.target.z)}
     blinkT-=dt;let blink=false;if(blinkT<0){blink=true;if(blinkT<-.12)blinkT=rr2(3,6)}
@@ -983,6 +996,7 @@ function openCard(k){
   else if(k==="waschanlage")rows.push("Wäscht Schmutz ab. Manche Roboter lieben das, manche hassen es.");
   else if(k==="werkstatt"){rows.push("Entfernt Rost. Kratzer bleiben als Erinnerung. Hier bauen die Roboter auch Dinge für ihr Haus.");for(const r of WD.robots)if(r.vorhaben)rows.push(r.name+" baut „"+r.vorhaben.titel+"“: "+r.vorhaben.p+" %"+(r.vorhaben.material?"":" (spart für Material)"))}
   else if(k==="markt")rows.push("Hier verkauft er Skizzen, 3 Münzen pro Stück.");
+  else if(k==="rathaus"){rows.push("Hier hängen die Reparaturaufträge aus, auf der Treppe halten die Kandidaten ihre Reden, und am Wahlabend werden hier die Stimmen gezählt.");const st=WD.stadt;if(st){if(st.wahlfeier)rows.unshift("Gerade wird die Wahl von "+st.wahlfeier+" gefeiert!");const of=(st.kaputt||[]).filter(a=>!a.von);rows.push(of.length?"Offene Aufträge: "+of.map(a=>a.n+" ("+a.lohn+" Münzen)").join(", "):"Gerade keine offenen Reparaturaufträge.");rows.push("Stadtkasse: "+st.kasse+" Münzen");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+".");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+".")}}
   else if(k==="bibliothek")rows.push("Ein Regal mit echten Klassikern (Goethe, Kafka, Storm, Spyri und mehr) und ein Rechner mit Internet für Recherchen.");
   else{const f=Object.keys(p.fill||{}).map(q=>NEEDS[q][0]).join(", ");if(f)rows.push("Gut für: "+f)}
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
@@ -991,7 +1005,7 @@ function openCard(k){
   rows.push("Gerade hier: "+(here.join(", ")||"niemand"));
   if(p.bau&&WD.stadt&&WD.stadt.bau){const b=WD.stadt.bau;rows.splice(0,rows.length-1,"Hier entsteht gemeinsam: "+b.titel+". Gebaut zu "+b.p+" %, gespendet "+b.muenzen+" von "+b.muenzZiel+" Münzen.","Gestartet von Bürgermeister "+b.von+". Jeder Roboter kann hier helfen (8 bis 18 Uhr) und Münzen spenden.",...(b.helfer.length?["Helfer bisher: "+b.helfer.slice(0,6).map(h=>h.name).join(", ")]:[]))}
   else if(p.stadt){rows.splice(0,rows.length-(p.cost?3:2),(p.info||"")+" Von allen gemeinsam gebaut.",...(Object.keys(p.fill||{}).length?["Gut für: "+Object.keys(p.fill).map(q=>NEEDS[q][0]).join(", ")]:[]))}
-  if(k==="platz"&&WD.stadt){const st=WD.stadt;if(st.fest)rows.unshift("Gerade ist Stadtfest!");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+". Reden werden hier gehalten.");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+". Stadtfest am "+st.amt.fest+".")}
+  if(k==="platz"&&WD.stadt){const st=WD.stadt;if(st.fest)rows.unshift("Gerade ist Stadtfest!");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+". Die Reden gibt es vor dem Rathaus.");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+". Stadtfest am "+st.amt.fest+".")}
   $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner)+zielInfo(owner):"");
   if(S&&k===S.home&&S.einstieg&&!(S.einstieg.done||{}).haus)api("/api/action",{type:"gesehen",what:"haus"}).catch(()=>{});
   $("cGo").hidden=!S||!(PUBLIC.includes(k)||k===S.home);if(S)$("cGo").textContent=k===S.home?"Nach Hause bitten":"Vorschlagen";$("card").hidden=false;

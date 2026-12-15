@@ -53,16 +53,17 @@ const PL={
   atelier:{n:"Atelier",x:540,y:740,w:200,h:160,door:[640,900],fill:{kreativ:42},dur:[40,70],open:[7,21],col:"#c4c1b9",ht:6},
   markt:{n:"Markt",x:1000,y:780,w:270,h:120,door:[1135,900],fill:{gesell:22,neugier:8},dur:[20,40],open:[8,18]},
   bowling:{n:"Bowlingbahn",x:1320,y:740,w:240,h:160,door:[1440,900],fill:{bewegung:36,gesell:18},dur:[30,50],open:[15,23],cost:2,col:"#584a63",ht:5.5},
-  werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5}
+  werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5},
+  rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],col:"#b5aa94",ht:6.5}
 };
 const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76"];
 [100,415,985,1270,1590].forEach((dx,i)=>{PL["h"+i]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i],ht:3.4}});
 [120,300,900,1100,1300,1500].forEach((dx,i)=>{const k="h"+(i+5);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i+5],ht:3.4}});
-const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt"];
+const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt","rathaus"];
 const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5"];
-const DOING={home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
-const ACTN={home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
-const LINES={home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
+const DOING={rathaus:"ist im Rathaus",home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
+const ACTN={rathaus:"Ins Rathaus",home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
+const LINES={rathaus:["Mal sehen, was am Brett hängt.","Die Glocke schlägt gleich.","Ordnung muss sein."],home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
 const FILMS=["Die stille Fabrik","Signal aus dem Norden","Der letzte Zug nach Ostende","Rost und Regen"];
 const TRICKS=["Pirouette","Rückwärtsfahren auf einem Rad","Zeitlupen-Winken","Kopfnicken im Takt"];
 const SOUV=[["am Meer","eine Muschel"],["in den Bergen","einen Bergkristall"],["in der großen Stadt","eine Fahrkarte"],["im Wald","einen Tannenzapfen"],["an einem See","einen glatten Stein"]];
@@ -107,8 +108,8 @@ const hh=m=>{const h=Math.floor(m/60)%24,mi=Math.floor(m%60);return String(h).pa
 const hour=()=>(S.time/60)%24;
 const stamp=()=>"Tag "+S.day+", "+hh(S.time);
 const PN=k=>k===S.home?"Zuhause":!PL[k]?"in der Stadt":PL[k].home?"bei einem Nachbarn":PL[k].n;
-const GOP={waschanlage:"zur Waschanlage",bibliothek:"in die Bibliothek",bahnhof:"zum Bahnhof",kino:"ins Kino",restaurant:"ins Restaurant",park:"in den Park",platz:"zum Dorfplatz",atelier:"ins Atelier",markt:"zum Markt",bowling:"zur Bowlingbahn",werkstatt:"in die Werkstatt"};
-const ATP={waschanlage:"in der Waschanlage",bibliothek:"in der Bibliothek",bahnhof:"am Bahnhof",kino:"im Kino",restaurant:"im Restaurant",park:"im Park",platz:"am Dorfplatz",atelier:"im Atelier",markt:"auf dem Markt",bowling:"auf der Bowlingbahn",werkstatt:"in der Werkstatt"};
+const GOP={rathaus:"ins Rathaus",waschanlage:"zur Waschanlage",bibliothek:"in die Bibliothek",bahnhof:"zum Bahnhof",kino:"ins Kino",restaurant:"ins Restaurant",park:"in den Park",platz:"zum Dorfplatz",atelier:"ins Atelier",markt:"zum Markt",bowling:"zur Bowlingbahn",werkstatt:"in die Werkstatt"};
+const ATP={rathaus:"im Rathaus",waschanlage:"in der Waschanlage",bibliothek:"in der Bibliothek",bahnhof:"am Bahnhof",kino:"im Kino",restaurant:"im Restaurant",park:"im Park",platz:"am Dorfplatz",atelier:"im Atelier",markt:"auf dem Markt",bowling:"auf der Bowlingbahn",werkstatt:"in der Werkstatt"};
 const AT=k=>k===S.home?"zu Hause":ATP[k]||"bei einem Nachbarn";
 const GO=k=>k===S.home?"nach Hause":GOP[k]||"zu einem Nachbarn";
 const NEEDWHY={akku:"mein Akku ist schwach",ruhe:"ich brauche Ruhe",neugier:"ich will etwas Neues erfahren",gesell:"mir fehlt Gesellschaft",kreativ:"ich will etwas erschaffen",bewegung:"ich muss mich bewegen"};
@@ -207,7 +208,8 @@ function scorePlaces(){
     if(S.wish&&S.wish.place===k)s+=70;
     s+=zielBonus(k);
     if(k==="platz"&&stadt().fest)s+=80;
-    if(k==="platz"&&S.redeOffen&&stadt().wahl)s+=55;
+    if(k==="rathaus"&&S.redeOffen&&stadt().wahl)s+=55;
+    if(k==="rathaus"){const st=stadt(),w=st.wahl,h0=hour();if(w&&W.day===w.wahlTag&&h0>=17&&h0<18)s+=45;if(st.wahlfeier&&W.time<st.wahlfeier.bis)s+=40;if(Object.values(st.kaputt||{}).some(a=>!a.von)&&!S.auftrag&&h0>=8&&h0<17)s+=12+handwerk()*30+(S.coins<10?15:0)}
     if(k==="markt"&&wuensche().some(w=>w.art==="item"&&S.coins>=w.preis+5&&S.day-w.tag>=2))s+=40;
     if(k==="bahnhof"&&s>-99&&wuensche().some(w=>w.art==="reise")&&S.coins>=8)s+=25;
     const friends=allOthers().filter(x=>x.place===k&&x.state==="at"&&(S.rel[x.id]?.f||0)>.3);
@@ -224,7 +226,10 @@ function why(k,info){
   const low=Object.keys(p.fill||{}).sort((a,b)=>n[a]-n[b])[0];
   if(S.wish&&S.wish.place===k)r.push("du hast es dir gewünscht");
   if(k==="platz"&&stadt().fest)r.push("heute ist Stadtfest");
-  else if(k==="platz"&&S.redeOffen&&stadt().wahl)r.push("ich will meine Wahlrede halten");
+  else if(k==="rathaus"&&S.redeOffen&&stadt().wahl)r.push("ich will meine Wahlrede halten");
+  else if(k==="rathaus"&&stadt().wahl&&W.day===stadt().wahl.wahlTag)r.push("heute wird dort gewählt");
+  else if(k==="rathaus"&&stadt().wahlfeier&&W.time<stadt().wahlfeier.bis)r.push("dort wird die Wahl gefeiert");
+  else if(k==="rathaus"&&Object.values(stadt().kaputt||{}).some(a=>!a.von))r.push("dort hängt ein Reparaturauftrag");
   if(k==="bau"&&stadt().bau){r.push("ich helfe beim Bau: "+stadt().bau.titel);return r.join(", ")}
   if(k==="markt"&&wuensche().some(w=>w.art==="item"&&S.coins>=w.preis+5&&S.day-w.tag>=2))r.push("ich kann mir endlich etwas von meiner Wunschliste kaufen");
   {const z=ziele().find(z=>zielBonus(k)>0);if(z&&zielBonus(k)>=14)r.push("das bringt mich meinem Ziel näher");}
@@ -272,7 +277,8 @@ function onArrive(k){
   if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n);stadtKasse(p.cost,S.name+": "+(KASSE[k]||p.n))}
   verschleiss(k,1);
   if(S.visits[k]===1&&!p.home)remember("first-"+k,"Zum ersten Mal: "+p.n,.6);
-  if(k==="platz"&&S.redeOffen&&stadt().wahl){redeHalten();return}
+  if(k==="rathaus"&&S.redeOffen&&stadt().wahl){redeHalten();return}
+  if(k==="rathaus"){rathausBesuch();}
   if(k==="platz"&&stadt().bau&&!stadt().fest&&Math.random()<.25)spende(1);
   if(k==="bau"&&stadt().bau){say(rnd(["Ich packe mit an.","Wo kann ich helfen?","Auf geht's, weiterbauen."]));spende(3);return}
   if((k==="bibliothek"||k==="restaurant")&&allOthers().filter(o=>o.place===k&&o.state==="at").length>=3)stadtWunsch(k==="bibliothek"?"lesesaal":"abendcafe",k==="bibliothek"?"in der Bibliothek war es so voll, dass kaum ein Platz frei war":"im Restaurant war kein Tisch mehr frei","voll");
@@ -583,6 +589,7 @@ function npcDecide(n){
   if(h>=22||h<7){if(n.place===d.home){n.state="sleep";n.hidden=true;n.until=W.time+30}else goTo(n,d.home,{sleep:true});return}
   const opts=PUBLIC.filter(k=>!["bahnhof","waschanlage","werkstatt"].includes(k)&&isOpen(k,h));
   if(W.stadt&&W.stadt.fest&&Math.random()<.7){goTo(n,"platz");return}
+  {const st=W.stadt,w=st&&st.wahl;if((w&&W.day===w.wahlTag&&h>=17&&h<18)||(st&&st.wahlfeier&&W.time<st.wahlfeier.bis)){if(Math.random()<.8){goTo(n,"rathaus");return}}}
   let tot=0;const w=opts.map(k=>{let v=n.likes[k]??(n.likes[k]=k==="bau"?rr2(.8,1.8):rr2(.4,1.6));if(k==="restaurant"&&((h>=11.5&&h<13.5)||(h>=18&&h<20)))v*=3;tot+=v;return v});
   let r=Math.random()*tot,pick=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){pick=opts[i];break}}
   if(Math.random()<.12)pick=d.home;
@@ -942,7 +949,6 @@ const STADTBAU={
 };
 const BAUPLAETZE=[
   {id:"A",x:800,y:310,w:170,h:150,door:[885,460]},
-  {id:"B",x:1010,y:660,w:250,h:105,door:[1135,660],stand:[1055,634,1215,652]},
   {id:"C",x:385,y:1005,w:150,h:100,door:[460,1005]},
   {id:"D",x:500,y:95,w:200,h:105,door:[600,200]},
   {id:"E",x:1360,y:95,w:150,h:105,door:[1435,200]},
@@ -954,7 +960,7 @@ function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.c
 function chronik(text){const st=stadt();st.chronik.unshift({tag:W.day,datum:datumIn(0),zeit:hh(W.time),text});st.chronik=st.chronik.slice(0,24)}
 function alleLog(text,ausser){for(const id in W.robots)if(id!==ausser)withBot(W.robots[id],()=>log(text))}
 function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
-function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["B","A","C","F","D","E"]:["A","D","E","F","C","B"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
+function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["A","C","F","D","E"]:["A","D","E","F","C"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
 /* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
 function ortFuer(slot,art,bau){
   const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
@@ -1146,7 +1152,7 @@ function wahlStart(){
   const st=stadt();if(!Object.keys(W.robots).length)return;
   st.nr++;const tag=st.amt?Math.max(W.day,st.amt.bis):W.day+(whour()<10?0:1);
   st.wahl={nr:st.nr,start:W.day,wahlTag:tag,datum:datumIn(tag-W.day),kandidaten:[],gehoert:{}};
-  chronik("Die "+st.nr+". Bürgermeisterwahl beginnt. Gewählt wird "+(tag===W.day?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Wer will, kandidiert und hält eine Rede auf dem Dorfplatz.");
+  chronik("Die "+st.nr+". Bürgermeisterwahl beginnt. Gewählt wird "+(tag===W.day?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Wer will, kandidiert und hält eine Rede vor dem Rathaus.");
   for(const id in W.robots)withBot(W.robots[id],()=>{log("Bürgermeisterwahl angekündigt: gewählt wird "+(tag===W.day?"heute":"am "+st.wahl.datum)+" um 18 Uhr.");remember("wahl-"+st.nr,"Bürgermeisterwahl angekündigt",.6);S.kandTag=null});
 }
 function kandidieren(ueberredet){
@@ -1161,7 +1167,7 @@ function kandidieren(ueberredet){
   if(!ueberredet&&brainOk(S)&&!offline){
     const bot=S,p=lagebild()+`
 Du kandidierst als Bürgermeister der Stadt. Dein Wahlversprechen: ${b.akk} bauen (${grund}). Die Roboter wählen nach Freundschaft und Überzeugung.
-Schreib deine kurze Wahlrede für den Dorfplatz: 2 bis 3 Sätze, höchstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen außer dem Bau.
+Schreib deine kurze Wahlrede für die Rathaustreppe: 2 bis 3 Sätze, höchstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen außer dem Bau.
 Antworte NUR mit JSON: {"rede":"..."}`;
     ask(p,"gespraech",bot).catch(()=>null).then(j=>{if(j&&j.rede&&String(j.rede).length>20){k.rede=String(j.rede).replace(/[<>]/g,"").slice(0,300);k.ai=true}});
   }
@@ -1172,12 +1178,12 @@ function redeHalten(){
   S.redeTag=S.day;k.gehalten=(k.gehalten||0)+1;S.me.until=Math.max(S.me.until,S.time+25);S.me.pose="talk";
   const saetze=k.rede.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0,4);
   const me_=S;if(!offline)saetze.forEach((t,i)=>setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(t,6500))},i*6800));
-  const hoerer=allOthers().filter(o=>o.place==="platz"&&o.state==="at");
+  const hoerer=allOthers().filter(o=>(o.place==="rathaus"||o.place==="platz")&&o.state==="at");
   for(const o of hoerer){const L=w.gehoert[o.id]||(w.gehoert[o.id]=[]);if(!L.includes(S.id))L.push(S.id);
-    if(o.bot)withBot(o.bot,()=>{remember("rede-"+me_.id,me_.name+" hielt eine Wahlrede, Versprechen: "+VB(k.versprechen).akk,.6);log(me_.name+" hat auf dem Dorfplatz eine Wahlrede gehalten. Versprechen: "+VB(k.versprechen).akk+".")})}
+    if(o.bot)withBot(o.bot,()=>{remember("rede-"+me_.id,me_.name+" hielt eine Wahlrede, Versprechen: "+VB(k.versprechen).akk,.6);log(me_.name+" hat vor dem Rathaus eine Wahlrede gehalten. Versprechen: "+VB(k.versprechen).akk+".")})}
   if(!offline&&hoerer.length){const o=rnd(hoerer);setTimeout(()=>bubble(o.id,rnd(["Hört, hört.","Gute Idee!","Hm, mal sehen.","Klingt vernünftig."]),3500),saetze.length*6800)}
-  log("Wahlrede auf dem Dorfplatz gehalten"+(hoerer.length?", "+hoerer.length+" haben zugehört":", aber niemand war da")+".");
-  chronik(S.name+" hält eine Wahlrede auf dem Dorfplatz"+(hoerer.length?" vor "+hoerer.map(o=>o.name).join(", "):"")+".");
+  log("Wahlrede vor dem Rathaus gehalten"+(hoerer.length?", "+hoerer.length+" haben zugehört":", aber niemand war da")+".");
+  chronik(S.name+" hält eine Wahlrede vor dem Rathaus"+(hoerer.length?". Es hören zu: "+hoerer.map(o=>o.name).join(", "):"")+".");
 }
 /* ---------- Wahlkampf-Gespräche ----------
    Treffen sich zwei, während eine Wahl läuft, reden sie darüber: Wer nicht kandidiert, fragt den Kandidaten nach
@@ -1243,6 +1249,15 @@ function wahlkampf(o){
 }
 /* Öffentliche Stimmung: wie viele sind eher dafür (Meinung > 0,15) bzw. dagegen. */
 function wahlStimmung(w){const out={};for(const k of w.kandidaten)out[k.id]={dafuer:0,dagegen:0};for(const wer in w.meinung||{})for(const k in w.meinung[wer]){if(!out[k])continue;const v=w.meinung[wer][k];if(v>.15)out[k].dafuer++;else if(v<-.15)out[k].dagegen++}return out}
+/* Im Rathaus: Aufträge abholen, Wahlabend, Wahlfeier. */
+function rathausBesuch(){
+  const st=stadt(),w=st.wahl;
+  auftragNehmen(true);
+  if(w&&W.day===w.wahlTag&&hour()>=17&&hour()<18){S.me.until=Math.max(S.me.until,S.time+Math.round(60-(hour()-17)*60)+5);if(!offline)say(rnd(["Gleich wird gezählt.","Ich bin gespannt.","Wer es wohl wird?"]),4000)}
+  const f=st.wahlfeier;if(f&&W.time<f.bis){S.me.until=Math.max(S.me.until,S.time+40);need("gesell",15);feel(.1,.15);
+    if(!offline)say(f.id===S.id?rnd(["Danke euch allen!","Ich gebe mein Bestes.","Auf eine gute Amtszeit!"]):rnd(["Glückwunsch, "+f.name+"!","Auf den neuen Bürgermeister!","Ein Glas Öl auf "+f.name+"!"]),4500);
+    remember("wahlfeier-"+f.tag,"Bei der Wahlfeier im Rathaus gewesen",.6)}
+}
 function wahlAuszaehlen(){
   const st=stadt(),w=st.wahl;
   w.kandidaten=w.kandidaten.filter(k=>W.robots[k.id]);
@@ -1264,11 +1279,13 @@ function wahlAuszaehlen(){
   const festTag=W.day+2+Math.floor(Math.random()*4);
   st.amt={id:sieger.id,name:sieger.name,nr:w.nr,seit:W.day,bis:W.day+7,seitDatum:datumIn(0),bisDatum:datumIn(7),versprechen:sieger.versprechen,festTag,festDatum:datumIn(festTag-W.day),stimmen:stimmen[sieger.id],von:gesamt};
   st.letzteWahl={nr:w.nr,datum:datumIn(0),ergebnis:rang.map(k=>({name:k.name,stimmen:stimmen[k.id],versprechen:VB(k.versprechen).n}))};
-  chronik("Wahl entschieden: "+sieger.name+" ist Bürgermeister mit "+stimmen[sieger.id]+" von "+gesamt+" Stimmen"+(rang.length>1?" ("+rang.slice(1).map(k=>k.name+": "+stimmen[k.id]).join(", ")+")":", ohne Gegenkandidaten")+". Stadtfest am "+st.amt.festDatum+".");
+  st.wahlfeier={tag:W.day,bis:W.time+120,name:sieger.name,id:sieger.id};
+  chronik("Im Rathaus wurden die Stimmen gezählt. Wahl entschieden: "+sieger.name+" ist Bürgermeister mit "+stimmen[sieger.id]+" von "+gesamt+" Stimmen"+(rang.length>1?" ("+rang.slice(1).map(k=>k.name+": "+stimmen[k.id]).join(", ")+")":", ohne Gegenkandidaten")+". Stadtfest am "+st.amt.festDatum+".");
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{
     if(id===sieger.id){log("Ich bin zum Bürgermeister gewählt worden! "+stimmen[id]+" von "+gesamt+" Stimmen. Amtszeit bis "+st.amt.bisDatum+".");remember("amt-"+w.nr,"Ich bin zum Bürgermeister gewählt worden",1.2);feel(.3,.3);addSticker("amt","Amtskette für die erste gewonnene Wahl");if(!offline){setEx("excited",6000);anim("spin",1600);beep("love");say(STADTBAU[sieger.versprechen]?"Danke für eure Stimmen! Als Erstes bringen wir "+STADTBAU[sieger.versprechen].akk+" auf den Weg.":"Danke für eure Stimmen!",7000)}}
     else{const k=w.kandidaten.find(x=>x.id===id);log("Wahl: "+sieger.name+" ist neuer Bürgermeister. Ich habe "+(wer[id].id===id?"mich selbst":wer[id].name)+" gewählt.");remember("wahl-ergebnis-"+w.nr,sieger.name+" ist Bürgermeister geworden",k?.8:.5);if(k)feel(-.02,.05);else if(wer[id].id===sieger.id)feel(.05,0)}
     S.redeOffen=false})}
+  chronik("Wahlfeier im Rathaus bis 20 Uhr. Alle sind eingeladen.");
   const a=st.amt;if(!st.bau)bauStart(a.versprechen,a.name);
 }
 /* ---------- Bürgermeister im Amt ---------- */
@@ -1418,13 +1435,13 @@ function verschleiss(k,x){
     alleLog(PL[k].n+" ist kaputt ("+was+"). Im Rathaus hängt ein Reparaturauftrag.")}
 }
 /* Ein Roboter nimmt einen Reparaturauftrag an: erst Material aus der Werkstatt, dann reparieren. */
-function auftragNehmen(){
+function auftragNehmen(imRathaus){
   const st=stadt();if(!st.kaputt||S.auftrag||S.job)return;const h=hour();if(h<8||h>=18)return;
   const offen=Object.values(st.kaputt).filter(a=>!a.von);if(!offen.length)return;
-  const p=(.3+handwerk()*.8+(S.coins<10?.4:0)+S.traits.mut*.2)/90;if(Math.random()>p)return;
+  const p=Math.min(.9,.3+handwerk()*.6+(S.coins<10?.3:0)+S.traits.mut*.2);if(!imRathaus||Math.random()>p)return;
   const a=offen[0];a.von=S.name;a.vonId=S.id;S.auftrag={k:a.k,material:false,arbeit:false};
   log("Reparaturauftrag angenommen: "+a.n+" ("+a.was+"). Lohn "+a.lohn+" Münzen.");think("Ich repariere "+a.n+". Das kann ich.");
-  chronik(S.name+" übernimmt die Reparatur: "+a.n+".");
+  chronik(S.name+" holt sich im Rathaus den Reparaturauftrag: "+a.n+".");
 }
 function auftragSchritt(){
   const A=S.auftrag,st=stadt(),a=st.kaputt&&st.kaputt[A.k];
@@ -1501,7 +1518,6 @@ function stadtMinuteBot(){
   if(S.time%10===0)zieleCheck();
   if(!wach)return;
   const w=st.wahl;
-  auftragNehmen();
   if(w&&!w.kandidaten.some(k=>k.id===S.id)&&S.kandTag!==W.day&&h>=8&&h<17&&Math.random()<1/120){
     S.kandTag=W.day;const t=S.traits,n=S.needs;
     const p=clamp(.08+t.gesellig*.3+t.mut*.3+((S.stadtWuensche||[]).length?.12:0)+(S.kandTipp?.4:0)-(n.ruhe<30?.2:0)-w.kandidaten.length*.06,.04,.9);
@@ -1943,7 +1959,9 @@ function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
   for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}
     if(!b.bauGeprueft){b.bauGeprueft=true;b.deko=b.deko||[];if(!b.vorhaben)withBot(b,angekuendigt)}}
-  stadt();ideenLaden();orteAktualisieren();
+  stadt();ideenLaden();
+  {const st=stadt();const umzug=x=>{if(x&&x.slot==="B"){const used=new Set([...st.gebaeude.map(g=>g.slot),st.bau&&st.bau.slot].filter(Boolean));const f=["A","C","F","D","E"].find(i=>!used.has(i));if(f)x.slot=f}};st.gebaeude.forEach(umzug);umzug(st.bau)}
+  orteAktualisieren();
   for(const id in W.robots){const b=W.robots[id];
     if(PL[b.me.place]===undefined){b.me.place=b.home;b.me.state="at";b.me.until=W.time}
     if(!b.v17){b.v17=true;withBot(b,()=>{
@@ -2054,7 +2072,7 @@ function stadtView(){
     bau:b?{art:b.art,titel:b.titel,p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
     gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
     wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende,idee:r.idee||null})),
-    chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,kasse:Math.floor(st.kasse||0),kasseLog:(st.kasseLog||[]).slice(0,8),gaesteHeute:st.gaesteTag===W.day?st.gaesteHeute||0:0,gaesteEinnahmen:st.gaesteTag===W.day?st.gaesteEinnahmen||0:0,kaputt:Object.values(st.kaputt||{}).map(a=>({k:a.k,n:a.n,was:a.was,datum:a.datum,lohn:a.lohn,von:a.von||null})),freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
+    chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,kasse:Math.floor(st.kasse||0),kasseLog:(st.kasseLog||[]).slice(0,8),gaesteHeute:st.gaesteTag===W.day?st.gaesteHeute||0:0,gaesteEinnahmen:st.gaesteTag===W.day?st.gaesteEinnahmen||0:0,kaputt:Object.values(st.kaputt||{}).map(a=>({k:a.k,n:a.n,was:a.was,datum:a.datum,lohn:a.lohn,von:a.von||null})),wahlfeier:st.wahlfeier&&W.time<st.wahlfeier.bis?st.wahlfeier.name:null,freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
 }
 
 module.exports={worldMinute,catchUp,newWorld,setWorld,getWorld,syncClock,worldSecond,createRobot,rebuildRobot,deleteRobot,publicView,privateView,publicWorks,action,talkTo,localMinute,PL,PUBLIC};
