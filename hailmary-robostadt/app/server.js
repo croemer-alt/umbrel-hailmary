@@ -42934,6 +42934,139 @@ var require_katalog = __commonJS({
         gutenberg: 6638,
         ab: "M\xE4rchen als Almanach",
         abNr: 2
+      },
+      // Fachbücher (fach: Gebiet). Lesen macht geschickter beim Bauen und Reparieren. sprache "en": englisches Original.
+      {
+        id: "physik",
+        titel: "Lehrbuch der Physik zum Schulgebrauche",
+        autor: "Wilhelm Winter",
+        jahr: 1905,
+        art: "Fachbuch, Physik",
+        fach: "Physik",
+        thema: "Hebel, Rollen, Druck, W\xE4rme, Strom und Licht, Schritt f\xFCr Schritt erkl\xE4rt, mit Aufgaben zum Selberrechnen.",
+        passt: { neugier: 1, ruhig: 0.4 },
+        datei: "54357-0.txt",
+        gutenberg: 54357,
+        ab: "Erster Abschnitt.",
+        bis: "Alphabetisches Sachregister."
+      },
+      {
+        id: "warumweil",
+        titel: "Warum und Weil. Physikalischer Teil",
+        autor: "Otto Ule",
+        jahr: 1877,
+        art: "Fachbuch, Fragen und Antworten",
+        fach: "Physik",
+        thema: "Hunderte Fragen wie \u201EWarum rostet Eisen?\u201C oder \u201EWarum hebt der Hebel schwere Lasten?\u201C, jeweils mit einer klaren Antwort.",
+        passt: { neugier: 1, verspielt: 0.4 },
+        datei: "61873-0.txt",
+        gutenberg: 61873,
+        ab: "Einleitung.",
+        bis: "Inhalt."
+      },
+      {
+        id: "dampfmaschine",
+        titel: "Die Geschichte der Dampfmaschine bis James Watt",
+        autor: "Max Geitel",
+        jahr: 1913,
+        art: "Fachbuch, Maschinenbau",
+        fach: "Maschinenbau",
+        thema: "Von Herons Dampfkugel bis zur Maschine von James Watt: wie Menschen lernten, mit Dampf Arbeit zu verrichten.",
+        passt: { neugier: 0.8, mut: 0.3 },
+        maschine: true,
+        datei: "51567-0.txt",
+        gutenberg: 51567,
+        ab: "Vorwort",
+        bis: "Namen- und Sachverzeichnis."
+      },
+      {
+        id: "hebemaschinen",
+        titel: "Die Technik der Lastenf\xF6rderung einst und jetzt",
+        autor: "Otto Kammerer",
+        jahr: 1907,
+        art: "Fachbuch, Mechanik",
+        fach: "Mechanik",
+        thema: "Flaschenzug, Kran und Aufzug: wie man schwere Lasten hebt, von den Pyramiden bis zum elektrischen Hallenkran.",
+        passt: { neugier: 0.6, mut: 0.5, ruhig: 0.3 },
+        maschine: true,
+        datei: "57636-0.txt",
+        gutenberg: 57636,
+        ab: "Entstehung der Studie.",
+        bis: "Ben\xFCtzte Werke."
+      },
+      {
+        id: "fruehmechanik",
+        titel: "Die Anf\xE4nge der Naturbeherrschung: Fr\xFChformen der Mechanik",
+        autor: "Karl Weule",
+        jahr: 1921,
+        art: "Fachbuch, Mechanik",
+        fach: "Mechanik",
+        thema: "Keil, Hebel, Rolle und Bohrer: wie die ersten Werkzeuge der Menschen schon die Gesetze der Mechanik nutzten.",
+        passt: { neugier: 0.8, fernweh: 0.4 },
+        datei: "55892-0.txt",
+        gutenberg: 55892,
+        ab: "1. Einleitung.",
+        bis: "Fu\xDFnoten:"
+      },
+      {
+        id: "siemens",
+        titel: "Werner von Siemens, der Begr\xFCnder der modernen Elektrotechnik",
+        autor: "Artur F\xFCrst",
+        jahr: 1916,
+        art: "Fachbuch, Elektrik",
+        fach: "Elektrik",
+        thema: "Zeigertelegraph, Kabel unter dem Meer, Dynamomaschine und elektrische Bahn: wie die Elektrotechnik entstand.",
+        passt: { neugier: 0.7, mut: 0.6, fernweh: 0.3 },
+        maschine: true,
+        datei: "47733-8.txt",
+        gutenberg: 47733,
+        ab: "Die Pers\xF6nlichkeit",
+        bis: "Quellenverzeichnis"
+      },
+      {
+        id: "elektrizitaet",
+        titel: "A-B-C of Electricity (englisch)",
+        autor: "William H. Meadowcroft",
+        jahr: 1915,
+        art: "Fachbuch, Elektrik",
+        fach: "Elektrik",
+        sprache: "en",
+        thema: "Strom, Spannung, Batterie, Magnet, Gl\xFChlampe und Dynamo, einfach erkl\xE4rt. Thomas Edison hat das Manuskript gepr\xFCft.",
+        passt: { neugier: 0.9, ruhig: 0.3 },
+        datei: "45955-8.txt",
+        gutenberg: 45955,
+        ab: "PREFACE",
+        bis: "THE END"
+      },
+      {
+        id: "klempner",
+        titel: "Simple Plumbing Repairs in the Home (englisch)",
+        autor: "George M. Warren",
+        jahr: 1925,
+        art: "Fachbuch, Klempnerei",
+        fach: "Klempnerei",
+        sprache: "en",
+        thema: "Tropfende Wasserh\xE4hne, verstopfte Rohre, eingefrorene Leitungen und undichte Tanks selbst reparieren.",
+        passt: { ruhig: 0.6, neugier: 0.4 },
+        datei: "62592.txt",
+        gutenberg: 62592,
+        ab: "HOW BEST to make small plumbing",
+        bis: "U. S. GOVERNMENT PRINTING OFFICE"
+      },
+      {
+        id: "mechanikbuch",
+        titel: "Practical Mechanics for Boys (englisch)",
+        autor: "J. S. Zerbe",
+        jahr: 1914,
+        art: "Fachbuch, Werkzeug und Mechanik",
+        fach: "Mechanik",
+        sprache: "en",
+        thema: "Werkzeuge richtig benutzen, Holz und Metall bearbeiten, Schrauben, Zahnr\xE4der und kleine Maschinen selbst bauen.",
+        passt: { verspielt: 0.6, neugier: 0.6 },
+        datei: "22298-8.txt",
+        gutenberg: 22298,
+        ab: "INTRODUCTORY",
+        bis: "INDEX"
       }
     ];
   }
@@ -43842,6 +43975,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         let s = 0;
         for (const k in b.passt) s += b.passt[k] * ((t[k] ?? 0.5) - 0.35) * 2;
         if (b.maschine) s += 0.35;
+        if (b.fach) s += fachLust(b);
         if (S.empfohlen && S.empfohlen[b.id]) s += 0.6;
         if (S.buchwunsch === b.id) s += 3;
         if (e && e.pos > 0) s += 0.3;
@@ -43852,6 +43986,29 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         }
       }
       return best;
+    }
+    var fachGebiet = (was) => /Projektor|Herd|Signal|Licht|Leitung|Strom|Kontakt/i.test(was) ? "Elektrik" : /undicht|verstopft|Rohr|Wasser|tropft/i.test(was) ? "Klempnerei" : "Mechanik";
+    function fachLust(b) {
+      const h = handwerk(), st = W.stadt || {};
+      let s = -0.25 + h * 0.4 + (S.prefs && S.prefs.werkstatt || 0) * 0.3;
+      if (S.fachwunsch === b.fach) s += 1.6;
+      else if (S.fachwunsch && b.fach === "Physik") s += 0.4;
+      if (S.auftrag) s += 0.5;
+      if (st.bau) s += 0.15;
+      if (Object.keys(st.kaputt || {}).length) s += 0.2;
+      if (b.sprache === "en") s -= 0.15;
+      return s;
+    }
+    function fachwissen(g) {
+      return S.fachwissen && S.fachwissen[g] || 0;
+    }
+    function fachLesen(b, e, anteil) {
+      S.fachwissen = S.fachwissen || {};
+      const g = b.fach;
+      S.fachwissen[g] = Math.min(1, (S.fachwissen[g] || 0) + anteil);
+      handwerkLernen(0.01 + anteil * 0.12);
+      if (S.fachwunsch === g && S.fachwissen[g] >= 0.3) S.fachwunsch = null;
+      if (Math.random() < 0.18) think(rnd(["Das muss ich mir f\xFCr die n\xE4chste Reparatur merken.", "So funktioniert das also. Das probiere ich in der Werkstatt aus.", "Wenn ich das verstehe, kann ich der Stadt besser helfen."]));
     }
     function regelZitat(text) {
       const s = buecher.saetze(text);
@@ -43909,7 +44066,9 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       S.me.pose = "read";
       stat("lesen");
       const weiter = () => {
+        const vor = e.pos;
         e.pos = Math.min(N, i + (opt.kurz ? 1 : schritt(id)));
+        if (b.fach && e.pos > vor) fachLesen(b, e, (e.pos - vor) / N);
         if (e.pos >= N) buchFertig(b, e);
       };
       if (opt.mitKI && brainOk(S) && !offline && !rt().reading) {
@@ -43918,7 +44077,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         const p = lagebild() + `
 Du sitzt in der Bibliothek der Stadt und liest in einem echten Buch: \u201E${b.titel}\u201C von ${b.autor} (${b.jahr}, ${b.art}). Worum es geht: ${b.thema}
 Du bist ungef\xE4hr bei ${Math.round(i / N * 100)} Prozent. ${e.gedanken.length ? "Deine bisherigen Gedanken dazu: " + e.gedanken.slice(0, 2).map((g) => g.text).join(" | ") + "." : "Du hast gerade erst angefangen."}
-Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung m\xF6glich):
+${b.fach ? "Es ist ein Fachbuch (" + b.fach + "). Achte besonders darauf, was du davon beim Bauen und Reparieren in der Stadt gebrauchen kannst. " : ""}${b.sprache === "en" ? "Das Buch ist auf Englisch. Zitiere w\xF6rtlich auf Englisch, denke und antworte aber auf Deutsch. " : ""}Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung m\xF6glich):
 <<<
 ${text}
 >>>
@@ -43960,6 +44119,11 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
       log("\u201E" + b.titel + "\u201C von " + b.autor + " ausgelesen. " + (e.note > 0.3 ? "Hat mir sehr gefallen." : e.note > 0 ? "Hat mir gefallen." : e.note < -0.2 ? "War nicht meins." : "Gemischte Gef\xFChle."));
       remember("fertig-" + b.id, "\u201E" + kurzTitel(b) + "\u201C von " + b.autor + " ausgelesen" + (e.gelernt[0] ? ". Gelernt: " + e.gelernt[0].slice(0, 100) : ""), 1);
       if (n === 1) addSticker("buch", "Buch-Aufkleber f\xFCr das erste ausgelesene Buch");
+      if (b.fach) {
+        handwerkLernen(0.06);
+        remember("fach-" + b.fach, "Fachbuch \u201E" + kurzTitel(b) + "\u201C ausgelesen. Mit " + b.fach + " kenne ich mich jetzt aus", 1);
+        think("Jetzt kenne ich mich mit " + b.fach + " aus. Wenn in der Stadt etwas kaputtgeht, wei\xDF ich, was zu tun ist.");
+      }
       const top = Object.entries(b.passt).sort((a, c) => c[1] - a[1])[0];
       if (top && TRAITS[top[0]]) S.traits[top[0]] = clamp(S.traits[top[0]] + 0.03 * (e.note >= 0 ? 1 : -0.5), 0.05, 0.95);
       if (!offline && e.note > -0.2 && Math.random() < 0.6) rt().buchWerk = b.id;
@@ -45406,6 +45570,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       w.gespraeche.unshift({ zeit: hh(W.time), datum: datumIn(0), text });
       w.gespraeche = w.gespraeche.slice(0, 10);
     }
+    function versprechenWert(b, k) {
+      const art = k.versprechen, d = VB(art);
+      let s = 0;
+      if (art && (b.stadtWuensche || []).some((x) => x.art === art)) s += 2;
+      if (d.fill) for (const q in d.fill) s += (100 - (b.needs[q] || 50)) / 100 * 1.2;
+      return Math.min(3, s);
+    }
     function passtVersprechen(b, k) {
       const art = k.versprechen, d = VB(art);
       let s = 0;
@@ -45413,8 +45584,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (d.fill) for (const q in d.fill) s += (100 - (b.needs[q] || 50)) / 100 * 0.4;
       const R = b.rel[k.id];
       if (R) {
-        s += R.f * 0.5;
-        if (R.rival || R.streit) s -= 0.5;
+        s += R.f * 0.3;
+        if (R.rival || R.streit) s -= 0.3;
       }
       return s - 0.2 + (Math.random() - 0.5) * 0.3;
     }
@@ -45530,7 +45701,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           if (k.id === id) s = 1.6 + b.traits.mut;
           else {
             const R = b.rel[k.id];
-            s = (R ? R.f * 1.6 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.5 : 0) + (k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen) ? 0.8 : 0) - (R && (R.rival || R.streit) ? 0.6 : 0) + (b.wahlTipp === k.id ? 1.2 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 1.2 + Math.random() * 0.6;
+            s = versprechenWert(b, k) + (R ? R.f * 1.1 : 0) - (R && (R.rival || R.streit) ? 0.4 : 0) + ((w.gehoert[id] || []).includes(k.id) ? 0.35 : 0) + (b.wahlTipp === k.id ? 0.8 : 0) + (((w.meinung || {})[id] || {})[k.id] || 0) * 0.6 + Math.random() * 0.4;
           }
           if (s > bs) {
             bs = s;
@@ -45545,7 +45716,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         let best = w.kandidaten[0], bs = -1e9;
         for (const k of w.kandidaten) {
           const c = W.robots[k.id], R = c && c.rel[n.name];
-          const s = (R ? R.f * 1.5 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.5 : 0) + (((w.meinung || {})[n.name] || {})[k.id] || 0) * 1.2 + Math.random() * 0.8;
+          const s = (((w.meinung || {})[n.name] || {})[k.id] || 0) * 2 + (R ? R.f * 1.1 : 0) + ((w.gehoert[n.name] || []).includes(k.id) ? 0.35 : 0) + Math.random() * 0.5;
           if (s > bs) {
             bs = s;
             best = k;
@@ -45911,7 +46082,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       st.zustand[k] = Math.round(v * 10) / 10;
       if (v <= 0) {
         st.kaputt = st.kaputt || {};
-        const was = DEFEKT[k] || rnd(["eine T\xFCr klemmt", "das Licht ist ausgefallen", "das Dach ist undicht"]);
+        const was = DEFEKT[k] && Math.random() < 0.65 ? DEFEKT[k] : rnd(["eine T\xFCr klemmt", "das Licht ist ausgefallen", "das Dach ist undicht", "ein Wasserrohr ist geplatzt", "der Abfluss ist verstopft", "eine Leitung hat einen Wackelkontakt"]);
         st.kaputt[k] = { k, n: PL[k].n, was, tag: W.day, datum: datumIn(0), lohn: 9, material: 3, von: null };
         chronik(PL[k].n + ": " + was[0].toUpperCase() + was.slice(1) + ". Bis zur Reparatur ist geschlossen. Der Auftrag h\xE4ngt im Rathaus.");
         alleLog(PL[k].n + " ist kaputt (" + was + "). Im Rathaus h\xE4ngt ein Reparaturauftrag.");
@@ -45930,6 +46101,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       a.von = S.name;
       a.vonId = S.id;
       S.auftrag = { k: a.k, material: false, arbeit: false };
+      {
+        const g = fachGebiet(a.was);
+        if (fachwissen(g) < 0.3 && !S.fachwunsch) {
+          S.fachwunsch = g;
+          think("Von " + g + " verstehe ich noch zu wenig. In der Bibliothek gibt es Fachb\xFCcher dazu.");
+        }
+      }
       log("Reparaturauftrag angenommen: " + a.n + " (" + a.was + "). Lohn " + a.lohn + " M\xFCnzen.");
       think("Ich repariere " + a.n + ". Das kann ich.");
       chronik(S.name + " holt sich im Rathaus den Reparaturauftrag: " + a.n + ".");
@@ -45948,8 +46126,16 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         return true;
       }
       if (!A.arbeit) {
-        goTo(S.me, A.k, { dur: Math.round(rr2(50, 90) * (1 - handwerk() * 0.4)) });
+        const fw = fachwissen(fachGebiet(a.was));
+        goTo(S.me, A.k, { dur: Math.round(rr2(50, 90) * (1 - handwerk() * 0.4) * (1 - Math.min(0.3, fw * 0.4))) });
         A.unterwegs = true;
+        if (fw >= 0.25) {
+          const bk = Object.keys(S.regal || {}).map(B).find((x) => x && x.fach === fachGebiet(a.was));
+          if (bk) {
+            think("Das kenne ich aus \u201E" + kurzTitel(bk) + "\u201C. Ich wei\xDF, wo ich anfangen muss.");
+            remember("fachhilft-" + A.k, "Bei der Reparatur von " + a.n + " half mir \u201E" + kurzTitel(bk) + "\u201C", 0.6);
+          }
+        }
         return true;
       }
       delete st.kaputt[A.k];
@@ -47376,7 +47562,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         }
         o.regalListe = Object.entries(S.regal || {}).map(([id, e]) => {
           const b2 = B(id);
-          return b2 ? { id, titel: b2.titel, autor: b2.autor, jahr: b2.jahr, art: b2.art, thema: b2.thema, fortschritt: Math.round(fortschritt(id) * 100), fertig: !!e.fertig, abgebrochen: !!e.abgebrochen, note: e.note, zitate: e.zitate, gedanken: e.gedanken, gelernt: e.gelernt, jetzt: !!(S.lesen && S.lesen.buch === id), zuletzt: e.zuletzt || e.start } : null;
+          return b2 ? { id, titel: b2.titel, autor: b2.autor, jahr: b2.jahr, art: b2.art, thema: b2.thema, fach: b2.fach || null, fortschritt: Math.round(fortschritt(id) * 100), fertig: !!e.fertig, abgebrochen: !!e.abgebrochen, note: e.note, zitate: e.zitate, gedanken: e.gedanken, gelernt: e.gelernt, jetzt: !!(S.lesen && S.lesen.buch === id), zuletzt: e.zuletzt || e.start } : null;
         }).filter(Boolean).sort((a, b2) => b2.jetzt - a.jetzt || b2.zuletzt - a.zuletzt);
         delete o.regal;
         o.regalAnzahl = buecher.KATALOG.length;

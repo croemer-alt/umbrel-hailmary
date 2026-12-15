@@ -387,6 +387,7 @@ function buchWahl(){
     if(e&&(e.fertig||e.abgebrochen))continue;
     let s=0;for(const k in b.passt)s+=b.passt[k]*((t[k]??.5)-.35)*2;
     if(b.maschine)s+=.35;                       // Geschichten über künstliche Wesen interessieren Roboter
+    if(b.fach)s+=fachLust(b);                   // Fachbücher: wer repariert oder baut, will dazulernen
     if(S.empfohlen&&S.empfohlen[b.id])s+=.6;
     if(S.buchwunsch===b.id)s+=3;
     if(e&&e.pos>0)s+=.3;
@@ -395,6 +396,20 @@ function buchWahl(){
   }
   return best;
 }
+/* Fachbücher (Mechanik, Elektrik, Klempnerei, Physik …): Wer gerade einen Auftrag hat, auf der Baustelle hilft
+   oder Handwerk mag, greift eher danach. Lesen macht geschickter, Fachwissen verkürzt passende Reparaturen. */
+const fachGebiet=was=>/Projektor|Herd|Signal|Licht|Leitung|Strom|Kontakt/i.test(was)?"Elektrik":/undicht|verstopft|Rohr|Wasser|tropft/i.test(was)?"Klempnerei":"Mechanik";
+function fachLust(b){
+  const h=handwerk(),st=W.stadt||{};let s=-.25+h*.4+(S.prefs&&S.prefs.werkstatt||0)*.3;
+  if(S.fachwunsch===b.fach)s+=1.6;else if(S.fachwunsch&&b.fach==="Physik")s+=.4;
+  if(S.auftrag)s+=.5;if(st.bau)s+=.15;if(Object.keys(st.kaputt||{}).length)s+=.2;
+  if(b.sprache==="en")s-=.15;                 // englische Bücher sind mühsamer
+  return s}
+function fachwissen(g){return(S.fachwissen&&S.fachwissen[g])||0}
+function fachLesen(b,e,anteil){
+  S.fachwissen=S.fachwissen||{};const g=b.fach;S.fachwissen[g]=Math.min(1,(S.fachwissen[g]||0)+anteil);
+  handwerkLernen(.01+anteil*.12);if(S.fachwunsch===g&&S.fachwissen[g]>=.3)S.fachwunsch=null;
+  if(Math.random()<.18)think(rnd(["Das muss ich mir für die nächste Reparatur merken.","So funktioniert das also. Das probiere ich in der Werkstatt aus.","Wenn ich das verstehe, kann ich der Stadt besser helfen."]))}
 /* Ein Satz aus dem Abschnitt, falls die KI nicht mitliest. */
 function regelZitat(text){const s=buecher.saetze(text);if(!s.length)return"";const g=s.filter(x=>/[!?]/.test(x));return rnd(g.length&&Math.random()<.5?g:s)}
 function buchMerken(b,e,zitat,gelernt,gedanke,ai){
@@ -418,13 +433,13 @@ function lesen(opt){
   }
   const e=r[id],N=buecher.laenge(id),i=Math.min(e.pos,N-1),text=buecher.abschnitt(id,i);
   e.besuche++;e.zuletzt=S.day;S.me.pose="read";stat("lesen");
-  const weiter=()=>{e.pos=Math.min(N,i+(opt.kurz?1:schritt(id)));if(e.pos>=N)buchFertig(b,e)};
+  const weiter=()=>{const vor=e.pos;e.pos=Math.min(N,i+(opt.kurz?1:schritt(id)));if(b.fach&&e.pos>vor)fachLesen(b,e,(e.pos-vor)/N);if(e.pos>=N)buchFertig(b,e)};
   if(opt.mitKI&&brainOk(S)&&!offline&&!rt().reading){
     const bot=S,R_=rt();R_.reading=true;
     const p=lagebild()+`
 Du sitzt in der Bibliothek der Stadt und liest in einem echten Buch: „${b.titel}“ von ${b.autor} (${b.jahr}, ${b.art}). Worum es geht: ${b.thema}
 Du bist ungefähr bei ${Math.round(i/N*100)} Prozent. ${e.gedanken.length?"Deine bisherigen Gedanken dazu: "+e.gedanken.slice(0,2).map(g=>g.text).join(" | ")+".":"Du hast gerade erst angefangen."}
-Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung möglich):
+${b.fach?"Es ist ein Fachbuch ("+b.fach+"). Achte besonders darauf, was du davon beim Bauen und Reparieren in der Stadt gebrauchen kannst. ":""}${b.sprache==="en"?"Das Buch ist auf Englisch. Zitiere wörtlich auf Englisch, denke und antworte aber auf Deutsch. ":""}Hier ist der Abschnitt, den du jetzt liest (Originaltext, alte Rechtschreibung möglich):
 <<<
 ${text}
 >>>
@@ -457,6 +472,8 @@ function buchFertig(b,e){
   log("„"+b.titel+"“ von "+b.autor+" ausgelesen. "+(e.note>.3?"Hat mir sehr gefallen.":e.note>0?"Hat mir gefallen.":e.note<-.2?"War nicht meins.":"Gemischte Gefühle."));
   remember("fertig-"+b.id,"„"+kurzTitel(b)+"“ von "+b.autor+" ausgelesen"+(e.gelernt[0]?". Gelernt: "+e.gelernt[0].slice(0,100):""),1);
   if(n===1)addSticker("buch","Buch-Aufkleber für das erste ausgelesene Buch");
+  if(b.fach){handwerkLernen(.06);remember("fach-"+b.fach,"Fachbuch „"+kurzTitel(b)+"“ ausgelesen. Mit "+b.fach+" kenne ich mich jetzt aus",1);
+    think("Jetzt kenne ich mich mit "+b.fach+" aus. Wenn in der Stadt etwas kaputtgeht, weiß ich, was zu tun ist.")}
   // Was man liest, prägt ein wenig
   const top=Object.entries(b.passt).sort((a,c)=>c[1]-a[1])[0];if(top&&TRAITS[top[0]])S.traits[top[0]]=clamp(S.traits[top[0]]+.03*(e.note>=0?1:-.5),.05,.95);
   if(!offline&&e.note>-.2&&Math.random()<.6)rt().buchWerk=b.id;
@@ -1192,11 +1209,17 @@ function redeHalten(){
 function meinung(w,wer,k,d){const M=w.meinung||(w.meinung={}),m=M[wer]||(M[wer]={});m[k]=clamp((m[k]||0)+d,-1,1);return m[k]}
 function wkNotiz(w,text){w.gespraeche=w.gespraeche||[];w.gespraeche.unshift({zeit:hh(W.time),datum:datumIn(0),text});w.gespraeche=w.gespraeche.slice(0,10)}
 /* Wie sehr passt ein Versprechen zu jemandem? Eigener Wunsch, Bedürfnisse, Freundschaft zum Kandidaten. */
+/* Wie gut das Versprechen zu den eigenen Wünschen und Bedürfnissen passt (0 bis etwa 3). Zählt bei der Wahl am stärksten. */
+function versprechenWert(b,k){
+  const art=k.versprechen,d=VB(art);let s=0;
+  if(art&&(b.stadtWuensche||[]).some(x=>x.art===art))s+=2;
+  if(d.fill)for(const q in d.fill)s+=(100-(b.needs[q]||50))/100*1.2;
+  return Math.min(3,s)}
 function passtVersprechen(b,k){
   const art=k.versprechen,d=VB(art);let s=0;
   if((b.stadtWuensche||[]).some(x=>x.art===art))s+=.6;
   if(d.fill)for(const q in d.fill)s+=(100-(b.needs[q]||50))/100*.4;
-  const R=b.rel[k.id];if(R){s+=R.f*.5;if(R.rival||R.streit)s-=.5}
+  const R=b.rel[k.id];if(R){s+=R.f*.3;if(R.rival||R.streit)s-=.3}
   return s-.2+(Math.random()-.5)*.3;
 }
 const WK_FRAGE=["Du willst Bürgermeister werden, {k}? Warum {akk}?","{k}, was hast du eigentlich vor, wenn du gewinnst?","Ich habe gehört, du kandidierst. Was versprichst du?"];
@@ -1271,10 +1294,11 @@ function wahlAuszaehlen(){
   for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
     for(const k of w.kandidaten){let s;
       if(k.id===id)s=1.6+b.traits.mut;
-      else{const R=b.rel[k.id];s=(R?R.f*1.6:0)+((w.gehoert[id]||[]).includes(k.id)?.5:0)+(k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen)?.8:0)-(R&&(R.rival||R.streit)?.6:0)+(b.wahlTipp===k.id?1.2:0)+(((w.meinung||{})[id]||{})[k.id]||0)*1.2+Math.random()*.6}
+      else{const R=b.rel[k.id];   // Reihenfolge (Wunsch des Nutzers): Versprechen vor Freundschaft vor dem Rest
+        s=versprechenWert(b,k)+(R?R.f*1.1:0)-(R&&(R.rival||R.streit)?.4:0)+((w.gehoert[id]||[]).includes(k.id)?.35:0)+(b.wahlTipp===k.id?.8:0)+(((w.meinung||{})[id]||{})[k.id]||0)*.6+Math.random()*.4}
       if(s>bs){bs=s;best=k}}
     stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
-  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(R?R.f*1.5:0)+((w.gehoert[n.name]||[]).includes(k.id)?.5:0)+(((w.meinung||{})[n.name]||{})[k.id]||0)*1.2+Math.random()*.8;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
+  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(((w.meinung||{})[n.name]||{})[k.id]||0)*2+(R?R.f*1.1:0)+((w.gehoert[n.name]||[]).includes(k.id)?.35:0)+Math.random()*.5;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
   const rang=w.kandidaten.slice().sort((a,c)=>stimmen[c.id]-stimmen[a.id]||Math.random()-.5),sieger=rang[0],gesamt=Object.values(stimmen).reduce((a,x)=>a+x,0);
   const festTag=W.day+2+Math.floor(Math.random()*4);
   st.amt={id:sieger.id,name:sieger.name,nr:w.nr,seit:W.day,bis:W.day+7,seitDatum:datumIn(0),bisDatum:datumIn(7),versprechen:sieger.versprechen,festTag,festDatum:datumIn(festTag-W.day),stimmen:stimmen[sieger.id],von:gesamt};
@@ -1429,7 +1453,7 @@ function kaputt(k){const st=W.stadt;return !!(st&&st.kaputt&&st.kaputt[k])}
 function verschleiss(k,x){
   if(!ABNUTZBAR(k)||kaputt(k))return;const st=stadt();st.zustand=st.zustand||{};
   const v=(st.zustand[k]??100)-x*rr2(.25,.75)*(W.weather.type==="Regen"?1.6:1);st.zustand[k]=Math.round(v*10)/10;
-  if(v<=0){st.kaputt=st.kaputt||{};const was=DEFEKT[k]||rnd(["eine Tür klemmt","das Licht ist ausgefallen","das Dach ist undicht"]);
+  if(v<=0){st.kaputt=st.kaputt||{};const was=(DEFEKT[k]&&Math.random()<.65)?DEFEKT[k]:rnd(["eine Tür klemmt","das Licht ist ausgefallen","das Dach ist undicht","ein Wasserrohr ist geplatzt","der Abfluss ist verstopft","eine Leitung hat einen Wackelkontakt"]);
     st.kaputt[k]={k,n:PL[k].n,was,tag:W.day,datum:datumIn(0),lohn:9,material:3,von:null};
     chronik(PL[k].n+": "+was[0].toUpperCase()+was.slice(1)+". Bis zur Reparatur ist geschlossen. Der Auftrag hängt im Rathaus.");
     alleLog(PL[k].n+" ist kaputt ("+was+"). Im Rathaus hängt ein Reparaturauftrag.")}
@@ -1440,6 +1464,7 @@ function auftragNehmen(imRathaus){
   const offen=Object.values(st.kaputt).filter(a=>!a.von);if(!offen.length)return;
   const p=Math.min(.9,.3+handwerk()*.6+(S.coins<10?.3:0)+S.traits.mut*.2);if(!imRathaus||Math.random()>p)return;
   const a=offen[0];a.von=S.name;a.vonId=S.id;S.auftrag={k:a.k,material:false,arbeit:false};
+  {const g=fachGebiet(a.was);if(fachwissen(g)<.3&&!(S.fachwunsch)){S.fachwunsch=g;think("Von "+g+" verstehe ich noch zu wenig. In der Bibliothek gibt es Fachbücher dazu.")}}
   log("Reparaturauftrag angenommen: "+a.n+" ("+a.was+"). Lohn "+a.lohn+" Münzen.");think("Ich repariere "+a.n+". Das kann ich.");
   chronik(S.name+" holt sich im Rathaus den Reparaturauftrag: "+a.n+".");
 }
@@ -1448,7 +1473,9 @@ function auftragSchritt(){
   if(!a){S.auftrag=null;return false}
   const h=hour();if(h<8||h>=19)return false;
   if(!A.material){think("Erst Material für die Reparatur holen.");goTo(S.me,"werkstatt",{dur:10});return true}
-  if(!A.arbeit){goTo(S.me,A.k,{dur:Math.round(rr2(50,90)*(1-handwerk()*.4))});A.unterwegs=true;return true}
+  if(!A.arbeit){const fw=fachwissen(fachGebiet(a.was));goTo(S.me,A.k,{dur:Math.round(rr2(50,90)*(1-handwerk()*.4)*(1-Math.min(.3,fw*.4)))});A.unterwegs=true;
+    if(fw>=.25){const bk=Object.keys(S.regal||{}).map(B).find(x=>x&&x.fach===fachGebiet(a.was));if(bk){think("Das kenne ich aus „"+kurzTitel(bk)+"“. Ich weiß, wo ich anfangen muss.");remember("fachhilft-"+A.k,"Bei der Reparatur von "+a.n+" half mir „"+kurzTitel(bk)+"“",.6)}}
+    return true}
   // fertig
   delete st.kaputt[A.k];st.zustand=st.zustand||{};st.zustand[A.k]=100;S.auftrag=null;
   if((st.kasse||0)>=a.material)stadtKasse(-a.material,"Material für "+a.n);
@@ -2042,7 +2069,7 @@ function publicView(viewerId){
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
-  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
+  if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
   o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
