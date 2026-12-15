@@ -45618,9 +45618,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     var WK_FRAGE = ["Du willst B\xFCrgermeister werden, {k}? Warum {akk}?", "{k}, was hast du eigentlich vor, wenn du gewinnst?", "Ich habe geh\xF6rt, du kandidierst. Was versprichst du?"];
     var WK_JA = ["Das gef\xE4llt mir. Ich glaube, ich w\xE4hle dich.", "{akk}? Genau das fehlt hier.", "Gute Idee. Du hast meine Stimme, wahrscheinlich."];
     var WK_NEIN = ["Hm. {akk} brauche ich eigentlich nicht.", "Ich wei\xDF nicht. Mir w\xE4re etwas anderes wichtiger.", "Klingt nett, aber \xFCberzeugt bin ich noch nicht."];
-    var WK_FRAGE_NPC = ["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.", "\xDCbermorgen ist Wahl, {n}. Ich verspreche {akk}."];
+    var WK_FRAGE_NPC = ["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.", "{Wann} ist Wahl, {n}. Ich verspreche {akk}."];
+    var wahlWann = (w) => {
+      const d = w.wahlTag - W.day;
+      return d <= 0 ? "heute" : d === 1 ? "morgen" : d === 2 ? "\xFCbermorgen" : "am " + w.datum;
+    };
     function fuell(t, o) {
-      return t.replace("{k}", o.k || "").replace("{n}", o.n || "").replace("{akk}", o.akk || "");
+      return t.replace("{k}", o.k || "").replace("{n}", o.n || "").replace("{akk}", o.akk || "").replace("{Wann}", o.Wann || "");
     }
     function wahlkampf(o) {
       const w = stadt().wahl;
@@ -45654,7 +45658,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (ich && o.npc && Math.random() < 0.6) {
         const d = VB(ich.versprechen), R = S.rel[o.id], ja = (R ? R.f : 0) + Math.random() * 0.6 > 0.45;
         meinung(w, o.id, S.id, ja ? 0.4 : -0.2);
-        sag(S.id, fuell(rnd(WK_FRAGE_NPC), { n: o.name, akk: d.akk }), 0);
+        sag(S.id, fuell(rnd(WK_FRAGE_NPC), { n: o.name, akk: d.akk, Wann: ((x) => x[0].toUpperCase() + x.slice(1))(wahlWann(w)) }), 0);
         sag(o.id, ja ? rnd(["Mal sehen. Klingt aber gut.", "Vielleicht. Du warst immer nett zu mir.", "Ich \xFCberleg's mir. Eher ja."]) : rnd(["Hm. Ich w\xE4hle, wen ich will.", "Erst mal sehen, was die anderen sagen."]), 4200);
         wkNotiz(w, S.name + " wirbt bei " + o.name + " f\xFCr " + d.akk + (ja ? ". " + o.name + " ist angetan." : ". " + o.name + " bleibt zur\xFCckhaltend."));
         return true;
@@ -46288,7 +46292,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     function stadtLage() {
       const st = stadt(), a = st.amt, w = st.wahl, b = st.bau, out = [];
       if (a) out.push(a.id === S.id ? "DU bist B\xFCrgermeister (bis " + a.bisDatum + "). Du kannst Streit schlichten, rufst am " + a.festDatum + " ein Stadtfest aus und hast " + VB(a.versprechen).akk + " versprochen." : "B\xFCrgermeister ist " + a.name + " (bis " + a.bisDatum + ").");
-      if (w) out.push("B\xFCrgermeisterwahl am " + w.datum + " um 18 Uhr. Kandidaten: " + (w.kandidaten.map((k) => k.name + " (verspricht " + VB(k.versprechen).akk + ")").join(", ") || "noch niemand") + "." + (w.kandidaten.some((k) => k.id === S.id) ? " Du kandidierst selbst." : ""));
+      if (w) out.push("B\xFCrgermeisterwahl " + wahlWann(w) + (wahlWann(w).startsWith("am ") ? "" : " (" + w.datum + ")") + " um 18 Uhr. Kandidaten: " + (w.kandidaten.map((k) => k.name + " (verspricht " + VB(k.versprechen).akk + ")").join(", ") || "noch niemand") + "." + (w.kandidaten.some((k) => k.id === S.id) ? " Du kandidierst selbst." : ""));
       if (b) out.push("Gemeinsamer Bau: " + b.titel + ", " + Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)) + " % gebaut, " + b.muenzen + " von " + b.muenzZiel + " M\xFCnzen gespendet. Du kannst an der Baustelle (Schl\xFCssel bau) helfen.");
       if (st.gebaeude.length) out.push("Gemeinsam gebaut: " + st.gebaeude.map((g) => g.titel).join(", ") + ".");
       const sw = (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n + " (" + x.warum + ")");
@@ -47191,7 +47195,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         }
         if (j.vorhaben && typeof j.vorhaben === "object" && j.vorhaben.art) vorhabenStart(j.vorhaben.art, j.vorhaben.titel, j.vorhaben.warum, "gespraech");
         if (j.merken && String(j.merken).length < 120 && !BODILY.test(String(j.merken))) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
-        return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: kurz(j.antwort, 220) };
+        return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: kurz(j.antwort, 450) };
       });
     }
     async function talk(txt) {
