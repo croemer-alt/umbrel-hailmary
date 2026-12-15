@@ -43098,7 +43098,7 @@ var require_sim = __commonJS({
     var SOUV = [["am Meer", "eine Muschel"], ["in den Bergen", "einen Bergkristall"], ["in der gro\xDFen Stadt", "eine Fahrkarte"], ["im Wald", "einen Tannenzapfen"], ["an einem See", "einen glatten Stein"]];
     var isOpen = (k, h) => {
       const o = PL[k].open;
-      return h >= o[0] && h < o[1];
+      return h >= o[0] && h < o[1] && !kaputt(k);
     };
     var center = (k) => {
       const p = PL[k];
@@ -43452,6 +43452,8 @@ var require_sim = __commonJS({
     function decide() {
       const me = S.me, n = S.needs, h = hour();
       readNotes();
+      if (S.job && me.place !== S.job.k) jobEnde();
+      if (S.auftrag && S.auftrag.arbeit && me.place === S.auftrag.k) auftragSchritt();
       if (S.pending) {
         const pk = S.pending;
         S.pending = null;
@@ -43475,6 +43477,7 @@ var require_sim = __commonJS({
         else if (n.gesell < 45 && Math.random() < 0.2) stadtWunsch("abendcafe", "abends trifft man kaum noch jemanden", "mangel");
         else if (W.weather.type === "klar" && t.neugier > 0.45 && Math.random() < 0.12) stadtWunsch("sternwarte", "abends ist der Himmel so klar, aber man sieht die Sterne nicht richtig", "mangel");
       }
+      if (S.auftrag && auftragSchritt()) return;
       if (S.vorhaben && !S.vorhaben.bezahlt && S.day - S.vorhaben.tag > 10) {
         log("Vorhaben \u201E" + S.vorhaben.titel + "\u201C aufgegeben, das Material war zu teuer.");
         S.vorhaben = null;
@@ -43495,6 +43498,23 @@ var require_sim = __commonJS({
       stat("visit-" + k);
       S.visits[k] = (S.visits[k] || 0) + 1;
       S.lastAct = k;
+      if (S.auftrag && k === "werkstatt" && !S.auftrag.material) {
+        S.auftrag.material = true;
+        S.me.rost = false;
+        say("Material f\xFCr die Reparatur geholt.", 3500);
+        return;
+      }
+      if (S.auftrag && k === S.auftrag.k) {
+        S.auftrag.arbeit = true;
+        const a = stadt().kaputt && stadt().kaputt[k];
+        say(a ? "Dann wollen wir mal. " + a.was[0].toUpperCase() + a.was.slice(1) + "." : "Ich repariere.", 4500);
+        anim("spin", 1200);
+        return;
+      }
+      if (JOBS[k] && jobVielleicht(k)) {
+        verschleiss(k, 0.5);
+        return;
+      }
       const nurBauen = k === "werkstatt" && S.vorhaben && S.rust < 15;
       S.me.rost = k === "werkstatt" && !nurBauen;
       if (k === "werkstatt" && S.vorhaben) {
@@ -43512,7 +43532,9 @@ var require_sim = __commonJS({
           return;
         }
         buchen(-p.cost, KASSE[k] || p.n);
+        stadtKasse(p.cost, S.name + ": " + (KASSE[k] || p.n));
       }
+      verschleiss(k, 1);
       if (S.visits[k] === 1 && !p.home) remember("first-" + k, "Zum ersten Mal: " + p.n, 0.6);
       if (k === "platz" && S.redeOffen && stadt().wahl) {
         redeHalten();
@@ -43571,6 +43593,7 @@ var require_sim = __commonJS({
       else if (LINES[k] && Math.random() < 0.5) say(pickLine(LINES[k]));
     }
     function finish(k) {
+      if (S.job && S.job.k === k) jobEnde();
       if (k === "waschanlage") {
         const love = S.traits.wasch;
         S.dirt = 0;
@@ -44574,6 +44597,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
           return;
         }
         buchen(-v.mat, "Material f\xFCr \u201E" + v.titel + "\u201C");
+        stadtKasse(v.mat, S.name + ": Material aus der Werkstatt");
         v.bezahlt = true;
         beep("coin");
         say("Material gekauft. Jetzt geht es los.");
@@ -44876,6 +44900,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const w = wuensche().find((x) => x.art === "item" && S.coins >= x.preis + 5 && S.day - x.tag >= 2);
       if (!w) return false;
       buchen(-w.preis, w.item + " auf dem Markt gekauft (Wunschliste)");
+      stadtKasse(w.preis, S.name + ": " + w.item + " vom Markt");
       S.items.push(w.item);
       const g = GIFTS[w.item];
       if (g) g.eff();
@@ -44891,6 +44916,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       if (!w || S.coins < w.preis + 4) return false;
       const von = S.name;
       buchen(-w.preis, w.item + " f\xFCr " + o.name + " gekauft (Geschenk)");
+      stadtKasse(w.preis, S.name + ": " + w.item + " vom Markt");
       remember("geschenkt-" + o.id, o.name + " " + ITEMWORT[w.item].toLowerCase() + " geschenkt", 0.8);
       const me_ = S;
       setTimeout(() => {
@@ -45530,7 +45556,12 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
       S.helfHeute++;
       S.helfMin = (S.helfMin || 0) + 1;
-      b.arbeit++;
+      b.arbeit += 1 + handwerk() * 0.5;
+      handwerkLernen(3e-3);
+      if (S.helfMin % 30 === 0) {
+        const n = lohn(3, "Baustelle \u201E" + b.titel + "\u201C");
+        if (n && !offline) say("Lohn f\xFCr die Schicht: " + n + " M\xFCnzen.", 3500);
+      }
       const H = b.helfer[S.id] || (b.helfer[S.id] = { name: S.name, min: 0, muenzen: 0 });
       H.min++;
       H.name = S.name;
@@ -45584,9 +45615,293 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         if (!offline && S.me.state === "at" && !S.me.hidden && Math.random() < 0.5) say(rnd(["Endlich: " + B_.n + "!", "Das haben wir zusammen geschafft.", "Da will ich gleich hin."]), 4500);
       });
     }
+    function stadtKasse(betrag, was) {
+      const st = stadt();
+      st.kasse = Math.max(0, Math.round(((st.kasse || 0) + betrag) * 10) / 10);
+      st.kasseLog = st.kasseLog || [];
+      st.kasseLog.unshift({ datum: datumIn(0), zeit: hh(W.time), betrag, was, stand: st.kasse });
+      st.kasseLog = st.kasseLog.slice(0, 30);
+    }
+    function lohn(betrag, was) {
+      const st = stadt(), n = Math.min(betrag, Math.floor(st.kasse || 0));
+      if (n <= 0) return 0;
+      stadtKasse(-n, "Lohn an " + S.name + ": " + was);
+      buchen(n, "Lohn: " + was);
+      return n;
+    }
+    var handwerk = () => S.skill && S.skill.handwerk || 0;
+    function handwerkLernen(x) {
+      S.skill = S.skill || {};
+      const vor = Math.floor(handwerk() * 4);
+      S.skill.handwerk = clamp(handwerk() + x, 0, 1);
+      const nach = Math.floor(S.skill.handwerk * 4);
+      if (nach > vor) log(["", "Ich werde geschickter mit Werkzeug.", "Handwerklich bin ich jetzt richtig ge\xFCbt.", "Man nennt mich inzwischen einen Handwerker."][Math.min(3, nach)] || "Ich bin jetzt ein Meister im Handwerk.");
+    }
+    var GASTNAMEN = ["Pim", "Lova", "Taro", "Nell", "Kobi", "Ivo", "Mila", "Fenn", "Juna", "Odo", "Rika", "Bert"];
+    var GASTORTE = ["Talheim", "Kupferberg", "Seewinkel", "Altm\xFChl", "Zinnstadt", "Lindau am Draht"];
+    var GASTSAGT = ["Sch\xF6n ruhig hier.", "Hier war ich noch nie.", "Was f\xFCr eine h\xFCbsche Stadt.", "Das muss ich zu Hause erz\xE4hlen.", "Gibt es hier auch \xD6l zum Mitnehmen?"];
+    function gaeste() {
+      return W.gaeste || (W.gaeste = []);
+    }
+    function gastZiele() {
+      const h = whour();
+      const opts = PUBLIC.filter((k) => !["bahnhof", "waschanlage", "werkstatt", "bau"].includes(k) && !kaputt(k) && isOpen(k, h) && isOpen(k, Math.min(23.9, h + 1.5)));
+      const w = opts.map((k) => k.startsWith("s_") ? 3 : ["kino", "restaurant", "markt", "bowling"].includes(k) ? 1.6 : 1);
+      const out = [];
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 2) && opts.length; i++) {
+        let t = w.reduce((a, b) => a + b, 0), r = Math.random() * t, j = 0;
+        for (; j < w.length; j++) {
+          r -= w[j];
+          if (r <= 0) break;
+        }
+        j = Math.min(j, opts.length - 1);
+        out.push(opts[j]);
+        opts.splice(j, 1);
+        w.splice(j, 1);
+      }
+      return out;
+    }
+    function gastAnkunft() {
+      const st = stadt(), p = PL.bahnhof.door;
+      st.gaesteNr = (st.gaesteNr || 0) + 1;
+      const frei = GASTNAMEN.filter((n) => !gaeste().some((g2) => g2.name === n)), name = rnd(frei.length ? frei : GASTNAMEN), von = rnd(GASTORTE);
+      const g = {
+        id: "gast" + st.gaesteNr,
+        name,
+        von,
+        x: p[0],
+        y: p[1] + 25,
+        state: "at",
+        place: "bahnhof",
+        until: W.time + 3,
+        path: [],
+        target: null,
+        hidden: false,
+        geld: Math.round(rr2(8, 16)),
+        plan: gastZiele(),
+        bezahlt: {},
+        cfg: { head: rnd(["rund", "eckig", "kuppel", "tv"]), ant: rnd(["stab", "spirale", "doppel", "keine"]), body: rnd(["tonne", "wuerfel", "kugel"]), base: rnd(["raeder", "raupe", "beine", "duese"]), paint: rnd(["#8a7f74", "#6d7a86", "#9a8a6a", "#7c6f86", "#6f8070"]), light: rnd(["#ffd08a", "#9ad0ff", "#c8ffb0"]) }
+      };
+      gaeste().push(g);
+      trainRun();
+      st.gaesteHeute = (st.gaesteHeute || 0) + 1;
+      if (!offline) bubble(g.id, "Hallo! Ich bin " + name + " aus " + von + ".", 5e3);
+      chronik("Besuch mit dem Zug: " + name + " aus " + von + " schaut sich die Stadt an.");
+    }
+    function gaesteMinute() {
+      const st = stadt(), h = whour();
+      if (st.gaesteTag !== W.day) {
+        st.gaesteTag = W.day;
+        st.gaesteHeute = 0;
+        st.gaesteEinnahmen = 0;
+      }
+      const ziel = Math.min(10, 3 + st.gebaeude.length * 2);
+      if (h >= 9 && h < 18 && st.gaesteHeute < ziel && gaeste().length < 4 && !kaputt("bahnhof")) {
+        const rest = (18 - h) * 60;
+        if (Math.random() < (ziel - st.gaesteHeute) / Math.max(30, rest)) gastAnkunft();
+      }
+      for (const g of gaeste().slice()) {
+        if (g.state !== "at") continue;
+        if (g.place && !g.bezahlt[g.place] && g.place !== "bahnhof") {
+          g.bezahlt[g.place] = 1;
+          gastZahlt(g);
+        }
+        if (W.time < g.until) continue;
+        if (g.plan.length && h < 20) {
+          const k = g.plan.shift();
+          if (PL[k] && !kaputt(k) && isOpen(k, h)) goTo(g, k);
+          continue;
+        }
+        if (g.place !== "bahnhof") {
+          goTo(g, "bahnhof");
+          continue;
+        }
+        if (!offline) bubble(g.id, "Auf Wiedersehen!", 3e3);
+        W.gaeste = gaeste().filter((x) => x !== g);
+        trainRun();
+      }
+    }
+    function gastZahlt(g) {
+      const k = g.place, p = PL[k];
+      if (!p) return;
+      verschleiss(k, 1);
+      let n = Math.min(g.geld, p.cost || (k === "restaurant" ? 3 : k === "park" || k === "platz" ? 0 : 1));
+      if (k === "markt" && g.geld >= 3) {
+        const v = Object.values(W.robots).find((b) => b.me.place === "markt" && b.me.state === "at" && b.bilder > 0);
+        if (v) {
+          g.geld -= 3;
+          withBot(v, () => {
+            S.bilder--;
+            buchen(3, "Skizze an " + g.name + " aus " + g.von + " verkauft");
+            say("Danke! " + g.name + " aus " + g.von + " nimmt eine Skizze mit.", 4500);
+            remember("gast-" + g.name, g.name + " aus " + g.von + " hat eine Skizze gekauft", 0.6);
+          });
+          n = 0;
+        }
+      }
+      if (n > 0) {
+        g.geld -= n;
+        stadtKasse(n, g.name + " aus " + g.von + ": " + (KASSE[k] || p.n));
+        stadt().gaesteEinnahmen = (stadt().gaesteEinnahmen || 0) + n;
+        const kellner = Object.values(W.robots).find((b) => b.job && b.job.k === k && b.me.place === k);
+        if (kellner) withBot(kellner, () => {
+          S.job.trinkgeld = (S.job.trinkgeld || 0) + 1;
+        });
+      }
+      if (!offline && Math.random() < 0.35) bubble(g.id, rnd(GASTSAGT), 4e3);
+    }
+    var DEFEKT = {
+      kino: "der Projektor ist kaputt",
+      restaurant: "der Herd ist ausgefallen",
+      bowlingbahn: "die Kegelmaschine klemmt",
+      bowling: "die Kegelmaschine klemmt",
+      bibliothek: "ein Regal ist umgekippt",
+      atelier: "das Dach ist undicht",
+      markt: "zwei St\xE4nde sind eingest\xFCrzt",
+      waschanlage: "die B\xFCrsten drehen sich nicht mehr",
+      bahnhof: "das Signal ist defekt"
+    };
+    var ABNUTZBAR = (k) => PL[k] && !PL[k].home && !["platz", "park", "werkstatt", "bau"].includes(k) && !PL[k].frei && PUBLIC.includes(k);
+    function kaputt(k) {
+      const st = W.stadt;
+      return !!(st && st.kaputt && st.kaputt[k]);
+    }
+    function verschleiss(k, x) {
+      if (!ABNUTZBAR(k) || kaputt(k)) return;
+      const st = stadt();
+      st.zustand = st.zustand || {};
+      const v = (st.zustand[k] ?? 100) - x * rr2(0.25, 0.75) * (W.weather.type === "Regen" ? 1.6 : 1);
+      st.zustand[k] = Math.round(v * 10) / 10;
+      if (v <= 0) {
+        st.kaputt = st.kaputt || {};
+        const was = DEFEKT[k] || rnd(["eine T\xFCr klemmt", "das Licht ist ausgefallen", "das Dach ist undicht"]);
+        st.kaputt[k] = { k, n: PL[k].n, was, tag: W.day, datum: datumIn(0), lohn: 9, material: 3, von: null };
+        chronik(PL[k].n + ": " + was[0].toUpperCase() + was.slice(1) + ". Bis zur Reparatur ist geschlossen. Der Auftrag h\xE4ngt im Rathaus.");
+        alleLog(PL[k].n + " ist kaputt (" + was + "). Im Rathaus h\xE4ngt ein Reparaturauftrag.");
+      }
+    }
+    function auftragNehmen() {
+      const st = stadt();
+      if (!st.kaputt || S.auftrag || S.job) return;
+      const h = hour();
+      if (h < 8 || h >= 18) return;
+      const offen = Object.values(st.kaputt).filter((a2) => !a2.von);
+      if (!offen.length) return;
+      const p = (0.3 + handwerk() * 0.8 + (S.coins < 10 ? 0.4 : 0) + S.traits.mut * 0.2) / 90;
+      if (Math.random() > p) return;
+      const a = offen[0];
+      a.von = S.name;
+      a.vonId = S.id;
+      S.auftrag = { k: a.k, material: false, arbeit: false };
+      log("Reparaturauftrag angenommen: " + a.n + " (" + a.was + "). Lohn " + a.lohn + " M\xFCnzen.");
+      think("Ich repariere " + a.n + ". Das kann ich.");
+      chronik(S.name + " \xFCbernimmt die Reparatur: " + a.n + ".");
+    }
+    function auftragSchritt() {
+      const A = S.auftrag, st = stadt(), a = st.kaputt && st.kaputt[A.k];
+      if (!a) {
+        S.auftrag = null;
+        return false;
+      }
+      const h = hour();
+      if (h < 8 || h >= 19) return false;
+      if (!A.material) {
+        think("Erst Material f\xFCr die Reparatur holen.");
+        goTo(S.me, "werkstatt", { dur: 10 });
+        return true;
+      }
+      if (!A.arbeit) {
+        goTo(S.me, A.k, { dur: Math.round(rr2(50, 90) * (1 - handwerk() * 0.4)) });
+        A.unterwegs = true;
+        return true;
+      }
+      delete st.kaputt[A.k];
+      st.zustand = st.zustand || {};
+      st.zustand[A.k] = 100;
+      S.auftrag = null;
+      if ((st.kasse || 0) >= a.material) stadtKasse(-a.material, "Material f\xFCr " + a.n);
+      const n = lohn(a.lohn, "Reparatur " + a.n);
+      handwerkLernen(0.08);
+      feel(0.15, 0.1);
+      setEx("happy");
+      say(a.n + " ist repariert." + (n ? " +" + n + " M\xFCnzen." : ""), 5e3);
+      remember("repariert-" + A.k, a.n + " repariert", 0.7);
+      log(a.n + " repariert" + (n ? ", " + n + " M\xFCnzen Lohn" : ", aber die Stadtkasse war leer") + ".");
+      chronik(S.name + " hat " + a.n + " repariert. Es ist wieder ge\xF6ffnet.");
+      return false;
+    }
+    function reparaturNotfall() {
+      const st = stadt();
+      if (!st.kaputt) return;
+      for (const k in st.kaputt) {
+        const a = st.kaputt[k], r = a.vonId && W.robots[a.vonId];
+        if (a.von && !(r && r.auftrag && r.auftrag.k === k)) {
+          a.von = null;
+          a.vonId = null;
+        }
+        if (W.day - a.tag >= 2 && whour() >= 10) {
+          delete st.kaputt[k];
+          st.zustand[k] = 100;
+          if (r && r.auftrag && r.auftrag.k === k) r.auftrag = null;
+          chronik("Bolzen hat " + a.n + " repariert, weil es zu lange gedauert hat. \u201ENa. Geht doch.\u201C");
+        }
+      }
+    }
+    var JOBS = {
+      restaurant: { tat: "kellnert im Restaurant", was: "Kellnern", sagt: ["Ich helfe heute im Restaurant aus.", "Was darf's sein?"] },
+      bibliothek: { tat: "sortiert B\xFCcher in der Bibliothek", was: "B\xFCcher einsortieren", sagt: ["Ich sortiere heute B\xFCcher ein.", "Das geh\xF6rt ins dritte Regal."] }
+    };
+    function jobVielleicht(k) {
+      const J = JOBS[k];
+      if (!J || S.auftrag || S.job || !isOpen(k, hour())) return false;
+      if (S.jobTag === S.day && (S.jobsHeute || 0) >= 2) return false;
+      const lust2 = (S.coins < 6 ? 0.55 : S.coins < 12 ? 0.3 : 0.08) + (k === "restaurant" ? S.traits.gesellig * 0.15 : S.traits.ruhig * 0.15);
+      if (Math.random() > lust2) return false;
+      if (S.jobTag !== S.day) {
+        S.jobTag = S.day;
+        S.jobsHeute = 0;
+      }
+      S.jobsHeute++;
+      S.job = { k, start: S.time, trinkgeld: 0 };
+      S.me.until = S.time + Math.round(rr2(45, 75));
+      say(rnd(J.sagt), 4500);
+      think("Ich arbeite ein bisschen. M\xFCnzen kann ich brauchen.");
+      return true;
+    }
+    function jobEnde() {
+      const J = S.job;
+      if (!J) return;
+      S.job = null;
+      const min = S.time - J.start;
+      const n = lohn(Math.max(2, Math.round(min / 15)), JOBS[J.k].was);
+      let tg = 0;
+      if (J.trinkgeld) {
+        tg = Math.min(J.trinkgeld, Math.floor(stadt().kasse || 0));
+        if (tg) lohn(tg, "Trinkgeld");
+      }
+      need("gesell", J.k === "restaurant" ? 10 : 3);
+      need("neugier", J.k === "bibliothek" ? 6 : 0);
+      log(JOBS[J.k].was + ": " + min + " Min. gearbeitet, " + (n + tg) + " M\xFCnzen verdient" + (tg ? " (mit Trinkgeld)" : "") + ".");
+      if (!n) think("Die Stadtkasse war leer. Umsonst gearbeitet.");
+    }
     function stadtMinute() {
       const st = stadt(), h = whour();
       if (!Object.keys(W.robots).length) return;
+      if (st.kasse == null) stadtKasse(20, "Startgeld der Stadt");
+      gaesteMinute();
+      reparaturNotfall();
+      if (st.bau && h >= 10 && st.bauZuschussTag !== W.day) {
+        st.bauZuschussTag = W.day;
+        const b2 = st.bau, n = Math.min(Math.floor((st.kasse || 0) - 15), b2.muenzZiel - b2.muenzen);
+        if (n > 0) {
+          stadtKasse(-n, "Material f\xFCr den Bau: " + b2.titel);
+          b2.muenzen += n;
+          const H = b2.helfer.stadt || (b2.helfer.stadt = { name: "Stadtkasse", min: 0, muenzen: 0, npc: true });
+          H.muenzen += n;
+          chronik("Die Stadtkasse gibt " + n + " M\xFCnzen f\xFCr den Bau \u201E" + b2.titel + "\u201C dazu.");
+          bauCheck();
+        }
+      }
       if (st.amt && !W.robots[st.amt.id]) {
         chronik(st.amt.name + " ist weggezogen, das B\xFCrgermeisteramt ist frei.");
         st.amt = null;
@@ -45640,6 +45955,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (S.time % 10 === 0) zieleCheck();
       if (!wach) return;
       const w = st.wahl;
+      auftragNehmen();
       if (w && !w.kandidaten.some((k) => k.id === S.id) && S.kandTag !== W.day && h >= 8 && h < 17 && Math.random() < 1 / 120) {
         S.kandTag = W.day;
         const t = S.traits, n = S.needs;
@@ -46702,6 +47018,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         });
       }
       for (const n of W.npcs) stepAgent(n, dist, null);
+      for (const g of gaeste()) stepAgent(g, dist, null);
       const now = Date.now();
       for (const [k, v] of BUB) if (v.until < now) BUB.delete(k);
     }
@@ -46716,6 +47033,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
             if (b.me.state === "walk" || b.me.micro) withBot(b, () => stepAgent(b.me, 1e6, b));
           }
           for (const a of W.npcs) if (a.state === "walk" || a.micro) stepAgent(a, 1e6, null);
+          for (const g of gaeste()) if (g.state === "walk") stepAgent(g, 1e6, null);
         }
       } finally {
         offline = false;
@@ -46834,7 +47152,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     }
     function doingText() {
       const me = S.me;
-      return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : me.place === S.home ? "ist zu Hause" : me.place === "werkstatt" && S.vorhaben ? "baut in der Werkstatt an \u201E" + S.vorhaben.titel + "\u201C (" + vorhabenP() + " %)" : me.place === "bibliothek" && rt().researching ? "sitzt am Rechner der Bibliothek" : me.place === "bibliothek" && S.lesen && B(S.lesen.buch) ? "liest \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C in der Bibliothek" : DOING[me.place] || "ist bei einem Nachbarn";
+      return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : S.job && me.place === S.job.k ? JOBS[S.job.k].tat : S.auftrag && S.auftrag.arbeit && me.place === S.auftrag.k ? "repariert: " + PN(me.place) : me.place === S.home ? "ist zu Hause" : me.place === "werkstatt" && S.vorhaben ? "baut in der Werkstatt an \u201E" + S.vorhaben.titel + "\u201C (" + vorhabenP() + " %)" : me.place === "bibliothek" && rt().researching ? "sitzt am Rechner der Bibliothek" : me.place === "bibliothek" && S.lesen && B(S.lesen.buch) ? "liest \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C in der Bibliothek" : DOING[me.place] || "ist bei einem Nachbarn";
     }
     function bubbleFor(id, viewer) {
       const b = BUB.get(id);
@@ -46887,7 +47205,8 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         });
       }
       const npcs = W.npcs.map((n) => ({ name: n.name, x: Math.round(n.x), y: Math.round(n.y), state: n.state, hidden: !!n.hidden, place: n.state === "walk" ? n.target : n.place, moving: n.state === "walk" || !!n.micro, pose: n.pose || null, talk: Date.now() < (n.talkUntil || 0), bub: bubbleFor(n.name, viewerId) }));
-      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain }, trainAt: W.trainAt || 0, robots, npcs, now: Date.now(), stadt: stadtView() };
+      const gs = gaeste().map((g) => ({ id: g.id, name: g.name, von: g.von, cfg: g.cfg, x: Math.round(g.x), y: Math.round(g.y), state: g.state, hidden: !!g.hidden, place: g.state === "walk" ? g.target : g.place, moving: g.state === "walk", bub: bubbleFor(g.id, viewerId) }));
+      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView() };
     }
     function privateView(b) {
       return withBot(b, () => {
@@ -47018,6 +47337,11 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         chronik: st.chronik.slice(0, 12),
         fest: !!st.fest,
         orte,
+        kasse: Math.floor(st.kasse || 0),
+        kasseLog: (st.kasseLog || []).slice(0, 8),
+        gaesteHeute: st.gaesteTag === W.day ? st.gaesteHeute || 0 : 0,
+        gaesteEinnahmen: st.gaesteTag === W.day ? st.gaesteEinnahmen || 0 : 0,
+        kaputt: Object.values(st.kaputt || {}).map((a2) => ({ k: a2.k, n: a2.n, was: a2.was, datum: a2.datum, lohn: a2.lohn, von: a2.von || null })),
         freiePlaetze: BAUPLAETZE.length - st.gebaeude.length - (b ? 1 : 0)
       };
     }

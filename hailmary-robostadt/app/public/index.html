@@ -212,6 +212,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <section class="card" id="rathausC">
     <h2>Rathaus</h2>
     <div id="rAmt"></div><div id="rWahl"></div><div id="rBau"></div>
+    <div id="rKasse"></div>
     <h3>Gebäudewünsche der Stadt</h3><ul class="l" id="rWuensche"></ul>
     <div id="rGebaut"></div>
     <details open><summary>Chronik der Stadt</summary><ul class="l" id="rChronik"></ul></details>
@@ -353,7 +354,8 @@ const LINES={home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["
 const FILMS=["Die stille Fabrik","Signal aus dem Norden","Der letzte Zug nach Ostende","Rost und Regen"];
 const TRICKS=["Pirouette","Rückwärtsfahren auf einem Rad","Zeitlupen-Winken","Kopfnicken im Takt"];
 const SOUV=[["am Meer","eine Muschel"],["in den Bergen","einen Bergkristall"],["in der großen Stadt","eine Fahrkarte"],["im Wald","einen Tannenzapfen"],["an einem See","einen glatten Stein"]];
-const isOpen=(k,h)=>{const o=PL[k].open;return h>=o[0]&&h<o[1]};
+const kaputtK=k=>!!(typeof WD!=="undefined"&&WD&&WD.stadt&&(WD.stadt.kaputt||[]).some(a=>a.k===k));
+const isOpen=(k,h)=>{const o=PL[k].open;return h>=o[0]&&h<o[1]&&!kaputtK(k)};
 const center=k=>{const p=PL[k];return p.area?[p.area[0]+p.area[2]/2,p.area[1]+p.area[3]/2]:[p.x+p.w/2,p.y+p.h/2]};
 const NPCDEF=[
   {name:"Kiko",home:"h1",cfg:{head:"rund",ant:"spirale",body:"kugel",base:"beine",paint:"#b8743d",light:"#ff9ad1"},art:"quirlig",hi:["Hallo. Ich bin Kiko. Du bist neu hier, oder?"],fr:["{n}! Was hast du heute erlebt?","Schön, dich zu sehen, {n}."]},
@@ -548,7 +550,8 @@ function makeRobot(cfg,s){
 /* ================= Server-Anbindung (gemeinsame Welt) ================= */
 let WD=null,MYID=null,KEY=null,lastState=0,setupInfo={admin:true,ai:false},stageFree=true,robotGone=false;
 const ROB=new Map();   // id -> {obj,x,y,d,cfg,bubUntil,bubText,animT,animUntil}
-const NPV={};          // name -> {x,y,d,bubUntil,bubText}
+const NPV={};const GST=new Map(); // Besucher: id -> {x,y,d,obj}
+          // name -> {x,y,d,bubUntil,bubText}
 const LSKEY="robostadt-schluessel";
 try{const m=location.hash.match(/key=([A-Za-z0-9_-]{20,})/);if(m){localStorage.setItem(LSKEY,m[1]);history.replaceState(null,"",location.pathname)}}catch(e){}
 try{KEY=localStorage.getItem(LSKEY)}catch(e){}
@@ -571,6 +574,8 @@ async function poll(){
     for(const r of WD.robots){let o=ROB.get(r.id);if(!o){o={x:r.x,y:r.y};ROB.set(r.id,o)}o.d=r;if(r.bub){if(r.bub.text!==o.bubText&&!firstState)nearTone(o,r.id===MYID);o.bubText=r.bub.text;o.bubUntil=Date.now()+r.bub.ms}if(r.anim&&(!o.animUntil||o.animUntil<Date.now())){o.animT=r.anim.t;o.animUntil=Date.now()+r.anim.ms}}
     for(const[id,o]of ROB)if(!WD.robots.some(r=>r.id===id)){if(o.obj){scene.remove(o.obj.g)}ROB.delete(id)}
     for(const n of WD.npcs){let o=NPV[n.name];if(!o)o=NPV[n.name]={x:n.x,y:n.y};o.d=n;if(n.bub){if(n.bub.text!==o.bubText&&!firstState)nearTone(o,false);o.bubText=n.bub.text;o.bubUntil=Date.now()+n.bub.ms}}
+    for(const g of WD.gaeste||[]){let o=GST.get(g.id);if(!o){o={x:g.x,y:g.y};GST.set(g.id,o)}o.d=g;if(g.bub){o.bubText=g.bub.text;o.bubUntil=Date.now()+g.bub.ms}}
+    for(const[id,o]of GST)if(!(WD.gaeste||[]).some(g=>g.id===id)){if(o.obj)scene.remove(o.obj.g);if(LBL[id]){LBL[id].tag.style.display="none";LBL[id].bub.style.display="none"}GST.delete(id)}
     if(WD.trainAt&&WD.trainAt!==lastTrainAt){if(lastTrainAt&&Date.now()-WD.trainAt<60000)trainRun();lastTrainAt=WD.trainAt}
     if(S&&S.fx&&S.fx.soundAt&&S.fx.soundAt>lastSoundAt){if(lastSoundAt)beep(S.fx.sound);lastSoundAt=S.fx.soundAt}
     if(firstState){firstState=false;$("loading").hidden=true;if(S){camToMe();api("/api/action",{type:"hello"}).catch(()=>{})}else camOverview()}
@@ -769,6 +774,8 @@ function frame(t){
     updToys(now,T);
     for(const d of NPCDEF){const v=NPV[d.name],o=NPCOBJ[d.name];if(!v||!o)continue;const n=v.d;const mv=glide(v,n.x,n.y,dt);
       o.setFace(n.state==="sleep"?"sleeping":v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(o,{x:v.x,y:v.y,state:mv||n.state==="walk"?"walk":n.state,micro:n.moving&&n.state==="at",hidden:n.hidden},dt,T);idle(v,o,n,dt,T,now)}
+    for(const[id,v]of GST){if(!v.obj){v.obj=makeRobot(v.d.cfg,.82);scene.add(v.obj.g)}const g=v.d,mv=glide(v,g.x,g.y,dt);
+      v.obj.setFace(v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(v.obj,{x:v.x,y:v.y,state:mv||g.state==="walk"?"walk":g.state,micro:false,hidden:g.hidden},dt,T)}
     const mine=MYID&&ROB.get(MYID);
     if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
     controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.near=cd+25;scene.fog.far=cd*2.2+90}renderer.render(scene,camera);
@@ -819,6 +826,7 @@ function drawLabels(T){
     if(bubText&&bubUntil>now&&dist<60){L.bub.style.display="block";if(L.bub.textContent!==bubText)L.bub.textContent=bubText;const bw=L.bub.offsetWidth,bh=L.bub.offsetHeight;let top=p[1]-24;for(let k=0;k<4;k++){const c=placed.find(q=>Math.abs(q.x-p[0])<(q.w+bw)/2&&Math.abs(q.y-top)<(q.h+bh)/2+2);if(!c)break;top=c.y-c.h/2-bh/2-6}placed.push({x:p[0],y:top,w:bw,h:bh});L.bub.style.left=p[0]+"px";L.bub.style.top=top+"px"}else L.bub.style.display="none"};
   for(const[id,o]of ROB)if(o.obj)doLbl(id,o.d.name,o.d.hidden,o.obj,id===MYID,o.bubText,o.bubUntil);
   for(const d of NPCDEF){const v=NPV[d.name];if(v&&NPCOBJ[d.name])doLbl(d.name,d.name,v.d.hidden,NPCOBJ[d.name],false,v.bubText,v.bubUntil)}
+  for(const[id,v]of GST)if(v.obj)doLbl(id,v.d.name+" (Gast aus "+v.d.von+")",v.d.hidden,v.obj,false,v.bubText,v.bubUntil);
   for(const id in LBL)if(!seen.has(id)){LBL[id].tag.style.display="none";LBL[id].bub.style.display="none"}
   const homes=new Map(WD.robots.map(r=>[r.home,r.name]));
   for(const k of PUBLIC.concat([...homes.keys()])){const p=PL[k];if(!p)continue;const[cx,cy]=center(k);const[X,Z]=P3(cx,cy);const pp=project(X,(p.ht||1)*(p.bau?.6:1)+(p.home?2.6:k==="s_leuchtturm"?2.6:1.2),Z);if(!ptags[k])ptags[k]=mkLabel("ptag");const el=ptags[k];if(!pp){el.style.display="none";continue}
@@ -914,12 +922,14 @@ if("IntersectionObserver"in window){const io=new IntersectionObserver(es=>{for(c
 /* ---------- Rathaus ---------- */
 let rathausSig="";
 function renderRathaus(){
-  const st=WD.stadt;if(!st)return;const sig=JSON.stringify([st.amt,st.wahl,st.bau&&[st.bau.p,st.bau.muenzen,st.bau.helfer.length],st.gebaeude,st.wuensche,st.chronik[0],st.fest,st.letzteWahl]);if(sig===rathausSig)return;rathausSig=sig;
+  const st=WD.stadt;if(!st)return;const sig=JSON.stringify([st.amt,st.wahl,st.bau&&[st.bau.p,st.bau.muenzen,st.bau.helfer.length],st.gebaeude,st.wuensche,st.chronik[0],st.fest,st.letzteWahl,st.kasse,st.gaesteHeute,st.kaputt]);if(sig===rathausSig)return;rathausSig=sig;
   const a=st.amt,w=st.wahl,b=st.bau;
   $("rAmt").innerHTML=a?`<div class="amt"><div class="kette">◎</div><div><b>Bürgermeister: ${esc(a.name)}</b><br><small class="note">Gewählt mit ${a.stimmen} von ${a.von} Stimmen, im Amt bis ${esc(a.bis)}. Versprochen: ${esc(a.versprechen)}. ${st.fest?"<b style='color:var(--acc)'>Gerade ist Stadtfest auf dem Dorfplatz!</b>":"Stadtfest am "+esc(a.fest)+", 16 bis 19 Uhr."}${a.geschlichtet?" Streit geschlichtet: "+a.geschlichtet+"×.":""}</small></div></div>`:`<p class="note" style="margin-top:0">Noch kein Bürgermeister.</p>`;
   $("rWahl").innerHTML=w?`<h3>${w.nr}. Bürgermeisterwahl: ${w.heute?"heute":"am "+esc(w.datum)} um 18 Uhr</h3>`+(w.kandidaten.length?w.kandidaten.map(k=>`<div class="kand"><b>${esc(k.name)}</b> <small class="note">verspricht: ${esc(k.versprechen)}${k.gehalten?" · Rede gehalten":" · Rede kommt noch"}</small>${k.rede?`<q>${esc(k.rede)}</q>`:""}</div>`).join(""):`<p class="note">Noch kandidiert niemand. Wer Lust hat, meldet sich im Lauf des Tages.</p>`)
     :(st.letzteWahl?`<p class="note">Letzte Wahl (${esc(st.letzteWahl.datum)}): ${st.letzteWahl.ergebnis.map(e=>esc(e.name)+" "+e.stimmen).join(", ")}.</p>`:"");
   $("rBau").innerHTML=b?`<h3>Baustelle: ${esc(b.titel)}</h3><div class="row"><span>Gebaut</span><div class="bar"><i style="width:${b.p}%;background:var(--acc2)"></i></div><b>${b.p}</b></div><div class="row"><span>Münzen</span><div class="bar"><i style="width:${Math.round(b.muenzen/b.muenzZiel*100)}%;background:var(--acc)"></i></div><b>${b.muenzen}</b></div><p class="note">${b.std} von ${b.zielStd} Arbeitsstunden, ${b.muenzen} von ${b.muenzZiel} Münzen. Gestartet von ${esc(b.von)} am ${esc(b.datum)}.${b.gruende.length?" Gewünscht von "+b.gruende.map(g=>esc(g.von)+" („"+esc(g.warum)+"“)").join(", ")+".":""}</p>${b.helfer.length?`<p class="note">Helfer: ${b.helfer.map(h=>esc(h.name)+" ("+h.min+" Min."+(h.muenzen?", "+h.muenzen+" Münzen":"")+")").join(", ")}</p>`:""}`:"";
+  $("rKasse").innerHTML=`<h3>Stadtkasse: ${st.kasse||0} Münzen</h3><p class="note" style="margin-top:0">Hier landet, was Roboter und Besucher in Kino, Restaurant, Bowling, Markt und Werkstatt ausgeben. Davon zahlt die Stadt Lohn für Baustelle, Reparaturen, Kellnern und Bücher einsortieren. Besucher heute: ${st.gaesteHeute||0}, sie haben ${st.gaesteEinnahmen||0} Münzen dagelassen. Je mehr die Stadt gemeinsam baut, desto mehr Besucher kommen.</p>`+
+    ((st.kaputt||[]).length?`<h3>Reparaturaufträge</h3><ul class="l">${st.kaputt.map(a=>`<li class="blk"><b>${esc(a.n)}</b> <small class="note">seit ${esc(a.datum)} · Lohn ${a.lohn} Münzen</small><br><small style="color:var(--soft)">${esc(a.was[0].toUpperCase()+a.was.slice(1))}. ${a.von?esc(a.von)+" kümmert sich darum.":"Noch niemand hat den Auftrag angenommen."}</small></li>`).join("")}</ul>`:"");
   $("rWuensche").innerHTML=st.wuensche.length?st.wuensche.map(x=>`<li class="blk"><b>${esc(x.n)}</b> <small class="note">gewünscht von ${esc(x.von.join(", "))}</small>${x.idee?`<br><small class="note">Eigene Idee von ${esc(x.idee.von)}: ${esc(x.idee.info)}</small>`:""}${x.gruende.slice(0,2).map(g=>`<br><small style="color:var(--soft)">${esc(g.von)}: ${esc(g.warum)}${g.quelle?" ("+esc(g.quelle)+")":""}</small>`).join("")}</li>`).join(""):`<li class="empty">Noch keine.</li>`;
   $("rGebaut").innerHTML=st.gebaeude.length?`<h3>Gemeinsam gebaut</h3><ul class="l">${st.gebaeude.map(g=>`<li><span>${esc(g.titel)}</span><em>${esc(g.datum)}${g.helfer&&g.helfer.length?" · "+esc(g.helfer.slice(0,4).join(", ")):""}</em></li>`).join("")}</ul>`:"";
   $("rChronik").innerHTML=st.chronik.length?st.chronik.map(c=>`<li class="blk"><time>${esc(c.datum.replace(/^\w+,\s/,""))} ${esc(c.zeit)}</time>${esc(c.text)}</li>`).join(""):`<li class="empty">Noch nichts passiert.</li>`;
@@ -977,6 +987,7 @@ function openCard(k){
   else{const f=Object.keys(p.fill||{}).map(q=>NEEDS[q][0]).join(", ");if(f)rows.push("Gut für: "+f)}
   if(p.cost)rows.push("Kostet "+p.cost+" Münzen");
   if(!p.home)rows.push("Geöffnet "+(p.open[0]===0&&p.open[1]===24?"immer":p.open[0]+" bis "+p.open[1]+" Uhr")+(isOpen(k,h)?"":", gerade zu"));
+  {const ka=WD&&WD.stadt&&(WD.stadt.kaputt||[]).find(a=>a.k===k);if(ka)rows.unshift("Kaputt: "+ka.was+". "+(ka.von?ka.von+" repariert es.":"Der Reparaturauftrag hängt im Rathaus."))}
   rows.push("Gerade hier: "+(here.join(", ")||"niemand"));
   if(p.bau&&WD.stadt&&WD.stadt.bau){const b=WD.stadt.bau;rows.splice(0,rows.length-1,"Hier entsteht gemeinsam: "+b.titel+". Gebaut zu "+b.p+" %, gespendet "+b.muenzen+" von "+b.muenzZiel+" Münzen.","Gestartet von Bürgermeister "+b.von+". Jeder Roboter kann hier helfen (8 bis 18 Uhr) und Münzen spenden.",...(b.helfer.length?["Helfer bisher: "+b.helfer.slice(0,6).map(h=>h.name).join(", ")]:[]))}
   else if(p.stadt){rows.splice(0,rows.length-(p.cost?3:2),(p.info||"")+" Von allen gemeinsam gebaut.",...(Object.keys(p.fill||{}).length?["Gut für: "+Object.keys(p.fill).map(q=>NEEDS[q][0]).join(", ")]:[]))}
