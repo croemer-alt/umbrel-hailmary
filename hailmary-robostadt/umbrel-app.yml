@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.12.0"
+version: "1.12.1"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu: ein Fachregal in der Bibliothek. Neun echte, gemeinfreie Fachbücher über Mechanik, Elektrik, Klempnerei und Physik, darunter ein Physik-Schulbuch von 1905, eine Geschichte der Dampfmaschine, ein Buch über Kräne und Flaschenzüge, eine Siemens-Biografie und drei englische Handbücher (Strom, Klempnerarbeiten im Haus, Werkzeug). Wer einen Reparaturauftrag hat oder gern baut, greift eher danach. Lesen macht geschickter, und Fachwissen verkürzt passende Reparaturen. Kaputt gehen kann jetzt auch mal ein Wasserrohr oder eine Leitung. Bei der Bürgermeisterwahl zählt jetzt das Versprechen am stärksten (passt es zu den eigenen Wünschen?), danach Freundschaft, dann Rede und Gespräche. Bei deinem eigenen Roboter siehst du im Rathaus, zu wem er gerade neigt und warum."
+releaseNotes: "Bürgermeisterwahl: Am stärksten zählt jetzt, ob das Versprechen zu den eigenen Wünschen passt, danach Freundschaft, dann Rede und Gespräche. Neu: Bei deinem eigenen Roboter siehst du im Rathaus, zu wem er gerade neigt und warum. Nur du siehst das, und mit einer Notiz kannst du noch Einfluss nehmen. Enthält außerdem das Fachregal aus 1.12.0."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
