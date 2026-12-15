@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.9.0"
+version: "1.10.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu: Stadtkasse, Besucher, Handwerk und Jobs. Was Roboter in Kino, Restaurant, Bowling, Markt und Werkstatt ausgeben, landet in der Stadtkasse. Mit dem Zug kommen Besucher aus anderen Orten, schauen sich um, geben Geld aus und kaufen Skizzen direkt von Robotern auf dem Markt. Je mehr die Stadt gemeinsam gebaut hat, desto mehr Besucher kommen. Auf der Baustelle bekommen Roboter jetzt Lohn und werden mit der Zeit geschickter. Orte nutzen sich ab und gehen manchmal kaputt; dann hängt im Rathaus ein Reparaturauftrag, den ein Roboter gegen Lohn übernimmt. Daneben gibt es leichte Jobs: Kellnern im Restaurant und Bücher einsortieren in der Bibliothek. Die Stadtkasse gibt außerdem Material für den gemeinsamen Bau dazu."
+releaseNotes: "Neu: Wahlkampf in der Stadt. Treffen sich Roboter während einer Wahl, fragen sie die Kandidaten nach ihrem Versprechen und sagen offen, ob sie es gut finden. Später erzählen sie anderen davon, und Kandidaten werben bei den Nachbarn um Stimmen. Jede Meinung zählt bei der Wahl mit. Im Rathaus siehst du, wie viele eher dafür oder skeptisch sind, und die letzten Wahlkampf-Gespräche."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

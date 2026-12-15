@@ -684,7 +684,8 @@ function meet(o){
   think("Ich treffe "+o.name+". "+(first?"Ein neues Gesicht.":"Wir kennen uns."));
   if(S.wish&&S.wish.id==="freund")wishDone();
   if(!o.npc&&o.bot&&freundSchenkt(o)){metBy(o.bot,S);return}
-  if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.3){const me_=S,idee=ideeErzaehlen(o.bot);if(idee)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(idee,6000))},16000)}
+  const wk=stadt().wahl&&Math.random()<.7&&wahlkampf(o);
+  if(!o.npc&&o.bot){metBy(o.bot,S);if(wk){}else if(Math.random()<.3){const me_=S,idee=ideeErzaehlen(o.bot);if(idee)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(idee,6000))},16000)}
     else if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
 }
 
@@ -1178,6 +1179,70 @@ function redeHalten(){
   log("Wahlrede auf dem Dorfplatz gehalten"+(hoerer.length?", "+hoerer.length+" haben zugehört":", aber niemand war da")+".");
   chronik(S.name+" hält eine Wahlrede auf dem Dorfplatz"+(hoerer.length?" vor "+hoerer.map(o=>o.name).join(", "):"")+".");
 }
+/* ---------- Wahlkampf-Gespräche ----------
+   Treffen sich zwei, während eine Wahl läuft, reden sie darüber: Wer nicht kandidiert, fragt den Kandidaten nach
+   seinem Versprechen und sagt offen, ob er es gut findet. Später erzählt er anderen davon. Jede Meinung zählt bei
+   der Wahl mit (w.meinung[wähler][kandidat] zwischen -1 und 1). Die Gespräche sind öffentlich (Rathaus). */
+function meinung(w,wer,k,d){const M=w.meinung||(w.meinung={}),m=M[wer]||(M[wer]={});m[k]=clamp((m[k]||0)+d,-1,1);return m[k]}
+function wkNotiz(w,text){w.gespraeche=w.gespraeche||[];w.gespraeche.unshift({zeit:hh(W.time),datum:datumIn(0),text});w.gespraeche=w.gespraeche.slice(0,10)}
+/* Wie sehr passt ein Versprechen zu jemandem? Eigener Wunsch, Bedürfnisse, Freundschaft zum Kandidaten. */
+function passtVersprechen(b,k){
+  const art=k.versprechen,d=VB(art);let s=0;
+  if((b.stadtWuensche||[]).some(x=>x.art===art))s+=.6;
+  if(d.fill)for(const q in d.fill)s+=(100-(b.needs[q]||50))/100*.4;
+  const R=b.rel[k.id];if(R){s+=R.f*.5;if(R.rival||R.streit)s-=.5}
+  return s-.2+(Math.random()-.5)*.3;
+}
+const WK_FRAGE=["Du willst Bürgermeister werden, {k}? Warum {akk}?","{k}, was hast du eigentlich vor, wenn du gewinnst?","Ich habe gehört, du kandidierst. Was versprichst du?"];
+const WK_JA=["Das gefällt mir. Ich glaube, ich wähle dich.","{akk}? Genau das fehlt hier.","Gute Idee. Du hast meine Stimme, wahrscheinlich."];
+const WK_NEIN=["Hm. {akk} brauche ich eigentlich nicht.","Ich weiß nicht. Mir wäre etwas anderes wichtiger.","Klingt nett, aber überzeugt bin ich noch nicht."];
+const WK_FRAGE_NPC=["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.","Übermorgen ist Wahl, {n}. Ich verspreche {akk}."];
+function fuell(t,o){return t.replace("{k}",o.k||"").replace("{n}",o.n||"").replace("{akk}",o.akk||"")}
+function wahlkampf(o){
+  const w=stadt().wahl;if(!w||offline&&Math.random()<.5)return false;
+  const ich=w.kandidaten.find(k=>k.id===S.id),er=w.kandidaten.find(k=>k.id===o.id);
+  const me_=S,t0=17500;
+  const sag=(wer,text,dt)=>{if(!offline)setTimeout(()=>{if(!W.robots[me_.id])return;if(wer===me_.id)withBot(me_,()=>say(text,5500));else bubble(wer,text,5500)},t0+dt)};
+  // Ich frage einen Kandidaten
+  if(er&&!ich&&!o.npc&&o.bot){
+    const d=VB(er.versprechen),grund=(((o.bot.stadtWuensche||[]).find(x=>x.art===er.versprechen))||{}).warum||d.warum||"";
+    const p=passtVersprechen(S,er),wert=meinung(w,S.id,er.id,p>0?.45:-.35);
+    sag(S.id,fuell(rnd(WK_FRAGE),{k:er.name,akk:d.akk}),0);
+    sag(er.id,"Ich will "+d.akk+" bauen"+(grund?", "+grund.replace(/^,\s*/,""):"")+".",3800);
+    sag(S.id,fuell(rnd(p>0?WK_JA:WK_NEIN),{akk:d.akk[0].toUpperCase()+d.akk.slice(1)}),7800);
+    remember("wk-"+er.id,er.name+" will "+d.akk+" bauen. Ich finde das "+(p>0?"gut":"nicht so überzeugend"),.6);
+    log("Mit "+er.name+" über die Wahl gesprochen. Versprechen: "+d.akk+". "+(p>0?"Gefällt mir.":"Überzeugt mich noch nicht."));
+    withBot(o.bot,()=>{log(me_.name+" hat mich nach meinem Wahlversprechen gefragt"+(p>0?" und findet es gut.":" und ist noch skeptisch."));if(p>0)feel(.08,.05)});
+    wkNotiz(w,S.name+" fragt "+er.name+" nach dem Versprechen ("+d.n+") und ist "+(p>0?"dafür.":"noch skeptisch."));
+    S.wkGehoert=S.wkGehoert||{};S.wkGehoert[er.id]={name:er.name,akk:d.akk,gut:p>0,wahl:w.nr};
+    return true;
+  }
+  // Ich bin Kandidat und werbe bei einem Nachbarn
+  if(ich&&o.npc&&Math.random()<.6){
+    const d=VB(ich.versprechen),R=S.rel[o.id],ja=(R?R.f:0)+Math.random()*.6>.45;
+    meinung(w,o.id,S.id,ja?.4:-.2);
+    sag(S.id,fuell(rnd(WK_FRAGE_NPC),{n:o.name,akk:d.akk}),0);
+    sag(o.id,ja?rnd(["Mal sehen. Klingt aber gut.","Vielleicht. Du warst immer nett zu mir.","Ich überleg's mir. Eher ja."]):rnd(["Hm. Ich wähle, wen ich will.","Erst mal sehen, was die anderen sagen."]),4200);
+    wkNotiz(w,S.name+" wirbt bei "+o.name+" für "+d.akk+(ja?". "+o.name+" ist angetan.":". "+o.name+" bleibt zurückhaltend."));
+    return true;
+  }
+  // Ich erzähle weiter, was ich von einem Kandidaten gehört habe
+  const G=Object.entries(S.wkGehoert||{}).filter(([id,x])=>x.wahl===w.nr&&id!==o.id&&w.kandidaten.some(k=>k.id===id));
+  if(G.length&&!o.npc&&o.bot&&!er){
+    const[kid,x]=rnd(G),gut=x.gut;
+    sag(S.id,"Hast du gehört? "+x.name+" will "+x.akk+" bauen. "+(gut?"Ich finde das gut.":"Ich bin nicht sicher."),0);
+    const R=o.bot.rel[S.id],vertrauen=R?R.f:.1;
+    const k=w.kandidaten.find(y=>y.id===kid),eigen=passtVersprechen(o.bot,k);
+    const d=(gut?.2:-.15)*(.5+vertrauen)+(eigen>0?.1:-.05);meinung(w,o.id,kid,d);
+    sag(o.id,eigen>0?rnd(["Wirklich? Das klingt gut.","Das wäre nicht schlecht."]):rnd(["Hm, brauchen wir das?","Na ja. Mal sehen."]),4200);
+    withBot(o.bot,()=>{remember("wk-"+kid,me_.name+" erzählt: "+x.name+" will "+x.akk+" bauen",.45);o.bot.wkGehoert=o.bot.wkGehoert||{};if(!o.bot.wkGehoert[kid])o.bot.wkGehoert[kid]={name:x.name,akk:x.akk,gut:eigen>0,wahl:w.nr}});
+    wkNotiz(w,S.name+" erzählt "+o.name+", was "+x.name+" verspricht ("+x.akk+")"+(eigen>0?". Das kommt gut an.":". "+o.name+" ist unsicher."));
+    return true;
+  }
+  return false;
+}
+/* Öffentliche Stimmung: wie viele sind eher dafür (Meinung > 0,15) bzw. dagegen. */
+function wahlStimmung(w){const out={};for(const k of w.kandidaten)out[k.id]={dafuer:0,dagegen:0};for(const wer in w.meinung||{})for(const k in w.meinung[wer]){if(!out[k])continue;const v=w.meinung[wer][k];if(v>.15)out[k].dafuer++;else if(v<-.15)out[k].dagegen++}return out}
 function wahlAuszaehlen(){
   const st=stadt(),w=st.wahl;
   w.kandidaten=w.kandidaten.filter(k=>W.robots[k.id]);
@@ -1191,10 +1256,10 @@ function wahlAuszaehlen(){
   for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
     for(const k of w.kandidaten){let s;
       if(k.id===id)s=1.6+b.traits.mut;
-      else{const R=b.rel[k.id];s=(R?R.f*1.6:0)+((w.gehoert[id]||[]).includes(k.id)?.5:0)+(k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen)?.8:0)-(R&&(R.rival||R.streit)?.6:0)+(b.wahlTipp===k.id?1.2:0)+Math.random()*.6}
+      else{const R=b.rel[k.id];s=(R?R.f*1.6:0)+((w.gehoert[id]||[]).includes(k.id)?.5:0)+(k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen)?.8:0)-(R&&(R.rival||R.streit)?.6:0)+(b.wahlTipp===k.id?1.2:0)+(((w.meinung||{})[id]||{})[k.id]||0)*1.2+Math.random()*.6}
       if(s>bs){bs=s;best=k}}
     stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
-  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(R?R.f*1.5:0)+((w.gehoert[n.name]||[]).includes(k.id)?.5:0)+Math.random()*.8;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
+  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(R?R.f*1.5:0)+((w.gehoert[n.name]||[]).includes(k.id)?.5:0)+(((w.meinung||{})[n.name]||{})[k.id]||0)*1.2+Math.random()*.8;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
   const rang=w.kandidaten.slice().sort((a,c)=>stimmen[c.id]-stimmen[a.id]||Math.random()-.5),sieger=rang[0],gesamt=Object.values(stimmen).reduce((a,x)=>a+x,0);
   const festTag=W.day+2+Math.floor(Math.random()*4);
   st.amt={id:sieger.id,name:sieger.name,nr:w.nr,seit:W.day,bis:W.day+7,seitDatum:datumIn(0),bisDatum:datumIn(7),versprechen:sieger.versprechen,festTag,festDatum:datumIn(festTag-W.day),stimmen:stimmen[sieger.id],von:gesamt};
@@ -1984,7 +2049,7 @@ function stadtView(){
   const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,form:p.form||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
   return{
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
-    wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,kandidaten:w.kandidaten.map(k=>({id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
+    wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
     bau:b?{art:b.art,titel:b.titel,p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
     gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
