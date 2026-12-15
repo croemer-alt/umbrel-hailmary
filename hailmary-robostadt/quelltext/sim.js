@@ -67,6 +67,7 @@ const SOUV=[["am Meer","eine Muschel"],["in den Bergen","einen Bergkristall"],["
 const isOpen=(k,h)=>{const o=PL[k].open;return h>=o[0]&&h<o[1]};
 const center=k=>{const p=PL[k];return p.area?[p.area[0]+p.area[2]/2,p.area[1]+p.area[3]/2]:[p.x+p.w/2,p.y+p.h/2]};
 function standPoint(k){const p=PL[k];
+  if(p.stand){const a=p.stand;return[rr2(a[0],a[2]),rr2(a[1],a[3])]}
   if(p.spots)return rnd(p.spots).map(v=>v+rr2(-14,14));
   if(k==="platz"){const a=rr2(0,Math.PI*2);return[860+Math.cos(a)*60,780+Math.sin(a)*70]}
   if(k==="markt")return[rr2(1015,1255),rr2(905,928)];
@@ -103,7 +104,7 @@ function newState(cfg,name,home){
 const hh=m=>{const h=Math.floor(m/60)%24,mi=Math.floor(m%60);return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")};
 const hour=()=>(S.time/60)%24;
 const stamp=()=>"Tag "+S.day+", "+hh(S.time);
-const PN=k=>k===S.home?"Zuhause":PL[k].home?"bei einem Nachbarn":PL[k].n;
+const PN=k=>k===S.home?"Zuhause":!PL[k]?"in der Stadt":PL[k].home?"bei einem Nachbarn":PL[k].n;
 const GOP={waschanlage:"zur Waschanlage",bibliothek:"in die Bibliothek",bahnhof:"zum Bahnhof",kino:"ins Kino",restaurant:"ins Restaurant",park:"in den Park",platz:"zum Dorfplatz",atelier:"ins Atelier",markt:"zum Markt",bowling:"zur Bowlingbahn",werkstatt:"in die Werkstatt"};
 const ATP={waschanlage:"in der Waschanlage",bibliothek:"in der Bibliothek",bahnhof:"am Bahnhof",kino:"im Kino",restaurant:"im Restaurant",park:"im Park",platz:"am Dorfplatz",atelier:"im Atelier",markt:"auf dem Markt",bowling:"auf der Bowlingbahn",werkstatt:"in der Werkstatt"};
 const AT=k=>k===S.home?"zu Hause":ATP[k]||"bei einem Nachbarn";
@@ -160,7 +161,7 @@ function pickLine(arr){const f=arr.filter(x=>!S.said.includes(x));return rnd(f.l
 
 /* ================= Bewegung ================= */
 function goTo(ag,to,opts){
-  opts=opts||{};const from=ag.place||"h3";
+  opts=opts||{};const from=PL[ag.place]?ag.place:"platz";if(!PL[to])to="platz";
   if(from===to&&ag.state==="at"){ag.until=W.time+(opts.dur||30);return}
   ag.path=route(from,to);ag.path.unshift([ag.x,ag.y]);
   ag.state="walk";ag.target=to;ag.hidden=false;ag.micro=null;ag.pose=null;ag.sleepOnArrive=!!opts.sleep;ag.dur=opts.dur||null;
@@ -173,6 +174,7 @@ function stepAgent(ag,dist,isMe){
   if(!ag.path.length)arrive(ag,isMe);
 }
 function arrive(ag,isMe){
+  if(!PL[ag.target])ag.target="platz";
   const k=ag.target,p=PL[k];ag.place=k;ag.state="at";
   ag.until=W.time+(ag.dur||Math.max(6,Math.round(rr2(...(p.dur||[30,60]))*STAY)));ag.pose=null;ag.hidden=!!p.inside;
   if(ag.sleepOnArrive){ag.sleepOnArrive=false;if(isMe)withBot(isMe,()=>fallAsleep("abend"));else{ag.state="sleep";ag.hidden=true}return}
@@ -191,6 +193,7 @@ function scorePlaces(){
     if(k==="bahnhof")s=(S.day<2||S.day-(S.lastTrip||-9)<2)?-99:(100-n.neugier)*.4*(.4+t.mut)+t.fernweh*50-12;
     if(k==="waschanlage")s=S.dirt<30?-99:(S.dirt-35)*(1+t.wasch)*1.3;
     if(k==="werkstatt"){s=S.rust<15?-99:(S.rust-10)*1.6;const v=S.vorhaben;if(v&&(v.bezahlt||S.coins>=v.mat)&&!(v.heuteTag===S.day&&v.heute>=PRO_TAG))s=Math.max(s,22+(100-n.kreativ)*.45+t.verspielt*15+(S.wish&&S.wish.id==="bauen"?40:0))}
+    if(k==="bau"){const b=stadt().bau,a=stadt().amt;s=!b||(S.helfTag===S.day&&(S.helfHeute||0)>=90)?-99:14+t.gesellig*22+(100-n.bewegung)*.15+((S.stadtWuensche||[]).some(x=>x.art===b.art)?18:0)+(a&&S.rel[a.id]?S.rel[a.id].f*15:0)+(a&&a.id===S.id?20:0)}
     if(k==="kino")s*=.7+t.neugier*.6;
     if(k==="bibliothek")s*=.6+t.neugier*.8;
     if(k==="bowling")s*=.6+t.verspielt*.8;
@@ -200,6 +203,11 @@ function scorePlaces(){
     if(W.weather.rain&&(k==="park"||k==="platz"))s*=.5;
     s+=(S.prefs[k]||0)*25;
     if(S.wish&&S.wish.place===k)s+=70;
+    s+=zielBonus(k);
+    if(k==="platz"&&stadt().fest)s+=80;
+    if(k==="platz"&&S.redeOffen&&stadt().wahl)s+=55;
+    if(k==="markt"&&wuensche().some(w=>w.art==="item"&&S.coins>=w.preis+5&&S.day-w.tag>=2))s+=40;
+    if(k==="bahnhof"&&s>-99&&wuensche().some(w=>w.art==="reise")&&S.coins>=8)s+=25;
     const friends=allOthers().filter(x=>x.place===k&&x.state==="at"&&(S.rel[x.id]?.f||0)>.3);
     if(friends.length)s+=15*(.5+t.gesellig);
     const[cx,cy]=center(k);s-=Math.hypot(cx-S.me.x,cy-S.me.y)/60;
@@ -213,6 +221,11 @@ function why(k,info){
   const n=S.needs,p=PL[k],r=[];
   const low=Object.keys(p.fill||{}).sort((a,b)=>n[a]-n[b])[0];
   if(S.wish&&S.wish.place===k)r.push("du hast es dir gewünscht");
+  if(k==="platz"&&stadt().fest)r.push("heute ist Stadtfest");
+  else if(k==="platz"&&S.redeOffen&&stadt().wahl)r.push("ich will meine Wahlrede halten");
+  if(k==="bau"&&stadt().bau){r.push("ich helfe beim Bau: "+stadt().bau.titel);return r.join(", ")}
+  if(k==="markt"&&wuensche().some(w=>w.art==="item"&&S.coins>=w.preis+5&&S.day-w.tag>=2))r.push("ich kann mir endlich etwas von meiner Wunschliste kaufen");
+  {const z=ziele().find(z=>zielBonus(k)>0);if(z&&zielBonus(k)>=14)r.push("das bringt mich meinem Ziel näher");}
   if(k==="markt"&&S.bilder>0)r.push("ich will meine Skizzen verkaufen");
   else if(k==="bahnhof")r.push("ich habe Fernweh");
   else if(k==="waschanlage")r.push("ich bin ziemlich schmutzig"+(S.traits.wasch<-.2?", auch wenn ich das hasse":""));
@@ -232,6 +245,10 @@ function decide(){
   const nacht=h>=22||h<6;
   if(me.place===S.home&&nacht){fallAsleep("abend");return}
   if(n.ruhe<22||nacht){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
+  if(h>=19&&h<22&&!offline){const t=S.traits;
+    if(t.neugier>.5&&n.neugier<50&&Math.random()<.25)stadtWunsch("lesesaal","abends hat die Bibliothek schon zu, wenn ich lesen möchte","zu");
+    else if(n.gesell<45&&Math.random()<.2)stadtWunsch("abendcafe","abends trifft man kaum noch jemanden","mangel");
+    else if(W.weather.type==="klar"&&t.neugier>.45&&Math.random()<.12)stadtWunsch("sternwarte","abends ist der Himmel so klar, aber man sieht die Sterne nicht richtig","mangel")}
   if(S.vorhaben&&!S.vorhaben.bezahlt&&S.day-S.vorhaben.tag>10){log("Vorhaben „"+S.vorhaben.titel+"“ aufgegeben, das Material war zu teuer.");S.vorhaben=null}
   if(!S.vorhaben&&S.day-(S.lastBauTag||0)>=3&&h>=8&&h<16&&Math.random()<.035*(.5+S.traits.verspielt)*(n.kreativ<60?1.5:1))vorhabenIdee("selbst");
   const list=scorePlaces();
@@ -246,8 +263,13 @@ function onArrive(k){
   if(k==="werkstatt"&&S.vorhaben){S.me.until=S.time+Math.round(rr2(40,70));if(nurBauen){say(S.vorhaben.min?"Weiter an „"+S.vorhaben.titel+"“.":"Jetzt baue ich „"+S.vorhaben.titel+"“.");return}}
   if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n)}
   if(S.visits[k]===1&&!p.home)remember("first-"+k,"Zum ersten Mal: "+p.n,.6);
-  if(k==="markt"&&S.bilder>0){const g=S.bilder*3;buchen(g,(S.bilder>1?S.bilder+" Skizzen":"1 Skizze")+" auf dem Markt verkauft");say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;return}
-  if(k==="bahnhof"){S.me.state="trip";S.me.hidden=true;S.me.until=S.time+Math.round(rr2(90,180));S.me.trip=rnd(SOUV);trainRun();say("Ich fahre ein Stück mit dem Zug.");log("Mit dem Zug weggefahren.");S.lastTrip=S.day;stat("ausflug");return}
+  if(k==="platz"&&S.redeOffen&&stadt().wahl){redeHalten();return}
+  if(k==="platz"&&stadt().bau&&!stadt().fest&&Math.random()<.25)spende(1);
+  if(k==="bau"&&stadt().bau){say(rnd(["Ich packe mit an.","Wo kann ich helfen?","Auf geht's, weiterbauen."]));spende(3);return}
+  if((k==="bibliothek"||k==="restaurant")&&allOthers().filter(o=>o.place===k&&o.state==="at").length>=3)stadtWunsch(k==="bibliothek"?"lesesaal":"abendcafe",k==="bibliothek"?"in der Bibliothek war es so voll, dass kaum ein Platz frei war":"im Restaurant war kein Tisch mehr frei","voll");
+  if(k==="markt"&&S.bilder<=0)selbstKaufen();
+  if(k==="markt"&&S.bilder>0){const g=S.bilder*3;buchen(g,(S.bilder>1?S.bilder+" Skizzen":"1 Skizze")+" auf dem Markt verkauft");say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;selbstKaufen();return}
+  if(k==="bahnhof"){S.me.state="trip";S.me.hidden=true;S.me.until=S.time+Math.round(rr2(90,180));{const rw=wuensche().find(w=>w.art==="reise");S.me.trip=rw?SOUV.find(x=>x[0]===rw.ziel)||rnd(SOUV):rnd(SOUV)}trainRun();say("Ich fahre ein Stück mit dem Zug.");log("Mit dem Zug weggefahren.");S.lastTrip=S.day;stat("ausflug");return}
   if(k==="waschanlage"){const love=S.traits.wasch;say(love>.2?"Endlich! Bürsten!":love<-.2?"Na gut. Aber nur kurz.":"Einmal sauber, bitte.");return}
   if(k==="kino"){S.me.film=rnd(FILMS);say("Heute läuft „"+S.me.film+"“.",3500)}
   else if(k==="bibliothek"&&buecher.verfuegbar())bibliothekAnkunft();
@@ -256,13 +278,14 @@ function onArrive(k){
 function finish(k){
   if(k==="waschanlage"){const love=S.traits.wasch;S.dirt=0;if(love>.2){feel(.2,.2);setEx("excited");say("Herrlich. Wie neu.");remember("wasch","Waschanlage, herrlich",.4)}else if(love<-.2){feel(-.02,.2);setEx("angry");say("Brrr. Nie wieder. Bis zum nächsten Mal.");remember("wasch","Waschanlage, furchtbar",.5)}else{feel(.08,0);say("Sauber.")}stat("wasch")}
   if(k==="werkstatt"&&S.me.rost){S.me.rost=false;S.rust=Math.max(0,S.rust-60);feel(.1,0);say("Rost ist weg. Die Kratzer lasse ich dran.");remember("werkstatt","In der Werkstatt den Rost entfernen lassen",.4)}
-  if(k==="atelier"){S.bilder++;skizzieren();maybeMem("atelier","Im Atelier gearbeitet",.35);stat("kreativ");tryCreate("bild")}
+  if(k==="atelier"){S.bilder++;skizzieren();maybeMem("atelier","Im Atelier gearbeitet",.35);stat("kreativ");tryCreate("bild");if(!S.items.includes("Pinsel")&&Math.random()<.3)itemWunsch("Pinsel","weil ich im Atelier so gern zeichne und das auch draußen möchte");else if(S.traits.gesellig>.5&&Math.random()<.08)stadtWunsch("buehne","damit man zeigen kann, was man im Atelier gemacht hat","mangel")}
   if(k==="kino"&&S.me.film){remember("film-"+S.me.film,"Den Film „"+S.me.film+"“ gesehen",.5);say("Der Film war "+(Math.random()<.7?"gut.":"seltsam."));stat("kino")}
   if(k==="bibliothek"){stat("lesen");const nx=TRICKS.find(x=>!S.tricks.includes(x));if(nx&&Math.random()<.3){S.tricks.push(nx);say("Gelernt: "+nx+".");anim("spin",1600);feel(.12,.15);remember("trick-"+nx,"Neue Fähigkeit: "+nx,.8)}const bw=rt().buchWerk;if(bw&&B(bw)){rt().buchWerk=null;if(!rt().creating&&S.lastWorkDay!==S.day&&!offline){createWork("text","",'über das Buch „'+B(bw).titel+'“ von '+B(bw).autor+', das du gerade ausgelesen hast');return}}tryCreate("text")}
-  if(k==="park"){maybeMem("park","Im Park spazieren gewesen",.35);if(Math.random()<.04){S.scratches++;say("Autsch, an einem Ast hängengeblieben.");feel(-.01,.2);remember("kratzer","Im Park einen Kratzer geholt",.6)}tryCreate("text")}
-  if(k===S.home)tryCreate("text");
+  if(k==="park"){if(!S.items.includes("Ball")&&S.traits.verspielt>.45&&Math.random()<.25)itemWunsch("Ball","weil ich im Park gern spielen würde");else if(S.traits.verspielt>.55&&S.needs.bewegung<55&&Math.random()<.15)stadtWunsch("spielplatz","im Park fehlt etwas zum Toben","mangel");maybeMem("park","Im Park spazieren gewesen",.35);if(Math.random()<.04){S.scratches++;say("Autsch, an einem Ast hängengeblieben.");feel(-.01,.2);remember("kratzer","Im Park einen Kratzer geholt",.6)}tryCreate("text")}
+  if(k===S.home){tryCreate("text");if(!S.items.includes("Blume")&&S.needs.gesell<45&&Math.random()<.2)itemWunsch("Blume","damit es zu Hause nicht so leer ist")}
+  if(k==="bibliothek"&&!S.items.includes("Buch")&&Math.random()<.15)itemWunsch("Buch","damit ich auch draußen auf einer Bank lesen kann");
   if(k==="restaurant")maybeMem("essen","Im Restaurant gegessen",.3);
-  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike")}else if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}}
+  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
   if(S.wish&&S.wish.place===k&&!S.wish.type){wishDone()}
 }
 function tripReturn(){
@@ -272,12 +295,16 @@ function tripReturn(){
   say("Ich war "+wo+". Ich habe "+was+" mitgebracht.");
   remember("ausflug-"+wo,"Ausflug "+wo+", "+was+" mitgebracht",.9);log("Zurück vom Ausflug "+wo+".");addSticker("zug","Zug-Aufkleber vom ersten Ausflug");
   if(S.wish&&S.wish.place==="bahnhof")wishDone();
+  wunschErfuellt("reise-"+wo,"mit dem Zug hingefahren");
+  if(wo==="am Meer"&&Math.random()<.5)stadtWunsch("leuchtturm","seit ich am Meer war und einen Leuchtturm gesehen habe","erlebnis");
 }
 
 /* ================= Werke ================= */
 function tryCreate(type){
   if(rt().creating||offline)return;const h=hour();
   const wishType=S.wish&&S.wish.type===type;
+  const z=ziele().find(x=>x.art==="serie"&&x.werk===type);
+  if(z&&S.lastWorkDay!==S.day&&h>=9&&h<21&&Math.random()<.85){createWork(type,"",serienAnlass(z),z.id);return}
   if(!wishType&&(S.lastWorkDay===S.day||h<9||h>=21||(type==="text"&&S.needs.kreativ>75)||Math.random()>.55))return;
   if(!wishType&&type==="text"&&S.works[0]&&S.works[0].type==="text"&&Math.random()<.7)return;
   createWork(type,wishType?S.wish.about:"");
@@ -304,7 +331,8 @@ function genText(){
   const ml=moodLabel();
   return{titel:rnd(["Notiz","Am Abend","Was blieb","Kleine Beobachtung"])+" vom Tag "+S.day,text:a+".\n"+rnd(["Ich weiß nicht genau, warum, aber das bleibt.","Ich glaube, das merke ich mir.","Die Stadt war leise dabei."])+"\nHeute bin ich "+ml+"."};
 }
-async function createWork(type,about,anlass){
+function serienAnlass(z){const vor=S.works.find(w=>w.serie===z.id);return"Teil "+(z.n+1)+" von "+z.ziel+" deiner "+(z.werk==="bild"?"Bilderserie":"Fortsetzungsgeschichte")+" „"+z.thema+"“"+(vor&&vor.text?". Der letzte Teil endete so: "+vor.text.slice(-160).replace(/\s+/g," "):"")+". Gib dem Werk einen Titel, der zur Serie passt"}
+async function createWork(type,about,anlass,serie){
   const bot=S,R_=rt();R_.creating=true;const day=S.day,ort=S.me.place;let w=null,ai=false,j=null;
   if(brainOk(S)){
     const p=lagebild()+`
@@ -316,11 +344,14 @@ Antworte NUR mit JSON: ${type==="bild"?'{"titel":"kurz","svg":"<svg viewBox=\\"0
     R_.creating=false;if(!W.robots[bot.id])return;
     if(j&&j.titel){if(type==="bild"){const s=sanitizeSVG(j.svg);if(s){w={titel:String(j.titel).slice(0,60),svg:s};ai=true}}else if(j.text){w={titel:String(j.titel).slice(0,60),text:String(j.text).slice(0,500)};ai=true}if(ai&&j.stil&&!S.style)S.style=String(j.stil).slice(0,80)}
     if(!w)w=type==="bild"?{titel:rnd(["Ohne Titel","Studie","Licht am Nachmittag","Bewegung"])+" "+(S.skill.bild+1),svg:genArt()}:genText();
-    S.works.unshift({type,...w,day,ort:PN(ort),mood:moodLabel(),ai,liked:false});S.works=S.works.slice(0,24);S.workRev=(S.workRev||0)+1;
+    const sz=serie&&ziele().find(x=>x.id===serie);if(sz){sz.n++;if(!ai)w.titel=sz.thema+", Teil "+sz.n}
+    S.works.unshift({type,...w,day,ort:PN(ort),mood:moodLabel(),ai,liked:false,serie:sz?sz.id:undefined,serienTitel:sz?sz.thema+" ("+sz.n+"/"+sz.ziel+")":undefined});S.works=S.works.slice(0,24);S.workRev=(S.workRev||0)+1;
     S.lastWorkDay=day;S.skill[type]=(S.skill[type]||0)+1;need("kreativ",30);feel(.15,.1);
     remember("werk-"+w.titel,"„"+w.titel+"“ erschaffen",.9);log("Ich habe "+(type==="bild"?"ein Bild":"einen Text")+" erschaffen: „"+w.titel+"“.");
     say("Fertig: „"+w.titel+"“.");setEx("happy");if(S.works.length===1)addSticker("stern","Stern für das erste eigene Werk");
     if(S.wish&&S.wish.type===type)wishDone();
+    if(sz)zieleCheck();
+    if(S.works.length>=2&&!S.works.some(x=>x.liked)&&Math.random()<.3)wunschNeu({key:"lob",art:"lob",titel:"Dass dir eins meiner Werke gefällt",warum:"weil ich mir damit viel Mühe gebe"});
   });
 }
 
@@ -391,7 +422,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschn
       buchMerken(b,e,z,j&&j.gelernt?String(j.gelernt).trim():"",j&&j.gedanke?String(j.gedanke).trim():"",ai);
       if(j&&j.sagt)say(String(j.sagt).slice(0,140));else if(z)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
       log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %). Gemerkt: „"+(z||"…").slice(0,160)+"“");
-      feel(e.note>.2?.06:e.note<-.2?-.01:.03,.05);weiter();
+      feel(e.note>.2?.06:e.note<-.2?-.01:.03,.05);if(Math.random()<.25)inspiriert(b.thema+" "+(j&&j.gedanke||"")+" "+(j&&j.gelernt||"")+" "+z,"buch","seit ich in „"+kurzTitel(b)+"“ davon gelesen habe");weiter();
     }));
     return;
   }
@@ -400,6 +431,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschn
   buchMerken(b,e,z,"",opt.still?"":rnd(["Ich lese weiter in „"+kurzTitel(b)+"“.","Diese Stelle merke ich mir.","„"+kurzTitel(b)+"“ ist "+(e.note>.15?"spannend.":e.note<-.15?"zäh.":"seltsam, aber gut.")]),false);
   if(!opt.still&&z&&Math.random()<.6)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
   log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %)."+(z?" Gemerkt: „"+z.slice(0,160)+"“":""));
+  if(!opt.still&&Math.random()<.12)inspiriert(b.thema+" "+z,"buch","seit ich in „"+kurzTitel(b)+"“ davon gelesen habe");
   weiter();
 }
 function buchFertig(b,e){
@@ -435,7 +467,8 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätz
     if(x.gedanke)think(x.gedanke,true);
     say(j.sagt?String(j.sagt).slice(0,140):"Ich habe nachgelesen: "+x.frage,6000);
     log("Am Rechner recherchiert: „"+x.frage+"“. "+x.gelernt.slice(0,220));
-    need("neugier",25);feel(.1,.15);setEx("excited",3500);stat("recherche");
+    need("neugier",25);feel(.1,.15);setEx("excited",3500);stat("recherche");S.rechercheZahl=(S.rechercheZahl||0)+1;
+    if(Math.random()<.6)inspiriert(x.frage+" "+x.gelernt,"rechner","seit ich am Rechner darüber gelesen habe ("+x.frage.slice(0,60)+")");
   }));
 }
 /* In der Bibliothek: lesen oder an den Rechner. */
@@ -539,7 +572,8 @@ function npcDecide(n){
   const h=whour(),d=NPCDEF.find(x=>x.name===n.name);
   if(h>=22||h<7){if(n.place===d.home){n.state="sleep";n.hidden=true;n.until=W.time+30}else goTo(n,d.home,{sleep:true});return}
   const opts=PUBLIC.filter(k=>!["bahnhof","waschanlage","werkstatt"].includes(k)&&isOpen(k,h));
-  let tot=0;const w=opts.map(k=>{let v=n.likes[k];if(k==="restaurant"&&((h>=11.5&&h<13.5)||(h>=18&&h<20)))v*=3;tot+=v;return v});
+  if(W.stadt&&W.stadt.fest&&Math.random()<.7){goTo(n,"platz");return}
+  let tot=0;const w=opts.map(k=>{let v=n.likes[k]??(n.likes[k]=k==="bau"?rr2(.8,1.8):rr2(.4,1.6));if(k==="restaurant"&&((h>=11.5&&h<13.5)||(h>=18&&h<20)))v*=3;tot+=v;return v});
   let r=Math.random()*tot,pick=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){pick=opts[i];break}}
   if(Math.random()<.12)pick=d.home;
   goTo(n,pick);
@@ -553,7 +587,7 @@ function allOthers(){
 function metBy(b,other){
   withBot(b,()=>{
     const R=S.rel[other.id]||(S.rel[other.id]={name:other.name,f:0,meets:0,wins:0,losses:0,last:-999,npc:false});
-    R.last=S.time;R.meets++;R.name=other.name;stat("treffen");need("gesell",15);
+    R.last=S.time;R.meets++;R.name=other.name;stat("treffen");need("gesell",15);S.treffZahl=(S.treffZahl||0)+1;
     if(R.meets===1){remember("kennen-"+other.id,other.name+" kennengelernt (Roboter eines Kollegen)",.7);log(other.name+" kennengelernt, wirkt "+traitWords(other.traits).join(", ")+".")}
     else maybeMem("treffen-"+other.id,other.name+" getroffen ("+PN(S.me.place)+")",.4);
     feel(.06*(.5+S.traits.gesellig),.08);
@@ -617,8 +651,12 @@ function chat(o){
 function meet(o){
   const d=o.npc?NPCDEF.find(x=>x.name===o.name):null;
   const R=S.rel[o.id]||(S.rel[o.id]={name:o.name,f:0,meets:0,wins:0,losses:0,last:-999,npc:o.npc});
-  R.last=S.time;R.meets++;R.name=o.name;stat("treffen");need("gesell",22);
+  R.last=S.time;R.meets++;R.name=o.name;stat("treffen");need("gesell",22);S.treffZahl=(S.treffZahl||0)+1;
   const t=S.traits,first=R.meets===1;
+  if(!first&&!o.npc&&o.bot&&S.mood.v<-.3&&!R.streit&&Math.random()<.12){R.streit=true;R.f=clamp(R.f-.1,0,1);feel(-.03,.2);setEx("angry");bubble(o.id,"Lass mich in Ruhe.",4000);{const me_=S;setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say("Dann eben nicht!",4000))},1800)}
+    log("Mit "+o.name+" gestritten. Ich hatte schlechte Laune.");remember("streit-"+o.id,"Mit "+o.name+" gestritten",.8);
+    {const me_=S;withBot(o.bot,()=>{const Q=S.rel[me_.id]||(S.rel[me_.id]={name:me_.name,f:0,meets:1,wins:0,losses:0,last:S.time,npc:false});Q.streit=true;Q.f=clamp(Q.f-.1,0,1);feel(-.03,.15);log("Mit "+me_.name+" gestritten.");remember("streit-"+me_.id,"Mit "+me_.name+" gestritten",.7)})}
+    chronik(S.name+" und "+o.name+" haben sich gestritten.");approach(o);return}
   let a=d?(first?rnd(d.hi):rnd(d.fr).replace("{n}",S.name)):(first?"Hallo, ich bin "+o.name+".":rnd(["Hallo "+S.name+".","Da bist du ja, "+S.name+"."]));
   let b;
   if(first){b="Ich bin "+S.name+". Freut mich.";remember("kennen-"+o.id,o.name+" kennengelernt"+(o.npc?"":" (Roboter eines Kollegen)"),.7);log(o.name+" kennengelernt"+(o.art?", wirkt "+o.art:"")+".")}
@@ -635,6 +673,7 @@ function meet(o){
   approach(o);chat(o);beep("hello");
   think("Ich treffe "+o.name+". "+(first?"Ein neues Gesicht.":"Wir kennen uns."));
   if(S.wish&&S.wish.id==="freund")wishDone();
+  if(!o.npc&&o.bot&&freundSchenkt(o)){metBy(o.bot,S);return}
   if(!o.npc&&o.bot){metBy(o.bot,S);if(Math.random()<.35){const me_=S,tipp=empfehlen(o.bot);if(tipp)setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(tipp,5000))},16000)}}
 }
 
@@ -711,6 +750,428 @@ function angekuendigt(){
   return false;
 }
 
+/* ================= Einstieg für Neue ================= */
+/* Beim ersten Besuch stellt sich der Roboter selbst vor. Dazu ein paar erste Aufgaben, damit
+   man jeden Weg einmal ausprobiert hat. Ist alles erledigt, verschwindet die Liste. */
+const ERSTE=[["hallo","Sag ihm Hallo","Schreib bei „Mit ihm sprechen“ etwas, am besten deinen Vornamen."],["loben","Lob ihn einmal","Knopf „Loben“. Er merkt sich, wofür es Lob gab, und macht das öfter."],["notiz","Hinterlass ihm eine Notiz","Er liest sie, wenn er das nächste Mal überlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."],["haus","Schau dir sein Zuhause an","Tippe in der Stadt auf sein Haus (oder unten auf „Sein Zuhause zeigen“)."],["liste","Sieh dir seine Wunschliste an","Weiter unten bei „Ziele und Wünsche“."],["geschenk","Schenk ihm etwas","Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
+function einstieg(){return S.einstieg||(S.einstieg={done:{},aus:false})}
+function ersterSchritt(id){
+  const e=einstieg();if(e.fertig||e.done[id]||!ERSTE.some(x=>x[0]===id))return;e.done[id]=Date.now();
+  if(ERSTE.every(([k])=>e.done[k])){e.fertig=Date.now();S.trust=clamp(S.trust+.05,0,1);log("Mein Mensch kennt jetzt alles, was wir zusammen machen können.");remember("einstieg","Du hast alles mit mir ausprobiert",.8);
+    if(S.me.state!=="sleep"&&S.me.state!=="trip"){const me_=S;setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>{say("Jetzt kennst du alles. Schön, dass du da bist.",6000,true);setEx("love",4000);beep("love")})},2500)}}
+}
+function begruessen(){
+  if(S.begruesst||offline)return false;S.begruesst=true;
+  const st=stadt(),n=S.name;
+  S.begruessung=["Hallo, ich bin "+n+". Ich lebe hier selbstständig, auch wenn du nicht hinschaust.","Du kannst mit mir reden, mich loben, mir Notizen dalassen und mir etwas schenken. Gehorchen muss ich nicht, aber ich höre zu.","Ich habe eigene Ziele und eine Wunschliste. Unten siehst du, was ich vorhabe und was ich mir wünsche.",st.wahl?"Gerade wählen wir einen Bürgermeister. Wer gewinnt, baut mit allen zusammen etwas Neues für die Stadt.":st.amt?"Unser Bürgermeister ist "+(st.amt.id===S.id?"übrigens ich":st.amt.name)+". Gemeinsam bauen wir Neues für die Stadt.":"Bald wählen wir einen Bürgermeister. Dann bauen wir zusammen Neues für die Stadt."];
+  const me_=S;S.begruessung.forEach((t,i)=>setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(t,6800,true))},300+i*7200));
+  setEx("happy",6000);beep("hello");think("Mein Mensch ist da. Ich erkläre kurz, wie das hier läuft.");
+  return true;
+}
+
+/* ================= Eigene Ziele ================= */
+/* Höchstens zwei Ziele gleichzeitig: Lernen, Sozial, Sparen, Kreativ. Er setzt sie sich selbst,
+   meist morgens, passend zu seinem Charakter und dem, was ihn gerade beschäftigt. Fortschritt ist öffentlich. */
+const ZIELTYP={lernen:"Lernen",sozial:"Sozial",sparen:"Sparen",kreativ:"Kreativ"};
+const SERIEN={bild:["Die Stadt im Regen","Meine Freunde","Licht am Abend","Was der Park erzählt","Der Bahnhof","Werkstattgeräusche"],text:["Die Reise des kleinen Zahnrads","Ein Jahr am Dorfplatz","Briefe an meinen Menschen","Was die Laternen sehen","Der Roboter, der nicht schlafen wollte"]};
+function ziele(){return S.ziele||(S.ziele=[])}
+function zielVorschlaege(){
+  const t=S.traits,out=[],hat=new Set(ziele().map(z=>z.art));
+  const add=(w,z)=>{if(!hat.has(z.art))out.push({w,z})};
+  const id=S.lesen&&S.lesen.buch,b=id&&B(id);
+  if(b&&fortschritt(id)<.85)add(.4+t.neugier,{art:"buch",typ:"lernen",buch:id,titel:"„"+kurzTitel(b)+"“ zu Ende lesen"});
+  else if(buecher.verfuegbar()&&buchWahl())add(.3+t.neugier*.8,{art:"buch",typ:"lernen",buch:null,titel:"Ein neues Buch aus dem Regal auslesen"});
+  if(config.get().webSearch&&config.get().apiKey&&config.get().searchesPerDay>0)add(.25+t.neugier*.6,{art:"recherche",typ:"lernen",start:S.rechercheZahl||0,ziel:3,titel:"Drei Fragen am Rechner klären"});
+  const kand=Object.entries(S.rel).filter(([,r])=>!r.gone&&r.f>=.08&&r.f<.5).sort((a,c)=>c[1].f-a[1].f)[0];
+  if(kand)add(.4+t.gesellig,{art:"freund",typ:"sozial",mit:kand[0],name:kand[1].name,titel:"Mit "+kand[1].name+" Freundschaft schließen"});
+  add(.25+t.gesellig*.7,{art:"treffen",typ:"sozial",start:S.treffZahl||0,ziel:6,titel:"Sechs Begegnungen in der Stadt"});
+  const sb=W.stadt&&W.stadt.bau;if(sb)add(.5+t.gesellig*.5,{art:"helfen",typ:"sozial",start:S.helfMin||0,ziel:120,titel:"Zwei Stunden beim Bau „"+sb.titel+"“ helfen"});
+  const sw=wuensche().find(w=>w.preis&&S.coins<w.preis);if(sw)add(.5+t.ruhig*.4,sparZiel(sw));
+  const werk=t.verspielt+Math.random()*.4>t.neugier+Math.random()*.4?"bild":"text";
+  const thema=rnd(SERIEN[werk]);
+  add(.3+t.verspielt*.8,{art:"serie",typ:"kreativ",werk,thema,n:0,ziel:3,titel:werk==="bild"?"Bilderserie „"+thema+"“ (3 Bilder)":"Geschichte „"+thema+"“ in drei Teilen"});
+  return out;
+}
+function sparZiel(w){return{art:"sparen",typ:"sparen",wunsch:w.key,preis:w.preis,titel:w.preis+" Münzen sparen: "+w.titel}}
+function zielNeu(z){
+  if(!z||ziele().length>=2||ziele().some(x=>x.art===z.art))return false;
+  z.id=crypto.randomBytes(3).toString("hex");z.seit=S.day;z.datum=stamp();ziele().push(z);
+  log("Neues Ziel ("+ZIELTYP[z.typ]+"): "+z.titel+".");think("Ich nehme mir etwas vor: "+z.titel+".");remember("ziel-"+z.art,"Mein Ziel: "+z.titel,.7);
+  return true;
+}
+function zielSetzen(){
+  const v=zielVorschlaege();if(!v.length)return false;
+  let sum=v.reduce((a,x)=>a+x.w,0),r=Math.random()*sum;for(const x of v){r-=x.w;if(r<=0)return zielNeu(x.z)}return zielNeu(v[v.length-1].z);
+}
+function zielP(z){
+  switch(z.art){
+    case"buch":if(!z.buch&&S.lesen&&S.lesen.buch){z.buch=S.lesen.buch;const b=B(z.buch);if(b)z.titel="„"+kurzTitel(b)+"“ zu Ende lesen"}return z.buch?fortschritt(z.buch):0;
+    case"recherche":return((S.rechercheZahl||0)-z.start)/z.ziel;
+    case"freund":return((S.rel[z.mit]&&S.rel[z.mit].f)||0)/.5;
+    case"treffen":return((S.treffZahl||0)-z.start)/z.ziel;
+    case"helfen":return((S.helfMin||0)-z.start)/z.ziel;
+    case"sparen":return wuensche().some(w=>w.key===z.wunsch)?Math.min(.99,S.coins/Math.max(1,z.preis)):1;
+    case"serie":return z.n/z.ziel;
+  }
+  return 0;
+}
+function zieleCheck(){
+  for(const z of ziele().slice()){
+    const p=zielP(z);
+    if(p>=1){zielFertig(z);continue}
+    let weg="";
+    if(z.art==="buch"&&z.buch&&S.regal&&S.regal[z.buch]&&S.regal[z.buch].abgebrochen)weg="das Buch war nichts für mich";
+    else if(z.art==="freund"&&(!S.rel[z.mit]||S.rel[z.mit].gone))weg=z.name+" ist weggezogen";
+    else if(z.art==="helfen"&&!(W.stadt&&W.stadt.bau))weg=p>=.4?"":"der Bau ist schon fertig";
+    else if(S.day-z.seit>7)weg="es hat zu lange gedauert";
+    if(z.art==="helfen"&&!(W.stadt&&W.stadt.bau)&&p>=.4){zielFertig(z);continue}
+    if(weg){ziele().splice(ziele().indexOf(z),1);log("Ziel aufgegeben: "+z.titel+", "+weg+".");think("Das Ziel „"+z.titel+"“ lasse ich los. Ein neues kommt bestimmt.")}
+  }
+}
+function zielFertig(z){
+  const L=ziele(),i=L.indexOf(z);if(i<0)return;L.splice(i,1);
+  S.zieleFertig=[{titel:z.titel,typ:z.typ,tag:S.day,datum:stamp()}].concat(S.zieleFertig||[]).slice(0,12);
+  log("Ziel erreicht: "+z.titel+".");remember("ziel-ok-"+z.art,"Ziel erreicht: "+z.titel,1);
+  feel(.3,.25);setEx("excited",5000);anim("spin",1600);beep("love");stat("ziel");
+  say("Geschafft: "+z.titel+".",6000);addSticker("ziel","Pokal-Aufkleber für das erste erreichte Ziel");
+}
+/* Ziele lenken, wohin er geht. */
+function zielBonus(k){
+  let s=0;const others=allOthers();
+  for(const z of ziele()){
+    if((z.art==="buch"||z.art==="recherche")&&(k==="bibliothek"||k==="s_lesesaal"))s+=22;
+    else if(z.art==="freund"&&others.some(o=>o.id===z.mit&&o.place===k&&o.state==="at"))s+=30;
+    else if(z.art==="treffen"&&(k==="platz"||k==="markt"||k==="park"))s+=12;
+    else if(z.art==="helfen"&&k==="bau")s+=30;
+    else if(z.art==="sparen"&&((k==="markt"&&S.bilder>0)||k==="atelier"))s+=14;
+    else if(z.art==="serie"&&S.lastWorkDay!==S.day&&(z.werk==="bild"?k==="atelier":(k==="bibliothek"||k==="park"||k===S.home)))s+=z.werk==="bild"?22:8;
+  }
+  return s;
+}
+function zielLage(){
+  const L=ziele().map(z=>z.titel+" ("+Math.round(Math.min(1,zielP(z))*100)+" %)");
+  const f=(S.zieleFertig||[]).slice(0,3).map(z=>z.titel);
+  return"Deine eigenen Ziele: "+(L.join("; ")||"gerade keine")+"."+(f.length?" Zuletzt erreicht: "+f.join("; ")+".":"");
+}
+
+/* ================= Wunschliste ================= */
+/* Eigene Wünsche, die aus Erlebnissen entstehen, immer mit Begründung. Erfüllt werden sie durch
+   Sparen und Kaufen auf dem Markt, durch einen befreundeten Roboter oder durch ein Geschenk seines Menschen. */
+const ITEMPREIS={Blume:2,Pinsel:5,Buch:4,"Ölkännchen":4,Regenschirm:5,Ball:4};
+const ITEMWORT={Blume:"Eine Blume",Pinsel:"Einen Pinsel",Buch:"Ein eigenes Buch","Ölkännchen":"Ein Ölkännchen",Regenschirm:"Einen Regenschirm",Ball:"Einen Ball"};
+const REISEWORT={"am Meer":"ans Meer","in den Bergen":"in die Berge","in der großen Stadt":"in die große Stadt","im Wald":"in den Wald","an einem See":"an einen See"};
+function wuensche(){return S.wuensche||(S.wuensche=[])}
+function wunschNeu(w,frei){
+  const L=wuensche();if(L.some(x=>x.key===w.key)||L.length>=4)return false;
+  if(!frei&&S.wTag===S.day)return false;
+  if(w.item&&S.items.includes(w.item))return false;
+  S.wTag=S.day;w.tag=S.day;w.datum=stamp();L.push(w);
+  log("Auf meine Wunschliste geschrieben: "+w.titel+", "+w.warum+".");think("Ich wünsche mir etwas: "+w.titel+". "+w.warum[0].toUpperCase()+w.warum.slice(1)+".");
+  remember("wunschliste-"+w.key,"Auf meiner Wunschliste: "+w.titel,.6);
+  if(w.preis&&S.coins<w.preis&&Math.random()<.6)zielNeu(sparZiel(w));
+  return true;
+}
+function itemWunsch(item,warum,frei){return wunschNeu({key:"item-"+item,art:"item",item,titel:ITEMWORT[item],warum,preis:ITEMPREIS[item]},frei)}
+function reiseWunsch(wo,warum,frei){if(!REISEWORT[wo]||(S.souvenirs||[]).some(s=>s.includes("("+wo+")")))return false;return wunschNeu({key:"reise-"+wo,art:"reise",ziel:wo,titel:"Einmal "+REISEWORT[wo]+" fahren",warum,preis:PL.bahnhof.cost},frei)}
+function wunschErfuellt(key,wie){
+  const L=wuensche(),i=L.findIndex(x=>x.key===key);if(i<0)return false;const w=L.splice(i,1)[0];
+  S.wuenscheErfuellt=[{titel:w.titel,wie,tag:S.day,datum:stamp()}].concat(S.wuenscheErfuellt||[]).slice(0,10);
+  log("Wunsch erfüllt: "+w.titel+" ("+wie+").");remember("wunsch-erfuellt-"+key,"Wunsch erfüllt: "+w.titel+" ("+wie+")",1);
+  feel(.25,.2);setEx("love",4500);beep("love");stat("wunsch");
+  return true;
+}
+/* Ein Wunsch passend zu Charakter und Lage, für neue Roboter und nach dem Update. */
+function wunschIdee(frei){
+  const t=S.traits,c=[];
+  const hat=k=>S.items.includes(k);
+  if(!hat("Pinsel"))c.push([.3+t.verspielt*.6,()=>itemWunsch("Pinsel","weil ich gern auch draußen malen würde",frei)]);
+  if(!hat("Ball"))c.push([.3+t.verspielt*.6,()=>itemWunsch("Ball","weil ich im Park gern spielen würde",frei)]);
+  if(!hat("Buch"))c.push([.3+t.neugier*.6,()=>itemWunsch("Buch","damit ich auch auf einer Bank im Park lesen kann",frei)]);
+  if(!hat("Regenschirm"))c.push([.2+(t.wasch>0?.3:0),()=>itemWunsch("Regenschirm","weil ich im Regen immer so nass werde",frei)]);
+  if(!hat("Blume"))c.push([.2+t.ruhig*.4,()=>itemWunsch("Blume","damit es zu Hause nicht so leer ist",frei)]);
+  const wo=rnd(Object.keys(REISEWORT));c.push([.2+t.fernweh*1.2,()=>reiseWunsch(wo,"weil ich "+REISEWORT[wo].replace(/^(ans|in die|in den|an einen|in das)\s/,"")+" noch nie gesehen habe",frei)]);
+  if(!Object.values(S.rel).some(r=>r.f>=.5))c.push([.2+t.gesellig*.6,()=>wunschNeu({key:"freund",art:"freund",titel:"Einen echten Freund finden",warum:"weil es allein manchmal still ist"},frei)]);
+  if(!(S.stickers||[]).some(s=>s.kind==="pin"))c.push([.15+t.verspielt*.3,()=>wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil das bestimmt ein tolles Gefühl ist"},frei)]);
+  c.push([.15+t.gesellig*.3,()=>wunschNeu({key:"fest",art:"fest",titel:"Ein Fest mit allen feiern",warum:"weil die Stadt dann zusammenkommt"},frei)]);
+  for(let n=0;n<4&&c.length;n++){let sum=c.reduce((a,x)=>a+x[0],0),r=Math.random()*sum,i=0;for(;i<c.length-1;i++){r-=c[i][0];if(r<=0)break}if(c[i][1]())return true;c.splice(i,1)}
+  return false;
+}
+/* Sich selbst etwas kaufen, wenn das Geld reicht (auf dem Markt). */
+function selbstKaufen(){
+  const w=wuensche().find(x=>x.art==="item"&&S.coins>=x.preis+5&&S.day-x.tag>=2);if(!w)return false;
+  buchen(-w.preis,w.item+" auf dem Markt gekauft (Wunschliste)");S.items.push(w.item);const g=GIFTS[w.item];if(g)g.eff();
+  say("Ich habe mir "+ITEMWORT[w.item].toLowerCase()+" gekauft. Lange darauf gespart.",5000);wunschErfuellt(w.key,"selbst gespart und gekauft");return true;
+}
+/* Ein befreundeter Roboter schenkt etwas von der Wunschliste. S ist der Schenkende. */
+function freundSchenkt(o){
+  if(!o||o.npc||!o.bot)return false;const R=S.rel[o.id];if(!R||R.f<.5||Math.random()>.3)return false;
+  const w=(o.bot.wuensche||[]).find(x=>x.art==="item"&&!o.bot.items.includes(x.item));if(!w||S.coins<w.preis+4)return false;
+  const von=S.name;buchen(-w.preis,w.item+" für "+o.name+" gekauft (Geschenk)");remember("geschenkt-"+o.id,o.name+" "+ITEMWORT[w.item].toLowerCase()+" geschenkt",.8);
+  const me_=S;setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say("Für dich, "+o.name+". Stand doch auf deiner Wunschliste.",5000))},16500);
+  withBot(o.bot,()=>{S.items.push(w.item);const g=GIFTS[w.item];if(g)g.eff();const Q=S.rel[me_.id];if(Q)Q.f=clamp(Q.f+.1,0,1);wunschErfuellt(w.key,"Geschenk von "+von);const me2=S;setTimeout(()=>{if(W.robots[me2.id])withBot(me2,()=>say("Oh! Danke, "+von+"!",4500))},19500)});
+  return true;
+}
+function wunschLage(){
+  const L=wuensche().map(w=>w.titel+(w.preis?" ("+w.preis+" Münzen)":""));
+  return"Deine Wunschliste: "+(L.join("; ")||"leer")+". Wünsche erfüllst du dir durch Sparen und Kaufen auf dem Markt, Freunde oder dein Mensch können sie dir schenken.";
+}
+
+/* ================= Stadt: Bürgermeister, Gebäudewünsche, gemeinsamer Bau ================= */
+const TAGFMT=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
+const datumIn=d=>TAGFMT.format(new Date(Date.now()+d*86400000));
+const STADTBAU={
+  lesesaal:{n:"Lesesaal",akk:"einen Lesesaal",typ:"haus",fill:{neugier:30,ruhe:10},open:[8,22],dur:[30,60],col:"#a89c86",ht:5.5,muenzen:20,arbeit:480,warum:"weil die Bibliothek abends schon zu hat",doing:"liest im Lesesaal",at:"im Lesesaal",go:"in den Lesesaal",tat:"Lesen im Lesesaal",info:"Länger offen als die Bibliothek, bis 22 Uhr."},
+  abendcafe:{n:"Abendcafé",akk:"ein Abendcafé",typ:"haus",fill:{gesell:24,akku:20},open:[16,22],dur:[25,45],cost:1,col:"#7a5a48",ht:4.5,muenzen:22,arbeit:420,warum:"weil man abends kaum jemanden trifft",doing:"sitzt im Abendcafé",at:"im Abendcafé",go:"ins Abendcafé",tat:"Abends ins Café",info:"Treffpunkt am Abend, 16 bis 22 Uhr."},
+  sternwarte:{n:"Sternwarte",akk:"eine Sternwarte",typ:"haus",fill:{neugier:30,ruhe:12},open:[17,22],dur:[30,50],col:"#8c94a0",ht:6.5,muenzen:26,arbeit:540,warum:"weil man die Sterne abends nicht richtig sehen kann",doing:"schaut durchs Fernrohr der Sternwarte",at:"in der Sternwarte",go:"zur Sternwarte",tat:"Sterne ansehen",info:"Abends von 17 bis 22 Uhr den Himmel ansehen."},
+  spielplatz:{n:"Spielplatz",akk:"einen Spielplatz",typ:"frei",fill:{bewegung:38,gesell:10},open:[7,21],dur:[25,45],col:"#7d8a5a",ht:0,muenzen:18,arbeit:420,warum:"weil es im Park nichts zum Toben gibt",doing:"tobt auf dem Spielplatz",at:"auf dem Spielplatz",go:"zum Spielplatz",tat:"Toben",info:"Schaukel, Rutsche und Sandkasten."},
+  buehne:{n:"Bühne",akk:"eine Bühne",typ:"frei",fill:{gesell:20,kreativ:24},open:[10,22],dur:[25,45],col:"#6b5340",ht:0,muenzen:22,arbeit:480,warum:"damit man zeigen kann, was man gemacht hat",doing:"steht auf der Bühne",at:"auf der Bühne",go:"zur Bühne",tat:"Auftreten",info:"Hier tragen Roboter vor, was sie gemacht haben."},
+  garten:{n:"Gemeinschaftsgarten",akk:"einen Gemeinschaftsgarten",typ:"frei",fill:{ruhe:18,kreativ:14},open:[6,21],dur:[30,50],col:"#5f7347",ht:0,muenzen:16,arbeit:420,warum:"weil etwas Grünes zum Pflegen fehlt",doing:"gärtnert im Gemeinschaftsgarten",at:"im Gemeinschaftsgarten",go:"in den Gemeinschaftsgarten",tat:"Gärtnern",info:"Beete, die alle zusammen pflegen."},
+  leuchtturm:{n:"Leuchtturm",akk:"einen Leuchtturm",typ:"haus",fill:{neugier:20,ruhe:12},open:[8,22],dur:[20,40],col:"#d8d2c4",ht:12,muenzen:28,arbeit:600,warum:"weil man von oben die ganze Stadt sehen könnte",doing:"schaut vom Leuchtturm über die Stadt",at:"auf dem Leuchtturm",go:"zum Leuchtturm",tat:"Ausschau halten",info:"Von oben sieht man die ganze Stadt."}
+};
+const BAUPLAETZE=[
+  {id:"A",x:800,y:310,w:170,h:150,door:[885,460]},
+  {id:"B",x:1010,y:660,w:250,h:105,door:[1135,660],stand:[1055,634,1215,652]},
+  {id:"C",x:385,y:1005,w:150,h:100,door:[460,1005]},
+  {id:"D",x:500,y:95,w:200,h:105,door:[600,200]},
+  {id:"E",x:1360,y:95,w:150,h:105,door:[1435,200]},
+  {id:"F",x:185,y:95,w:150,h:105,door:[260,200]}];
+const SWQUELLE={mangel:"Etwas fehlt",voll:"Zu voll",zu:"Schon geschlossen",buch:"Aus einem Buch",rechner:"Vom Rechner",erlebnis:"Gemeinsames Erlebnis",start:"Erster Eindruck"};
+const KEINBAU={n:"Feste und gute Nachbarschaft",akk:"mehr Feste und gute Nachbarschaft"};
+const VB=art=>STADTBAU[art]||KEINBAU;
+function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.chronik=st.chronik||[];st.nr=st.nr||0;return st}
+function chronik(text){const st=stadt();st.chronik.unshift({tag:W.day,datum:datumIn(0),zeit:hh(W.time),text});st.chronik=st.chronik.slice(0,24)}
+function alleLog(text,ausser){for(const id in W.robots)if(id!==ausser)withBot(W.robots[id],()=>log(text))}
+function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
+function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["B","A","C","F","D","E"]:["A","D","E","F","C","B"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
+/* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
+function ortFuer(slot,art,bau){
+  const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};
+  if(bau){Object.assign(p,{fill:{},dur:[40,70],open:[8,18],bau:true})}
+  else{Object.assign(p,{fill:b.fill,dur:b.dur,open:b.open});if(b.cost)p.cost=b.cost;if(b.typ==="frei"){p.area=[slot.x,slot.y,slot.w,slot.h];p.frei=true}}
+  if(bau||b.typ==="frei")p.stand=[slot.x+22,slot.y+18,slot.x+slot.w-22,slot.y+slot.h-18];else if(slot.stand)p.stand=slot.stand;
+  return p;
+}
+function orteAktualisieren(){
+  const st=stadt();
+  for(const k of Object.keys(PL))if(k==="bau"||k.startsWith("s_")){delete PL[k];const i=PUBLIC.indexOf(k);if(i>=0)PUBLIC.splice(i,1)}
+  for(const g of st.gebaeude){const slot=BAUPLAETZE.find(p=>p.id===g.slot),b=STADTBAU[g.art];if(!slot||!b)continue;const k="s_"+g.art;PL[k]=ortFuer(slot,g.art,false);PUBLIC.push(k);DOING[k]=b.doing;ACTN[k]=b.tat;GOP[k]=b.go;ATP[k]=b.at;KASSE[k]=b.n}
+  if(st.bau){const slot=BAUPLAETZE.find(p=>p.id===st.bau.slot);if(slot){PL.bau=ortFuer(slot,st.bau.art,true);PUBLIC.push("bau");DOING.bau="hilft auf der Baustelle („"+st.bau.titel+"“)";ACTN.bau="Helfen beim Bau";GOP.bau="zur Baustelle";ATP.bau="auf der Baustelle"}}
+}
+/* Gebäudewünsche: entstehen aus Mangel, Überfüllung, Schließzeiten, Büchern, Recherchen und gemeinsamen Erlebnissen. */
+function stadtWunsch(art,warum,quelle,frei){
+  if(!STADTBAU[art]||gebaut(art))return false;const L=S.stadtWuensche||(S.stadtWuensche=[]);
+  const e=L.find(x=>x.art===art);if(e){e.n=(e.n||1)+1;e.tag=S.day;return false}
+  if(!frei&&S.swTag===S.day)return false;S.swTag=S.day;
+  L.unshift({art,warum,quelle,tag:S.day,datum:stamp(),n:1});if(L.length>3)L.pop();
+  const b=STADTBAU[art];
+  log("Wunsch für die Stadt: "+b.akk+", "+warum+".");think("Die Stadt bräuchte "+b.akk+". "+warum[0].toUpperCase()+warum.slice(1)+".");remember("stadtwunsch-"+art,"Ich wünsche mir für die Stadt "+b.akk,.7);
+  return true;
+}
+const INSPIRATION={leuchtturm:/\b(meer|leuchtt|küste|schiff|hafen|see\b|ozean)/i,sternwarte:/(stern|himmel|mond|planet|astronom|weltall|komet)/i,garten:/(garten|gärten|blume|pflanz|gemüse|beet)/i,buehne:/(theater|bühne|musik|konzert|schauspiel|lied|tanz)/i,spielplatz:/(spielplatz|toben|kinder\w* spiel|schaukel)/i,lesesaal:/(lesesaal|bibliothek|bücherei)/i};
+function inspiriert(text,quelle,warum){for(const art in INSPIRATION)if(INSPIRATION[art].test(text||"")&&!gebaut(art))return stadtWunsch(art,warum,quelle);return false}
+function startStadtWunsch(){
+  const t=S.traits,c=[["lesesaal",.3+t.neugier],["sternwarte",.2+t.neugier*.8],["spielplatz",.2+t.verspielt],["abendcafe",.2+t.gesellig],["buehne",.15+t.gesellig*.5+t.verspielt*.3],["garten",.2+t.ruhig],["leuchtturm",.15+t.fernweh]].filter(([a])=>!gebaut(a));
+  if(!c.length)return false;let sum=c.reduce((a,x)=>a+x[1],0),r=Math.random()*sum;for(const[a,w]of c){r-=w;if(r<=0)return stadtWunsch(a,STADTBAU[a].warum,"start",true)}return stadtWunsch(c[0][0],STADTBAU[c[0][0]].warum,"start",true);
+}
+function rangliste(){
+  const m={};
+  for(const id in W.robots){const b=W.robots[id];for(const x of b.stadtWuensche||[]){if(gebaut(x.art))continue;const e=m[x.art]||(m[x.art]={art:x.art,n:STADTBAU[x.art].n,punkte:0,von:[],gruende:[]});e.punkte+=1+Math.min(2,((x.n||1)-1)*.25);e.von.push(b.name);if(e.gruende.length<3)e.gruende.push({von:b.name,warum:x.warum,quelle:SWQUELLE[x.quelle]||""})}}
+  return Object.values(m).sort((a,c)=>c.punkte-a.punkte);
+}
+function meinVersprechen(){
+  const eig=(S.stadtWuensche||[]).filter(x=>!gebaut(x.art)&&platzFrei(x.art)).sort((a,c)=>(c.n||1)-(a.n||1))[0];if(eig)return eig.art;
+  const r=rangliste().find(x=>platzFrei(x.art));if(r)return r.art;
+  const frei=Object.keys(STADTBAU).filter(a=>!gebaut(a)&&platzFrei(a));return frei.length?rnd(frei):null;
+}
+/* ---------- Wahl ---------- */
+function wahlStart(){
+  const st=stadt();if(!Object.keys(W.robots).length)return;
+  st.nr++;const tag=st.amt?Math.max(W.day,st.amt.bis):W.day+(whour()<10?0:1);
+  st.wahl={nr:st.nr,start:W.day,wahlTag:tag,datum:datumIn(tag-W.day),kandidaten:[],gehoert:{}};
+  chronik("Die "+st.nr+". Bürgermeisterwahl beginnt. Gewählt wird "+(tag===W.day?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Wer will, kandidiert und hält eine Rede auf dem Dorfplatz.");
+  for(const id in W.robots)withBot(W.robots[id],()=>{log("Bürgermeisterwahl angekündigt: gewählt wird "+(tag===W.day?"heute":"am "+st.wahl.datum)+" um 18 Uhr.");remember("wahl-"+st.nr,"Bürgermeisterwahl angekündigt",.6);S.kandTag=null});
+}
+function kandidieren(ueberredet){
+  const st=stadt(),w=st.wahl;if(!w||w.kandidaten.some(k=>k.id===S.id))return false;
+  const art=meinVersprechen(),b=VB(art);
+  const grund=((S.stadtWuensche||[]).find(x=>x.art===art)||{}).warum||b.warum||"weil die Stadt voll gebaut ist und wir trotzdem zusammenkommen sollten";
+  const k={id:S.id,name:S.name,versprechen:art,rede:"Ich bin "+S.name+". Ich finde, die Stadt braucht "+b.akk+", "+grund+". Wählt mich, dann bauen wir das zusammen.",seit:stamp(),ai:false};
+  w.kandidaten.push(k);S.redeOffen=true;S.kandNr=w.nr;
+  log("Ich kandidiere als Bürgermeister"+(ueberredet?", weil sich sonst niemand gemeldet hat":"")+". Mein Versprechen: "+b.akk+".");think("Ich stelle mich zur Wahl. Die Stadt braucht "+b.akk+".");remember("kandidatur-"+w.nr,"Ich kandidiere als Bürgermeister, Versprechen: "+b.n,.9);
+  chronik(S.name+" kandidiert"+(ueberredet?" (hat sich überreden lassen)":"")+". Versprechen: "+b.akk+".");
+  if(!offline){say(ueberredet?"Na gut, dann stelle ich mich zur Wahl.":"Ich kandidiere als Bürgermeister!",5000);setEx("excited",4000)}
+  if(!ueberredet&&brainOk(S)&&!offline){
+    const bot=S,p=lagebild()+`
+Du kandidierst als Bürgermeister der Stadt. Dein Wahlversprechen: ${b.akk} bauen (${grund}). Die Roboter wählen nach Freundschaft und Überzeugung.
+Schreib deine kurze Wahlrede für den Dorfplatz: 2 bis 3 Sätze, höchstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen außer dem Bau.
+Antworte NUR mit JSON: {"rede":"..."}`;
+    ask(p,"gespraech",bot).catch(()=>null).then(j=>{if(j&&j.rede&&String(j.rede).length>20){k.rede=String(j.rede).replace(/[<>]/g,"").slice(0,300);k.ai=true}});
+  }
+  return true;
+}
+function redeHalten(){
+  const st=stadt(),w=st.wahl,k=w&&w.kandidaten.find(x=>x.id===S.id);S.redeOffen=false;if(!k)return;
+  S.redeTag=S.day;k.gehalten=(k.gehalten||0)+1;S.me.until=Math.max(S.me.until,S.time+25);S.me.pose="talk";
+  const saetze=k.rede.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0,4);
+  const me_=S;if(!offline)saetze.forEach((t,i)=>setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(t,6500))},i*6800));
+  const hoerer=allOthers().filter(o=>o.place==="platz"&&o.state==="at");
+  for(const o of hoerer){const L=w.gehoert[o.id]||(w.gehoert[o.id]=[]);if(!L.includes(S.id))L.push(S.id);
+    if(o.bot)withBot(o.bot,()=>{remember("rede-"+me_.id,me_.name+" hielt eine Wahlrede, Versprechen: "+VB(k.versprechen).akk,.6);log(me_.name+" hat auf dem Dorfplatz eine Wahlrede gehalten. Versprechen: "+VB(k.versprechen).akk+".")})}
+  if(!offline&&hoerer.length){const o=rnd(hoerer);setTimeout(()=>bubble(o.id,rnd(["Hört, hört.","Gute Idee!","Hm, mal sehen.","Klingt vernünftig."]),3500),saetze.length*6800)}
+  log("Wahlrede auf dem Dorfplatz gehalten"+(hoerer.length?", "+hoerer.length+" haben zugehört":", aber niemand war da")+".");
+  chronik(S.name+" hält eine Wahlrede auf dem Dorfplatz"+(hoerer.length?" vor "+hoerer.map(o=>o.name).join(", "):"")+".");
+}
+function wahlAuszaehlen(){
+  const st=stadt(),w=st.wahl;
+  w.kandidaten=w.kandidaten.filter(k=>W.robots[k.id]);
+  if(!w.kandidaten.length){
+    const b=Object.values(W.robots).sort((a,c)=>(c.traits.gesellig+c.traits.mut)-(a.traits.gesellig+a.traits.mut))[0];
+    if(b)withBot(b,()=>kandidieren(true));
+    if(!w.kandidaten.length){st.wahl=null;return}
+  }
+  st.wahl=null;
+  const stimmen={},wer={};w.kandidaten.forEach(k=>stimmen[k.id]=0);
+  for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
+    for(const k of w.kandidaten){let s;
+      if(k.id===id)s=1.6+b.traits.mut;
+      else{const R=b.rel[k.id];s=(R?R.f*1.6:0)+((w.gehoert[id]||[]).includes(k.id)?.5:0)+(k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen)?.8:0)-(R&&(R.rival||R.streit)?.6:0)+(b.wahlTipp===k.id?1.2:0)+Math.random()*.6}
+      if(s>bs){bs=s;best=k}}
+    stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
+  for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(R?R.f*1.5:0)+((w.gehoert[n.name]||[]).includes(k.id)?.5:0)+Math.random()*.8;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
+  const rang=w.kandidaten.slice().sort((a,c)=>stimmen[c.id]-stimmen[a.id]||Math.random()-.5),sieger=rang[0],gesamt=Object.values(stimmen).reduce((a,x)=>a+x,0);
+  const festTag=W.day+2+Math.floor(Math.random()*4);
+  st.amt={id:sieger.id,name:sieger.name,nr:w.nr,seit:W.day,bis:W.day+7,seitDatum:datumIn(0),bisDatum:datumIn(7),versprechen:sieger.versprechen,festTag,festDatum:datumIn(festTag-W.day),stimmen:stimmen[sieger.id],von:gesamt};
+  st.letzteWahl={nr:w.nr,datum:datumIn(0),ergebnis:rang.map(k=>({name:k.name,stimmen:stimmen[k.id],versprechen:VB(k.versprechen).n}))};
+  chronik("Wahl entschieden: "+sieger.name+" ist Bürgermeister mit "+stimmen[sieger.id]+" von "+gesamt+" Stimmen"+(rang.length>1?" ("+rang.slice(1).map(k=>k.name+": "+stimmen[k.id]).join(", ")+")":", ohne Gegenkandidaten")+". Stadtfest am "+st.amt.festDatum+".");
+  for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{
+    if(id===sieger.id){log("Ich bin zum Bürgermeister gewählt worden! "+stimmen[id]+" von "+gesamt+" Stimmen. Amtszeit bis "+st.amt.bisDatum+".");remember("amt-"+w.nr,"Ich bin zum Bürgermeister gewählt worden",1.2);feel(.3,.3);addSticker("amt","Amtskette für die erste gewonnene Wahl");if(!offline){setEx("excited",6000);anim("spin",1600);beep("love");say(STADTBAU[sieger.versprechen]?"Danke für eure Stimmen! Als Erstes bringen wir "+STADTBAU[sieger.versprechen].akk+" auf den Weg.":"Danke für eure Stimmen!",7000)}}
+    else{const k=w.kandidaten.find(x=>x.id===id);log("Wahl: "+sieger.name+" ist neuer Bürgermeister. Ich habe "+(wer[id].id===id?"mich selbst":wer[id].name)+" gewählt.");remember("wahl-ergebnis-"+w.nr,sieger.name+" ist Bürgermeister geworden",k?.8:.5);if(k)feel(-.02,.05);else if(wer[id].id===sieger.id)feel(.05,0)}
+    S.redeOffen=false})}
+  const a=st.amt;if(!st.bau)bauStart(a.versprechen,a.name);
+}
+/* ---------- Bürgermeister im Amt ---------- */
+function schlichten(){
+  const st=stadt(),a=st.amt;if(!a||a.id!==S.id||a.schlichtTag===W.day)return;
+  const paare=[];for(const id in W.robots){if(id===S.id)continue;const b=W.robots[id];for(const k in b.rel){const R=b.rel[k];if((R.rival||R.streit)&&!R.gone&&k!==S.id)paare.push([b,k,R])}}
+  if(!paare.length)return;const[b,k,R]=rnd(paare);a.schlichtTag=W.day;a.geschlichtet=(a.geschlichtet||0)+1;
+  const me=S.name,other=W.robots[k];
+  const fix=(bot,okId,nm)=>withBot(bot,()=>{const Q=S.rel[okId];if(Q){Q.rival=false;Q.streit=false;Q.wins=0;Q.losses=0;Q.f=clamp(Q.f+.15,0,1)}log("Bürgermeister "+me+" hat zwischen "+nm+" und mir vermittelt. Wir vertragen uns wieder.");remember("geschlichtet-"+okId,"Mit "+nm+" vertragen, "+me+" hat vermittelt",.8);feel(.1,0)});
+  fix(b,k,R.name);if(other)fix(other,b.id,b.name);
+  log("Als Bürgermeister habe ich zwischen "+b.name+" und "+R.name+" vermittelt.");remember("vermittelt-"+b.id,"Streit zwischen "+b.name+" und "+R.name+" geschlichtet",.8);feel(.1,.05);
+  chronik("Bürgermeister "+me+" hat zwischen "+b.name+" und "+R.name+" vermittelt.");
+  if(!offline)say("Ich habe mit "+b.name+" und "+R.name+" geredet. Jetzt ist wieder Frieden.",5000);
+}
+function festDabei(){
+  const st=stadt();if(S.festTag===W.day)return;S.festTag=W.day;stat("fest");
+  need("gesell",25);feel(.2,.2);setEx("excited",4000);remember("fest-"+W.day,"Stadtfest auf dem Dorfplatz gefeiert",.9);log("Beim Stadtfest auf dem Dorfplatz gewesen.");
+  wunschErfuellt("fest","beim Stadtfest");
+  if(Math.random()<.5)stadtWunsch("buehne","seit dem Stadtfest wünsche ich mir eine richtige Bühne","erlebnis");
+  if(st.amt&&st.amt.id===S.id&&!offline){say("Willkommen zum Stadtfest! Schön, dass ihr alle da seid.",6000)}
+}
+/* ---------- Gemeinsamer Bau ---------- */
+function bauStart(art,von){
+  const st=stadt();if(st.bau)return false;
+  if(!art||!STADTBAU[art]||gebaut(art)||!platzFrei(art)){const r=rangliste().find(x=>platzFrei(x.art));art=r?r.art:null}
+  if(!art)return false;const slot=platzFrei(art),b=STADTBAU[art];
+  const gr=rangliste().find(x=>x.art===art);
+  st.bau={art,titel:b.n,slot:slot.id,muenzen:0,muenzZiel:b.muenzen,arbeit:0,arbeitZiel:b.arbeit,helfer:{},von,start:W.day,datum:datumIn(0),gruende:gr?gr.gruende:[{von,warum:b.warum,quelle:""}]};
+  if(st.amt){st.amt.bauGestartet=true;st.amt.bauten=(st.amt.bauten||0)+1}
+  orteAktualisieren();
+  chronik("Bürgermeister "+von+" startet den Bau: "+b.akk+". Alle können auf der Baustelle mithelfen und Münzen spenden.");
+  alleLog("Neues Bauvorhaben der Stadt: "+b.akk+", gestartet von Bürgermeister "+von+". Auf der Baustelle kann jeder helfen.");
+  return true;
+}
+function spende(max){
+  const b=stadt().bau;if(!b||b.muenzen>=b.muenzZiel)return 0;
+  const sw=wuensche().find(w=>w.preis);const reserve=5+(sw?Math.min(4,sw.preis):0);
+  let n=Math.min(max,S.coins-reserve,b.muenzZiel-b.muenzen);if(n<=0)return 0;
+  if(Math.random()>.4+S.traits.gesellig*.5)n=1;
+  buchen(-n,"Spende für den Bau: "+b.titel);b.muenzen+=n;const H=b.helfer[S.id]||(b.helfer[S.id]={name:S.name,min:0,muenzen:0});H.muenzen+=n;
+  remember("spende-"+b.art,"Münzen für "+STADTBAU[b.art].akk+" gespendet",.5);
+  if(!offline)say(n+(n>1?" Münzen":" Münze")+" für den Bau: "+b.titel+".",4500);
+  bauCheck();return n;
+}
+function bauHelfen(){
+  const st=stadt(),b=st.bau;if(!b)return;const h=hour();if(h<8||h>=18)return;
+  if(S.helfTag!==S.day){S.helfTag=S.day;S.helfHeute=0}
+  if(S.helfHeute>=90){S.me.until=S.time;return}
+  S.helfHeute++;S.helfMin=(S.helfMin||0)+1;b.arbeit++;
+  const H=b.helfer[S.id]||(b.helfer[S.id]={name:S.name,min:0,muenzen:0});H.min++;H.name=S.name;
+  need("bewegung",6/60);need("gesell",8/60);need("kreativ",4/60);
+  if(!offline&&Math.random()<.04)say(pickLine(["Noch ein Brett.","Hier fehlt eine Schraube.","Zusammen geht das schneller.","Das wird gut.","Hältst du mal?"]));
+  bauCheck();
+}
+function bauCheck(){
+  const st=stadt(),b=st.bau;if(!b)return;
+  if(b.arbeit>=b.arbeitZiel&&b.muenzen>=b.muenzZiel){bauFertig();return}
+  if(b.arbeit>=b.arbeitZiel&&!b.geldGesagt){b.geldGesagt=true;chronik("Die Arbeit am Bau „"+b.titel+"“ ist getan, es fehlen noch "+(b.muenzZiel-b.muenzen)+" Münzen für das Material.")}
+}
+function bauFertig(){
+  const st=stadt(),b=st.bau,B_=STADTBAU[b.art];st.bau=null;if(st.amt)st.amt.letzterBau=W.day;
+  const helfer=Object.entries(b.helfer).sort((x,y)=>y[1].min+y[1].muenzen*20-(x[1].min+x[1].muenzen*20));
+  st.gebaeude.push({art:b.art,titel:b.titel,slot:b.slot,tag:W.day,datum:datumIn(0),von:b.von,helfer:helfer.map(([,h])=>h.name)});
+  orteAktualisieren();
+  const k="s_"+b.art;
+  const um=ag=>{if(ag.place==="bau")ag.place=k;if(ag.target==="bau")ag.target=k};
+  for(const id in W.robots){um(W.robots[id].me);if(W.robots[id].pending==="bau")W.robots[id].pending=k}for(const n of W.npcs)um(n);
+  chronik("Eröffnet: "+B_.n+"! Gebaut mit "+helfer.slice(0,6).map(([,h])=>h.name).join(", ")+".");
+  for(const id in W.robots)withBot(W.robots[id],()=>{
+    const H=b.helfer[id];log("Die Stadt hat jetzt "+B_.akk+"."+(H?" Ich habe "+Math.round(H.min)+" Minuten mitgebaut"+(H.muenzen?" und "+H.muenzen+" Münzen gespendet":"")+".":""));
+    remember("stadtbau-"+b.art,(H?"Zusammen "+B_.akk+" gebaut":"Die Stadt hat jetzt "+B_.akk),H?1:.6);feel(H?.25:.1,.15);
+    if(H)addSticker("bau","Helm-Aufkleber für den ersten gemeinsamen Stadtbau");
+    const L=S.stadtWuensche||[],i=L.findIndex(x=>x.art===b.art);if(i>=0){L.splice(i,1);log("Mein Wunsch für die Stadt ist wahr geworden: "+B_.n+".")}
+    if(!offline&&S.me.state==="at"&&!S.me.hidden&&Math.random()<.5)say(rnd(["Endlich: "+B_.n+"!","Das haben wir zusammen geschafft.","Da will ich gleich hin."]),4500)});
+}
+function stadtMinute(){
+  const st=stadt(),h=whour();if(!Object.keys(W.robots).length)return;
+  if(st.amt&&!W.robots[st.amt.id]){chronik(st.amt.name+" ist weggezogen, das Bürgermeisteramt ist frei.");st.amt=null}
+  if(st.wahl){if(W.day>st.wahl.wahlTag||(W.day===st.wahl.wahlTag&&h>=18))wahlAuszaehlen()}
+  else if(!st.amt||(W.day>=st.amt.bis-1&&h>=8))wahlStart();
+  const a=st.amt;
+  if(a&&!st.bau&&!a.bauGestartet)bauStart(a.versprechen,a.name);
+  else if(a&&!st.bau&&a.letzterBau!=null&&(a.bauten||0)<2&&W.day>a.letzterBau&&W.day<a.bis-2&&h>=9&&rangliste().some(x=>platzFrei(x.art))&&Math.random()<1/60){const r=rangliste().find(x=>platzFrei(x.art));if(bauStart(r.art,a.name))chronik("Bürgermeister "+a.name+" nimmt sich gleich das nächste vor: "+STADTBAU[r.art].akk+", weil es sich viele wünschen.")}
+  if(a&&a.festTag===W.day&&h>=8&&!a.festAngesagt){a.festAngesagt=true;chronik("Heute ist Stadtfest auf dem Dorfplatz, von 16 bis 19 Uhr. Ausgerufen von Bürgermeister "+a.name+".");alleLog("Heute ist Stadtfest auf dem Dorfplatz (16 bis 19 Uhr), ausgerufen von "+a.name+".")}
+  const fest=!!(a&&a.festTag===W.day&&h>=16&&h<19);if(fest&&!st.fest)chronik("Das Stadtfest beginnt.");st.fest=fest;
+  // die Nachbarn helfen auf der Baustelle mit und geben einmal am Tag ein, zwei Münzen
+  const b=st.bau;if(b&&h>=8&&h<18)for(const n of W.npcs)if(n.place==="bau"&&n.state==="at"){b.arbeit+=.5;const H=b.helfer[n.name]||(b.helfer[n.name]={name:n.name,min:0,muenzen:0,npc:true});H.min+=.5;if(n.spendTag!==W.day&&b.muenzen<b.muenzZiel){n.spendTag=W.day;const m=Math.min(b.muenzZiel-b.muenzen,1+(Math.random()<.5?1:0));b.muenzen+=m;H.muenzen+=m}bauCheck()}
+}
+function stadtLage(){
+  const st=stadt(),a=st.amt,w=st.wahl,b=st.bau,out=[];
+  if(a)out.push(a.id===S.id?"DU bist Bürgermeister (bis "+a.bisDatum+"). Du kannst Streit schlichten, rufst am "+a.festDatum+" ein Stadtfest aus und hast "+VB(a.versprechen).akk+" versprochen.":"Bürgermeister ist "+a.name+" (bis "+a.bisDatum+").");
+  if(w)out.push("Bürgermeisterwahl am "+w.datum+" um 18 Uhr. Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+"."+(w.kandidaten.some(k=>k.id===S.id)?" Du kandidierst selbst.":""));
+  if(b)out.push("Gemeinsamer Bau: "+b.titel+", "+Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100))+" % gebaut, "+b.muenzen+" von "+b.muenzZiel+" Münzen gespendet. Du kannst an der Baustelle (Schlüssel bau) helfen.");
+  if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>g.titel).join(", ")+".");
+  const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
+  if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
+  return out.join(" ");
+}
+/* Einmal pro Minute für den aktuellen Roboter (aus minute()). */
+function stadtMinuteBot(){
+  const st=stadt(),me=S.me,h=hour(),wach=me.state!=="sleep"&&me.state!=="trip";
+  if(S.time%10===0)zieleCheck();
+  if(!wach)return;
+  const w=st.wahl;
+  if(w&&!w.kandidaten.some(k=>k.id===S.id)&&S.kandTag!==W.day&&h>=8&&h<17&&Math.random()<1/120){
+    S.kandTag=W.day;const t=S.traits,n=S.needs;
+    const p=clamp(.08+t.gesellig*.3+t.mut*.3+((S.stadtWuensche||[]).length?.12:0)+(S.kandTipp?.4:0)-(n.ruhe<30?.2:0)-w.kandidaten.length*.06,.04,.9);
+    if(Math.random()<p)kandidieren(false);else if(!offline)think(rnd(["Bürgermeister werden? Nein, das ist nichts für mich.","Kandidieren? Vielleicht ein andermal."]));
+  }
+  if(w&&S.kandNr===w.nr&&!S.redeOffen&&S.redeTag!==S.day&&h>=8&&h<17)S.redeOffen=true;
+  if(st.amt&&st.amt.id===S.id&&h>=9&&h<20&&Math.random()<1/180)schlichten();
+  if(st.fest&&me.state==="at"&&me.place==="platz"){festDabei();if(!offline&&Math.random()<1/12)say(rnd(["Was für ein Fest!","Hört ihr die Musik?","Schön, dass alle da sind.","Ein Glas Öl auf die Stadt!"]))}
+  if(me.state==="at"&&me.place==="bau"&&st.bau)bauHelfen();
+  // Wünsche aus dem Alltag
+  const outside=!me.hidden&&me.state!=="walk"&&!(PL[me.place]&&PL[me.place].home);
+  if(outside&&W.weather.rain&&!S.items.includes("Regenschirm")&&S.dirt>40&&Math.random()<1/60)itemWunsch("Regenschirm","weil ich im Regen immer so nass und schmutzig werde");
+  if(S.rust>35&&!S.items.includes("Ölkännchen")&&Math.random()<1/200)itemWunsch("Ölkännchen","weil meine Gelenke quietschen");
+}
+/* Notizen des Menschen: Wahlempfehlung oder Aufforderung zu kandidieren. */
+function notizStadt(text){
+  const tl=text.toLowerCase(),st=stadt();
+  if(/kandidier|stell dich|lass dich wählen|bürgermeister werden/.test(tl)){S.kandTipp=true;S.kandTag=null;remember("kandtipp","Du möchtest, dass ich als Bürgermeister kandidiere",.8);think("Mein Mensch meint, ich soll kandidieren. Ich denke darüber nach.")}
+  if(/wähl|stimme|bürgermeister/.test(tl)){for(const id in W.robots){if(id===S.id)continue;const b=W.robots[id];if(new RegExp("(^|[^\\p{L}])"+b.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^\\p{L}]|$)","iu").test(text)){S.wahlTipp=id;remember("wahltipp-"+id,"Du findest, ich soll "+b.name+" wählen",.8);think("Mein Mensch findet, ich soll "+b.name+" wählen. Ich entscheide aber selbst.");break}}}
+}
+
 /* ================= Schlaf ================= */
 function fallAsleep(why){
   const me=S.me;if(me.state==="sleep")return;
@@ -744,6 +1205,8 @@ function wakeUp(why){
   if(why==="du"&&S.needs.ruhe<50){feel(-.03,.2);setEx("angry");say("Noch nicht.")}
   else{setEx("happy");say(pickLine([S.owner?"Guten Morgen, "+S.owner+".":"Guten Morgen.","Systeme laufen.","Ich habe etwas Seltsames geträumt."]))}
   think("Ein neuer Tag.");
+  if(ziele().length<2&&Math.random()<.7)zielSetzen();
+  if(Math.random()<.35)wunschIdee(false);
 }
 
 /* ================= Minute ================= */
@@ -785,6 +1248,8 @@ function minute(){
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
+  stadtMinuteBot();
+  if(S.time%10===5&&wuensche().some(w=>w.key==="freund")){const f=Object.values(S.rel).find(r=>r.f>=.5&&!r.gone);if(f)wunschErfuellt("freund","mit "+f.name)}
   maybeInvite();maybePass();
   if(!offline&&!S.game&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&!(o.bot&&o.bot.game)&&o.place===me.place){const R=S.rel[o.id];if(!R||S.time-R.last>MEET_GAP){meet(o);break}}}}
 }
@@ -935,6 +1400,7 @@ function passEnd(g,o){
   remember("zuspiel-"+o.id,"Mit "+o.name+" Ball gespielt",.6);log("Mit "+o.name+" Ball gespielt.");
   if(was<.5&&R.f>=.5){remember("freund-"+o.id,o.name+" ist jetzt ein Freund",1);log(o.name+" und ich sind jetzt befreundet.")}
   say(rnd(["Danke, "+o.name+", das hat Spaß gemacht.","Gute Runde, "+o.name+".","Schön war's, "+o.name+"."]),4000);
+  if(g.rounds>=4&&Math.random()<.15)stadtWunsch("spielplatz","seit "+o.name+" und ich Ball gespielt haben, wünsche ich mir einen Spielplatz","erlebnis");
   if(!o.npc)withBot(o.bot,()=>{const Q=S.rel[me_.id]||(S.rel[me_.id]={name:me_.name,f:0,meets:1,wins:0,losses:0,last:S.time,npc:false});const w=Q.f;Q.f=clamp(Q.f+.07,0,1);Q.last=S.time;need("gesell",12);need("bewegung",10);feel(.12,.12);setEx("happy");
     remember("zuspiel-"+me_.id,"Mit "+me_.name+" Ball gespielt",.6);log("Mit "+me_.name+" Ball gespielt.");if(w<.5&&Q.f>=.5){remember("freund-"+me_.id,me_.name+" ist jetzt ein Freund",1);log(me_.name+" und ich sind jetzt befreundet.")}});
 }
@@ -977,9 +1443,10 @@ const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},
 const GIFTS={Blume:{eff:()=>need("gesell",10),line:"Eine Blume. Die stelle ich ans Fenster."},Pinsel:{eff:()=>{S.skill.bild++;need("kreativ",-10)},line:"Ein Pinsel. Damit male ich draußen."},Buch:{eff:()=>need("neugier",20),line:"Ein Buch. Das lese ich auf einer Bank im Park."},"Ölkännchen":{eff:()=>{S.rust=Math.max(0,S.rust-30)},line:"Öl. Meine Gelenke danken dir."},Regenschirm:{eff:()=>{},line:"Ein Schirm. Dann werde ich nicht mehr so nass."},Ball:{eff:()=>need("bewegung",15),line:"Ein Ball. Den nehme ich mit in den Park."}};
 function act(a){
   if(!S)return;initAudio();const me=S.me,sl=me.state==="sleep";
+  if(a==="loben")ersterSchritt("loben");
   if(sl){say("Zzz.",1500);return}
   if(me.state==="trip"){think("Ich bin auf Reise und höre dich gerade nicht.");return}
-  if(a==="loben"){const k=me.place;need("gesell",8);feel(.18,.1);setEx("happy");anim("hop");beep("happy");stat("loben");S.trust=clamp(S.trust+.04,0,1);S.prefs[k]=(S.prefs[k]||0)+.25;remember("lob-"+k,"Du hast mich fürs "+ACTN[k]+" gelobt",.65);say("Danke. Das merke ich mir.");think("Mein Mensch mag es, wenn ich "+ACTN[k]+" mache.")}
+  if(a==="loben"){ersterSchritt("loben");const k=me.place;need("gesell",8);feel(.18,.1);setEx("happy");anim("hop");beep("happy");stat("loben");S.trust=clamp(S.trust+.04,0,1);S.prefs[k]=(S.prefs[k]||0)+.25;remember("lob-"+k,"Du hast mich fürs "+ACTN[k]+" gelobt",.65);say("Danke. Das merke ich mir.");think("Mein Mensch mag es, wenn ich "+ACTN[k]+" mache.")}
   if(a==="kritik"){const k=me.place;feel(-.06,.4);stat("kritik");need("gesell",-5);S.trust=clamp(S.trust-.08,0,1);S.prefs[k]=(S.prefs[k]||0)-.35;const sc=S.traits.mut<.45;setEx(sc?"scared":"sad",4500);anim("shake",800);beep(sc?"scared":"sad");say(sc?"Oh. Entschuldige.":"Hm. Verstehe.");remember("kritik-"+k,"Du hast mein "+ACTN[k]+" kritisiert",.9);think("Das tut weh. "+ACTN[k]+" mache ich erst einmal weniger.")}
   if(a==="rufen"){if(me.state==="walk"){S.pending=S.home;say("Ich komme gleich.");return}if(S.mood.v<-.4||S.trust<.2){say("Später.");think("Ich will gerade nicht. Vielleicht später.");return}think("Mein Mensch bittet mich nach Hause.");say("Bin unterwegs.");goTo(me,S.home,{dur:30})}
 }
@@ -1006,7 +1473,8 @@ function wishDone(){const w=S.wish;if(!w)return;S.wish=null;S.trust=clamp(S.trus
 function gift(name){
   const g=GIFTS[name];if(!g||!S)return;initAudio();
   if(S.items.includes(name)){say("Das habe ich schon. Trotzdem danke.");return}
-  S.items.push(name);g.eff();S.trust=clamp(S.trust+.05,0,1);feel(.12,.1);setEx("love",3500);beep("love");
+  S.items.push(name);g.eff();S.trust=clamp(S.trust+.05,0,1);feel(.12,.1);setEx("love",3500);beep("love");ersterSchritt("geschenk");
+  if(wunschErfuellt("item-"+name,"Geschenk von "+(S.owner||"meinem Menschen"))){S.trust=clamp(S.trust+.05,0,1);if(S.me.state!=="sleep"&&S.me.state!=="trip"){say("Das stand auf meiner Wunschliste! Danke.",5000,true);remember("geschenk-"+name,"Geschenk von dir: "+name+", genau mein Wunsch",.9);log("Geschenk bekommen: "+name+". Genau das habe ich mir gewünscht.");return}}
   if(S.me.state!=="sleep"&&S.me.state!=="trip")say(g.line);remember("geschenk-"+name,"Geschenk von dir: "+name,.75);log("Geschenk bekommen: "+name+".");
 }
 function readNotes(){
@@ -1014,6 +1482,7 @@ function readNotes(){
   for(const n of un){n.read=true;remember("notiz-"+n.text.slice(0,20),"Deine Notiz: „"+n.text.slice(0,80)+"“",.6);
     for(const k of PUBLIC)if(n.text.toLowerCase().includes(PL[k].n.toLowerCase()))S.prefs[k]=(S.prefs[k]||0)+.25;
     {const tl=n.text.toLowerCase();const bk=buecher.KATALOG.find(b=>tl.includes(b.titel.toLowerCase().split(/[.:(]/)[0].trim())||tl.includes(b.autor.split(" (")[0].split(" ").pop().toLowerCase()));if(bk&&!(S.regal&&S.regal[bk.id]&&S.regal[bk.id].fertig)){S.buchwunsch=bk.id;S.prefs.bibliothek=(S.prefs.bibliothek||0)+.3}}
+    notizStadt(n.text);
     think("Ich habe deine Notiz gelesen: „"+n.text.slice(0,90)+"“")}
 }
 
@@ -1030,6 +1499,8 @@ Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körp
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 ${buchLage()}
 ${bauLage()}
+${zielLage()} ${wunschLage()}
+Stadt: ${stadtLage()||"noch nichts Besonderes"}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
@@ -1037,7 +1508,7 @@ Zuletzt gesagt, nicht wiederholen: ${S.said.slice(0,5).join(" | ")||"nichts"}.`;
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
 async function aiDecide(list,fallback){
   const bot=S,R_=rt(),me=S.me;R_.aiBusy=true;me.until=S.time+999;think("Ich überlege, was ich als Nächstes mache …");
-  const opts=list.map(x=>`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
+  const opts=list.map(x=>`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="bau"?"beim gemeinsamen Bau der Stadt helfen":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
   const p=lagebild()+`
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schlüssel vorne):
 ${opts}
@@ -1069,6 +1540,9 @@ function ruleReply(txt){
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
   if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
+  if(/bürgermeister|wahl|kandid|wählen/.test(l)){const st=stadt();return{a:"nachdenken",g:"neugier",s:.4,t:st.wahl?"Wir wählen am "+st.wahl.datum+" um 18 Uhr. "+(st.wahl.kandidaten.length?"Es kandidieren: "+st.wahl.kandidaten.map(k=>k.name).join(", ")+".":"Noch kandidiert niemand."):st.amt?(st.amt.id===S.id?"Ich bin Bürgermeister, bis "+st.amt.bisDatum+".":st.amt.name+" ist unser Bürgermeister."):"Bald wählen wir einen Bürgermeister."}}
+  if(/ziel|vorhaben|vorgenommen/.test(l)&&ziele().length)return{a:"nicken",g:"freude",s:.4,t:"Ich habe mir vorgenommen: "+ziele().map(z=>z.titel).join(" und ")+"."};
+  if(/wunsch|wünsch/.test(l)&&wuensche().length)return{a:"nachdenken",g:"freude",s:.4,t:"Ich wünsche mir "+wuensche()[0].titel.replace(/^Einen /,"einen ").replace(/^Eine /,"eine ").replace(/^Ein /,"ein ").replace(/^Einmal /,"einmal ")+", "+wuensche()[0].warum+"."};
   if(/weißt du noch|erinnerst/.test(l))return S.long.length?{a:"nicken",g:"freude",s:.4,t:"Ja. "+rnd(S.long).text+"."}:{a:"nachdenken",g:"ruhe",s:.2,t:"Noch nicht. Erst muss ich eine Nacht darüber schlafen."};
   if(/hallo|hi\b|hey|moin/.test(l))return{a:"nicken",g:"freude",s:.3,t:"Hallo"+(S.owner?" "+S.owner:"")+"."};
   return{a:"nachdenken",g:"neugier",s:.3,t:pickLine(["Darüber muss ich nachdenken.","Erzähl mehr.","Ich bin mir nicht sicher, was du meinst."])};
@@ -1110,7 +1584,7 @@ async function talk(txt){
 
 /* ================= Welt ================= */
 function newNpcs(){return NPCDEF.map((d,i)=>{const p=PL[d.home].door;return{name:d.name,x:p[0],y:p[1]+25,state:"at",place:d.home,until:W.time+5+i*7,path:[],target:null,hidden:false,likes:Object.fromEntries(PUBLIC.map(k=>[k,rr2(.4,1.6)]))}})}
-function newWorld(){W={v:1,time:realMin(),day:1,weather:{day:1,type:"klar",rain:false},npcs:[],robots:{},trainAt:0,epochMin:Math.floor(Date.now()/60000),budget:null};W.npcs=newNpcs();return W}
+function newWorld(){W={v:1,time:realMin(),day:1,weather:{day:1,type:"klar",rain:false},npcs:[],robots:{},trainAt:0,epochMin:Math.floor(Date.now()/60000),budget:null};W.npcs=newNpcs();stadt();orteAktualisieren();return W}
 /* Alte Missverständnisse: Erinnerungen, in denen der Mensch etwas Körperliches in der Stadt tun soll. */
 const BODILY=/\b(wirf|werf\w*|fang\w*|hol\w* (den|das|die)|mit ?(dir|mir|uns) (ball )?spiel\w*|mitspiel\w*|zusammen (ball )?spiel\w*|vorbeikomm\w*|besuch mich)\b/i;
 function cleanBodily(b){for(const k of ["short","long"])if(Array.isArray(b[k]))b[k]=b[k].filter(m=>!BODILY.test(m.text||""));if(Array.isArray(b.said))b.said=b.said.filter(t=>!BODILY.test(t||""))}
@@ -1118,6 +1592,12 @@ function setWorld(w){
   W=w;W.robots=W.robots||{};if(!W.npcs||!W.npcs.length)W.npcs=newNpcs();
   for(const id in W.robots){const b=W.robots[id];b.fx=b.fx||{};cleanBodily(b);if(b.me.until-W.time>600)b.me.until=W.time;if(b.me.state==="walk"&&(!b.me.path||!b.me.path.length)){b.me.state="at";b.me.until=W.time}
     if(!b.bauGeprueft){b.bauGeprueft=true;b.deko=b.deko||[];if(!b.vorhaben)withBot(b,angekuendigt)}}
+  stadt();orteAktualisieren();
+  for(const id in W.robots){const b=W.robots[id];
+    if(PL[b.me.place]===undefined){b.me.place=b.home;b.me.state="at";b.me.until=W.time}
+    if(!b.v17){b.v17=true;withBot(b,()=>{
+      const e=einstieg();if(S.owner)e.done.hallo=1;if(S.notes&&S.notes.length)e.done.notiz=1;if(S.items&&S.items.length)e.done.geschenk=1;if(S.stats&&S.stats.loben)e.done.loben=1;
+      S.begruesst=false;wunschIdee(true);startStadtWunsch();zielSetzen()})}}
 }
 function getWorld(){return W}
 function newDayWeather(){const r=Math.random();W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":"Regen",rain:false}}
@@ -1129,6 +1609,7 @@ function worldMinute(){
     if(nb.state==="sleep"){if(h>=7&&h<21&&Math.random()<.05){nb.state="at";nb.hidden=false;nb.until=W.time+15}}
     else if(nb.state==="at"){if(W.time>=nb.until&&Date.now()>(nb.playUntil||0))npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Date.now()>(nb.playUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
   }
+  try{stadtMinute()}catch(e){console.error("Stadt:",e)}
   for(const id in W.robots){const b=W.robots[id];if(b)withBot(b,minute)}
   if(!offline&&h>=6&&h<22&&Math.random()<1/90)trainRun();
 }
@@ -1162,16 +1643,16 @@ function pickHome(){const used=new Set(NPCDEF.map(d=>d.home));for(const id in W.
 function createRobot(cfg,name,keyHash){
   const home=pickHome();if(!home)return null;
   cfg=validCfg(cfg);name=cleanName(name,"Ion");
-  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;
+  const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;st.v17=true;
   W.robots[st.id]=st;
-  withBot(st,()=>{log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000)});
+  withBot(st,()=>{log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000);einstieg();wunschIdee(true);startStadtWunsch();zielSetzen()});
   return st;
 }
 function rebuildRobot(b,cfg,name){withBot(b,()=>{
   cfg=validCfg(cfg);const old=traitsFor(S.cfg),nw=traitsFor(cfg);for(const k in TRAITS){S.traits[k]=clamp(S.traits[k]+(nw[k]-old[k])*.5,.05,.95);S.base[k]=nw[k]}
   S.cfg=cfg;S.name=cleanName(name,S.name);remember("umbau","Du hast mich umgebaut",1);log("Ich wurde umgebaut.");feel(.02,.3);setEx("curious",3500);say("Ich fühle mich anders. Ungewohnt.");
 })}
-function deleteRobot(id){delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
+function deleteRobot(id){const st=W.stadt;if(st&&st.wahl)st.wahl.kandidaten=st.wahl.kandidaten.filter(k=>k.id!==id);delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
 function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":(me.place===S.home?"ist zu Hause":me.place==="werkstatt"&&S.vorhaben?"baut in der Werkstatt an „"+S.vorhaben.titel+"“ ("+vorhabenP()+" %)":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
 function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())return null;if(b.priv&&b.priv!==viewer)return null;return{text:b.text,ms:b.until-Date.now()}}
 /* Was alle sehen dürfen. Gedanken, Tagebuch, Gedächtnis, Gespräche bleiben privat. */
@@ -1181,13 +1662,15 @@ function publicView(viewerId){
     robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
-      vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag}))})})}
+      vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),
+      ziele:ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100)})),wuensche:wuensche().map(w=>({titel:w.titel,warum:w.warum})),stadtWuensche:(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n),
+      amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
-  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now()};
+  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,now:Date.now(),stadt:stadtView()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
   if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
-  o.vorhabenP=vorhabenP();o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
+  o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
   switch(a.type){
@@ -1195,13 +1678,28 @@ function action(b,a){return withBot(b,()=>{
     case"suggest":if(PL[a.place]&&(PUBLIC.includes(a.place)||a.place===S.home))suggest(a.place);break;
     case"wish":wish(String(a.id||""));break;
     case"gift":if(GIFTS[a.name])gift(a.name);break;
-    case"note":{const v=String(a.text||"").trim().slice(0,300);if(v){S.notes.push({text:v,read:false,t:stamp()});think("(Notiz liegt bereit. Er liest sie, wenn er das nächste Mal überlegt.)")}break}
-    case"like":{const w=S.works[+a.index];if(w&&!w.liked){w.liked=true;feel(.15,.1);S.trust=clamp(S.trust+.04,0,1);const pk=w.type==="bild"?"atelier":"bibliothek";S.prefs[pk]=(S.prefs[pk]||0)+.2;remember("like-"+w.titel,"Dir gefällt mein Werk „"+w.titel+"“",.8);if(S.me.state!=="sleep")say("Dir gefällt „"+w.titel+"“? Das bedeutet mir etwas.");S.workRev=(S.workRev||0)+1}break}
+    case"note":{const v=String(a.text||"").trim().slice(0,300);if(v){S.notes.push({text:v,read:false,t:stamp()});ersterSchritt("notiz");think("(Notiz liegt bereit. Er liest sie, wenn er das nächste Mal überlegt.)")}break}
+    case"like":{const w=S.works[+a.index];if(w&&!w.liked){w.liked=true;wunschErfuellt("lob","dir gefällt „"+w.titel+"“");feel(.15,.1);S.trust=clamp(S.trust+.04,0,1);const pk=w.type==="bild"?"atelier":"bibliothek";S.prefs[pk]=(S.prefs[pk]||0)+.2;remember("like-"+w.titel,"Dir gefällt mein Werk „"+w.titel+"“",.8);if(S.me.state!=="sleep")say("Dir gefällt „"+w.titel+"“? Das bedeutet mir etwas.");S.workRev=(S.workRev||0)+1}break}
     case"play":play(a);break;
-    case"hello":if(S.me.state!=="sleep"&&S.me.state!=="trip"&&Date.now()-(S.lastHello||0)>10*60000){S.lastHello=Date.now();need("gesell",6);feel(.06,.05);setEx("happy");say(S.owner?"Da bist du ja, "+S.owner+".":"Da bist du ja.",4500,true)}break;
+    case"gesehen":if(a.what==="haus"||a.what==="liste")ersterSchritt(a.what);break;
+    case"einstieg":einstieg().aus=!!a.aus;break;
+    case"hello":if(S.me.state!=="sleep"&&S.me.state!=="trip"&&!S.begruesst){S.lastHello=Date.now();begruessen();break}
+      if(S.me.state!=="sleep"&&S.me.state!=="trip"&&Date.now()-(S.lastHello||0)>10*60000){S.lastHello=Date.now();need("gesell",6);feel(.06,.05);setEx("happy");say(S.owner?"Da bist du ja, "+S.owner+".":"Da bist du ja.",4500,true)}break;
   }
   return true;
 })}
-function talkTo(b,txt){return withBot(b,()=>talk(String(txt||"").slice(0,400)))}
+function talkTo(b,txt){return withBot(b,()=>{ersterSchritt("hallo");return talk(String(txt||"").slice(0,400))})}
+function stadtView(){
+  const st=stadt(),a=st.amt,w=st.wahl,b=st.bau;
+  const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
+  return{
+    amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
+    wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,kandidaten:w.kandidaten.map(k=>({id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
+    letzteWahl:st.letzteWahl||null,
+    bau:b?{art:b.art,titel:b.titel,p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
+    gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
+    wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende})),
+    chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
+}
 
 module.exports={worldMinute,catchUp,newWorld,setWorld,getWorld,syncClock,worldSecond,createRobot,rebuildRobot,deleteRobot,publicView,privateView,publicWorks,action,talkTo,localMinute,PL,PUBLIC};
