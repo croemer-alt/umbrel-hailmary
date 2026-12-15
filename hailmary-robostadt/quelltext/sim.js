@@ -1241,8 +1241,9 @@ function passtVersprechen(b,k){
 const WK_FRAGE=["Du willst Bürgermeister werden, {k}? Warum {akk}?","{k}, was hast du eigentlich vor, wenn du gewinnst?","Ich habe gehört, du kandidierst. Was versprichst du?"];
 const WK_JA=["Das gefällt mir. Ich glaube, ich wähle dich.","{akk}? Genau das fehlt hier.","Gute Idee. Du hast meine Stimme, wahrscheinlich."];
 const WK_NEIN=["Hm. {akk} brauche ich eigentlich nicht.","Ich weiß nicht. Mir wäre etwas anderes wichtiger.","Klingt nett, aber überzeugt bin ich noch nicht."];
-const WK_FRAGE_NPC=["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.","Übermorgen ist Wahl, {n}. Ich verspreche {akk}."];
-function fuell(t,o){return t.replace("{k}",o.k||"").replace("{n}",o.n||"").replace("{akk}",o.akk||"")}
+const WK_FRAGE_NPC=["{n}, darf ich auf deine Stimme hoffen? Ich will {akk} bauen.","{Wann} ist Wahl, {n}. Ich verspreche {akk}."];
+const wahlWann=w=>{const d=w.wahlTag-W.day;return d<=0?"heute":d===1?"morgen":d===2?"übermorgen":"am "+w.datum};
+function fuell(t,o){return t.replace("{k}",o.k||"").replace("{n}",o.n||"").replace("{akk}",o.akk||"").replace("{Wann}",o.Wann||"")}
 function wahlkampf(o){
   const w=stadt().wahl;if(!w||offline&&Math.random()<.5)return false;
   const ich=w.kandidaten.find(k=>k.id===S.id),er=w.kandidaten.find(k=>k.id===o.id);
@@ -1266,7 +1267,7 @@ function wahlkampf(o){
   if(ich&&o.npc&&Math.random()<.6){
     const d=VB(ich.versprechen),R=S.rel[o.id],ja=(R?R.f:0)+Math.random()*.6>.45;
     meinung(w,o.id,S.id,ja?.4:-.2);
-    sag(S.id,fuell(rnd(WK_FRAGE_NPC),{n:o.name,akk:d.akk}),0);
+    sag(S.id,fuell(rnd(WK_FRAGE_NPC),{n:o.name,akk:d.akk,Wann:(x=>x[0].toUpperCase()+x.slice(1))(wahlWann(w))}),0);
     sag(o.id,ja?rnd(["Mal sehen. Klingt aber gut.","Vielleicht. Du warst immer nett zu mir.","Ich überleg's mir. Eher ja."]):rnd(["Hm. Ich wähle, wen ich will.","Erst mal sehen, was die anderen sagen."]),4200);
     wkNotiz(w,S.name+" wirbt bei "+o.name+" für "+d.akk+(ja?". "+o.name+" ist angetan.":". "+o.name+" bleibt zurückhaltend."));
     return true;
@@ -1547,7 +1548,7 @@ function stadtMinute(){
 function stadtLage(){
   const st=stadt(),a=st.amt,w=st.wahl,b=st.bau,out=[];
   if(a)out.push(a.id===S.id?"DU bist Bürgermeister (bis "+a.bisDatum+"). Du kannst Streit schlichten, rufst am "+a.festDatum+" ein Stadtfest aus und hast "+VB(a.versprechen).akk+" versprochen.":"Bürgermeister ist "+a.name+" (bis "+a.bisDatum+").");
-  if(w)out.push("Bürgermeisterwahl am "+w.datum+" um 18 Uhr. Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+"."+(w.kandidaten.some(k=>k.id===S.id)?" Du kandidierst selbst.":""));
+  if(w)out.push("Bürgermeisterwahl "+wahlWann(w)+(wahlWann(w).startsWith("am ")?"":" ("+w.datum+")")+" um 18 Uhr. Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+"."+(w.kandidaten.some(k=>k.id===S.id)?" Du kandidierst selbst.":""));
   if(b)out.push("Gemeinsamer Bau: "+b.titel+", "+Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100))+" % gebaut, "+b.muenzen+" von "+b.muenzZiel+" Münzen gespendet. Du kannst an der Baustelle (Schlüssel bau) helfen.");
   if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>g.titel).join(", ")+".");
   const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
@@ -1968,7 +1969,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
     if(j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"gespraech");
     if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
-    return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:kurz(j.antwort,220)};
+    return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:kurz(j.antwort,450)};
   });
 }
 /* Gespräch mit dem eigenen Menschen. Antworten sind privat: nur der Besitzer sieht die Sprechblase. */

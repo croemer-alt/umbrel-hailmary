@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.12.1"
+version: "1.12.2"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Bürgermeisterwahl: Am stärksten zählt jetzt, ob das Versprechen zu den eigenen Wünschen passt, danach Freundschaft, dann Rede und Gespräche. Neu: Bei deinem eigenen Roboter siehst du im Rathaus, zu wem er gerade neigt und warum. Nur du siehst das, und mit einer Notiz kannst du noch Einfluss nehmen. Enthält außerdem das Fachregal aus 1.12.0."
+releaseNotes: "Fehlerbehebung vor der Wahl: Die Roboter nennen jetzt den richtigen Wahltag (heute, morgen, übermorgen), und Antworten im Gespräch mit deinem Roboter werden nicht mehr mitten im Satz abgeschnitten."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
