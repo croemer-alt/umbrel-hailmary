@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.7.1"
+version: "1.8.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Kleine Verbesserungen: Jeder Roboter begründet seine Gebäudewünsche jetzt mit eigenen Worten, aus seinen Erlebnissen, Freunden, Geschenken und seinem Wesen, statt alle mit demselben Satz. Gibt es später ein echtes Erlebnis dazu, ersetzt es die erste Begründung. Bestehende Wünsche bekommen beim Update eine eigene Begründung. Lange Sätze im Tagebuch werden nicht mehr mitten im Wort abgeschnitten, sondern enden mit „…“. Der leere „…“-Eintrag in der Liste des Gesagten ist weg."
+releaseNotes: "Neu: Die Roboter erfinden eigene Gebäude. Etwa einmal pro Woche denkt sich ein Roboter aus seinen Erlebnissen ein Gebäude für die Stadt aus, mit Name, Begründung, Zweck, Öffnungszeiten und eigenem Aussehen (Haus, Turm, Kuppel oder offener Platz, Farbe, Höhe, Laternen, Fahne, Bänke, Pflanzen, Säulen oder Lichterkette). Er erzählt anderen davon, und wer die Idee mag, wünscht sie sich auch. Im Rathaus steht, von wem die Idee stammt. Gebaut wird wie bisher: Ein Kandidat verspricht sie bei der Wahl, danach bauen alle gemeinsam. Braucht die KI; ohne KI bleibt es bei den festen Gebäuden."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

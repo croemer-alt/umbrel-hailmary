@@ -43645,6 +43645,7 @@ var require_sim = __commonJS({
       }
       if (k === S.home) {
         tryCreate("text");
+        ideeVielleicht();
         if (!S.items.includes("Blume") && S.needs.gesell < 45 && Math.random() < 0.2) itemWunsch("Blume", "damit es zu Hause nicht so leer ist");
       }
       if (k === "bibliothek" && !S.items.includes("Buch") && Math.random() < 0.15) itemWunsch("Buch", "damit ich auch drau\xDFen auf einer Bank lesen kann");
@@ -44484,7 +44485,12 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       }
       if (!o.npc && o.bot) {
         metBy(o.bot, S);
-        if (Math.random() < 0.35) {
+        if (Math.random() < 0.3) {
+          const me_ = S, idee = ideeErzaehlen(o.bot);
+          if (idee) setTimeout(() => {
+            if (W.robots[me_.id]) withBot(me_, () => say(idee, 6e3));
+          }, 16e3);
+        } else if (Math.random() < 0.35) {
           const me_ = S, tipp = empfehlen(o.bot);
           if (tipp) setTimeout(() => {
             if (W.robots[me_.id]) withBot(me_, () => say(tipp, 5e3));
@@ -44927,7 +44933,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       { id: "E", x: 1360, y: 95, w: 150, h: 105, door: [1435, 200] },
       { id: "F", x: 185, y: 95, w: 150, h: 105, door: [260, 200] }
     ];
-    var SWQUELLE = { mangel: "Etwas fehlt", voll: "Zu voll", zu: "Schon geschlossen", buch: "Aus einem Buch", rechner: "Vom Rechner", erlebnis: "Gemeinsames Erlebnis", start: "Erster Eindruck" };
+    var SWQUELLE = { mangel: "Etwas fehlt", voll: "Zu voll", zu: "Schon geschlossen", buch: "Aus einem Buch", rechner: "Vom Rechner", erlebnis: "Gemeinsames Erlebnis", start: "Erster Eindruck", idee: "Eigene Idee", erzaehlt: "Von anderen geh\xF6rt" };
     var KEINBAU = { n: "Feste und gute Nachbarschaft", akk: "mehr Feste und gute Nachbarschaft" };
     var VB = (art) => STADTBAU[art] || KEINBAU;
     function stadt() {
@@ -44957,6 +44963,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     }
     function ortFuer(slot, art, bau) {
       const b = STADTBAU[art], p = { n: bau ? "Baustelle: " + b.n : b.n, x: slot.x, y: slot.y, w: slot.w, h: slot.h, door: slot.door.slice(), col: b.col, ht: b.ht, stadt: art, slot: slot.id };
+      if (b.form) p.form = b.form;
       if (bau) {
         Object.assign(p, { fill: {}, dur: [40, 70], open: [8, 18], bau: true });
       } else {
@@ -45124,6 +45131,126 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const konkret = pool.length > 1 && pool[pool.length - 1] === c[c.length - 1] ? pool.slice(0, -1) : pool;
       return rnd(konkret);
     }
+    var IDEE_FORMEN = ["haus", "turm", "kuppel", "frei"];
+    var IDEE_SCHMUCK = ["laternen", "fahne", "baenke", "pflanzen", "saeulen", "lichterkette"];
+    var IDEE_ABSTAND = 7;
+    var IDEE_MAX = 10;
+    function ideen() {
+      const st = stadt();
+      return st.ideen || (st.ideen = {});
+    }
+    function ideeRegistrieren(id, d) {
+      STADTBAU[id] = d;
+    }
+    function ideenLaden() {
+      for (const id in ideen()) ideeRegistrieren(id, ideen()[id]);
+    }
+    function ideeBenutzt(id) {
+      const st = stadt();
+      if (st.gebaeude.some((g) => g.art === id) || st.bau && st.bau.art === id) return true;
+      if (st.wahl && st.wahl.kandidaten.some((k) => k.versprechen === id)) return true;
+      if (st.amt && st.amt.versprechen === id) return true;
+      for (const rid in W.robots) if ((W.robots[rid].stadtWuensche || []).some((x) => x.art === id)) return true;
+      return false;
+    }
+    function ideenAufraeumen() {
+      const I = ideen();
+      for (const id in I) if (!ideeBenutzt(id)) {
+        delete I[id];
+        delete STADTBAU[id];
+      }
+    }
+    var ideeText = (s, n) => String(s || "").replace(/[<>"`{}]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+    function ideePruefen(j) {
+      if (!j || typeof j !== "object") return null;
+      const n = ideeText(j.name, 24);
+      if (n.length < 3) return null;
+      if (Object.values(STADTBAU).some((b) => b.n.toLowerCase() === n.toLowerCase()) || Object.values(PL).some((p) => p.n && p.n.toLowerCase() === n.toLowerCase())) return null;
+      const f = j.form && typeof j.form === "object" ? j.form : {};
+      const typ = IDEE_FORMEN.includes(f.typ) ? f.typ : "haus";
+      const farbe = /^#[0-9a-fA-F]{6}$/.test(f.farbe || "") ? f.farbe : rnd(["#8c7b6a", "#6f7f8a", "#9a8468", "#7a6a80", "#6f8063"]);
+      const hoehe = typ === "frei" ? 0 : clamp(Math.round((+f.hoehe || 5) * 2) / 2, 3, typ === "turm" ? 11 : 8);
+      const schmuck = (Array.isArray(f.schmuck) ? f.schmuck : []).filter((x) => IDEE_SCHMUCK.includes(x)).slice(0, 3);
+      let o = Array.isArray(j.open) ? j.open.map((x) => Math.round(+x)) : [9, 20];
+      let von = clamp(o[0] || 9, 6, 20), bis = clamp(o[1] || 20, von + 3, 23);
+      const fill = {};
+      for (const k of (Array.isArray(j.beduerfnisse) ? j.beduerfnisse : []).filter((k2) => NEEDS[k2] && k2 !== "akku").slice(0, 2)) fill[k] = Object.keys(fill).length ? 14 : 26;
+      if (!Object.keys(fill).length) fill.gesell = 20;
+      const gross = typ === "frei" ? 4 : hoehe;
+      const def = {
+        n,
+        akk: ideeText(j.akk, 32) || n,
+        typ: typ === "frei" ? "frei" : "haus",
+        fill,
+        open: [von, bis],
+        dur: [25, 45],
+        col: farbe,
+        ht: hoehe,
+        muenzen: Math.round(14 + gross * 2),
+        arbeit: Math.round(360 + gross * 30),
+        warum: ideeText(j.warum, 140) || "weil ich mir das selbst ausgedacht habe",
+        doing: ideeText(j.doing, 60) || "ist im " + n,
+        at: ideeText(j.at, 40) || "im " + n,
+        go: ideeText(j.go, 40) || "zum " + n,
+        tat: ideeText(j.tat, 30) || "Besuch: " + n,
+        info: ideeText(j.info, 120) || "Eine eigene Idee der Roboter.",
+        form: { typ, farbe, hoehe, schmuck }
+      };
+      if (!/^(weil|damit|seit|denn)\b/i.test(def.warum)) def.warum = "weil " + def.warum.replace(/^./, (c) => c.toLowerCase());
+      if (+j.preis > 0) def.cost = Math.min(3, Math.round(+j.preis));
+      return def;
+    }
+    function ideeVielleicht() {
+      if (!brainOk(S) || offline || rt().ideeLaeuft) return;
+      if (S.day < 2 || S.day - (S.ideeTag || -99) < IDEE_ABSTAND) return;
+      if (Math.random() > 0.12) return;
+      ideenAufraeumen();
+      if (Object.keys(ideen()).filter((id) => !gebaut(id)).length >= IDEE_MAX) return;
+      const bot = S, R_ = rt();
+      R_.ideeLaeuft = true;
+      S.ideeTag = S.day;
+      const vorhanden = [...Object.values(PL).filter((p2) => p2.n && !p2.home).map((p2) => p2.n), ...Object.values(STADTBAU).map((b) => b.n)];
+      const p = lagebild() + `
+Du denkst dar\xFCber nach, was der Stadt noch fehlt. Erfinde ein eigenes Geb\xE4ude oder einen Ort f\xFCr alle, der zu dir und deinen echten Erlebnissen passt. Kein Geb\xE4ude, das es schon gibt oder schon gew\xFCnscht wird: ${[...new Set(vorhanden)].join(", ")}.
+Es muss f\xFCr kleine Roboter in einer ruhigen Kleinstadt Sinn ergeben. Begr\xFCnde nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
+Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fl\xE4che ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
+Bed\xFCrfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter((k) => k !== "akku").join(", ")}.
+Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil \u2026 (1 Satz, deine eigene Begr\xFCndung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. h\xF6rt Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 W\xF6rter, z. B. Musik h\xF6ren","open":[von,bis],"beduerfnisse":["\u2026"],"preis":0,"form":{"typ":"\u2026","farbe":"#\u2026\u2026","hoehe":5,"schmuck":["\u2026"]},"gedanke":"1 Satz Ich-Form"}`;
+      ask(p, "idee", bot).catch(() => null).then((j) => withBot(bot, () => {
+        R_.ideeLaeuft = false;
+        if (!W.robots[bot.id]) return;
+        const d = ideePruefen(j);
+        if (!d) return;
+        const id = "i_" + crypto2.randomBytes(3).toString("hex");
+        Object.assign(d, { von: S.name, vonId: S.id, datum: stamp(), tag: W.day });
+        ideen()[id] = d;
+        ideeRegistrieren(id, d);
+        S.stadtWuensche = S.stadtWuensche || [];
+        stadtWunsch(id, d.warum, "idee", true);
+        if (j.gedanke) think(ideeText(j.gedanke, 200), true);
+        say("Ich habe eine Idee f\xFCr die Stadt: " + d.akk + ".", 6e3);
+        setEx("excited", 4e3);
+        remember("idee-" + id, "Meine eigene Idee: " + d.n, 0.9);
+        chronik(S.name + " hat eine Idee f\xFCr die Stadt: " + d.akk + ". " + d.info);
+      }));
+    }
+    function ideeErzaehlen(other) {
+      const meine = (S.stadtWuensche || []).filter((x2) => x2.art.startsWith("i_") && STADTBAU[x2.art] && !gebaut(x2.art));
+      if (!meine.length) return "";
+      const x = rnd(meine), d = STADTBAU[x.art], von = S.name;
+      const passt = withBot(other, () => {
+        if ((S.stadtWuensche || []).some((y) => y.art === x.art)) return false;
+        const lust2 = Object.keys(d.fill).reduce((a, k) => a + (100 - (S.needs[k] || 50)) / 100, 0) / Object.keys(d.fill).length;
+        if (Math.random() > 0.25 + lust2 * 0.5) return false;
+        const wer = d.von === von ? von + " sich das ausgedacht hat" : von + " mir davon erz\xE4hlt hat";
+        return stadtWunsch(x.art, "weil " + wer + " und ich " + (lust2 > 0.5 ? "das gerade gut brauchen k\xF6nnte" : "die Idee mag"), "erzaehlt", true);
+      });
+      if (passt) withBot(other, () => {
+        log(von + " hat mir von " + d.akk + " erz\xE4hlt. Das w\xFCnsche ich mir jetzt auch.");
+        remember("idee-gehoert-" + x.art, von + " hat die Idee: " + d.n, 0.6);
+      });
+      return d.vonId === S.id ? "Ich habe da eine Idee: " + d.akk + ". " + d.info : "Hast du schon von der Idee geh\xF6rt? " + d.akk[0].toUpperCase() + d.akk.slice(1) + ".";
+    }
     function rangliste() {
       const m = {};
       for (const id in W.robots) {
@@ -45133,6 +45260,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
           const e = m[x.art] || (m[x.art] = { art: x.art, n: STADTBAU[x.art].n, punkte: 0, von: [], gruende: [] });
           e.punkte += 1 + Math.min(2, ((x.n || 1) - 1) * 0.25);
           e.von.push(b.name);
+          if (STADTBAU[x.art].vonId && !e.idee) e.idee = { von: STADTBAU[x.art].von, info: STADTBAU[x.art].info };
           if (e.gruende.length < 3) e.gruende.push({ von: b.name, warum: x.warum, quelle: SWQUELLE[x.quelle] || "" });
         }
       }
@@ -46494,6 +46622,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         }
       }
       stadt();
+      ideenLaden();
       orteAktualisieren();
       for (const id in W.robots) {
         const b = W.robots[id];
@@ -46877,7 +47006,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       const st = stadt(), a = st.amt, w = st.wahl, b = st.bau;
       const orte = Object.keys(PL).filter((k) => k === "bau" || k.startsWith("s_")).map((k) => {
         const p = PL[k];
-        return { k, n: p.n, x: p.x, y: p.y, w: p.w, h: p.h, door: p.door, open: p.open, fill: p.fill, cost: p.cost || 0, col: p.col, ht: p.ht, art: p.stadt, slot: p.slot, bau: !!p.bau, frei: !!p.frei, area: p.area || null, doing: DOING[k], info: STADTBAU[p.stadt].info, p: p.bau && b ? Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)) : 100 };
+        return { k, n: p.n, x: p.x, y: p.y, w: p.w, h: p.h, door: p.door, open: p.open, fill: p.fill, cost: p.cost || 0, col: p.col, ht: p.ht, art: p.stadt, slot: p.slot, bau: !!p.bau, frei: !!p.frei, area: p.area || null, form: p.form || null, doing: DOING[k], info: STADTBAU[p.stadt].info, p: p.bau && b ? Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)) : 100 };
       });
       return {
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
@@ -46885,7 +47014,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         letzteWahl: st.letzteWahl || null,
         bau: b ? { art: b.art, titel: b.titel, p: Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)), muenzen: b.muenzen, muenzZiel: b.muenzZiel, std: Math.round(b.arbeit / 6) / 10, zielStd: Math.round(b.arbeitZiel / 60), von: b.von, datum: b.datum, gruende: b.gruende || [], helfer: Object.values(b.helfer).map((h) => ({ name: h.name, min: Math.round(h.min), muenzen: h.muenzen, npc: !!h.npc })).sort((x, y) => y.min - x.min) } : null,
         gebaeude: st.gebaeude.map((g) => ({ art: g.art, titel: g.titel, datum: g.datum, von: g.von, helfer: g.helfer })),
-        wuensche: rangliste().slice(0, 6).map((r) => ({ art: r.art, n: r.n, von: r.von, gruende: r.gruende })),
+        wuensche: rangliste().slice(0, 6).map((r) => ({ art: r.art, n: r.n, von: r.von, gruende: r.gruende, idee: r.idee || null })),
         chronik: st.chronik.slice(0, 12),
         fest: !!st.fest,
         orte,
