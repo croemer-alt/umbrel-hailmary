@@ -135,6 +135,12 @@ function adminApi(req, res, p, body) {
   }
   if (p === "/api/admin/config") { config.update(body); return send(res, 200, { ok: true, budget: brain.summary(W) }); }
   if (p === "/api/admin/remove") { if (W.robots[body.id]) { sim.deleteRobot(body.id); saveWorld(); } return send(res, 200, { ok: true }); }
+  // Neuer Schlüssel für einen Roboter, wenn der Besitzer sich ausgesperrt hat. Der alte Schlüssel gilt danach nicht mehr.
+  if (p === "/api/admin/newkey") {
+    const b = W.robots[body.id]; if (!b) return send(res, 404, { error: "Roboter nicht gefunden." });
+    const key = crypto.randomBytes(24).toString("base64url"); b.keyHash = sha(key); saveWorld();
+    return send(res, 200, { ok: true, key, name: b.name });
+  }
   if (p === "/api/admin/backup") { res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=robostadt-welt.json" }); return res.end(JSON.stringify(W)); }
   return send(res, 404, { error: "unbekannt" });
 }

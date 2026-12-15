@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.14.0"
+version: "1.14.1"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Keine starre 22-Uhr-Regel mehr: Jeder Roboter hat jetzt seinen eigenen Schlafrhythmus (Nachteule, Frühaufsteher oder dazwischen, zu sehen unter Charakter). Redest oder spielst du abends mit ihm, bleibt er wach, bis spätestens 1 Uhr. Wer spät ins Bett geht, schläft am nächsten Morgen länger und ist trotzdem etwas müde."
+releaseNotes: "Ausgesperrt? In den Einstellungen gibt es beim Roboter jetzt den Knopf „Neuer Link“. Mit dem Admin-Passwort bekommt der Roboter einen neuen Zugangslink, der alte gilt nicht mehr. Der Roboter selbst bleibt unverändert. Den neuen Link nur auf dem Gerät des Besitzers öffnen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
