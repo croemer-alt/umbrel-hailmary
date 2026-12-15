@@ -227,8 +227,11 @@ function decide(){
   const me=S.me,n=S.needs,h=hour();
   readNotes();
   if(S.pending){const pk=S.pending;S.pending=null;think("Ich gehe "+GO(pk)+", weil du mich darum gebeten hast.");goTo(me,pk);return}
-  if(n.ruhe<22||((h>=22||h<6)&&n.ruhe<80)){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
-  if(me.place===S.home&&(h>=22||h<5)&&n.ruhe<90){fallAsleep("abend");return}
+  // Nachts (22–6 Uhr) wird immer geschlafen, auch wenn die Ruhe noch hoch ist:
+  // Schlaf ist auch die Zeit, in der der Tag sortiert wird (Gedächtnis, Charakter).
+  const nacht=h>=22||h<6;
+  if(me.place===S.home&&nacht){fallAsleep("abend");return}
+  if(n.ruhe<22||nacht){think(n.ruhe<22?"Ich bin erschöpft. Nach Hause.":"Es ist spät. Zeit zu schlafen.");goTo(me,S.home,{sleep:true});return}
   const list=scorePlaces();
   let pick=list.find(x=>x.afford)||{k:S.home,s:0,friends:[]};
   if(brainOk(S)&&!offline&&Date.now()-S.lastAI>AI_GAP_MS&&!rt().aiBusy){S.lastAI=Date.now();aiDecide(list,pick);return}
@@ -688,11 +691,11 @@ function minute(){
   const aT=me.state==="sleep"?-.8:n.ruhe<25?-.5:(t.verspielt-.5)*.6+(t.mut<.4?.1:0);
   S.mood.a+=(aT-S.mood.a)*.03;
   for(const m of S.short)m.w*=.9995;
-  if(me.state==="sleep"){if((n.ruhe>=99&&h>=5&&h<22)||(n.ruhe>=80&&h>=7&&h<21&&Math.random()<.03))wakeUp("auto")}
+  if(me.state==="sleep"){if((n.ruhe>=99&&h>=6&&h<22)||(n.ruhe>=80&&h>=7&&h<21&&Math.random()<.03))wakeUp("auto")}
   else if(me.state==="trip"){if(S.time>=me.until)tripReturn()}
   else if(me.state!=="walk"&&n.ruhe<4)fallAsleep("erschoepft");
   else if(me.state==="at"){
-    if((h>=23||h<5)&&me.place!==S.home&&S.time<me.until-1)me.until=S.time;
+    if((h>=22||h<6)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
     if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);

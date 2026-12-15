@@ -43419,13 +43419,14 @@ var require_sim = __commonJS({
         goTo(me, pk);
         return;
       }
-      if (n.ruhe < 22 || (h >= 22 || h < 6) && n.ruhe < 80) {
-        think(n.ruhe < 22 ? "Ich bin ersch\xF6pft. Nach Hause." : "Es ist sp\xE4t. Zeit zu schlafen.");
-        goTo(me, S.home, { sleep: true });
+      const nacht = h >= 22 || h < 6;
+      if (me.place === S.home && nacht) {
+        fallAsleep("abend");
         return;
       }
-      if (me.place === S.home && (h >= 22 || h < 5) && n.ruhe < 90) {
-        fallAsleep("abend");
+      if (n.ruhe < 22 || nacht) {
+        think(n.ruhe < 22 ? "Ich bin ersch\xF6pft. Nach Hause." : "Es ist sp\xE4t. Zeit zu schlafen.");
+        goTo(me, S.home, { sleep: true });
         return;
       }
       const list = scorePlaces();
@@ -44448,12 +44449,16 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       S.mood.a += (aT - S.mood.a) * 0.03;
       for (const m of S.short) m.w *= 0.9995;
       if (me.state === "sleep") {
-        if (n.ruhe >= 99 && h >= 5 && h < 22 || n.ruhe >= 80 && h >= 7 && h < 21 && Math.random() < 0.03) wakeUp("auto");
+        if (n.ruhe >= 99 && h >= 6 && h < 22 || n.ruhe >= 80 && h >= 7 && h < 21 && Math.random() < 0.03) wakeUp("auto");
       } else if (me.state === "trip") {
         if (S.time >= me.until) tripReturn();
       } else if (me.state !== "walk" && n.ruhe < 4) fallAsleep("erschoepft");
       else if (me.state === "at") {
-        if ((h >= 23 || h < 5) && me.place !== S.home && S.time < me.until - 1) me.until = S.time;
+        if ((h >= 22 || h < 6) && !S.game) {
+          if (me.place !== S.home) {
+            if (S.time < me.until - 1) me.until = S.time;
+          } else if (me.until > S.time + 15) me.until = S.time + 15;
+        }
         if (S.time >= me.until && !S.game) {
           finish(me.place);
           if (me.state === "at") decide();
