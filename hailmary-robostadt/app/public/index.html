@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robo-Stadt</title>
+<title>Small Souls</title>
 <link rel="icon" href="data:,">
 <meta name="claude:search" content="Ein 3D-Prototyp für ein KI-Wesen: Man erschafft einen kleinen Roboter und schaut mit frei beweglicher Kamera zu, wie er in einer ruhigen 3D-Kleinstadt selbstständig lebt, denkt, Freunde trifft, schmutzig wird, in die Waschanlage fährt und gelegentlich eigene Texte und Bilder erschafft. Kollegen können ihre Roboter in dieselbe Stadt bringen. Eine Lebenssimulation mit sichtbarem Innenleben.">
 <style>
@@ -145,7 +145,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 <body>
 <div class="wrap">
 <header>
-  <h1 id="title">Robo-Stadt</h1>
+  <h1 id="title">Small Souls</h1>
   <span id="clock">Tag 1 · 08:00</span>
     <button id="soundBtn">Ton aus</button>
   <button id="helpBtn" aria-label="Hilfe: Was bedeutet was?" title="Was bedeutet was?">?</button>
@@ -162,7 +162,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <div id="card" hidden><button class="x" id="cardX" aria-label="Schließen">×</button><h3 id="cTitle"></h3><div id="cBody"></div><button class="go pri" id="cGo">Vorschlagen</button></div>
 </section>
 
-<section class="card guestonly" style="margin-top:14px"><h2>Willkommen in der Robo-Stadt</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
+<section class="card guestonly" style="margin-top:14px"><h2>Willkommen in Bitsbury</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
 <section class="card mine" id="einstiegC" hidden style="margin-top:14px">
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
   <div class="gruss" id="eGruss" hidden></div>
@@ -527,14 +527,14 @@ function dispWerbung(c,w,h){const PINK=DPINK,GRUEN=DGRUEN,F=DF;
     c.fillStyle=GRUEN;["JETZT HIER","WERBEZEIT","BUCHEN!"].forEach((t,i)=>c.fillText(t,tx,330+i*64));
 }
 function dispWrap(c,t,x,y,maxW,lh,maxL){const ws=String(t).split(" ");let l="",n=0;for(const wd of ws){const tt=l?l+" "+wd:wd;if(c.measureText(tt).width>maxW&&l){if(n===maxL-1){c.fillText(l+" …",x,y+n*lh);return n+1}c.fillText(l,x,y+n*lh);n++;l=wd}else l=tt}if(l){c.fillText(l,x,y+n*lh);n++}return n}
-function dispKopf(c,w,t,col){c.fillStyle="#08080a";c.fillRect(0,0,w,576);c.fillStyle=col;c.fillRect(0,0,w,10);c.textAlign="left";c.textBaseline="alphabetic";c.font=`900 50px ${DF}`;c.fillStyle=col;c.fillText(t.toUpperCase(),48,86);c.font=`800 22px ${DF}`;c.fillStyle="#6b6b75";c.textAlign="right";c.fillText("ROBO-STADT · RATHAUS",w-44,80);c.textAlign="left"}
+function dispKopf(c,w,t,col){c.fillStyle="#08080a";c.fillRect(0,0,w,576);c.fillStyle=col;c.fillRect(0,0,w,10);c.textAlign="left";c.textBaseline="alphabetic";c.font=`900 50px ${DF}`;c.fillStyle=col;c.fillText(t.toUpperCase(),48,86);c.font=`800 22px ${DF}`;c.fillStyle="#6b6b75";c.textAlign="right";c.fillText(((WD&&WD.stadtName)||"Small Souls").toUpperCase()+" · RATHAUS",w-44,80);c.textAlign="left"}
 function dispZeichnen(x){const c=dispCv.getContext("2d"),w=1024,h=576;c.save();
   if(!x||x.art==="werbung")dispWerbung(c,w,h);
   else if(x.art==="uhr"){const hr=SKYOV.h!=null?SKYOV.h:wHour(),hh=Math.floor(hr)%24,mm=Math.floor((hr%1)*60),wx=skyWeather();dispKopf(c,w,"Uhrzeit & Wetter",DGRUEN);
     c.textAlign="center";c.font=`900 200px ${DF}`;c.fillStyle="#fff";c.fillText(String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"),w/2-110,350);
     const ic=wx.snow?"❄":wx.rain?"☂":wx.type==="bewölkt"?"☁":hh>=7&&hh<17?"☀":"☾";c.font=`120px ${DF}`;c.fillStyle=DPINK;c.fillText(ic,w-190,330);
     c.font=`800 44px ${DF}`;c.fillStyle=DGRUEN;c.fillText(wx.type==="klar"?(hh>=7&&hh<17?"Sonnig":"Klar"):wx.type,w-190,420);
-    const dn=WD&&WD.day?"Tag "+WD.day+" in der Robo-Stadt":"";c.font=`700 30px ${DF}`;c.fillStyle="#8d8d98";c.fillText(dn,w/2-110,450)}
+    const dn=WD&&WD.day?"Tag "+WD.day+" in "+((WD&&WD.stadtName)||"Small Souls"):"";c.font=`700 30px ${DF}`;c.fillStyle="#8d8d98";c.fillText(dn,w/2-110,450)}
   else if(x.art==="nachrichten"){dispKopf(c,w,x.kopf,DPINK);c.font=`800 40px ${DF}`;let y=170;for(const z of x.zeilen){c.fillStyle=DGRUEN;c.fillText("■",48,y);c.fillStyle="#fff";y+=dispWrap(c,z,100,y,870,50,2)*50+24;if(y>540)break}}
   else if(x.art==="werk"){dispKopf(c,w,x.kopf,DGRUEN);c.font=`900 46px ${DF}`;c.fillStyle=DPINK;const img=x.typ==="bild"?dispBild.get(x.rid+"|"+x.titel):null;
     if(x.typ==="bild"){const bx=48,by=120,bw=520,bh=410;c.fillStyle="#f3efe6";c.fillRect(bx,by,bw,bh);if(img&&img.complete&&img.naturalWidth){const r=Math.min(bw/img.naturalWidth,bh/img.naturalHeight);const iw=img.naturalWidth*r,ih=img.naturalHeight*r;c.drawImage(img,bx+(bw-iw)/2,by+(bh-ih)/2,iw,ih)}
@@ -1160,7 +1160,7 @@ function renderUI(){
   $("newBtn").textContent=S?"Umbauen":"Roboter erschaffen";$("newBtn").disabled=!S&&!stageFree;
   const others=WD.robots.length;
   if(!S){
-    $("title").textContent="Robo-Stadt";$("hName").textContent="Du schaust zu";$("hMood").textContent="";
+    $("title").textContent="Small Souls";$("hName").textContent="Du schaust zu";$("hMood").textContent="";
     $("hDoing").textContent=others?others+(others>1?" Roboter leben":" Roboter lebt")+" hier, dazu die Nachbarn Kiko, Bolzen und Summ.":"Noch lebt hier nur die Nachbarschaft: Kiko, Bolzen und Summ.";
     $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.snow?"Schneefall":WD.weather.type;
     $("quote").hidden=true;
@@ -1482,7 +1482,7 @@ $("admRobots").addEventListener("click",async e=>{const b=e.target.closest("butt
     try{await navigator.clipboard.writeText(link);admMsg("Neuer Link für "+j.name+" erstellt und kopiert.")}catch(_){admMsg("Neuer Link für "+j.name+" erstellt. Bitte unten kopieren.")}
   }catch(err){admMsg(err.message)}});
 $("admRobots").addEventListener("click",async e=>{const b=e.target.closest("button[data-rm]");if(!b)return;if(rmArm!==b.dataset.rm){rmArm=b.dataset.rm;b.textContent="Wirklich?";return}rmArm=null;try{await adminApi("/api/admin/remove",{id:b.dataset.rm});loadAdmin();poll()}catch(err){admMsg(err.message)}});
-$("admBackup").onclick=async()=>{try{const r=await fetch("/api/admin/backup",{method:"POST",headers:{"X-Admin-Password":adminPw}});if(!r.ok)throw new Error("Fehler");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="robostadt-welt-"+new Date().toISOString().slice(0,10)+".json";a.click()}catch(err){admMsg(err.message)}};
+$("admBackup").onclick=async()=>{try{const r=await fetch("/api/admin/backup",{method:"POST",headers:{"X-Admin-Password":adminPw}});if(!r.ok)throw new Error("Fehler");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="smallsouls-welt-"+new Date().toISOString().slice(0,10)+".json";a.click()}catch(err){admMsg(err.message)}};
 
 /* ================= Start ================= */
 function init3D(){
