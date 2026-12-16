@@ -46544,6 +46544,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       else if (st.gebaeude.length) z.push("Neu in der Stadt: " + st.gebaeude[st.gebaeude.length - 1].titel);
       return z.length ? { art: "nachrichten", kopf: "Stadtnachrichten", zeilen: z.slice(0, 4) } : null;
     }
+    function displayBuergermeister() {
+      const st = stadt(), a = st.amt;
+      if (!a) return null;
+      return { art: "buergermeister", kopf: st.wahlfeier ? "Neuer B\xFCrgermeister" : "Unser B\xFCrgermeister", feier: !!st.wahlfeier, id: a.id, name: a.name, stimmen: a.stimmen || 0, von: a.von || 0, versprechen: VB(a.versprechen).n, fest: a.festDatum || "", bis: a.bisDatum || "" };
+    }
     function displayWillkommen() {
       const neu = Object.values(W.robots).filter((b) => b.createdAt && Date.now() - b.createdAt < 3 * 864e5).map((b) => b.name);
       const gs = gaeste().map((g) => g.name).slice(0, 3);
@@ -46552,7 +46557,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function displayFolien() {
       if (displayCache.f && Date.now() - displayCache.t < 2e4) return displayCache.f;
-      const f = [{ art: "werbung" }, displayNachrichten(), { art: "uhr" }, displayWerk(), { art: "werbung" }, displayWillkommen()].filter(Boolean);
+      const bm = displayBuergermeister();
+      const f = (bm && bm.feier ? [bm, { art: "werbung" }, bm, displayNachrichten(), displayWerk(), { art: "werbung" }, bm, { art: "uhr" }, displayWillkommen()] : [{ art: "werbung" }, displayNachrichten(), bm, { art: "uhr" }, displayWerk(), { art: "werbung" }, displayWillkommen()]).filter(Boolean);
       displayCache = { t: Date.now(), f };
       return f;
     }
@@ -46562,17 +46568,19 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function displayText(x) {
       if (!x) return "";
-      return x.art === "werbung" ? PIXXEL : x.art === "uhr" ? "Uhrzeit und Wetter" : x.art === "nachrichten" ? "Stadtnachrichten: " + x.zeilen.join("; ") : x.art === "werk" ? x.kopf + ": \u201E" + x.titel + "\u201C von " + x.von : x.art === "willkommen" ? "Willkommen" + (x.neu.length ? " in der Stadt, " + x.neu.join(", ") : "") + (x.gaeste.length ? (x.neu.length ? "; " : ", ") + "Besuch: " + x.gaeste.join(", ") : "") : "";
+      return x.art === "werbung" ? PIXXEL : x.art === "uhr" ? "Uhrzeit und Wetter" : x.art === "nachrichten" ? "Stadtnachrichten: " + x.zeilen.join("; ") : x.art === "werk" ? x.kopf + ": \u201E" + x.titel + "\u201C von " + x.von : x.art === "buergermeister" ? x.kopf + " " + x.name + ", mit Bild und Amtskette" : x.art === "willkommen" ? "Willkommen" + (x.neu.length ? " in der Stadt, " + x.neu.join(", ") : "") + (x.gaeste.length ? (x.neu.length ? "; " : ", ") + "Besuch: " + x.gaeste.join(", ") : "") : "";
     }
     function displayLage() {
       const f = displayFolien(), w = f.find((x) => x.art === "werk");
-      return "Hinten am Rathaus (Richtung Markt) h\xE4ngt ein gro\xDFer leuchtender Bildschirm. Darauf laufen im Wechsel: " + f.filter((x, i) => !(x.art === "werbung" && i > 0)).map(displayText).join(" | ") + "." + (w && w.rid === S.id ? " Dein eigenes Werk l\xE4uft dort gerade, alle k\xF6nnen es sehen." : "");
+      const wl = stadt().wahl, pl = wl && wl.kandidaten.length && !stadt().wahlfeier ? " Im Wahlkampf h\xE4ngen an den Laternen Wahlplakate aller Kandidaten mit Bild, Name und Versprechen" + (wl.kandidaten.some((k) => k.id === S.id) ? ", auch deins" : "") + "." : "";
+      return "Hinten am Rathaus (Richtung Markt) h\xE4ngt ein gro\xDFer leuchtender Bildschirm. Darauf laufen im Wechsel: " + f.filter((x, i) => !(x.art === "werbung" && i > 0)).map(displayText).join(" | ") + "." + (w && w.rid === S.id ? " Dein eigenes Werk l\xE4uft dort gerade, alle k\xF6nnen es sehen." : "") + pl;
     }
     function displaySpruch() {
       const x = displayJetzt();
       if (!x) return null;
       if (x.art === "werbung") return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.", "Liebe auf den ersten Blick? Mit einem Bildschirm?", "Werbezeit buchen \u2026 was ich wohl zeigen w\xFCrde?", "Das pinke Monster leuchtet ganz sch\xF6n."]);
       if (x.art === "werk") return x.rid === S.id ? pickLine(["Da oben auf dem Bildschirm, das ist meins!", "Mein Werk auf dem gro\xDFen Bildschirm. Ein komisches, sch\xF6nes Gef\xFChl."]) : pickLine(["\u201E" + x.titel + "\u201C von " + x.von + " l\xE4uft auf dem Bildschirm. Gef\xE4llt mir.", "Auf dem Bildschirm: \u201E" + x.titel + "\u201C. Typisch " + x.von + "."]);
+      if (x.art === "buergermeister") return x.id === S.id ? pickLine(["Das bin ja ich, da oben mit der Amtskette!", "Mein Bild auf dem gro\xDFen Bildschirm. Jetzt muss ich mein Versprechen halten."]) : pickLine(["Da ist " + x.name + " mit der Amtskette auf dem Bildschirm.", x.name + " sieht auf dem Bildschirm richtig nach B\xFCrgermeister aus."]);
       if (x.art === "nachrichten") return "Auf dem Bildschirm steht: " + x.zeilen[0] + ".";
       if (x.art === "willkommen" && x.neu.length && !x.neu.includes(S.name)) return "\u201EWillkommen " + x.neu[0] + "\u201C steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
       if (x.art === "willkommen" && x.neu.includes(S.name)) return "Da steht mein Name auf dem Bildschirm!";
@@ -46580,6 +46588,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function displayMinuteBot() {
       const me = S.me, w = displayFolien().find((x) => x.art === "werk");
+      {
+        const st = stadt(), wl = st.wahl;
+        if (wl && wl.kandidaten.length && !st.wahlfeier && !me.hidden && (me.state === "walk" || me.state === "at" && !PL[me.place].inside) && Math.random() < 1 / 70) {
+          const k = rnd(wl.kandidaten);
+          say(k.id === S.id ? pickLine(["Mein Wahlplakat h\xE4ngt an der Laterne. Ganz sch\xF6n ungewohnt, mich da zu sehen.", "Da h\xE4nge ich. Hoffentlich lesen die Leute auch das Versprechen."]) : pickLine(["Auf dem Plakat da: " + k.name + " verspricht " + VB(k.versprechen).akk + ".", "\xDCberall h\xE4ngen jetzt Wahlplakate. " + k.name + " schaut von der Laterne.", k.name + " auf dem Wahlplakat. Gut getroffen."]));
+        }
+      }
       if (w && w.rid === S.id && S.displayWerk !== w.titel) {
         S.displayWerk = w.titel;
         remember("display-" + w.titel, "Mein Werk \u201E" + w.titel + "\u201C lief auf dem gro\xDFen Bildschirm am Rathaus", 0.7);

@@ -432,9 +432,27 @@ function facade(k,w,h,front){
   const m=new T3.MeshStandardMaterial({map,emissiveMap:em,emissive:new T3.Color("#ffffff"),emissiveIntensity:0,roughness:.9});
   nightMats.push(m);return m;
 }
+/* Wahlplakate an den Laternen (1.22.0): nur im Wahlkampf, bis zur Auszählung */
+function plakatTex(k,datum){const cv=document.createElement("canvas");cv.width=360;cv.height=500;const c=cv.getContext("2d");
+  const r=WD.robots.find(v=>v.id===k.id),paint=(r&&r.cfg&&r.cfg.paint)||"#7d3a30";
+  c.fillStyle="#f1ece2";c.fillRect(0,0,360,500);c.fillStyle=paint;c.fillRect(0,0,360,250);
+  const gr=c.createLinearGradient(0,0,0,250);gr.addColorStop(0,"rgba(255,255,255,.18)");gr.addColorStop(1,"rgba(0,0,0,.25)");c.fillStyle=gr;c.fillRect(0,0,360,250);
+  const pc=dispPortrait(k,true);if(pc)c.drawImage(pc,70,0,280,300,40,-8,280,300);
+  c.fillStyle="#1d1f24";c.fillRect(0,250,360,62);c.textAlign="center";c.font=`900 ${k.name.length>9?34:42}px ${DF}`;c.fillStyle="#fff";c.fillText(k.name.toUpperCase(),180,296);
+  c.font=`800 22px ${DF}`;c.fillStyle="#7d3a30";c.fillText("ICH VERSPRECHE:",180,346);c.font=`800 27px ${DF}`;c.fillStyle="#1d1f24";dispWrap(c,k.versprechen,180,382,320,32,3);
+  c.fillStyle=paint;c.fillRect(0,462,360,38);c.font=`800 20px ${DF}`;c.fillStyle="#fff";c.fillText("Bürgermeisterwahl · "+datum+" · 18 Uhr",180,488);
+  const t=new T3.CanvasTexture(cv);t.encoding=T3.sRGBEncoding;t.anisotropy=4;return t}
+function updPlakate(){const st=WD&&WD.stadt,w=st&&st.wahl;const on=!!(w&&w.kandidaten.length&&!st.wahlfeier);
+  const sig=on?JSON.stringify([w.datum,w.kandidaten.map(k=>[k.id,k.name,k.versprechen])]):"";if(sig===plakatSig)return;plakatSig=sig;
+  if(plakatG){scene.remove(plakatG);plakatG.traverse(o=>{if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}if(o.geometry)o.geometry.dispose()});plakatG=null}
+  if(!on)return;plakatG=new T3.Group();scene.add(plakatG);const texs=w.kandidaten.map(k=>plakatTex(k,w.datum));const rahmen=mat("#2b2d30",{metalness:.4});
+  plakatPos.forEach(([x,z,ry],i)=>{const g=new T3.Group();g.position.set(x,0,z);g.rotation.y=ry;plakatG.add(g);
+    const m=new T3.MeshStandardMaterial({map:texs[i%texs.length],roughness:.8});const pl=new T3.Mesh(new T3.PlaneGeometry(.86,1.2),m);pl.position.set(0,2.05,.13);g.add(pl);
+    const bk=pl.clone();bk.rotation.y=Math.PI;bk.position.z=.09;g.add(bk);
+    box(.9,1.24,.03,rahmen,0,2.05,.11,g).castShadow=false;[1.6,2.5].forEach(y=>box(.1,.04,.14,rahmen,0,y,.05,g))})}
 /* Großer Bildschirm hinten am Rathaus (1.21.0): Pixxelbeast-Werbung im Wechsel mit Stadtnachrichten,
    neuestem Werk, Uhrzeit/Wetter und Willkommen. Welche Tafel läuft, gibt der Server vor (stadt.display). */
-let werbeMats=[],werbeLicht=null,dispCv=null,dispTex=null,dispKey="",dispNow=null;const dispBild=new Map();
+let plakatPos=[],plakatG=null,plakatSig="";let werbeMats=[],werbeLicht=null,dispCv=null,dispTex=null,dispKey="",dispNow=null;const dispBild=new Map();
 const DPINK="#ff3fae",DGRUEN="#a6e22e",DF="Manrope,Inter,Arial Black,sans-serif";
 function dispWerbung(c,w,h){const PINK=DPINK,GRUEN=DGRUEN,F=DF;
     c.fillStyle="#08080a";c.fillRect(0,0,w,h);
@@ -478,10 +496,35 @@ function dispZeichnen(x){const c=dispCv.getContext("2d"),w=1024,h=576;c.save();
     if(x.typ==="bild"){const bx=48,by=120,bw=520,bh=410;c.fillStyle="#f3efe6";c.fillRect(bx,by,bw,bh);if(img&&img.complete&&img.naturalWidth){const r=Math.min(bw/img.naturalWidth,bh/img.naturalHeight);const iw=img.naturalWidth*r,ih=img.naturalHeight*r;c.drawImage(img,bx+(bw-iw)/2,by+(bh-ih)/2,iw,ih)}
       c.font=`900 44px ${DF}`;c.fillStyle=DPINK;const n=dispWrap(c,"„"+x.titel+"“",610,180,370,52,4);c.font=`700 32px ${DF}`;c.fillStyle="#fff";c.fillText("von "+x.von,610,180+n*52+20);if(x.ort){c.fillStyle="#8d8d98";c.font=`600 26px ${DF}`;c.fillText(x.ort,610,180+n*52+62)}}
     else{const n=dispWrap(c,"„"+x.titel+"“",48,170,930,54,2);c.font=`700 30px ${DF}`;c.fillStyle="#fff";c.fillText("von "+x.von,48,170+n*54+4);c.font=`italic 500 31px Georgia,serif`;c.fillStyle="#e8e4dc";dispWrap(c,x.text,48,170+n*54+70,930,42,(530-(170+n*54+70))/42|0)}}
+  else if(x.art==="buergermeister"){const GOLD="#f2c14e";dispKopf(c,w,x.kopf,GOLD);
+    if(x.feier){const rz=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v)};for(let i=0;i<80;i++){c.save();c.translate(rz(i)*w,110+rz(i+99)*460);c.rotate(rz(i+7)*3);c.fillStyle=[DPINK,DGRUEN,GOLD,"#fff"][i%4];c.fillRect(-4,-7,8,14);c.restore()}}
+    const gr=c.createRadialGradient(250,330,20,250,330,260);gr.addColorStop(0,"rgba(242,193,78,.35)");gr.addColorStop(1,"rgba(242,193,78,0)");c.fillStyle=gr;c.fillRect(0,100,520,476);
+    const pc=dispPortrait(x);if(pc)c.drawImage(pc,40,110,420,460);
+    c.textAlign="left";c.font=`900 ${x.name.length>9?66:84}px ${DF}`;c.fillStyle="#fff";c.fillText(x.name,500,230);
+    c.font=`800 34px ${DF}`;c.fillStyle=GOLD;c.fillText(x.von?x.stimmen+" von "+x.von+" Stimmen":"im Amt bis "+x.bis,500,285);
+    c.font=`700 30px ${DF}`;c.fillStyle=DGRUEN;const n=dispWrap(c,"Versprochen: "+x.versprechen,500,355,480,40,3);
+    if(x.fest){c.fillStyle="#d8d8e0";c.font=`700 28px ${DF}`;c.fillText("Stadtfest am "+x.fest,500,355+n*40+30)}}
   else if(x.art==="willkommen"){dispKopf(c,w,"Willkommen",DPINK);c.textAlign="center";
     if(x.neu.length){c.font=`800 38px ${DF}`;c.fillStyle="#fff";c.fillText("Neu in der Stadt",w/2,190);c.font=`900 ${x.neu.length>2?64:96}px ${DF}`;c.fillStyle=DGRUEN;dispWrap(c,x.neu.join(" · "),w/2,300,940,90,2)}
     if(x.gaeste.length){c.font=`800 34px ${DF}`;c.fillStyle="#fff";c.fillText("Heute zu Besuch: "+x.gaeste.join(", "),w/2,x.neu.length?500:300)}}
   c.restore();dispTex.needsUpdate=true}
+/* Porträt mit Amtskette für die Bürgermeister-Tafel (1.21.1): eigener kleiner Renderer, einmal je Aussehen */
+let portR=null,portS=null,portC=null;const portBild=new Map();
+function dispPortrait(x,ohneKette){const r=WD&&WD.robots.find(v=>v.id===x.id),n=NPCDEF.find(v=>v.name===x.name),cfg=(r&&r.cfg)||(n&&n.cfg);if(!cfg)return null;
+  const key=JSON.stringify(cfg)+(ohneKette?"-":"");if(portBild.has(key))return portBild.get(key);
+  try{if(!portR){portR=new T3.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});portR.outputEncoding=T3.sRGBEncoding;portR.toneMapping=T3.ACESFilmicToneMapping;portR.setSize(420,460,false);
+      portS=new T3.Scene();portS.add(new T3.HemisphereLight("#f2ecff","#3a2a35",.9));const k=new T3.DirectionalLight("#fff1dc",1.3);k.position.set(2.5,4,4);portS.add(k);const rl=new T3.DirectionalLight("#ff6fc4",.9);rl.position.set(-3,2,-2);portS.add(rl);
+      portC=new T3.PerspectiveCamera(30,420/460,.1,50)}
+    const bot=makeRobot(cfg,1);bot.setFace("happy",null,false);const g=bot.g;portS.add(g);g.rotation.y=-.35;
+    const bb=new T3.Box3().setFromObject(g),sz=bb.getSize(new T3.Vector3()),hgt=sz.y,cy=bb.min.y;
+    const gold=new T3.MeshStandardMaterial({color:"#e8b83a",metalness:.85,roughness:.28});const kette=new T3.Group();
+    const ny=cy+hgt*.56,rad=Math.max(sz.x,sz.z)*.36;
+    for(let i=0;i<16;i++){const t=Math.PI*.12+i/15*Math.PI*.76;const l=new T3.Mesh(new T3.TorusGeometry(.045,.016,6,10),gold);l.position.set(Math.cos(t)*rad,-Math.sin(t)*rad*.55,Math.sin(t)*rad*.35+rad*.65);l.rotation.y=t;kette.add(l)}
+    const med=new T3.Mesh(new T3.CylinderGeometry(.13,.13,.035,24),gold);med.rotation.x=Math.PI/2;med.position.set(0,-rad*.62,rad*1.02);kette.add(med);
+    const st=new T3.Mesh(new T3.CylinderGeometry(.06,.06,.04,5),new T3.MeshStandardMaterial({color:"#ff3fae",emissive:"#ff3fae",emissiveIntensity:.4}));st.rotation.x=Math.PI/2;st.position.set(0,-rad*.62,rad*1.05);kette.add(st);
+    kette.position.set(0,ny,0);if(!ohneKette)g.add(kette);
+    const d=hgt*2.25;portC.position.set(0,cy+hgt*.62,d);portC.lookAt(0,cy+hgt*.5,0);
+    portR.render(portS,portC);const c=document.createElement("canvas");c.width=420;c.height=460;c.getContext("2d").drawImage(portR.domElement,0,0);portS.remove(g);portBild.set(key,c);return c}catch(e){portBild.set(key,null);return null}}
 function dispAktuell(){const d=WD&&WD.stadt&&WD.stadt.display;if(!d||!d.folien||!d.folien.length)return null;return d.folien[Math.floor(Date.now()/d.takt)%d.folien.length]}
 function dispUpdate(){if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
   const hr=SKYOV.h!=null?SKYOV.h:wHour();const key=JSON.stringify(x)+(x&&x.art==="uhr"?Math.floor(hr*60)+skyWeather().type:"");if(key===dispKey)return;dispKey=key;dispNow=x;dispZeichnen(x)}
@@ -571,7 +614,7 @@ function buildWorld(){
   const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE)if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
   let placed=0;for(let i=0;i<1400&&placed<110;i++){const x=rr2(20,2760),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
   const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990],[1880,570],[2170,570],[2560,570],[1880,930],[2170,930],[2560,930],[2230,780]];
-  lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
+  lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);plakatPos.push([p[0],p[1],x===2230?-Math.PI/2:y>960?Math.PI:0]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
   // Regen
   const rg=new T3.BufferGeometry(),N=1600,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=rr2(-30,30);pos[i*3+1]=rr2(0,25);pos[i*3+2]=rr2(-30,30)}rg.setAttribute("position",new T3.BufferAttribute(pos,3));
   rainPts=new T3.Points(rg,new T3.PointsMaterial({color:"#b8c6d4",size:.08,transparent:true,opacity:.6}));rainPts.visible=false;scene.add(rainPts);
@@ -981,7 +1024,7 @@ function frame(t){
     ensureObjs();updDeko();animDeko(T);
     const h=SKYOV.h!=null?SKYOV.h:wHour(),sc=updSky(h,dt,T),wx=skyWeather();
     const ang=(h-6)/12*Math.PI;const tx=controls.target.x,tz=controls.target.z;sun.target.position.set(tx,0,tz);sun.position.set(tx+Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),tz+30);sun.intensity=1.15*sc.k*(wx.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
-    const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);dispUpdate();if(werbeMats.length){werbeMats[0].emissiveIntensity=.85+night*.55;werbeMats[1].emissiveIntensity=.2+night*.6;werbeLicht.intensity=night*1.3}
+    const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);dispUpdate();updPlakate();if(werbeMats.length){werbeMats[0].emissiveIntensity=.85+night*.55;werbeMats[1].emissiveIntensity=.2+night*.6;werbeLicht.intensity=night*1.3}
     if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
     if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>130){trainOn=false;trainG.position.x=-200}}
