@@ -40251,12 +40251,12 @@ var require_credential_chain = __commonJS({
     function buildProvider(config2, credentialsPath, baseURL, options) {
       switch (config2.authentication.type) {
         case "oidc_federation": {
-          const auth = config2.authentication;
-          const identityProvider = resolveIdentityTokenProvider(auth);
+          const auth2 = config2.authentication;
+          const identityProvider = resolveIdentityTokenProvider(auth2);
           if (!identityProvider) {
             throw new types_1.WorkloadIdentityError("oidc_federation config requires an identity token (set authentication.identity_token, ANTHROPIC_IDENTITY_TOKEN_FILE, or ANTHROPIC_IDENTITY_TOKEN)");
           }
-          if (!auth.federation_rule_id) {
+          if (!auth2.federation_rule_id) {
             throw new types_1.WorkloadIdentityError("oidc_federation config requires 'federation_rule_id'. Set it in authentication.federation_rule_id in your profile, or via ANTHROPIC_FEDERATION_RULE_ID (profile takes precedence).");
           }
           if (!config2.organization_id) {
@@ -40264,9 +40264,9 @@ var require_credential_chain = __commonJS({
           }
           const exchange = (0, oidc_federation_1.oidcFederationProvider)({
             identityTokenProvider: identityProvider,
-            federationRuleId: auth.federation_rule_id,
+            federationRuleId: auth2.federation_rule_id,
             organizationId: config2.organization_id,
-            serviceAccountId: auth.service_account_id,
+            serviceAccountId: auth2.service_account_id,
             workspaceId: config2.workspace_id,
             baseURL,
             fetch: options.fetch,
@@ -40296,16 +40296,16 @@ var require_credential_chain = __commonJS({
         }
       }
     }
-    function resolveIdentityTokenProvider(auth) {
-      if (auth.identity_token) {
-        const source = auth.identity_token.source;
+    function resolveIdentityTokenProvider(auth2) {
+      if (auth2.identity_token) {
+        const source = auth2.identity_token.source;
         if (source !== "file") {
           throw new types_1.WorkloadIdentityError(`identity_token.source "${source}" is not supported by this SDK version (only "file")`);
         }
-        if (!auth.identity_token.path) {
+        if (!auth2.identity_token.path) {
           throw new types_1.WorkloadIdentityError(`identity_token.source "file" requires a non-empty path`);
         }
-        return (0, identity_token_1.identityTokenFromFile)(auth.identity_token.path);
+        return (0, identity_token_1.identityTokenFromFile)(auth2.identity_token.path);
       }
       const tokenFile = (0, env_1.readEnv)("ANTHROPIC_IDENTITY_TOKEN_FILE");
       if (tokenFile) {
@@ -48793,9 +48793,10 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       return withBot(b, () => {
         const o = {};
         for (const k in S) {
-          if (k === "keyHash" || k === "works" || k === "skizzen") continue;
+          if (k === "keyHash" || k === "keyHashes" || k === "pin" || k === "works" || k === "skizzen") continue;
           o[k] = S[k];
         }
+        o.pinSet = !!S.pin;
         o.doing = doingText();
         o.moodLabel = moodLabel();
         o.ex = curEx();
@@ -49013,17 +49014,46 @@ for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => {
   process.exit(0);
 });
 var sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
-function botByKey(req) {
-  const k = req.headers["x-robot-key"];
+var COOKIE = "robostadt_key";
+function cookieKey(req) {
+  const c = req.headers.cookie || "";
+  const m = c.match(/(?:^|;\s*)robostadt_key=([A-Za-z0-9_-]{20,})/);
+  return m ? m[1] : null;
+}
+function botForKey(k) {
   if (!k || String(k).length < 20) return null;
   const h = sha(k);
   const W = sim.getWorld();
-  for (const id in W.robots) if (W.robots[id].keyHash === h) return W.robots[id];
+  for (const id in W.robots) {
+    const b = W.robots[id];
+    if (b.keyHash === h || b.keyHashes && b.keyHashes.includes(h)) return b;
+  }
   return null;
 }
-function send(res, code, obj) {
+function auth(req) {
+  const hk = req.headers["x-robot-key"], ck = cookieKey(req);
+  let b = botForKey(hk);
+  if (b) return { bot: b, key: String(hk), sent: true, via: "header" };
+  b = botForKey(ck);
+  if (b) return { bot: b, key: ck, sent: true, via: "cookie" };
+  return { bot: null, key: null, sent: !!(hk || ck), via: null };
+}
+function addKey(b, key) {
+  const h = sha(key);
+  if (b.keyHash === h) return;
+  b.keyHashes = (b.keyHashes || []).filter((x) => x !== h);
+  b.keyHashes.push(h);
+  if (b.keyHashes.length > 12) b.keyHashes = b.keyHashes.slice(-12);
+}
+var keyCookie = (key) => COOKIE + "=" + key + "; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax";
+var clearCookie = () => COOKIE + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax";
+var pinHash = (pin, salt) => crypto.scryptSync(String(pin), salt, 32).toString("hex");
+var pinFails = /* @__PURE__ */ new Map();
+function send(res, code, obj, cookie) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  const h = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  if (cookie) h["Set-Cookie"] = cookie;
+  res.writeHead(code, h);
   res.end(body);
 }
 function readBody(req) {
@@ -49088,13 +49118,15 @@ function spielzeitInfo(b) {
 }
 async function api(req, res, p) {
   const W = sim.getWorld();
-  const me = botByKey(req);
+  const A = auth(req), me = A.bot;
   if (req.method === "GET" && p === "/api/state") {
     if (me) {
       spielzeit(me);
       me.ownerSeen = Date.now();
     }
-    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
+    const o = { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, keyStatus: me ? "ok" : A.sent ? "unknown" : "none", setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length };
+    if (me && A.via === "cookie") o.key = A.key;
+    return send(res, 200, o, me && cookieKey(req) !== A.key ? keyCookie(A.key) : null);
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)];
@@ -49114,7 +49146,36 @@ async function api(req, res, p) {
     const b = sim.createRobot(body.cfg, body.name, sha(key), body.owner);
     if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " H\xE4user belegt)." });
     saveWorld();
-    return send(res, 200, { key, id: b.id });
+    return send(res, 200, { key, id: b.id }, keyCookie(key));
+  }
+  if (p === "/api/check") {
+    const keys = Array.isArray(body.keys) ? body.keys.slice(0, 12) : [];
+    for (const k of keys) {
+      const b = botForKey(k);
+      if (b) return send(res, 200, { key: String(k), name: b.name }, keyCookie(String(k)));
+    }
+    return send(res, 200, { key: null });
+  }
+  if (p === "/api/recover") {
+    const b = W.robots[body.id];
+    if (!b) return send(res, 404, { error: "Diesen Roboter gibt es nicht." });
+    if (!b.pin) return send(res, 400, { error: "F\xFCr " + b.name + " ist noch keine PIN festgelegt. Frag den Betreiber der Stadt nach einem neuen Link (Einstellungen \u2192 Neuer Link)." });
+    const f = pinFails.get(b.id) || { n: 0, until: 0 };
+    if (f.until > Date.now()) return send(res, 429, { error: "Zu viele falsche Versuche. Bitte in " + Math.ceil((f.until - Date.now()) / 6e4) + " Minuten nochmal." });
+    if (pinHash(body.pin, b.pin.salt) !== b.pin.hash) {
+      f.n++;
+      if (f.n >= 5) {
+        f.n = 0;
+        f.until = Date.now() + 15 * 6e4;
+      }
+      pinFails.set(b.id, f);
+      return send(res, 401, { error: "Die PIN stimmt nicht." });
+    }
+    pinFails.delete(b.id);
+    const key = crypto.randomBytes(24).toString("base64url");
+    addKey(b, key);
+    saveWorld();
+    return send(res, 200, { key, name: b.name }, keyCookie(key));
   }
   if (p.startsWith("/api/admin/")) return adminApi(req, res, p, body);
   if (!me) return send(res, 401, { error: "Kein Roboter zu diesem Schl\xFCssel." });
@@ -49130,10 +49191,18 @@ async function api(req, res, p) {
     sim.rebuildRobot(me, body.cfg, body.name, body.owner);
     return send(res, 200, { me: sim.privateView(me) });
   }
+  if (p === "/api/pin") {
+    const pin = String(body.pin || "").trim();
+    if (pin.length < 4 || pin.length > 20) return send(res, 400, { error: "Die PIN braucht 4 bis 20 Zeichen." });
+    const salt = crypto.randomBytes(12).toString("hex");
+    me.pin = { salt, hash: pinHash(pin, salt), seit: Date.now() };
+    saveWorld();
+    return send(res, 200, { ok: true, me: sim.privateView(me) });
+  }
   if (p === "/api/delete") {
     sim.deleteRobot(me.id);
     saveWorld();
-    return send(res, 200, { ok: true });
+    return send(res, 200, { ok: true }, clearCookie());
   }
   return send(res, 404, { error: "unbekannt" });
 }
@@ -49165,7 +49234,7 @@ function adminApi(req, res, p, body) {
     const b = W.robots[body.id];
     if (!b) return send(res, 404, { error: "Roboter nicht gefunden." });
     const key = crypto.randomBytes(24).toString("base64url");
-    b.keyHash = sha(key);
+    addKey(b, key);
     saveWorld();
     return send(res, 200, { ok: true, key, name: b.name });
   }
