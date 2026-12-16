@@ -1,13 +1,13 @@
 manifestVersion: 1
 id: hailmary-robostadt
 category: social
-name: Robo-Stadt (Test)
+name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.24.2"
-tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
+version: "1.25.1"
+tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
-  Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
-  ruhigen 3D-Kleinstadt: Er hat Bedürfnisse, Gefühle und ein Gedächtnis, trifft
+  Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
+  Bitsbury, einer ruhigen 3D-Kleinstadt: Er hat Bedürfnisse, Gefühle und ein Gedächtnis, trifft
   die Roboter der Kollegen, wird schmutzig, fährt in die Waschanlage und
   erschafft ab und zu eigene Texte und Bilder.
 

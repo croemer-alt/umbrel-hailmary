@@ -43130,6 +43130,8 @@ var require_sim = __commonJS({
     var buecher = require_buecher();
     var config2 = require_config();
     var TZ = process.env.TZ || "Europe/Berlin";
+    var STADTNAME = "Bitsbury";
+    var KLEINSTADT = STADTNAME ? `ruhigen Kleinstadt namens ${STADTNAME}` : "ruhigen Kleinstadt";
     var AI_GAP_MS = Math.max(1, +(process.env.AI_GAP_MIN || 2)) * 6e4;
     var clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     var rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -45615,7 +45617,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const vorhanden = [...Object.values(PL).filter((p2) => p2.n && !p2.home).map((p2) => p2.n), ...Object.values(STADTBAU).map((b) => b.n)];
       const p = lagebild() + `
 Du denkst dar\xFCber nach, was der Stadt noch fehlt. Erfinde ein eigenes Geb\xE4ude oder einen Ort f\xFCr alle, der zu dir und deinen echten Erlebnissen passt. Kein Geb\xE4ude, das es schon gibt oder schon gew\xFCnscht wird: ${[...new Set(vorhanden)].join(", ")}.
-Es muss f\xFCr kleine Roboter in einer ruhigen Kleinstadt Sinn ergeben. Begr\xFCnde nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
+Es muss f\xFCr kleine Roboter in einer ${KLEINSTADT} Sinn ergeben. Begr\xFCnde nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
 Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fl\xE4che ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
 Bed\xFCrfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter((k) => k !== "akku").join(", ")}.
 Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil \u2026 (1 Satz, deine eigene Begr\xFCndung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. h\xF6rt Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 W\xF6rter, z. B. Musik h\xF6ren","open":[von,bis],"beduerfnisse":["\u2026"],"preis":0,"form":{"typ":"\u2026","farbe":"#\u2026\u2026","hoehe":5,"schmuck":["\u2026"]},"gedanke":"1 Satz Ich-Form"}`;
@@ -47827,7 +47829,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const n = S.needs, r = Math.round, me = S.me;
       const here = me.state === "walk" ? "unterwegs" : PN(me.place);
       const fr = Object.values(S.rel).map((v) => v.name + " (Freundschaft " + r(v.f * 100) + (v.rival ? ", Rivale" : "") + ")").join(", ") || "noch niemand";
-      return `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ruhigen Kleinstadt lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+      return `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
 ${charakterLage()}
 Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
@@ -48151,7 +48153,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
       const alt = S.charakter && S.charakter.ki === false;
       const erlebt = S.day > 1 || (S.long || []).length > 2 || (S.diary || []).length > 8;
       const andere = Object.values(W.robots).filter((b) => b.id !== S.id && b.charakter && b.charakter.ki).map((b) => b.name + ": " + kurz(charakterText(b.charakter), 260));
-      const p = `Du erfindest die Pers\xF6nlichkeit eines kleinen Roboters, der selbstst\xE4ndig in einer ruhigen Kleinstadt lebt. Es ist eine Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
+      const p = `Du erfindest die Pers\xF6nlichkeit eines kleinen Roboters, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
 Name: ${S.name}. K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakterwerte: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", mag die Waschanlage" : S.traits.wasch < -0.2 ? ", hasst die Waschanlage" : ""}. ${schlafTyp() === "nachteule" ? "Nachteule." : schlafTyp() === "fruehaufsteher" ? "Fr\xFChaufsteher." : ""}
 ${erlebt ? "Er lebt schon eine Weile in der Stadt. Leite seine Pers\xF6nlichkeit aus dem ab, was er erlebt hat, damit er wiedererkennbar bleibt. Nichts dazuerfinden, was dem widerspricht:\n" + charLeben(S) : "Er ist gerade erst erwacht. Die Herkunft ist, wie er sich sein Woher selbst erkl\xE4rt (ohne erfundene Erlebnisse in dieser Stadt)."}
 Orte der Stadt: ${PUBLIC.map((k) => PL[k].n).join(", ")}.
@@ -48387,7 +48389,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
       const A = gespraechSeite(S, o), Bs = o.npc ? npcSeite(o) : gespraechSeite(o.bot, { id: S.id, name: S.name });
       const orte = PUBLIC.filter((k) => k !== "bau" && k !== "bahnhof").map((k) => k + " = " + PL[k].n).join(", ");
       const st = stadtKurz();
-      const p = `Schreib ein kurzes Gespr\xE4ch zwischen zwei Wesen, die in einer ruhigen Kleinstadt leben. Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, keine H\xF6flichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
+      const p = `Schreib ein kurzes Gespr\xE4ch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, keine H\xF6flichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
 A = ${A}
 B = ${Bs}
 Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. ${st ? "In der Stadt: " + kurz(st, 500) : ""}
@@ -48969,7 +48971,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       }
       const npcs = W.npcs.map((n) => ({ name: n.name, x: Math.round(n.x), y: Math.round(n.y), state: n.state, hidden: !!n.hidden, place: n.state === "walk" ? n.target : n.place, moving: n.state === "walk" || !!n.micro, pose: n.pose || null, talk: Date.now() < (n.talkUntil || 0), bub: bubbleFor(n.name, viewerId) }));
       const gs = gaeste().map((g) => ({ id: g.id, name: g.name, von: g.von, cfg: g.cfg, x: Math.round(g.x), y: Math.round(g.y), state: g.state, hidden: !!g.hidden, place: g.state === "walk" ? g.target : g.place, moving: g.state === "walk", bub: bubbleFor(g.id, viewerId) }));
-      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain, snow: !!W.weather.snow }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView() };
+      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain, snow: !!W.weather.snow }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView(), stadtName: STADTNAME };
     }
     function privateView(b) {
       return withBot(b, () => {
@@ -49423,7 +49425,7 @@ function adminApi(req, res, p, body) {
     return send(res, 200, { ok: true, key, name: b.name });
   }
   if (p === "/api/admin/backup") {
-    res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=robostadt-welt.json" });
+    res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=smallsouls-welt.json" });
     return res.end(JSON.stringify(W));
   }
   return send(res, 404, { error: "unbekannt" });
@@ -49443,4 +49445,4 @@ http.createServer((req, res) => {
     return res.end();
   }
   serveStatic(req, res, p);
-}).listen(PORT, () => console.log("Robo-Stadt l\xE4uft auf Port " + PORT));
+}).listen(PORT, () => console.log("Small Souls l\xE4uft auf Port " + PORT));

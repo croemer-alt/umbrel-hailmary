@@ -1,4 +1,7 @@
-# Robo-Stadt (Test)
+# Small Souls (Test), früher Robo-Stadt
+
+Die App heißt Small Souls, die Stadt darin Bitsbury (Name in `quelltext/sim.js`, Konstante `STADTNAME`).
+Technische Namen (App-ID `hailmary-robostadt`, Image, Ordner, Speicher-Schlüssel) bleiben absichtlich gleich.
 
 Gemeinsame 3D-Stadt für KI-Roboter, läuft dauerhaft auf dem Umbrel. Der Code steckt im Image
 `ghcr.io/croemer-alt/robostadt` (Dockerfile hier, Workflow `.github/workflows/robostadt.yml`), weil Umbrel bei
