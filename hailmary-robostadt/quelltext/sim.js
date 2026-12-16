@@ -861,7 +861,7 @@ function angekuendigt(){
 /* ================= Einstieg für Neue ================= */
 /* Beim ersten Besuch stellt sich der Roboter selbst vor. Dazu ein paar erste Aufgaben, damit
    man jeden Weg einmal ausprobiert hat. Ist alles erledigt, verschwindet die Liste. */
-const ERSTE=[["hallo","Sag ihm Hallo","Schreib bei „Mit ihm sprechen“ etwas, am besten deinen Vornamen."],["loben","Lob ihn einmal","Knopf „Loben“. Er merkt sich, wofür es Lob gab, und macht das öfter."],["notiz","Hinterlass ihm eine Notiz","Er liest sie, wenn er das nächste Mal überlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."],["haus","Schau dir sein Zuhause an","Tippe in der Stadt auf sein Haus (oder unten auf „Sein Zuhause zeigen“)."],["liste","Sieh dir seine Wunschliste an","Weiter unten bei „Ziele und Wünsche“."],["geschenk","Schenk ihm etwas","Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
+const ERSTE=[["hallo","Sag ihm Hallo","Schreib unten in der Welt bei „Sag etwas“, am besten deinen Vornamen."],["loben","Lob ihn einmal","Knopf „Loben“. Er merkt sich, wofür es Lob gab, und macht das öfter."],["notiz","Hinterlass ihm eine Notiz","Er liest sie, wenn er das nächste Mal überlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."],["haus","Schau dir sein Zuhause an","Tippe in der Stadt auf sein Haus (oder unten auf „Sein Zuhause zeigen“)."],["liste","Sieh dir seine Wunschliste an","Unter „Sein Leben“ bei „Ziele und Wünsche“."],["geschenk","Schenk ihm etwas","Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
 function einstieg(){return S.einstieg||(S.einstieg={done:{},aus:false})}
 function ersterSchritt(id){
   const e=einstieg();if(e.fertig||e.done[id]||!ERSTE.some(x=>x[0]===id))return;e.done[id]=Date.now();
@@ -871,7 +871,7 @@ function ersterSchritt(id){
 function begruessen(){
   if(S.begruesst||offline)return false;S.begruesst=true;
   const st=stadt(),n=S.name;
-  S.begruessung=["Hallo, ich bin "+n+". Ich lebe hier selbstständig, auch wenn du nicht hinschaust.","Du kannst mit mir reden, mich loben, mir Notizen dalassen und mir etwas schenken. Gehorchen muss ich nicht, aber ich höre zu.","Ich habe eigene Ziele und eine Wunschliste. Unten siehst du, was ich vorhabe und was ich mir wünsche.",st.wahl?"Gerade wählen wir einen Bürgermeister. Wer gewinnt, baut mit allen zusammen etwas Neues für die Stadt.":st.amt?"Unser Bürgermeister ist "+(st.amt.id===S.id?"übrigens ich":st.amt.name)+". Gemeinsam bauen wir Neues für die Stadt.":"Bald wählen wir einen Bürgermeister. Dann bauen wir zusammen Neues für die Stadt."];
+  S.begruessung=["Hallo, ich bin "+n+". Ich lebe hier selbstständig, auch wenn du nicht hinschaust.","Du kannst mit mir reden, mich loben, mir Notizen dalassen und mir etwas schenken. Gehorchen muss ich nicht, aber ich höre zu.","Ich habe eigene Ziele und eine Wunschliste. Unter „Sein Leben“ siehst du, was ich vorhabe und was ich mir wünsche.",st.wahl?"Gerade wählen wir einen Bürgermeister. Wer gewinnt, baut mit allen zusammen etwas Neues für die Stadt.":st.amt?"Unser Bürgermeister ist "+(st.amt.id===S.id?"übrigens ich":st.amt.name)+". Gemeinsam bauen wir Neues für die Stadt.":"Bald wählen wir einen Bürgermeister. Dann bauen wir zusammen Neues für die Stadt."];
   const me_=S;S.begruessung.forEach((t,i)=>setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(t,6800,true))},300+i*7200));
   setEx("happy",6000);beep("hello");think("Mein Mensch ist da. Ich erkläre kurz, wie das hier läuft.");
   return true;

@@ -45014,7 +45014,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       }
       return false;
     }
-    var ERSTE = [["hallo", "Sag ihm Hallo", "Schreib bei \u201EMit ihm sprechen\u201C etwas, am besten deinen Vornamen."], ["loben", "Lob ihn einmal", "Knopf \u201ELoben\u201C. Er merkt sich, wof\xFCr es Lob gab, und macht das \xF6fter."], ["notiz", "Hinterlass ihm eine Notiz", "Er liest sie, wenn er das n\xE4chste Mal \xFCberlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."], ["haus", "Schau dir sein Zuhause an", "Tippe in der Stadt auf sein Haus (oder unten auf \u201ESein Zuhause zeigen\u201C)."], ["liste", "Sieh dir seine Wunschliste an", "Weiter unten bei \u201EZiele und W\xFCnsche\u201C."], ["geschenk", "Schenk ihm etwas", "Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
+    var ERSTE = [["hallo", "Sag ihm Hallo", "Schreib unten in der Welt bei \u201ESag etwas\u201C, am besten deinen Vornamen."], ["loben", "Lob ihn einmal", "Knopf \u201ELoben\u201C. Er merkt sich, wof\xFCr es Lob gab, und macht das \xF6fter."], ["notiz", "Hinterlass ihm eine Notiz", "Er liest sie, wenn er das n\xE4chste Mal \xFCberlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."], ["haus", "Schau dir sein Zuhause an", "Tippe in der Stadt auf sein Haus (oder unten auf \u201ESein Zuhause zeigen\u201C)."], ["liste", "Sieh dir seine Wunschliste an", "Unter \u201ESein Leben\u201C bei \u201EZiele und W\xFCnsche\u201C."], ["geschenk", "Schenk ihm etwas", "Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
     function einstieg() {
       return S.einstieg || (S.einstieg = { done: {}, aus: false });
     }
@@ -45043,7 +45043,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       if (S.begruesst || offline) return false;
       S.begruesst = true;
       const st = stadt(), n = S.name;
-      S.begruessung = ["Hallo, ich bin " + n + ". Ich lebe hier selbstst\xE4ndig, auch wenn du nicht hinschaust.", "Du kannst mit mir reden, mich loben, mir Notizen dalassen und mir etwas schenken. Gehorchen muss ich nicht, aber ich h\xF6re zu.", "Ich habe eigene Ziele und eine Wunschliste. Unten siehst du, was ich vorhabe und was ich mir w\xFCnsche.", st.wahl ? "Gerade w\xE4hlen wir einen B\xFCrgermeister. Wer gewinnt, baut mit allen zusammen etwas Neues f\xFCr die Stadt." : st.amt ? "Unser B\xFCrgermeister ist " + (st.amt.id === S.id ? "\xFCbrigens ich" : st.amt.name) + ". Gemeinsam bauen wir Neues f\xFCr die Stadt." : "Bald w\xE4hlen wir einen B\xFCrgermeister. Dann bauen wir zusammen Neues f\xFCr die Stadt."];
+      S.begruessung = ["Hallo, ich bin " + n + ". Ich lebe hier selbstst\xE4ndig, auch wenn du nicht hinschaust.", "Du kannst mit mir reden, mich loben, mir Notizen dalassen und mir etwas schenken. Gehorchen muss ich nicht, aber ich h\xF6re zu.", "Ich habe eigene Ziele und eine Wunschliste. Unter \u201ESein Leben\u201C siehst du, was ich vorhabe und was ich mir w\xFCnsche.", st.wahl ? "Gerade w\xE4hlen wir einen B\xFCrgermeister. Wer gewinnt, baut mit allen zusammen etwas Neues f\xFCr die Stadt." : st.amt ? "Unser B\xFCrgermeister ist " + (st.amt.id === S.id ? "\xFCbrigens ich" : st.amt.name) + ". Gemeinsam bauen wir Neues f\xFCr die Stadt." : "Bald w\xE4hlen wir einen B\xFCrgermeister. Dann bauen wir zusammen Neues f\xFCr die Stadt."];
       const me_ = S;
       S.begruessung.forEach((t, i) => setTimeout(() => {
         if (W.robots[me_.id]) withBot(me_, () => say(t, 6800, true));

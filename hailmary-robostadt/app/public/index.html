@@ -140,6 +140,41 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 .kand{background:var(--panel2);border-radius:12px;padding:8px 12px;margin:6px 0;border:1px solid var(--line)}.kand q{display:block;font-style:italic;color:#d8d3ca;margin-top:4px;quotes:"„" "“"}
 .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:6px;background:#d4af37;color:#1b1408}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
+/* Reden direkt in der Welt */
+#chat{position:absolute;left:12px;bottom:12px;width:min(480px,calc(100% - 230px));z-index:6;display:flex;flex-direction:column;gap:6px}
+#chatLog{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:hidden;justify-content:flex-end;mask-image:linear-gradient(to bottom,transparent,#000 30px)}
+#chatLog p{margin:0;padding:5px 10px;border-radius:12px;font-size:14px;line-height:1.35;max-width:90%;background:rgba(20,22,26,.82);backdrop-filter:blur(4px)}
+#chatLog p.du{align-self:flex-end;background:rgba(227,164,90,.9);color:#1b1408}
+#chatLog p b{font-weight:700;margin-right:4px}
+#talk{display:flex;gap:6px;margin:0}
+#talk input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(20,22,26,.9);color:inherit;padding:8px 12px;font-size:16px}
+@media(max-width:760px){#chat{left:8px;right:8px;bottom:8px;width:auto}#chatLog{max-height:96px}#chatLog p{font-size:13px}
+ body:not(.guest) #cam{top:12px;bottom:auto;right:8px;flex-direction:column}
+ body:not(.guest) #hud{max-width:calc(100% - 130px)}}
+/* Reiter unter der Welt + Begrüßung beim Wiederkommen */
+#stage{height:clamp(420px,calc(100vh - 150px),900px)}
+@media(max-width:760px){#stage{height:calc(100svh - 190px);min-height:380px}}
+#tabs{position:sticky;top:0;z-index:12;display:flex;gap:6px;margin:12px 0 0;padding:8px 0;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:1 0 auto;min-height:44px;border-radius:12px;font-weight:600}
+#tabs button.on{background:var(--acc);color:#1b1408;border-color:var(--acc)}
+.tp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin:12px 0 30px;align-items:start}
+.tp.aus{display:none}
+@media(max-width:760px){#tabs .lg{display:none}#tabs button{flex:1 1 0;padding:6px 4px}}
+body.guest .tp{display:none}body.guest #tpStadt{display:grid}
+body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
+#wb{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,11,13,.45);backdrop-filter:blur(2px)}
+#wb[hidden]{display:none}
+#wb .k{background:rgba(27,30,35,.97);border:1px solid var(--line);border-radius:18px;padding:18px 20px;max-width:440px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:wbIn .35s ease-out}
+@keyframes wbIn{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+#wb h2{margin:0 0 2px;font-size:22px}#wb .sub{color:var(--soft);font-size:14px;margin:0 0 12px}
+#wb ul{list-style:none;padding:0;margin:0 0 12px}
+#wb li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+#wb li:first-child{border-top:0}#wb li i{font-style:normal;font-size:18px;line-height:1.3;flex:0 0 24px;text-align:center}
+#wb .jetzt{background:var(--panel2);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+#wb .jetzt b{color:var(--acc)}
+#wb .inrow{margin:0}
+#wb .k{max-height:100%;overflow-y:auto}
+@media(max-width:760px){#wb{padding:8px}#wb .k{padding:14px 14px}#wb h2{font-size:19px}#wb li{font-size:14px;padding:5px 0}#wb li small{display:none}#wb .jetzt{font-size:13px}}
 </style>
 </head>
 <body>
@@ -160,21 +195,24 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <div id="quote"></div>
   <div id="cam"><button id="bFollow" class="on">Folgen</button><button id="bAll">Übersicht</button></div>
   <div id="card" hidden><button class="x" id="cardX" aria-label="Schließen">×</button><h3 id="cTitle"></h3><div id="cBody"></div><button class="go pri" id="cGo">Vorschlagen</button></div>
+  <div id="chat" class="mine"><div id="chatLog" aria-live="polite"></div><form id="talk"><input id="msg" autocomplete="off" placeholder="Sag etwas …" enterkeyhint="send"><button class="pri">Sagen</button></form></div>
+  <div id="wb" hidden role="dialog" aria-labelledby="wbT"><div class="k"><h2 id="wbT"></h2><p class="sub" id="wbSub"></p><ul id="wbL"></ul><div class="jetzt" id="wbJ"></div><div class="inrow"><button class="pri" id="wbGo"></button><button id="wbTb">Ganzes Tagebuch</button></div></div></div>
 </section>
 
-<section class="card guestonly" style="margin-top:14px"><h2>Willkommen in Bitsbury</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
-<section class="card mine" id="einstiegC" hidden style="margin-top:14px">
+<nav id="tabs" class="mine" role="tablist"><button role="tab" data-tab="tpReden">Reden<span class="lg"> &amp; Spielen</span></button><button role="tab" data-tab="tpLeben"><span class="lg">Sein </span>Leben</button><button role="tab" data-tab="tpStadt">Stadt</button><button role="tab" data-tab="tpBesitz">Besitz</button></nav>
+<section class="card guestonly"><h2>Willkommen in Bitsbury</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
+
+<div class="tp mine" id="tpReden" role="tabpanel" aria-label="Reden und Spielen">
+<section class="card mine" id="einstiegC" hidden>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
   <div class="gruss" id="eGruss" hidden></div>
   <p class="note" style="margin-top:4px">Probier jeden Weg einmal aus. Danach weißt du, wie du ihn begleiten kannst.</p>
   <ol class="schritte" id="eListe"></ol>
   <div class="inrow"><button id="eHaus">Sein Zuhause zeigen</button><button id="eHilfe">Was bedeutet was?</button></div>
 </section>
-
-<div class="cols mine">
-  <section class="card">
+<section class="card">
     <h2>Mit ihm sprechen</h2>
-    <form class="inrow" id="talk"><input id="msg" autocomplete="off" placeholder="Sag etwas …"><button class="pri">Sagen</button></form>
+    <p class="note" style="margin-top:0">Reden kannst du direkt unten in der Welt, dann siehst du seine Antwort gleich als Sprechblase.</p>
     <p class="note" id="gameNote" hidden></p>
     <form class="inrow" id="noteF"><input id="note" autocomplete="off" placeholder="Notiz hinterlassen, er liest sie später"><button>Hinterlassen</button></form>
     <div class="inrow"><button data-a="loben">Loben</button><button data-a="kritik">Kritisieren</button><button data-a="rufen">Nach Hause bitten</button></div>
@@ -187,11 +225,11 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
     <div class="inrow" id="playRow"><button data-g="ball">Ball werfen</button><button data-g="stock">Stöckchen werfen</button><button data-g="versteck">Verstecken</button><button data-g="ichsehe">Ich sehe was …</button><button data-g="raetsel">Rätsel</button></div>
     <p class="note" id="aiNote">Er entscheidet selbst. Wünsche und Vorschläge kann er ablehnen.</p>
   </section>
-  <section class="card">
+<section class="card">
     <h2>Gedanken</h2>
     <ul class="l" id="thoughts"></ul>
   </section>
-  <section class="card">
+<section class="card">
     <h2>Innenleben</h2>
     <div id="moodName">zufrieden</div>
     <div class="moodbox">
@@ -202,9 +240,8 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
     <p class="note">Rückschläge zählen 7,5-mal so stark wie Schönes.</p>
   </section>
 </div>
-
-<div class="cols">
-  <section class="card mine" id="zwC">
+<div class="tp mine" id="tpLeben" role="tabpanel" aria-label="Sein Leben">
+<section class="card mine" id="zwC">
     <h2>Ziele und Wünsche</h2>
     <h3 style="margin-top:0">Heute vorgenommen</h3><ul class="l" id="tPlan"></ul><p class="note" id="tGestern" hidden></p>
     <h3>Seine Ziele</h3><div id="zZiele"></div>
@@ -215,7 +252,21 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
     <h3>Für die Stadt wünscht er sich</h3><ul class="l" id="swListe"></ul>
     <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
   </section>
-  <section class="card" id="rathausC">
+<section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
+<section class="card mine">
+  <h2>Seine Werke</h2>
+  <div id="works"></div>
+  <h3 style="margin-top:18px">Skizzenmappe</h3><p class="note" style="margin-top:0">Skizzen aus dem Atelier. Er verkauft sie auf dem Markt, hier bleibt eine Kopie.</p>
+  <div id="skizzen"></div>
+  <p class="note">Etwa ein Werk pro Tag, ein Text oder ein Bild. Mit KI schreibt und zeichnet Claude für ihn, sonst entsteht es aus seinen Erinnerungen und seinem Stil.</p>
+</section>
+<section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
+<section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
+<section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul><h3>Über dich</h3><ul class="l" id="menschL"></ul></section>
+<section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
+</div>
+<div class="tp" id="tpStadt" role="tabpanel" aria-label="Stadt">
+<section class="card" id="rathausC">
     <h2>Rathaus</h2>
     <div id="rAmt"></div><div id="rWahl"></div><div id="rBau"></div>
     <div id="rKasse"></div>
@@ -224,24 +275,11 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
     <details open><summary>Chronik der Stadt</summary><ul class="l" id="rChronik"></ul></details>
     <p class="note">Die Roboter wählen selbst. Euren eigenen Roboter könnt ihr nur per Notiz beeinflussen, zum Beispiel „Wähl doch Neo“ oder „Kandidier doch mal“.</p>
   </section>
+<section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p></section>
 </div>
-
-<section class="card mine" style="margin-bottom:14px">
-  <h2>Seine Werke</h2>
-  <div id="works"></div>
-  <h3 style="margin-top:18px">Skizzenmappe</h3><p class="note" style="margin-top:0">Skizzen aus dem Atelier. Er verkauft sie auf dem Markt, hier bleibt eine Kopie.</p>
-  <div id="skizzen"></div>
-  <p class="note">Etwa ein Werk pro Tag, ein Text oder ein Bild. Mit KI schreibt und zeichnet Claude für ihn, sonst entsteht es aus seinen Erinnerungen und seinem Stil.</p>
-</section>
-
-<div class="cols" style="padding-bottom:40px">
-  <section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
-  <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
-  <section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
-  <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul><h3>Über dich</h3><ul class="l" id="menschL"></ul></section>
-  <section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p><div class="mine"><h3>Besitz</h3><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></div></section>
-  <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
-  <section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div><h3>Wiederherstellungs-PIN</h3><p class="note" id="pinNote" style="margin-top:0"></p><form id="pinF" class="inrow"><input id="pinIn" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="20" placeholder="4 bis 20 Zeichen" aria-label="Wiederherstellungs-PIN"><button class="pri">PIN speichern</button></form></section>
+<div class="tp mine" id="tpBesitz" role="tabpanel" aria-label="Besitz">
+<section class="card mine"><h2>Besitz</h2><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></section>
+<section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div><h3>Wiederherstellungs-PIN</h3><p class="note" id="pinNote" style="margin-top:0"></p><form id="pinF" class="inrow"><input id="pinIn" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="20" placeholder="4 bis 20 Zeichen" aria-label="Wiederherstellungs-PIN"><button class="pri">PIN speichern</button></form></section>
 </div>
 <footer><span id="netState"></span><span style="margin-right:auto"></span><button id="admBtn">Einstellungen</button></footer>
 </div>
@@ -1445,9 +1483,9 @@ function updToys(now,T){const seen=new Set();
 $("giftSel").onchange=e=>{const v=e.target.value;e.target.value="";if(v)doAction({type:"gift",name:v})};
 document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>doAction({type:"act",what:b.dataset.a}));
 let talking=false;
-$("talk").onsubmit=async e=>{e.preventDefault();const v=$("msg").value.trim();if(!v||!S||talking)return;$("msg").value="";initAudio();talking=true;
+$("talk").onsubmit=async e=>{e.preventDefault();const v=$("msg").value.trim();if(!v||!S||talking)return;$("msg").value="";initAudio();talking=true;chatPush("du",v);if(!followOn)camToMe();
   const o=ROB.get(MYID);if(o){o.bubText="…";o.bubUntil=Date.now()+15000}
-  try{const j=await api("/api/talk",{text:v});S=j.me;if(j.reply&&j.reply.info)flash(j.reply.info);if(o&&j.reply&&j.reply.text){o.bubText=j.reply.text;o.bubUntil=Date.now()+Math.max(4500,j.reply.text.length*75)}renderUI()}catch(err){flash(err.message)}
+  try{const j=await api("/api/talk",{text:v});S=j.me;if(j.reply&&j.reply.info)flash(j.reply.info);if(j.reply&&j.reply.text)chatPush("er",j.reply.text);else if(j.reply&&j.reply.info)chatPush("er",j.reply.info);if(o&&j.reply&&j.reply.text){o.bubText=j.reply.text;o.bubUntil=Date.now()+Math.max(4500,j.reply.text.length*75)}renderUI()}catch(err){flash(err.message)}
   talking=false};
 $("noteF").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;$("note").value="";doAction({type:"note",text:v})};
 $("newBtn").onclick=()=>{if(!S&&!stageFree){flash("Die Stadt ist voll.");return}openBuilder()};
@@ -1526,6 +1564,53 @@ function init3D(){
 if(T3){init3D();requestAnimationFrame(frame)}
 poll();setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+
+/* ---------- Gesprächsverlauf in der Welt ---------- */
+let chatLog=null;
+function chatInit(){if(chatLog||!S)return;chatLog=[];const heute=(S.mitMensch||[]).filter(g=>g.tag===S.day).slice(0,3).reverse();for(const g of heute){chatLog.push({w:"du",t:g.du},{w:"er",t:g.ich})}chatZeigen()}
+function chatPush(w,t){if(!chatLog)chatLog=[];chatLog.push({w,t});chatLog=chatLog.slice(-6);chatZeigen()}
+function chatZeigen(){$("chatLog").innerHTML=(chatLog||[]).map(x=>`<p class="${x.w}">${x.w==="er"?`<b>${esc(S?S.name:"")}</b>`:""}${esc(x.t)}</p>`).join("");$("msg").placeholder=S?"Sag etwas zu "+S.name+" …":"Sag etwas …"}
+
+/* ---------- Reiter ---------- */
+const TABKEY="robostadt-reiter";
+function zeigeReiter(id){if(!$(id))id="tpReden";document.querySelectorAll(".tp").forEach(e=>e.classList.toggle("aus",e.id!==id));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.tab===id;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});try{localStorage.setItem(TABKEY,id)}catch(e){}}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{zeigeReiter(b.dataset.tab);const t=$("tabs");if(t.getBoundingClientRect().top<0||window.scrollY>t.offsetTop)window.scrollTo({top:t.offsetTop,behavior:"smooth"})});
+zeigeReiter((()=>{try{return localStorage.getItem(TABKEY)}catch(e){return null}})()||"tpReden");
+/* ---------- Begrüßung: Während du weg warst ---------- */
+const SEENKEY="robostadt-gesehen",GRUSS_AB=30*60000;
+let wbDone=false,seenAt=0;
+const WBICON=[[/freund|zusammen|verabred|ball|gespielt|besuch/i,"🤝"],[/gemalt|skizze|zeichn|geschrieben|gedicht|geschichte|werk/i,"🎨"],[/gebaut|fertig|baustelle|werkstatt/i,"🔧"],[/münze|verdien|kellner|lohn|verkauf|gekauft/i,"🪙"],[/wahl|bürgermeister|rede|kandid/i,"🗳"],[/gelesen|buch|bibliothek|gelernt|recherch/i,"📖"],[/geschlafen|aufgewacht|träum|nacht/i,"🌙"],[/traurig|streit|ärger|allein|verloren/i,"🌧"]];
+const wbIcon=t=>{for(const[r,i]of WBICON)if(r.test(t))return i;return"•"};
+const WBWEG=/^Du: „|stand .* still|Server aus|^Plan für heute|^Vorgenommen|^Schlafen gegangen|^Neues Ziel|^Auf meine Wunschliste|^Ich bin aufgewacht/;
+const wbWert=t=>{let w=0;if(/freund|zusammen|gespielt|gemalt|geschrieben|gebaut|fertig|gewählt|bürgermeister|geschenk|gelernt|verdient|streit|besuch|schönsten/i.test(t))w+=3;if(/sorge|aufkleber/i.test(t))w+=1;if(/ausgegeben/i.test(t))w-=1;if(/ich habe|wir haben/i.test(t))w+=1;if(/aufgewacht|wohne jetzt|ich heiße|neues ziel|wunsch für/i.test(t))w-=2;return w+Math.min(2,t.length/120)};
+function wieLange(ms){const m=Math.round(ms/60000);if(m<60)return m+" Minuten";const h=Math.round(m/60);if(h<24)return h===1?"einer Stunde":h+" Stunden";const d=Math.round(h/24);return d===1?"einem Tag":d+" Tagen"}
+function seenLesen(){try{return JSON.parse(localStorage.getItem(SEENKEY)||"null")}catch(e){return null}}
+function seenMerken(){if(!S||!WD)return;const now=Date.now();if(now-seenAt<20000)return;seenAt=now;const all=seenLesen()||{};all[S.id||S.name]={t:now,top:S.diary[0]&&S.diary[0].text,coins:S.coins,chron:WD.stadt&&WD.stadt.chronik[0]&&WD.stadt.chronik[0].text};try{localStorage.setItem(SEENKEY,JSON.stringify(all))}catch(e){}}
+function begruessung(){
+  if(wbDone||!S||!WD)return;wbDone=true;
+  const zwang=/[?&]gruss=1/.test(location.search),last=(seenLesen()||{})[S.id||S.name];
+  if(!zwang&&(!last||Date.now()-last.t<GRUSS_AB))return;
+  const neu=[];for(const d of S.diary){if(last&&d.text===last.top)break;if(neu.length>=40)break;if(d.cls==="night"||WBWEG.test(d.text))continue;
+    let t=d.text;if(/^Tagesrückblick/.test(t)){const m=t.match(/Am schönsten war: (.*)$/);if(!m)continue;t="Am schönsten war: "+m[1]}
+    neu.push({t:d.t,text:t.length>170?t.slice(0,165).replace(/\s\S*$/,"")+" …":t})}
+  const top=neu.map((d,i)=>({d,w:wbWert(d.text)-i*.02})).sort((a,b)=>b.w-a.w).slice(0,3).map(x=>x.d).sort((a,b)=>neu.indexOf(b)-neu.indexOf(a));
+  const st=WD.stadt||{},ch=(st.chronik||[])[0];
+  const ms=last?Date.now()-last.t:zwang?5*3600000:0;
+  $("wbT").textContent="Schön, dass du da bist!";
+  $("wbSub").textContent=top.length?`Das hat ${S.name} erlebt, während du ${ms?wieLange(ms)+" ":""}weg warst:`:`${S.name} hatte einen ruhigen Tag.`;
+  const zeilen=top.map(d=>`<li><i>${wbIcon(d.text)}</i><span>${esc(d.text)}<br><small class="note">${esc(d.t)}</small></span></li>`);
+  const dm=last&&typeof last.coins==="number"?S.coins-last.coins:0;
+  if(dm)zeilen.push(`<li><i>🪙</i><span>${dm>0?"Er hat "+dm+" Münzen mehr als vorher":"Er hat "+(-dm)+" Münzen ausgegeben"} (jetzt ${S.coins}).</span></li>`);
+  if(ch&&(!last||ch.text!==last.chron))zeilen.push(`<li><i>🏛</i><span><b>In der Stadt:</b> ${esc(ch.text)}</span></li>`);
+  $("wbL").innerHTML=zeilen.join("")||`<li><i>•</i><span>Nichts Besonderes passiert.</span></li>`;
+  $("wbJ").innerHTML=`Gerade: ${esc(S.doing)} · <b>${esc(S.moodLabel)}</b>`;
+  $("wbGo").textContent="Zu "+S.name;$("wb").hidden=false;
+}
+$("wbGo").onclick=()=>{$("wb").hidden=true;if(MYID)camToMe()};
+$("wbTb").onclick=()=>{$("wb").hidden=true;zeigeReiter("tpLeben");$("diary").scrollIntoView({behavior:"smooth",block:"start"})};
+$("wb").addEventListener("click",e=>{if(e.target.id==="wb")$("wb").hidden=true});
+const _renderUI=renderUI;renderUI=function(){_renderUI();if(S){chatInit();begruessung();seenMerken()}};
+addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
 </body>
