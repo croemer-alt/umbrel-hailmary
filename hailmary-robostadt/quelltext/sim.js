@@ -54,7 +54,7 @@ const PL={
   markt:{n:"Markt",x:1000,y:780,w:270,h:120,door:[1135,900],fill:{gesell:22,neugier:8},dur:[20,40],open:[8,18]},
   bowling:{n:"Bowlingbahn",x:1320,y:740,w:240,h:160,door:[1440,900],fill:{bewegung:36,gesell:18},dur:[30,50],open:[15,23],cost:2,col:"#584a63",ht:5.5},
   werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5},
-  rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],col:"#b5aa94",ht:6.5}
+  rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],stand:[1070,624,1200,650],col:"#b5aa94",ht:6.5}
 };
 const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76",
   "#8e8676","#7a8580","#9b8a78","#858a96","#94947f","#8a7d88","#a0927c","#7b8676","#91897d","#8b8372","#80888a","#998a80"];
@@ -1019,9 +1019,10 @@ const STADTBAU={
   leuchtturm:{n:"Leuchtturm",akk:"einen Leuchtturm",typ:"haus",fill:{neugier:20,ruhe:12},open:[8,22],dur:[20,40],col:"#d8d2c4",ht:12,muenzen:28,arbeit:600,warum:"weil man von oben die ganze Stadt sehen könnte",doing:"schaut vom Leuchtturm über die Stadt",at:"auf dem Leuchtturm",go:"zum Leuchtturm",tat:"Ausschau halten",info:"Von oben sieht man die ganze Stadt."}
 };
 const BAUPLAETZE=[
-  {id:"A",x:800,y:310,w:170,h:150,door:[885,460]},
+  // A liegt rechts neben dem Fußweg zum Bahnhof (x 800–830), nicht darauf.
+  {id:"A",x:842,y:310,w:158,h:150,door:[921,460]},
   {id:"C",x:385,y:1005,w:150,h:100,door:[460,1005]},
-  {id:"D",x:500,y:95,w:200,h:105,door:[600,200]},
+  {id:"D",x:500,y:95,w:175,h:105,door:[588,200]},
   {id:"E",x:1360,y:95,w:150,h:105,door:[1435,200]},
   {id:"F",x:185,y:95,w:150,h:105,door:[260,200]},
   // Ostviertel
@@ -1443,7 +1444,7 @@ function bauStart(art,von){
   st.bau={art,titel:b.n,slot:slot.id,muenzen:0,muenzZiel:b.muenzen,arbeit:0,arbeitZiel:b.arbeit,helfer:{},von,start:W.day,datum:datumIn(0),gruende:gr?gr.gruende:[{von,warum:b.warum,quelle:""}]};
   if(st.amt){st.amt.bauGestartet=true;st.amt.bauten=(st.amt.bauten||0)+1}
   orteAktualisieren();
-  chronik("Bürgermeister "+von+" startet den Bau: "+b.akk+". Alle können auf der Baustelle mithelfen und Münzen spenden.");
+  chronik("Bürgermeister "+von+" startet den Bau: "+b.akk+". Alle können auf der Baustelle mithelfen und Münzen spenden."+(whour()>=18||whour()<8?" Gearbeitet wird von 8 bis 18 Uhr, los geht es also morgen früh.":""));
   chronik(von+" hat den Bauplatz selbst ausgesucht: "+wahl.grund+".");st.bau.platzGrund=wahl.grund;
   {const m=st.amt&&W.robots[st.amt.id];if(m&&m.name===von)withBot(m,()=>log("Ich habe den Platz für "+b.akk+" ausgesucht: "+wahl.grund+"."))}
   alleLog("Neues Bauvorhaben der Stadt: "+b.akk+", gestartet von Bürgermeister "+von+". Auf der Baustelle kann jeder helfen.");

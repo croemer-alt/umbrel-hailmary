@@ -397,7 +397,7 @@ let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robost
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
-const BAUPLAETZE=[[800,310,170,150],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105],[1720,660,180,115],[1950,660,200,115],[2250,660,200,115],[1720,790,180,115],[2250,790,200,115],[1950,790,200,115],[2115,300,170,160]];
+const BAUPLAETZE=[[842,310,158,150],[385,1005,150,100],[500,95,175,105],[1360,95,150,105],[185,95,150,105],[1720,660,180,115],[1950,660,200,115],[2250,660,200,115],[1720,790,180,115],[2250,790,200,115],[1950,790,200,115],[2115,300,170,160]];
 /* ================= 3D-Stadt ================= */
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
 let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],rhGlocke,rhZeiger,water,rainPts,trainG,kinoBulbs;
@@ -665,18 +665,23 @@ function buildWorld(){
   ray=new T3.Raycaster();
   festDeko();buildSky();
 }
-/* Wimpelketten und Lichter am Dorfplatz, sichtbar während des Stadtfests. */
-let festG=null;
-function festDeko(){
-  festG=new T3.Group();const pole=mat("#2b2d30",{metalness:.4,roughness:.5});
-  const pts=[[795,655],[925,655],[925,895],[795,895]].map(([x,y])=>P3(x,y));
-  pts.forEach(([X,Z])=>{const c=cyl(.05,.06,3.4,pole,X,1.7,Z,6,festG)});
+/* Wimpelketten und Lichter: am Dorfplatz während des Stadtfests, vor dem Rathaus während der Wahlfeier. */
+let festG=null,feierG=null;
+function wimpelKette(ecken,zu){
+  const g=new T3.Group(),pole=mat("#2b2d30",{metalness:.4,roughness:.5});
+  const pts=ecken.map(([x,y])=>P3(x,y));
+  pts.forEach(([X,Z])=>{cyl(.05,.06,3.4,pole,X,1.7,Z,6,g)});
   const farben=["#a5493d","#c9a23a","#3f6a73","#7b8b67","#8a6aa0","#e8e1d4"];
-  for(let i=0;i<4;i++){const[a,b]=[pts[i],pts[(i+1)%4]];const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/.7);
+  for(let i=0;i<(zu?pts.length:pts.length-1);i++){const[a,b]=[pts[i],pts[(i+1)%pts.length]];const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/.7);
     for(let j=1;j<n;j++){const t=j/n,X=a[0]+(b[0]-a[0])*t,Z=a[1]+(b[1]-a[1])*t,Y=3.3-Math.sin(t*Math.PI)*.6;
-      const f=new T3.Mesh(new T3.ConeGeometry(.16,.32,3),mat(farben[j%farben.length],{side:T3.DoubleSide}));f.rotation.x=Math.PI;f.position.set(X,Y-.18,Z);f.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);festG.add(f);
-      if(j%2){const l=new T3.Mesh(new T3.SphereGeometry(.06,8,6),new T3.MeshBasicMaterial({color:"#ffd08a"}));l.position.set(X,Y,Z);festG.add(l)}}}
-  festG.visible=false;scene.add(festG);
+      const f=new T3.Mesh(new T3.ConeGeometry(.16,.32,3),mat(farben[j%farben.length],{side:T3.DoubleSide}));f.rotation.x=Math.PI;f.position.set(X,Y-.18,Z);f.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);g.add(f);
+      if(j%2){const l=new T3.Mesh(new T3.SphereGeometry(.06,8,6),new T3.MeshBasicMaterial({color:"#ffd08a"}));l.position.set(X,Y,Z);g.add(l)}}}
+  g.visible=false;scene.add(g);return g;
+}
+function festDeko(){
+  festG=wimpelKette([[795,655],[925,655],[925,895],[795,895]],true);
+  // Vor dem Rathaus: Kette über dem Vorplatz, von Ecke zu Ecke, die Treppe bleibt frei.
+  feierG=wimpelKette([[1020,664],[1030,618],[1240,618],[1250,664]],false);
 }
 let trainX=-200,trainOn=false;function trainRun(){if(!trainOn&&!offline){trainOn=true;trainX=-110}}
 
@@ -1070,6 +1075,7 @@ function frame(t){
     const ang=(h-6)/12*Math.PI;const tx=controls.target.x,tz=controls.target.z;sun.target.position.set(tx,0,tz);sun.position.set(tx+Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),tz+30);sun.intensity=1.15*sc.k*(wx.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
     const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);dispUpdate();updPlakate();updKino(dt);if(werbeMats.length){werbeMats[0].emissiveIntensity=.85+night*.55;werbeMats[1].emissiveIntensity=.2+night*.6;werbeLicht.intensity=night*1.3}
     if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
+    if(feierG){feierG.visible=!!(WD.stadt&&WD.stadt.wahlfeier);if(feierG.visible)feierG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
     if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>130){trainOn=false;trainG.position.x=-200}}
     if(rhZeiger){const[hH,hM,f]=rhZeiger;hH.rotation.z=-f*(h%12)/12*Math.PI*2;hM.rotation.z=-f*(h%1)*Math.PI*2}
