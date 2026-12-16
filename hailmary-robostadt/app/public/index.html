@@ -125,6 +125,7 @@ footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 0 30px;
 footer button{min-height:36px;padding:4px 12px}
 #invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--acc2)}#invite span{flex:1 1 200px;font-weight:600}#invite[hidden]{display:none}#gameNote{font-size:15px;color:var(--ink,inherit);background:var(--panel2);border-left:3px solid var(--acc2);padding:8px 10px;border-radius:8px}h3.sub{font-size:13px;margin:14px 0 6px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}#playRow button.armed{outline:2px solid var(--acc2)}
 #helpBtn{min-width:44px;padding:8px 0;font-size:18px;font-weight:800}
+#recover{position:fixed;inset:0;z-index:26;background:rgba(10,11,13,.78);overflow:auto;padding:20px 12px}#recover[hidden]{display:none}#recover .card{max-width:520px;margin:0 auto}#recover select,#recover input,#pinIn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:inherit;padding:8px 12px;font-size:16px;flex:1 1 200px}
 #help{position:fixed;inset:0;z-index:26;background:rgba(10,11,13,.78);overflow:auto;padding:20px 12px}#help[hidden]{display:none}#help .card{max-width:720px;margin:0 auto}#help h3{color:var(--acc);font-size:16px;margin:16px 0 6px}#help p,#help li{font-size:15px;color:#d8d3ca;margin:4px 0}#help ul{padding-left:20px;margin:4px 0}
 #einstiegC[hidden]{display:none}.gruss{background:var(--panel2);border-left:3px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-style:italic;color:#e3ded5}.gruss p{margin:3px 0}
 ol.schritte{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
@@ -160,7 +161,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <div id="card" hidden><button class="x" id="cardX" aria-label="Schließen">×</button><h3 id="cTitle"></h3><div id="cBody"></div><button class="go pri" id="cGo">Vorschlagen</button></div>
 </section>
 
-<section class="card guestonly" style="margin-top:14px"><h2>Willkommen in der Robo-Stadt</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button></section>
+<section class="card guestonly" style="margin-top:14px"><h2>Willkommen in der Robo-Stadt</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
 <section class="card mine" id="einstiegC" hidden style="margin-top:14px">
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
   <div class="gruss" id="eGruss" hidden></div>
@@ -239,7 +240,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul><h3>Über dich</h3><ul class="l" id="menschL"></ul></section>
   <section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p><div class="mine"><h3>Besitz</h3><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></div></section>
   <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
-  <section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div></section>
+  <section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div><h3>Wiederherstellungs-PIN</h3><p class="note" id="pinNote" style="margin-top:0"></p><form id="pinF" class="inrow"><input id="pinIn" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="20" placeholder="4 bis 20 Zeichen" aria-label="Wiederherstellungs-PIN"><button class="pri">PIN speichern</button></form></section>
 </div>
 <footer><span id="netState"></span><span style="margin-right:auto"></span><button id="admBtn">Einstellungen</button></footer>
 </div>
@@ -264,6 +265,13 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <p>Aus dem Alltag: wenn etwas fehlt, wenn ein Ort zu voll ist oder schon zu hat, aus Büchern und Recherchen am Rechner und aus gemeinsamen Erlebnissen wie einem Stadtfest.</p>
   <h3>KI</h3>
   <p>Bei wichtigen Entscheidungen, im Gespräch, bei Werken, beim Lesen und bei Wahlreden denkt Claude für ihn mit, im Rahmen eines festen Tagesbudgets. Den Alltag rechnen seine Gefühle und einfache Regeln. Was er denkt und mit dir bespricht, bleibt privat.</p>
+</section></div>
+<div id="recover" hidden><section class="card">
+  <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;margin-right:auto">Zugang wiederherstellen</h2><button id="recClose" type="button">Schließen</button></div>
+  <p class="note">Hast du deinen Roboter auf diesem Gerät oder in diesem Browser verloren? Wähle ihn aus und gib die PIN ein, die du dir bei „Dein Zugang“ festgelegt hast.</p>
+  <form id="recF"><div class="inrow"><select id="recBot" aria-label="Dein Roboter"></select></div><div class="inrow" style="margin-top:8px"><input id="recPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><button class="pri">Wiederherstellen</button></div></form>
+  <p class="note" id="recMsg" style="color:var(--acc)"></p>
+  <p class="note">Noch keine PIN festgelegt? Dann kann der Betreiber der Stadt dir unter „Einstellungen“ mit „Neuer Link“ einen neuen Zugangslink geben.</p>
 </section></div>
 <div id="admin" hidden><section class="card">
   <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;margin-right:auto">Einstellungen</h2><button id="admClose">Schließen</button></div>
@@ -580,12 +588,20 @@ const ROB=new Map();   // id -> {obj,x,y,d,cfg,bubUntil,bubText,animT,animUntil}
 const NPV={};const GST=new Map(); // Besucher: id -> {x,y,d,obj}
           // name -> {x,y,d,bubUntil,bubText}
 const LSKEY="robostadt-schluessel";
-try{const m=location.hash.match(/key=([A-Za-z0-9_-]{20,})/);if(m){localStorage.setItem(LSKEY,m[1]);history.replaceState(null,"",location.pathname)}}catch(e){}
-try{KEY=localStorage.getItem(LSKEY)}catch(e){}
+/* Zugang (seit 1.20.0): Der Schlüssel wird nie mehr automatisch gelöscht. Alle je benutzten Schlüssel
+   bleiben in einer Liste, der Server setzt zusätzlich ein Cookie. So überlebt der Zugang Neustarts, Updates
+   und das Öffnen fremder Links. */
+const LSALL="robostadt-schluessel-alle";
+function allKeys(){try{const a=JSON.parse(localStorage.getItem(LSALL)||"[]");return Array.isArray(a)?a.filter(k=>typeof k==="string"&&k.length>=20):[]}catch(e){return[]}}
+function rememberKey(k){if(!k)return;try{const a=allKeys().filter(x=>x!==k);a.unshift(k);localStorage.setItem(LSALL,JSON.stringify(a.slice(0,12)))}catch(e){}}
+function saveKey(k){KEY=k;try{localStorage.setItem(LSKEY,k)}catch(e){}rememberKey(k)}
+function forgetKey(k){try{if(localStorage.getItem(LSKEY)===k)localStorage.removeItem(LSKEY);localStorage.setItem(LSALL,JSON.stringify(allKeys().filter(x=>x!==k)))}catch(e){}}
+try{KEY=localStorage.getItem(LSKEY);if(KEY)rememberKey(KEY)}catch(e){}
+try{const m=location.hash.match(/key=([A-Za-z0-9_-]{20,})/);if(m){saveKey(m[1]);history.replaceState(null,"",location.pathname)}}catch(e){}
 async function api(path,body){
   const h={"Content-Type":"application/json"};if(KEY)h["X-Robot-Key"]=KEY;
   const r=await fetch(path,body===undefined?{headers:h,cache:"no-store"}:{method:"POST",headers:h,body:JSON.stringify(body)});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||("Fehler "+r.status)),{status:r.status});return j;
+  const j=await r.json().catch(()=>null);if(!j)throw Object.assign(new Error("Die Stadt antwortet gerade nicht (startet sie neu?)"),{status:r.status});if(!r.ok)throw Object.assign(new Error(j.error||("Fehler "+r.status)),{status:r.status});return j;
 }
 const wHour=()=>{if(!WD)return 12;const m=WD.time+(Date.now()-lastState)/60000;return(m/60)%24};
 const hour=wHour;
@@ -595,7 +611,9 @@ async function poll(){
   try{
     const usedKey=KEY;const j=await api("/api/state");WD=j.world;lastState=Date.now();setupInfo=j.setup;stageFree=j.free;
     if(usedKey!==KEY)return;   // Schlüssel hat sich während der Anfrage geändert (gerade erschaffen)
-    if(KEY&&!j.me){if(!robotGone){robotGone=true;try{localStorage.removeItem(LSKEY)}catch(e){}KEY=null;flash("Zu deinem Schlüssel gibt es keinen Roboter mehr. Du kannst einen neuen erschaffen.")}}
+    if(!j.world)throw new Error("unvollständige Antwort");   // z. B. Ladeseite während eines Updates: nichts ändern
+    if(j.key&&j.me&&j.key!==KEY)saveKey(j.key);   // Browser-Speicher war leer, das Cookie hat geholfen
+    if(KEY&&!j.me&&j.keyStatus==="unknown"&&!robotGone){robotGone=true;keyLost()}
     S=j.me;MYID=S?S.id:null;
     try{syncOrte()}catch(e){console.error(e)}
     for(const r of WD.robots){let o=ROB.get(r.id);if(!o){o={x:r.x,y:r.y};ROB.set(r.id,o)}o.d=r;if(r.bub){if(r.bub.text!==o.bubText&&!firstState)nearTone(o,r.id===MYID);o.bubText=r.bub.text;o.bubUntil=Date.now()+r.bub.ms}if(r.anim&&(!o.animUntil||o.animUntil<Date.now())){o.animT=r.anim.t;o.animUntil=Date.now()+r.anim.ms}}
@@ -616,6 +634,16 @@ function nearTone(o,mine){if(!soundOn||!camera)return;const[X,Z]=P3(o.x,o.y);con
 async function loadWorks(){if(!S)return;try{const j=await api("/api/works/"+S.id);myWorks=j.works||[];mySketches=j.skizzen||[];renderWorks()}catch(e){}}
 let mySketches=[];
 let myWorks=[];
+async function keyLost(){
+  // Erst alle gemerkten Schlüssel probieren (z. B. nach einem fremden Link), dann freundlich Bescheid geben. Nichts wird gelöscht.
+  try{const j=await api("/api/check",{keys:allKeys()});if(j.key){saveKey(j.key);robotGone=false;firstState=true;flash("Willkommen zurück bei "+j.name+".");return}}catch(e){}
+  KEY=null;flash("Dein gespeicherter Zugang passt gerade zu keinem Roboter. Wenn du schon einen hast: „Ich habe schon einen Roboter“ antippen.");
+}
+function openRecover(){
+  const bots=(WD&&WD.robots||[]).slice().sort((a,b)=>a.name.localeCompare(b.name,"de"));
+  $("recBot").innerHTML=bots.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${r.owner?" (von "+esc(r.owner)+")":""}</option>`).join("");
+  $("recMsg").textContent="";$("recPin").value="";$("recover").hidden=false;
+}
 function flash(t){const f=$("flash");f.textContent=t;f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>{f.hidden=true},7000)}
 
 /* ================= Töne ================= */
@@ -1008,6 +1036,7 @@ function renderUI(){
   $("kasse").innerHTML=(S.kasse&&S.kasse.length)?S.kasse.slice(0,15).map(x=>`<li><time>${esc(x.t)}</time><span>${esc(x.was)}</span><em style="color:${x.betrag<0?"var(--bad)":"var(--acc2)"}">${x.betrag>0?"+":"−"}${Math.abs(x.betrag)} · Stand ${x.stand}</em></li>`).join(""):`<li class="empty">Noch keine Buchungen. Ab jetzt steht hier jede Ausgabe und Einnahme.</li>`;
   $("diary").innerHTML=S.diary.length?S.diary.slice(0,25).map(d=>`<li class="blk ${d.cls||""}"><time>${esc(d.t)}</time>${esc(d.text)}</li>`).join(""):`<li class="empty">Noch leer.</li>`;
   $("keyLink").value=location.origin+location.pathname+"#key="+KEY;
+  $("pinNote").textContent=S.pinSet?"Eine PIN ist festgelegt. Damit holst du "+S.name+" auf jedes neue Gerät oder in jeden Browser zurück („Ich habe schon einen Roboter“). Neu eintragen ersetzt sie.":"Leg dir eine PIN fest. Falls dein Browser den Zugang einmal vergisst, holst du "+S.name+" damit selbst zurück, ohne Betreiber.";
   renderEinstieg();renderZiele();renderRathaus();renderGiftOpts();
 }
 /* ---------- Erste Schritte ---------- */
@@ -1193,11 +1222,11 @@ $("brand").onclick=()=>{for(const k in PARTS)B[k]=rnd(PARTS[k].o)[0];B.paint=rnd
 $("bcancel").onclick=()=>{$("builder").hidden=true};
 let resetArm=false;
 $("breset").onclick=async()=>{if(!resetArm){resetArm=true;$("bwarn").hidden=false;$("bwarn").textContent="Nochmal tippen: Dann wird "+S.name+" samt Gedächtnis, Werken und Freunden aus der Stadt genommen, und du baust einen neuen Roboter.";return}
-  resetArm=false;try{await api("/api/delete",{});}catch(e){flash(e.message);return}try{localStorage.removeItem(LSKEY)}catch(e){}KEY=null;S=null;MYID=null;robotGone=true;openBuilder()};
+  resetArm=false;try{await api("/api/delete",{});}catch(e){flash(e.message);return}forgetKey(KEY);KEY=null;S=null;MYID=null;robotGone=true;openBuilder()};
 $("bgo").onclick=async()=>{
   initAudio();const name=($("bname").value||"Ion").trim().slice(0,16)||"Ion",owner=($("bowner").value||"").trim().slice(0,20);$("bgo").disabled=true;
   try{
-    if(!S){const j=await api("/api/create",{cfg:B,name,owner});KEY=j.key;robotGone=false;try{localStorage.setItem(LSKEY,KEY)}catch(e){}firstState=true;
+    if(!S){const j=await api("/api/create",{cfg:B,name,owner});saveKey(j.key);robotGone=false;firstState=true;
       flash("Willkommen in der Stadt. Tipp: Unter „Dein Zugang“ findest du einen Link, mit dem du deinen Roboter auch auf dem Handy siehst.")}
     else{const j=await api("/api/rebuild",{cfg:B,name,owner});S=j.me}
     $("builder").hidden=true;await poll();if(S)camToMe();
@@ -1250,6 +1279,11 @@ $("talk").onsubmit=async e=>{e.preventDefault();const v=$("msg").value.trim();if
 $("noteF").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;$("note").value="";doAction({type:"note",text:v})};
 $("newBtn").onclick=()=>{if(!S&&!stageFree){flash("Die Stadt ist voll.");return}openBuilder()};
 $("guestBtn").onclick=()=>$("newBtn").click();
+$("recBtn").onclick=openRecover;$("recClose").onclick=()=>{$("recover").hidden=true};
+$("recF").onsubmit=async e=>{e.preventDefault();const id=$("recBot").value,pin=$("recPin").value.trim();if(!id||!pin)return;
+  try{const r=await fetch("/api/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,pin})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Fehler");
+    saveKey(j.key);robotGone=false;firstState=true;$("recover").hidden=true;flash("Willkommen zurück bei "+j.name+".");poll()}catch(err){$("recMsg").textContent=err.message}};
+$("pinF").onsubmit=async e=>{e.preventDefault();const pin=$("pinIn").value.trim();try{await api("/api/pin",{pin});$("pinIn").value="";flash("PIN gespeichert. Merk sie dir gut.")}catch(err){flash(err.message)}};
 function soundUI(){$("soundBtn").textContent=soundOn?"Ton an":"Ton aus";$("soundBtn").classList.toggle("on",soundOn)}
 $("soundBtn").onclick=()=>{initAudio();soundOn=!soundOn;try{localStorage.setItem("robostadt-ton",soundOn?"an":"aus")}catch(e){}if(AC&&AC.state==="suspended")AC.resume();soundUI();if(soundOn)beep("hello")};
 soundUI();
