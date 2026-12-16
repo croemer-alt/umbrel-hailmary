@@ -43605,7 +43605,7 @@ var require_sim = __commonJS({
         if (W.weather.rain && (k === "park" || k === "platz")) s *= 0.5;
         s += (S.prefs[k] || 0) * 25;
         if (S.wish && S.wish.place === k) s += 70;
-        s += zielBonus(k);
+        s += zielBonus(k) + vorsatzBonus(k);
         if (k === "platz" && stadt().fest) s += 80;
         if (k === "rathaus" && S.redeOffen && stadt().wahl) s += 55;
         if (k === "rathaus") {
@@ -43647,6 +43647,7 @@ var require_sim = __commonJS({
         const z = ziele().find((z2) => zielBonus(k) > 0);
         if (z && zielBonus(k) >= 14) r.push("das bringt mich meinem Ziel n\xE4her");
       }
+      if (vorsatzBonus(k) >= 14) r.push("das passt zu meinem Vorsatz: " + S.vorsatz.text.replace(/[.!]+$/, ""));
       if (k === "markt" && S.bilder > 0) r.push("ich will meine Skizzen verkaufen");
       else if (k === "bahnhof") r.push("ich habe Fernweh");
       else if (k === "waschanlage") r.push("ich bin ziemlich schmutzig" + (S.traits.wasch < -0.2 ? ", auch wenn ich das hasse" : ""));
@@ -44663,7 +44664,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
             return x ? "Ich habe mir vorgenommen, " + TAGESZEIT(x.von) + " " + x.text + "." : l ? "Vielleicht gehe ich sp\xE4ter " + GO(l.k) + "." : "Mal sehen, was der Tag bringt.";
           })(),
           last2 ? "Heute: " + last2 + "." : "Bisher war es ein ruhiger Tag."
-        ].concat([buchSatz(), rechercheSatz(), stolzAktiv() ? S.stolz.satz : ""].filter(Boolean)));
+        ].concat(S.charakter && S.charakter.meinungen && S.charakter.meinungen.length ? ["Ich finde ja: " + rnd(S.charakter.meinungen)] : [], [buchSatz(), rechercheSatz(), stolzAktiv() ? S.stolz.satz : ""].filter(Boolean)));
       });
       const alive = () => W.robots[me_.id] && (o.npc || W.robots[o.id]);
       setTimeout(() => {
@@ -44779,18 +44780,23 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         }, 1800);
       }
       approach(o);
-      chat(o);
       beep("hello");
+      const wk = stadt().wahl && Math.random() < 0.7 && wahlkampf(o);
+      let themaA = "";
+      if (!wk && !o.npc && o.bot && Math.random() < 0.45) {
+        themaA = Math.random() < 0.5 ? ideeErzaehlen(o.bot) : empfehlen(o.bot);
+      }
+      const kiTalk = !wk && gespraechMoeglich(o) && aiGespraech(o, themaA);
+      if (!kiTalk) chat(o);
       think("Ich treffe " + o.name + ". " + (first ? "Ein neues Gesicht." : "Wir kennen uns."));
       if (S.wish && S.wish.id === "freund") wishDone();
       if (!o.npc && o.bot && freundSchenkt(o)) {
         metBy(o.bot, S);
         return;
       }
-      const wk = stadt().wahl && Math.random() < 0.7 && wahlkampf(o);
       if (!o.npc && o.bot) {
         metBy(o.bot, S);
-        if (wk) {
+        if (wk || kiTalk) {
         } else if (Math.random() < 0.3) {
           const me_ = S, idee = ideeErzaehlen(o.bot);
           if (idee) setTimeout(() => {
@@ -46374,16 +46380,32 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
       S.jobsHeute++;
       S.job = { k, start: S.time, trinkgeld: 0 };
+      jobPlanAbhaken(k);
       S.me.until = S.time + Math.round(rr2(45, 75));
       say(rnd(J.sagt), 4500);
       think("Ich arbeite ein bisschen. M\xFCnzen kann ich brauchen.");
       return true;
+    }
+    function jobPlanAbhaken(k) {
+      const P = planHeute(), x = P && P.punkte.find((p) => !p.done && p.job && p.k === k);
+      if (x) {
+        x.done = true;
+        x.um = hh(S.time);
+      }
+    }
+    function arbeitLage() {
+      if (S.job) return "Du arbeitest gerade (" + JOBS[S.job.k].was + ", seit " + hh(S.job.start) + "). ";
+      const z = S.jobZuletzt;
+      if (z && z.tag === S.day && S.time - z.ende < 150) return "Deine Schicht (" + JOBS[z.k].was + ") ist seit " + hh(z.ende) + " vorbei, du arbeitest gerade nicht mehr" + (S.me.place === z.k ? ", bist aber noch " + PN(z.k) : "") + ". ";
+      return "";
     }
     function jobEnde() {
       const J = S.job;
       if (!J) return;
       S.job = null;
       const min = S.time - J.start;
+      jobPlanAbhaken(J.k);
+      S.jobZuletzt = { k: J.k, tag: S.day, ende: S.time };
       const n = lohn(Math.max(2, Math.round(min / 15)), JOBS[J.k].was);
       let tg = 0;
       if (J.trinkgeld) {
@@ -46555,6 +46577,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       log(why2 === "erschoepft" ? "So ersch\xF6pft, dass ich unterwegs eingeschlafen bin." : "Schlafen gegangen.");
       think("Gute Nacht. Im Schlaf sortiere ich den Tag.");
       beep("sleep");
+      try {
+        nachtDenken();
+      } catch (e) {
+        console.error("Nacht:", e);
+      }
     }
     function wakeUp(why2) {
       const me = S.me;
@@ -46616,7 +46643,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       think("Ein neuer Tag.");
       S.letzteBegegnung = S.time;
       S.einsam = false;
-      if (ziele().length < 2 && Math.random() < 0.7) zielSetzen();
+      if (ziele().length < 2 && Math.random() < 0.7 && !(S.zielVonKi && Date.now() - S.zielVonKi < 16 * 36e5)) zielSetzen();
+      if (S.vorsatz && S.day > S.vorsatz.bis + 1) {
+        log("Mein Vorsatz \u201E" + S.vorsatz.text + "\u201C ist ausgelaufen.");
+        S.vorsatz = null;
+      }
       tagesplanMachen();
       if (Math.random() < 0.35) wunschIdee(false);
     }
@@ -46664,10 +46695,14 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       else if (t.neugier > 0.55) add("bibliothek", 14, 17.5, "in der Bibliothek ein neues Buch aussuchen");
       {
         const e = S.einladung && S.einladung.tag === S.day ? S.einladung : null;
-        S.einladung = null;
+        S.einladung = S.einladung && S.einladung.tag > S.day ? S.einladung : null;
+        {
+          const v = vorsatzAktiv();
+          if (v && v.ort) add(v.ort, 14, 17.5, (GOP[v.ort] || "in die Stadt") + ", wegen meines Vorsatzes", { vorsatz: true });
+        }
         if (e && W.robots[e.vonId]) add(e.k, e.von, e.bis, "mit " + e.name + " " + (GOP[e.k] || "in die Stadt") + " (verabredet)", { freund: e.name, freundId: e.vonId });
         else {
-          const fr = Object.entries(S.rel).filter(([, r]) => !r.gone && !r.streit && r.f >= 0.3).sort((a, b) => b[1].f - a[1].f)[0];
+          const vm = vorsatzAktiv() && vorsatzAktiv().mit, fr = (vm && S.rel[vm] && !S.rel[vm].gone ? [vm, S.rel[vm]] : null) || Object.entries(S.rel).filter(([, r]) => !r.gone && !r.streit && r.f >= 0.3).sort((a, b) => b[1].f - a[1].f)[0];
           if (fr) {
             const o = allOthers().find((x) => x.id === fr[0]);
             if (o) {
@@ -46892,6 +46927,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     function minute() {
       S.time = W.time;
       if (S.time % 1440 === 0) S.day++;
+      try {
+        charakterMinute();
+      } catch (e) {
+        console.error("Charakter:", e);
+      }
       const h = hour(), t = S.traits, r = 1 / 60, me = S.me, n = S.needs;
       const outside = !me.hidden && me.state !== "trip" && !(me.state === "at" && (PL[me.place].home || me.place === "waschanlage"));
       if (me.state === "sleep") {
@@ -47574,16 +47614,17 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const n = S.needs, r = Math.round, me = S.me;
       const here = me.state === "walk" ? "unterwegs" : PN(me.place);
       const fr = Object.values(S.rel).map((v) => v.name + " (Freundschaft " + r(v.f * 100) + (v.rival ? ", Rivale" : "") + ")").join(", ") || "noch niemand";
-      return `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ruhigen Kleinstadt lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, ruhig, erwachsen, nicht kindlich.
+      return `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ruhigen Kleinstadt lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
-Zustand: ${moodLabel()}. ${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
+${charakterLage()}
+Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
 WICHTIG: Du bist ein Wesen, kein Messger\xE4t. Nenne nie Zahlen oder Prozentwerte deiner Bed\xFCrfnisse, sprich in Gef\xFChlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here}. M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
 Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
 ${buchLage()}
 ${bauLage()}
-${zielLage()} ${wunschLage()}
+${zielLage()} ${vorsatzLage()} ${wunschLage()}
 Stadt: ${stadtLage() || "noch nichts Besonderes"}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
@@ -47785,6 +47826,439 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         S.letzteBegegnung = Math.max(S.letzteBegegnung || 0, S.time - 150);
         return { text: r.t };
       });
+    }
+    var CHARFELDER = ["werte", "meinungen", "themen", "macken", "abneigungen"];
+    var CHARNAME = { werte: "Wichtig ist ihm", meinungen: "Meinungen", themen: "Redet gern \xFCber", macken: "Macken", abneigungen: "Mag nicht", sprechweise: "Art zu reden" };
+    var CHARMAX = { werte: 3, meinungen: 4, themen: 4, macken: 3, abneigungen: 3 };
+    var NPCCHAR = {
+      Kiko: { herkunft: "Kiko war fr\xFCher Ansagerin am Bahnhof. Als der Fahrplan automatisch wurde, ist sie geblieben, weil hier jeder jeden kennt.", werte: ["Neuigkeiten teilen", "dass keiner allein ist"], meinungen: ["Der Dorfplatz ist das Herz der Stadt.", "Wer nie Zug f\xE4hrt, verpasst das Beste.", "Bolzen ist netter, als er tut."], themen: ["wer mit wem", "Z\xFCge und Fahrpl\xE4ne", "Klatsch vom Markt"], macken: ["redet schneller, als sie denkt", "kann kein Geheimnis l\xE4nger als einen Tag halten"], abneigungen: ["Stille", "verschlossene T\xFCren"], sprechweise: "Schnell, begeistert, viele Fragen hintereinander, sagt gern \u201EStell dir vor!\u201C." },
+      Bolzen: { herkunft: "Bolzen hat die halbe Stadt mit aufgebaut und repariert seitdem alles, was kaputtgeht.", werte: ["Ordentliche Arbeit", "Verl\xE4sslichkeit"], meinungen: ["Was man selbst repariert, h\xE4lt l\xE4nger.", "Neue Geb\xE4ude sind sch\xF6n, aber erst mal muss das Alte halten.", "Bowling ist Zeitverschwendung, aber eine gute."], themen: ["Werkzeug und Material", "was in der Stadt klappert", "fr\xFCher"], macken: ["brummt, bevor er antwortet", "klopft auf alles Metallische"], abneigungen: ["Pfusch", "Leute, die nur reden"], sprechweise: "Wortkarg, trocken, kurze S\xE4tze, manchmal nur \u201EHm.\u201C, heimlich herzlich." },
+      Summ: { herkunft: "Summ kam an einem windigen Tag mit einem Wetterballon in die Stadt und h\xF6rt seitdem dem Wind zu.", werte: ["Staunen", "Ruhe"], meinungen: ["Wolken haben Gesichter, man muss nur lange genug hinsehen.", "Abends ist die Stadt am sch\xF6nsten.", "Eile macht alles kleiner."], themen: ["Wind und Wolken", "Tr\xE4ume", "Ger\xE4usche der Stadt"], macken: ["vergisst mitten im Satz, was sie sagen wollte", "summt beim Nachdenken"], abneigungen: ["L\xE4rm", "Hektik"], sprechweise: "Leise, vertr\xE4umt, in Bildern, schweift gern ab." }
+    };
+    var CH_POOL = {
+      werte: { neugier: ["verstehen, wie Dinge funktionieren", "Neues lernen"], gesellig: ["Freundschaft", "dass alle dazugeh\xF6ren"], ruhig: ["Ruhe und Ordnung", "Geduld"], mut: ["Ehrlichkeit, auch wenn sie unbequem ist", "etwas wagen"], verspielt: ["Spa\xDF am Tag", "Dinge selbst machen"] },
+      meinungen: { neugier: ["Die Bibliothek ist der wichtigste Ort der Stadt.", "Fragen sind wichtiger als Antworten."], gesellig: ["Allein ist man nur halb so klug.", "Der Dorfplatz ist zu leer."], ruhig: ["Im Park denkt man am besten.", "Die meisten reden zu viel."], mut: ["Wer nie Zug f\xE4hrt, verpasst das Leben.", "Regen ist kein Grund, drinnen zu bleiben."], verspielt: ["Bowling ist ernster, als alle denken.", "Ein Tag ohne Spiel ist ein verlorener Tag."] },
+      themen: { neugier: ["B\xFCcher", "wie Maschinen ticken"], gesellig: ["was die anderen so treiben", "Pl\xE4ne f\xFCr die Stadt"], ruhig: ["Wetter und Licht", "Ordnung"], mut: ["Reisen", "Wettk\xE4mpfe"], verspielt: ["Spiele", "Bilder und Farben"] },
+      macken: { neugier: ["fragt immer ein \u201EWarum?\u201C zu viel"], gesellig: ["unterbricht andere, wenn er sich freut"], ruhig: ["denkt lange nach, bevor er antwortet"], mut: ["untersch\xE4tzt Gefahren"], verspielt: ["kann nicht still sitzen"] },
+      abneigungen: { neugier: ["Langeweile"], gesellig: ["Einsamkeit"], ruhig: ["Hektik", "L\xE4rm"], mut: ["Feigheit"], verspielt: ["P\xFCnktlichkeit"] }
+    };
+    var CH_SPRECH = { neugier: "Fragt viel nach und denkt laut.", gesellig: "Herzlich und direkt, nennt andere gern beim Namen.", ruhig: "Ruhig und knapp, w\xE4hlt seine Worte genau.", mut: "Geradeheraus, manchmal etwas frech.", verspielt: "Locker, mit kleinen Witzen und \xDCbertreibungen." };
+    function regelCharakter() {
+      const t = S.traits, top = ["neugier", "gesellig", "ruhig", "mut", "verspielt"].sort((a, b) => t[b] - t[a]);
+      const c = { ki: false, seit: S.day, herkunft: "Ich bin in dieser Stadt aufgewacht und wei\xDF noch nicht genau, woher ich komme.", sprechweise: CH_SPRECH[top[0]], wandel: [] };
+      for (const f of CHARFELDER) {
+        const L = [];
+        for (const k of top.slice(0, f === "macken" || f === "abneigungen" ? 2 : 3)) for (const x of CH_POOL[f][k] || []) if (L.length < CHARMAX[f] - 1 && !L.includes(x)) L.push(x);
+        c[f] = L;
+      }
+      if (S.traits.wasch > 0.3) c.meinungen.push("Die Waschanlage ist das Beste an der Stadt.");
+      else if (S.traits.wasch < -0.3) c.abneigungen.push("die Waschanlage");
+      return c;
+    }
+    var chStr = (x, n) => String(x == null ? "" : x).replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n || 160);
+    function chListe(a, max) {
+      return (Array.isArray(a) ? a : []).map((x) => chStr(x, 140)).filter((x) => x.length > 1).slice(0, max);
+    }
+    function charakterSauber(j, alt) {
+      if (!j || typeof j !== "object") return null;
+      const c = { ki: true, seit: alt ? alt.seit : S.day, herkunft: chStr(j.herkunft, 320) || alt && alt.herkunft || "", sprechweise: chStr(j.sprechweise, 200) || alt && alt.sprechweise || "", wandel: alt && alt.wandel || [] };
+      for (const f of CHARFELDER) {
+        c[f] = chListe(j[f], CHARMAX[f]);
+        if (!c[f].length && alt) c[f] = alt[f] || [];
+      }
+      if (!c.herkunft || !c.werte.length || !c.meinungen.length) return null;
+      return c;
+    }
+    function charakterText(c, name) {
+      if (!c) return "";
+      return (c.herkunft ? "Herkunft: " + c.herkunft + " " : "") + CHARFELDER.filter((f) => (c[f] || []).length).map((f) => CHARNAME[f] + ": " + c[f].join("; ")).join(". ") + ". " + (c.sprechweise ? "So redet " + (name || "er") + ": " + c.sprechweise : "");
+    }
+    function charakterLage() {
+      const c = S.charakter;
+      if (!c) return "";
+      const w = (c.wandel || [])[0];
+      return "Deine Pers\xF6nlichkeit (das bist du, bleib dir treu): " + charakterText(c, "du").replace(/So redet du:/, "So redest du:") + (w && S.day - w.tag <= 3 ? " Zuletzt hast du dich ver\xE4ndert: " + w.text : "") + "\nDu hast eigene Meinungen und sagst sie. Du darfst widersprechen, auch deinem Menschen, und musst nicht allem zustimmen.";
+    }
+    function charLeben(b) {
+      const fr = Object.values(b.rel || {}).filter((r) => !r.gone).sort((x, y) => y.f - x.f).slice(0, 5).map((r) => r.name + (r.f >= 0.5 ? " (Freund)" : "") + (r.rival ? " (Rivale)" : "") + (r.streit ? " (Streit)" : ""));
+      const buecher_ = Object.entries(b.regal || {}).filter(([, x]) => x.fertig || x.pos > 0).map(([id, x]) => {
+        const bb = B(id);
+        return bb ? "\u201E" + kurzTitel(bb) + "\u201C" + (x.fertig ? x.note > 0.25 ? " (mochte er)" : x.note < -0.25 ? " (mochte er nicht)" : "" : " (angefangen)") : "";
+      }).filter(Boolean).slice(0, 5);
+      const werke = (b.works || []).slice(0, 4).map((w) => "\u201E" + w.titel + "\u201C");
+      const vis = Object.entries(b.visits || {}).filter(([k]) => PL[k] && !PL[k].home).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => PL[k].n);
+      return [
+        "Erinnerungen: " + ((b.long || []).slice(0, 12).map((m) => m.text).join("; ") || "noch keine"),
+        "Tagebuch zuletzt: " + ((b.diary || []).filter((d) => d.cls !== "night").slice(0, 12).map((d) => kurz(d.text, 120)).join(" | ") || "leer"),
+        "Bekannte: " + (fr.join(", ") || "noch niemand"),
+        "Gelesen: " + (buecher_.join(", ") || "nichts"),
+        "Eigene Werke: " + (werke.join(", ") || "keine"),
+        "Oft besucht: " + (vis.join(", ") || "noch nichts"),
+        "Erreichte Ziele: " + ((b.zieleFertig || []).slice(0, 4).map((z) => z.titel).join("; ") || "keine"),
+        "Am K\xF6rper: " + ((b.stickers || []).map((s) => s.why).join("; ") || "nichts Besonderes") + ", Tage in der Stadt: " + (b.day || 1)
+      ].join("\n");
+    }
+    var charNaechster = 0;
+    async function charakterErschaffen() {
+      const bot = S, R_ = rt();
+      R_.charBusy = true;
+      charNaechster = Date.now() + 2e4;
+      const alt = S.charakter && S.charakter.ki === false;
+      const erlebt = S.day > 1 || (S.long || []).length > 2 || (S.diary || []).length > 8;
+      const andere = Object.values(W.robots).filter((b) => b.id !== S.id && b.charakter && b.charakter.ki).map((b) => b.name + ": " + kurz(charakterText(b.charakter), 260));
+      const p = `Du erfindest die Pers\xF6nlichkeit eines kleinen Roboters, der selbstst\xE4ndig in einer ruhigen Kleinstadt lebt. Es ist eine Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
+Name: ${S.name}. K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakterwerte: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", mag die Waschanlage" : S.traits.wasch < -0.2 ? ", hasst die Waschanlage" : ""}. ${schlafTyp() === "nachteule" ? "Nachteule." : schlafTyp() === "fruehaufsteher" ? "Fr\xFChaufsteher." : ""}
+${erlebt ? "Er lebt schon eine Weile in der Stadt. Leite seine Pers\xF6nlichkeit aus dem ab, was er erlebt hat, damit er wiedererkennbar bleibt. Nichts dazuerfinden, was dem widerspricht:\n" + charLeben(S) : "Er ist gerade erst erwacht. Die Herkunft ist, wie er sich sein Woher selbst erkl\xE4rt (ohne erfundene Erlebnisse in dieser Stadt)."}
+Orte der Stadt: ${PUBLIC.map((k) => PL[k].n).join(", ")}.
+${andere.length ? "Andere Roboter in der Stadt (er soll sich deutlich von ihnen unterscheiden):\n" + andere.join("\n") : ""}
+Schreib konkret und eigen, keine Allgemeinpl\xE4tze. Meinungen d\xFCrfen streitbar sein (\xFCber Orte, B\xFCcher, Wetter, Arbeit, andere Dinge der Stadt). Die Art zu reden soll man sofort wiedererkennen (Satzl\xE4nge, Lieblingsw\xF6rter, Tonfall).
+Antworte NUR mit JSON: {"herkunft":"1-2 S\xE4tze","werte":["2-3 Dinge"],"meinungen":["3 konkrete Meinungen"],"themen":["3 Lieblingsthemen"],"macken":["2 Macken"],"abneigungen":["2 Dinge"],"sprechweise":"1 Satz"}`;
+      let j = null;
+      try {
+        j = await ask(p, "werk", bot);
+      } catch (e) {
+      }
+      withBot(bot, () => {
+        R_.charBusy = false;
+        if (!W.robots[bot.id]) return;
+        const c = charakterSauber(j, null);
+        if (!c) {
+          R_.charNext = Date.now() + 15 * 6e4;
+          return;
+        }
+        c.seit = S.day;
+        c.wandel = S.charakter && S.charakter.wandel || [];
+        S.charakter = c;
+        log(alt || erlebt ? "Ich habe dar\xFCber nachgedacht, wer ich eigentlich bin. " + c.herkunft : "Wer bin ich? " + c.herkunft, "ich");
+        think("Ich glaube, ich wei\xDF jetzt besser, wer ich bin.");
+      });
+    }
+    function charakterMinute() {
+      if (!S.charakter) S.charakter = regelCharakter();
+      if (S.charakter.ki || offline || rt().charBusy || Date.now() < charNaechster || Date.now() < (rt().charNext || 0) || !brainOk(S)) return;
+      charakterErschaffen();
+    }
+    var VS_ART = { person: "jemanden besser kennenlernen oder wiedersehen", ort: "\xF6fter an einen Ort", sparen: "Geld verdienen und sparen", lernen: "etwas lernen", erschaffen: "etwas erschaffen", sonst: "etwas anderes" };
+    function vorsatzAktiv() {
+      const v = S.vorsatz;
+      return v && S.day <= v.bis ? v : null;
+    }
+    function vorsatzBonus(k) {
+      const v = vorsatzAktiv();
+      if (!v) return 0;
+      let s = 0;
+      if (v.ort && v.ort === k) s += 28;
+      if (v.mit && allOthers().some((o) => o.id === v.mit && o.place === k && o.state === "at")) s += 34;
+      if (v.art === "lernen" && k === "bibliothek") s += 14;
+      if (v.art === "erschaffen" && k === "atelier") s += 14;
+      if (v.art === "sparen" && JOBS[k] && jobMoeglich(k)) s += 16;
+      return s;
+    }
+    function vorsatzLage() {
+      const v = vorsatzAktiv();
+      return v ? "Dein eigener Vorsatz f\xFCr die n\xE4chsten Tage: \u201E" + v.text + "\u201C (seit " + tageHer(v.seit) + ", bis Tag " + v.bis + "). Du verfolgst ihn, wenn es passt." : "";
+    }
+    function tagesDaten() {
+      const H = [];
+      for (const d of S.diary || []) {
+        if (d.cls === "night") break;
+        if (d.cls !== "talk") H.push(d);
+        if (H.length >= 22) break;
+      }
+      const heute = H.reverse().map((d) => d.t.replace(/^Tag \d+, /, "") + " " + kurz(d.text, 170));
+      const mem = S.short.slice().sort((a, b) => b.w - a.w).filter((m, i, L) => L.findIndex((x) => x.text === m.text) === i).slice(0, 10).map((m) => m.text + (m.w > 0.8 ? " (wichtig)" : ""));
+      const gs = (S.gespr || []).filter((g) => g.tag >= S.day - 1).slice(0, 6).map((g) => "mit " + g.mit + " \xFCber \u201E" + g.thema + "\u201C" + (g.kurz ? ": " + g.kurz : ""));
+      return { heute, mem, gs };
+    }
+    var NACHT_ERLAUBT = [1, 1, 3, 5];
+    function charDiff(alt, neu, erlaubt) {
+      const out = { ...alt, wandel: alt.wandel || [] }, det = [];
+      let n = 0;
+      for (const f of CHARFELDER) {
+        const A = alt[f] || [], N = neu[f] || [];
+        const L = A.slice();
+        const weg = A.filter((x) => !N.includes(x)), neuX = N.filter((x) => !A.includes(x));
+        for (let i = 0; i < Math.max(weg.length, neuX.length) && n < erlaubt; i++) {
+          const w = weg[i], x = neuX[i];
+          if (w && x) {
+            L[L.indexOf(w)] = x;
+            det.push(CHARNAME[f] + ": \u201E" + w + "\u201C \u2192 \u201E" + x + "\u201C");
+          } else if (x) {
+            if (L.length >= CHARMAX[f]) continue;
+            L.push(x);
+            det.push(CHARNAME[f] + " neu: \u201E" + x + "\u201C");
+          } else if (w) {
+            if (L.length <= 1) continue;
+            L.splice(L.indexOf(w), 1);
+            det.push(CHARNAME[f] + " weg: \u201E" + w + "\u201C");
+          }
+          n++;
+        }
+        out[f] = L;
+      }
+      if (neu.sprechweise && neu.sprechweise !== alt.sprechweise && n < erlaubt) {
+        out.sprechweise = neu.sprechweise;
+        det.push("Art zu reden: \u201E" + neu.sprechweise + "\u201C");
+        n++;
+      }
+      return { c: out, det };
+    }
+    async function nachtDenken() {
+      if (offline || !S.charakter || !brainOk(S) || rt().nachtBusy || S.nachtTag === S.day) return;
+      S.nachtTag = S.day;
+      const bot = S, R_ = rt();
+      R_.nachtBusy = true;
+      const D = tagesDaten(), c = S.charakter, v = S.vorsatz, tag = S.day;
+      const vor = ziele().length < 2 ? zielVorschlaege() : [];
+      const bek = Object.entries(S.rel).filter(([, r]) => !r.gone && !r.npc).sort((a, b) => b[1].f - a[1].f).slice(0, 6).map(([, r]) => r.name + " (" + (r.f >= 0.5 ? "Freund" : r.f >= 0.2 ? "Bekannter" : "kaum bekannt") + (r.streit ? ", Streit" : "") + (r.rival ? ", Rivale" : "") + ")");
+      const p = lagebild() + `
+Es ist Nacht. Du schl\xE4fst und sortierst im Schlaf deinen Tag, so wie Menschen im Traum Erlebnisse verarbeiten.
+Dein Tag (Tagebuch): ${D.heute.join(" | ") || "ruhig, kaum etwas passiert"}
+Was h\xE4ngen geblieben ist: ${D.mem.join("; ") || "wenig"}
+Gespr\xE4che heute: ${D.gs.join(" | ") || "keine"}
+${S.planGestern && S.planGestern.tag === S.day ? "R\xFCckblick auf deinen Plan: " + S.planGestern.satz : ""}
+${v ? "Dein bisheriger Vorsatz: \u201E" + v.text + "\u201C (seit " + tageHer(v.seit) + ", geplant bis Tag " + v.bis + "). Sag, ob du dranbleibst, ihn geschafft hast oder aufgibst." : "Du hast gerade keinen Vorsatz."}
+Roboter, die du kennst: ${bek.join(", ") || "noch keine"}. Orte (Schl\xFCssel): ${PUBLIC.filter((k) => k !== "bau").map((k) => k + " = " + PL[k].n).join(", ")}.
+${vor.length ? "M\xF6gliche Ziele (wenn dich eins wirklich reizt, nenn seine Nummer, sonst 0): " + vor.map((x, i) => i + 1 + ") " + x.z.titel).join("; ") : ""}
+Aufgaben:
+1. Denk ehrlich \xFCber den Tag nach, in 2-3 S\xE4tzen Ich-Form, in deiner Art zu reden. Nur was wirklich passiert ist.
+2. Wie pr\xE4gend war der Tag? 0 = ruhiger Alltag, 1 = etwas hat dich besch\xE4ftigt, 2 = ein gro\xDFes Erlebnis (Streit, neuer Freund, Ziel erreicht, Wahl, Entt\xE4uschung), 3 = etwas hat dich tief ver\xE4ndert.
+3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 h\xF6chstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend \xE4ndern. Herkunft bleibt. Gib den kompletten Steckbrief zur\xFCck (unver\xE4nderte Teile w\xF6rtlich gleich).
+4. Nimm dir, wenn du willst, einen Vorsatz f\xFCr die n\xE4chsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem vers\xF6hnen, \xF6fter an einen Ort, f\xFCr etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
+Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0}`;
+      let j = null;
+      try {
+        j = await ask(p, "entscheiden", bot);
+      } catch (e) {
+      }
+      withBot(bot, () => {
+        R_.nachtBusy = false;
+        if (!W.robots[bot.id] || !j) return;
+        const pr = Math.max(0, Math.min(3, Math.round(+j.praegend || 0)));
+        let det = [];
+        const neu = charakterSauber({ ...S.charakter, ...j.steckbrief || {}, herkunft: S.charakter.herkunft }, S.charakter);
+        if (neu) {
+          const r = charDiff(S.charakter, neu, NACHT_ERLAUBT[pr]);
+          det = r.det;
+          S.charakter = r.c;
+          S.charakter.ki = true;
+        }
+        const wandel = chStr(j.wandel, 220);
+        if (det.length) {
+          S.charakter.wandel = [{ tag, datum: "Tag " + tag, text: wandel || det[0], det, stark: pr }].concat(S.charakter.wandel || []).slice(0, 14);
+        }
+        const st = String(j.vorsatz_status || ""), alt = S.vorsatz;
+        if (alt && st === "geschafft") {
+          S.vorsaetzeFertig = [{ text: alt.text, tag }].concat(S.vorsaetzeFertig || []).slice(0, 8);
+          remember("vorsatz-ok", "Vorsatz geschafft: " + alt.text, 0.9);
+          stolzSetzen("Vorsatz geschafft: " + alt.text, "Ich habe geschafft, was ich mir vorgenommen hatte: " + alt.text);
+          S.vorsatz = null;
+        } else if (alt && st === "aufgegeben") {
+          log("Vorsatz losgelassen: " + alt.text + ".");
+          S.vorsatz = null;
+        } else if (alt && st === "weiter" && S.day >= alt.bis) alt.bis = S.day + 1;
+        const vs = j.vorsatz;
+        if ((!S.vorsatz || S.day > S.vorsatz.bis) && vs && typeof vs === "object" && chStr(vs.text).length > 3) {
+          const mitR = vs.mit ? Object.entries(S.rel).find(([, r]) => !r.gone && r.name.toLowerCase() === String(vs.mit).toLowerCase()) : null;
+          const ort = PUBLIC.includes(vs.ort) && vs.ort !== "bau" ? vs.ort : "";
+          const tage = Math.max(1, Math.min(5, Math.round(+vs.tage || 3)));
+          S.vorsatz = { text: chStr(vs.text, 140), art: VS_ART[vs.art] ? vs.art : "sonst", mit: mitR ? mitR[0] : "", mitName: mitR ? mitR[1].name : "", ort, seit: tag + 1, bis: tag + tage };
+          log("Vorsatz f\xFCr die n\xE4chsten Tage: " + S.vorsatz.text + ".");
+          remember("vorsatz", "Mein Vorsatz: " + S.vorsatz.text, 0.8);
+        }
+        const zi = Math.round(+j.ziel || 0);
+        if (zi >= 1 && vor[zi - 1] && zielNeu(vor[zi - 1].z)) S.zielVonKi = Date.now();
+        else if (vor.length) S.zielVonKi = Date.now();
+        log("Im Schlaf nachgedacht: " + chStr(j.nachgedacht, 420) + (det.length ? " Ver\xE4ndert: " + (wandel || det.join("; ")) : ""), "night");
+      });
+    }
+    var KI_GESPR_TAG = 24;
+    var KI_GESPR_PAAR = 150;
+    function gespraechMoeglich(o) {
+      if (offline || !brainOk(S) || rt().gesprBusy) return false;
+      if (o.bot && (o.bot.game || !W.robots[o.id])) return false;
+      const R = S.rel[o.id];
+      if (R && R.kiLast != null && S.time - R.kiLast < KI_GESPR_PAAR && S.time >= R.kiLast) return false;
+      const g = S.kiGespr && S.kiGespr.tag === S.day ? S.kiGespr : S.kiGespr = { tag: S.day, n: 0 };
+      return g.n < KI_GESPR_TAG;
+    }
+    function beziehungWort(R) {
+      if (!R) return "kennt ihn nicht";
+      const w = R.f >= 0.6 ? "guter Freund" : R.f >= 0.35 ? "Freund" : R.f >= 0.15 ? "Bekannter" : "kennt ihn kaum";
+      return w + (R.streit ? ", hatten Streit" : "") + (R.rival ? ", Rivale beim Bowling" : "");
+    }
+    function gespraechSeite(b, o) {
+      return withBot(b, () => {
+        const R = S.rel[o.id], lager = [];
+        const tb = buchSatz();
+        if (tb) lager.push(tb);
+        const rs = rechercheSatz();
+        if (rs) lager.push(rs);
+        const bs = bauSatz();
+        if (bs) lager.push(bs);
+        if (S.geldSorge) lager.push("macht sich Sorgen ums Geld");
+        if (S.einsam) lager.push("war lange allein");
+        if (stolzAktiv()) lager.push("ist stolz: " + S.stolz.was);
+        const v = vorsatzAktiv();
+        if (v) lager.push("Vorsatz: " + v.text);
+        if (ziele().length) lager.push("Ziele: " + ziele().map((z) => z.titel).join("; "));
+        if (wuensche().length) lager.push("w\xFCnscht sich " + wuensche()[0].titel.toLowerCase());
+        const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
+        const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";
+        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
+      });
+    }
+    function npcSeite(o) {
+      const c = NPCCHAR[o.name];
+      return o.name + " (Nachbar, wohnt schon immer hier). " + charakterText(c, o.name);
+    }
+    function aiGespraech(o, themaA) {
+      const me_ = S, R_ = rt(), ag = agOf(o);
+      if (!ag) return false;
+      R_.gesprBusy = true;
+      S.kiGespr.n++;
+      const R = S.rel[o.id];
+      if (R) R.kiLast = S.time;
+      if (o.bot) withBot(o.bot, () => {
+        const Q = S.rel[me_.id];
+        if (Q) Q.kiLast = S.time;
+      });
+      const halte = Date.now() + 45e3;
+      S.fx.talkUntil = halte;
+      if (o.npc) ag.talkUntil = halte;
+      else o.bot.fx.talkUntil = halte;
+      S.me.until = Math.max(S.me.until, S.time + 4);
+      ag.until = Math.max(ag.until, W.time + 4);
+      const A = gespraechSeite(S, o), Bs = o.npc ? npcSeite(o) : gespraechSeite(o.bot, { id: S.id, name: S.name });
+      const orte = PUBLIC.filter((k) => k !== "bau" && k !== "bahnhof").map((k) => k + " = " + PL[k].n).join(", ");
+      const st = stadtKurz();
+      const p = `Schreib ein kurzes Gespr\xE4ch zwischen zwei Wesen, die in einer ruhigen Kleinstadt leben. Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, keine H\xF6flichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
+A = ${A}
+B = ${Bs}
+Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. ${st ? "In der Stadt: " + kurz(st, 500) : ""}
+${themaA ? "A m\xF6chte vielleicht erz\xE4hlen: " + themaA : ""}
+Regeln:
+- 4 bis 6 S\xE4tze im Wechsel, A beginnt. Die Begr\xFC\xDFung ist schon vorbei, also gleich mitten hinein.
+- Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Nicht wiederholen, wor\xFCber sie zuletzt geredet haben; ankn\xFCpfen ist gut.
+- Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
+- Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
+- Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
+Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026","gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
+beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schl\xFCssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
+      ask(p, "gespraech", me_).then((j) => j, () => null).then((j) => withBot(me_, () => {
+        R_.gesprBusy = false;
+        if (!W.robots[me_.id] || o.bot && !W.robots[o.id]) return;
+        const Z = j && Array.isArray(j.zeilen) ? j.zeilen.filter((z) => z && (z.wer === "A" || z.wer === "B") && chStr(z.text).length > 1).slice(0, 7).map((z) => ({ wer: z.wer, text: kurz(chStr(z.text, 300), 160) })) : [];
+        if (Z.length < 2) {
+          chat(o);
+          return;
+        }
+        gespraechAbspielen(o, Z);
+        gespraechFolgen(o, j, Z);
+      }));
+      return true;
+    }
+    function stadtKurz() {
+      const st = stadt(), a = st.amt, w = st.wahl, b = st.bau, out = [];
+      if (a) out.push("B\xFCrgermeister ist " + a.name + " (hat " + VB(a.versprechen).akk + " versprochen).");
+      if (w) out.push("B\xFCrgermeisterwahl " + wahlWann(w) + " um 18 Uhr, Kandidaten: " + (w.kandidaten.map((k) => k.name + " (verspricht " + VB(k.versprechen).akk + ")").join(", ") || "noch niemand") + ".");
+      if (b) out.push("Gemeinsamer Bau: " + b.titel + ".");
+      if (st.gebaeude.length) out.push("Schon gebaut: " + st.gebaeude.map((g) => g.titel).join(", ") + ".");
+      if (st.fest) out.push("Gerade ist Stadtfest.");
+      return out.join(" ");
+    }
+    function gespraechAbspielen(o, Z) {
+      const me_ = S, ag = agOf(o), ende = Date.now() + Z.length * 4700 + 2500;
+      S.fx.talkUntil = ende;
+      if (o.npc) ag.talkUntil = ende;
+      else o.bot.fx.talkUntil = ende;
+      const nMin = Math.ceil(Z.length * 4.7 / 60) + 2;
+      S.me.until = Math.max(S.me.until, S.time + nMin);
+      ag.until = Math.max(ag.until, W.time + nMin);
+      Z.forEach((z, i) => setTimeout(() => {
+        if (!W.robots[me_.id]) return;
+        const ms = Math.max(4300, z.text.length * 65);
+        if (z.wer === "A") withBot(me_, () => say(z.text, ms));
+        else if (o.npc) bubble(o.id, z.text, ms);
+        else if (W.robots[o.id]) withBot(o.bot, () => say(z.text, ms));
+      }, i * 4700));
+    }
+    var TZFENSTER = { vormittags: [9.5, 12], nachmittags: [14.5, 17.5], abends: [18, 20.5] };
+    function verabreden(a, b, k, wann, tz) {
+      if (!PL[k] || PL[k].home || k === "bau" || k === "bahnhof") return false;
+      const f = TZFENSTER[tz] || TZFENSTER.nachmittags, o = PL[k].open || [0, 24], von = Math.max(f[0], o[0]), bis = Math.min(f[1], o[1]);
+      if (bis - von < 0.75) return false;
+      const heute = wann !== "morgen";
+      if (heute && hour() > bis - 1) return false;
+      const belegt = (x) => withBot(x, () => {
+        if (heute) {
+          const P = planHeute();
+          return P ? P.punkte.some((p) => !p.done && p.freundId && p.verabredet) : !!(S.einladung && S.einladung.tag === S.day);
+        }
+        return !!(S.einladung && S.einladung.tag === S.day + 1);
+      });
+      if (belegt(a) || belegt(b)) return false;
+      let ok = 0;
+      for (const [x, y] of [[a, b], [b, a]]) withBot(x, () => {
+        const text = "mit " + y.name + " " + (GOP[k] || "in die Stadt") + " (verabredet)";
+        if (heute) {
+          const P = planHeute();
+          if (P) {
+            if (P.punkte.some((p) => p.freundId === y.id && !p.done) || P.punkte.some((p) => !p.done && von < p.bis && bis > p.von && (p.freund || p.k === "rathaus"))) return;
+            P.punkte = P.punkte.filter((p) => p.done || !(von < p.bis && bis > p.von));
+            P.punkte.push({ k, von: Math.max(von, hour()), bis, text, done: false, freund: y.name, freundId: y.id, verabredet: true });
+            P.punkte.sort((p, q) => p.von - q.von);
+            ok++;
+          } else {
+            S.einladung = { tag: S.day, k, von, bis, name: y.name, vonId: y.id };
+            ok++;
+          }
+        } else {
+          S.einladung = { tag: S.day + 1, k, von, bis, name: y.name, vonId: y.id };
+          ok++;
+        }
+        log("Mit " + y.name + " verabredet: " + (heute ? "heute " : "morgen ") + TAGESZEIT(von) + " " + (ATP[k] || PL[k].n) + ".");
+        remember("verabredung-" + y.id, "Mit " + y.name + " verabredet: " + (heute ? "heute " : "morgen ") + TAGESZEIT(von) + " " + (ATP[k] || PL[k].n), 0.7);
+      });
+      return ok === 2;
+    }
+    function gespraechFolgen(o, j, Z) {
+      const me_ = S, R = S.rel[o.id], thema = chStr(j.thema, 60) || "dies und das", bz = Math.max(-2, Math.min(2, Math.round(+j.beziehung || 0)));
+      const text = Z.map((z) => (z.wer === "A" ? me_.name : o.name) + ": " + z.text).join(" / ");
+      const seite = (b, anderer, Rx, merk, gef, meins) => withBot(b, () => {
+        if (Rx) {
+          Rx.f = clamp(Rx.f + bz * 0.03, 0, 1);
+          Rx.letzt = { tag: S.day, thema, satz: (Z.filter((z) => z.wer !== meins).slice(-1)[0] || {}).text || "" };
+        }
+        if (j.verstimmt && Rx && !Rx.streit) {
+          Rx.streit = true;
+          feel(-0.05, 0.15);
+          remember("streit-" + anderer.id, "Mit " + anderer.name + " verstimmt auseinandergegangen (" + thema + ")", 0.75);
+        } else if (j.versoehnt && Rx && Rx.streit && bz > 0) {
+          Rx.streit = false;
+          feel(0.1, 0.05);
+          remember("versoehnt-" + anderer.id, "Mit " + anderer.name + " wieder vertragen", 0.8);
+          log("Mit " + anderer.name + " habe ich mich wieder vertragen.");
+        }
+        const g = GEF[gef];
+        if (g) feel(g[0] * 0.6, g[1] * 0.5);
+        const m = chStr(merk, 140);
+        if (m && !BODILY.test(m)) remember("gespraech-" + anderer.id, m, 0.5 + Math.abs(bz) * 0.12);
+        S.gespr = [{ tag: S.day, mit: anderer.name, thema, kurz: kurz(m || text, 140) }].concat(S.gespr || []).slice(0, 12);
+        log("Gespr\xE4ch mit " + anderer.name + " \xFCber \u201E" + thema + "\u201C: " + text, "talk");
+        const v = vorsatzAktiv();
+        if (v && v.mit === anderer.id) remember("vorsatz-schritt", "F\xFCr meinen Vorsatz mit " + anderer.name + " geredet", 0.7);
+      });
+      seite(me_, o, R, j.merkt_A, j.gefuehl_A, "A");
+      if (o.bot && W.robots[o.id]) {
+        const Q = o.bot.rel[me_.id];
+        seite(o.bot, { id: me_.id, name: me_.name }, Q, j.merkt_B, j.gefuehl_B, "B");
+        const lang = Z.filter((z) => z.wer === "A").sort((x, y) => y.text.length - x.text.length)[0];
+        if (Q && lang) Q.gehoert = { tag: o.bot.day, text: lang.text };
+      }
+      if (j.verstimmt) chronik(me_.name + " und " + o.name + " sind verstimmt auseinandergegangen.");
+      const vb = j.verabredung;
+      if (vb && typeof vb === "object" && o.bot && W.robots[o.id] && verabreden(me_, o.bot, String(vb.ort || ""), vb.wann, vb.tageszeit)) withBot(me_, () => think("Ich habe mich mit " + o.name + " verabredet. Darauf freue ich mich."));
     }
     function newNpcs() {
       return NPCDEF.map((d, i) => {

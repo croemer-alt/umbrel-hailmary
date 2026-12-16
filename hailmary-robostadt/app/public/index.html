@@ -206,6 +206,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
     <h2>Ziele und Wünsche</h2>
     <h3 style="margin-top:0">Heute vorgenommen</h3><ul class="l" id="tPlan"></ul><p class="note" id="tGestern" hidden></p>
     <h3>Seine Ziele</h3><div id="zZiele"></div>
+    <h3>Sein Vorsatz</h3><div id="zVorsatz"></div>
     <details><summary>Schon erreicht</summary><ul class="l" id="zFertig"></ul></details>
     <h3>Seine Wunschliste</h3><div id="wListe"></div>
     <details><summary>Schon erfüllt</summary><ul class="l" id="wErfuellt"></ul></details>
@@ -232,7 +233,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 </section>
 
 <div class="cols" style="padding-bottom:40px">
-  <section class="card mine"><h2>Charakter</h2><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
+  <section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
   <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
   <section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
   <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul></section>
@@ -253,6 +254,8 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <ul><li><b>Münzen:</b> verdient er mit Skizzen auf dem Markt. Er gibt sie für Kino, Essen, Ausflüge, Material und Wünsche aus (siehe Kassenbuch).</li><li><b>Sauber:</b> 100 ist frisch gewaschen. Draußen und im Regen wird er schmutzig.</li><li><b>Rost:</b> entsteht bei Regen und Schmutz. In der Werkstatt oder mit dem Ölkännchen wird er wieder weniger.</li></ul>
   <h3>Innenleben</h3>
   <ul><li><b>Bedürfnisse</b> (0 bis 100): Akku, Ausgeruht, Neugier, Gesellschaft, Erschaffen, Bewegung. Sinkt eins, sucht er sich einen Ort, der es wieder füllt.</li><li><b>Stimmungsfeld:</b> links schlecht, rechts gut, oben wach, unten ruhig. Rückschläge zählen stärker als Schönes.</li><li><b>Vertrauen:</b> wächst, wenn du dich kümmerst, und macht ihn offener für deine Bitten.</li><li><b>Gedächtnis:</b> Was ihm wichtig war, behält er nachts im Langzeitgedächtnis.</li></ul>
+  <h3>Persönlichkeit</h3>
+  <p>Jeder Roboter hat einen eigenen Steckbrief: Herkunft, was ihm wichtig ist, Meinungen, Lieblingsthemen, Macken und eine eigene Art zu reden. Jede Nacht denkt er im Schlaf über seinen Tag nach und verändert sich ein kleines Stück, nach großen Erlebnissen stärker. Dabei fasst er sich auch Vorsätze für die nächsten Tage. Er hat eigene Meinungen und darf dir widersprechen. Wenn Roboter sich treffen, reden sie richtig miteinander, mit Meinungsverschiedenheiten, Klatsch und Verabredungen. Seine Gespräche findest du im Tagebuch.</p>
   <h3>Ziele und Wünsche</h3>
   <p>Er setzt sich selbst bis zu zwei Ziele (Lernen, Sozial, Sparen, Kreativ), meist morgens. Der Balken zeigt den Fortschritt. Auf seiner Wunschliste stehen Dinge, die er sich aus seinen Erlebnissen wünscht, jeweils mit Grund. Er spart selbst darauf, ein befreundeter Roboter kann ihm etwas schenken, oder du.</p>
   <h3>Bürgermeister und gemeinsames Bauen</h3>
@@ -897,6 +900,7 @@ function renderUI(){
   $("dot").style.left=((S.mood.v+1)/2*100)+"%";$("dot").style.top=((1-(S.mood.a+1)/2)*100)+"%";
   const f=x=>(x>=0?"+":"−")+Math.abs(x).toFixed(2).replace(".",",");
   $("moodTxt").textContent="Stimmung "+f(S.mood.v)+", Energie "+f(S.mood.a)+". Vertrauen zu dir: "+Math.round(S.trust*100)+".";
+  renderSteckbrief();
   $("traits").innerHTML=Object.entries(TRAITS).map(([k,n])=>{const v=Math.round(S.traits[k]*100),d=Math.round((S.traits[k]-S.base[k])*100);return`<div class="row"><span>${n}</span><div class="bar"><i style="width:${v}%;background:var(--acc2)"></i></div><b>${v}${d?`<small style="display:block;font-size:11px;color:var(--soft)">${d>0?"+":""}${d}</small>`:""}</b></div>`}).join("")+`<p class="note">Waschanlage: ${S.traits.wasch>.2?"liebt er":S.traits.wasch<-.2?"hasst er":"ist ihm egal"}.${S.schlaf?` Schlaf: ${{nachteule:"Nachteule",fruehaufsteher:"Frühaufsteher",normal:"weder Nachteule noch Frühaufsteher"}[S.schlaf.typ]}, geht gegen ${uhrz(S.schlaf.bett)} ins Bett und steht gegen ${uhrz(S.schlaf.auf)} auf. Wenn du abends mit ihm redest oder spielst, bleibt er länger wach (bis spätestens 1 Uhr), schläft dann aber morgens länger.`:""} Startwerte aus: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}.</p>`;
   const bodyRows=[["Sauberkeit",Math.round(100-S.dirt)+" von 100"],["Rost",Math.round(S.rust)+" von 100"],["Kratzer",S.scratches||"keine"],...S.stickers.map(s=>["Aufkleber",s.why])];
   $("body").innerHTML=bodyRows.map(([a,b])=>`<li><span>${esc(a)}</span><em>${esc(b)}</em></li>`).join("");
@@ -936,7 +940,21 @@ $("help").addEventListener("click",e=>{if(e.target.id==="help")$("help").hidden=
 const TYPK={Lernen:"lernen",Sozial:"sozial",Sparen:"sparen",Kreativ:"kreativ"};
 const WIEHELFEN={item:"",reise:"Die Zugfahrt kostet 5 Münzen. Darauf spart er selbst.",freund:"Schlag ihm den Dorfplatz oder den Park vor, dort trifft er andere.",strike:"Das muss er selbst schaffen. Schlag ihm die Bowlingbahn vor.",fest:"Erfüllt sich beim nächsten Stadtfest des Bürgermeisters.",lob:"Tippe bei einem seiner Werke auf „Gefällt mir“."};
 function zielHTML(z){return`<div class="ziel"><b><span class="typ ${TYPK[z.typ]||""}">${esc(z.typ)}</span>${esc(z.titel)}</b><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><small>${z.p} %${z.seit?" · seit "+esc(z.seit):""}</small></div>`}
+/* ---------- Persönlichkeit (Steckbrief, Wandel) ---------- */
+function renderSteckbrief(){
+  const c=S.charakter,sig=JSON.stringify(c||null);if(sig===renderSteckbrief.sig)return;renderSteckbrief.sig=sig;
+  if(!c){$("steckbrief").innerHTML=`<p class="empty">Er denkt noch darüber nach, wer er ist.</p>`;return}
+  const F=[["werte","Wichtig ist ihm"],["meinungen","Seine Meinungen"],["themen","Redet gern über"],["macken","Macken"],["abneigungen","Mag nicht"]];
+  const W=c.wandel||[];
+  $("steckbrief").innerHTML=`<p><b>Herkunft:</b> ${esc(c.herkunft||"")}</p>`+F.filter(([k])=>(c[k]||[]).length).map(([k,n])=>`<p style="margin:6px 0"><b>${n}:</b> ${esc(c[k].join(" · "))}</p>`).join("")+(c.sprechweise?`<p style="margin:6px 0"><b>Art zu reden:</b> ${esc(c.sprechweise)}</p>`:"")
+    +(c.ki?"":`<p class="note">Vorläufiger Steckbrief. Sobald sein KI-Gehirn läuft, denkt er selbst darüber nach, wer er ist.</p>`)
+    +(W.length?`<details><summary>Wie er sich verändert hat (${W.length})</summary><ul class="l">${W.map(w=>`<li class="blk"><b>${esc(w.datum||"")}:</b> ${esc(w.text||"")}<br><small style="color:var(--soft)">${esc((w.det||[]).join(" · "))}</small></li>`).join("")}</ul></details>`:"")
+    +`<p class="note">Jede Nacht denkt er im Schlaf über seinen Tag nach und verändert sich in kleinen Schritten, nach großen Erlebnissen stärker.</p>`;
+}
 function renderZiele(){
+  {const v=S.vorsatz&&S.day<=S.vorsatz.bis?S.vorsatz:null,F=S.vorsaetzeFertig||[];
+   $("zVorsatz").innerHTML=(v?`<p style="margin:4px 0"><b>„${esc(v.text)}“</b><br><small style="color:var(--soft)">Selbst vorgenommen ${v.seit>S.day?"letzte Nacht":"an Tag "+esc(String(v.seit))}, bis Tag ${esc(String(v.bis))}.</small></p>`:`<p class="empty">Gerade keiner. Vorsätze fasst er nachts im Schlaf, wenn ihn etwas beschäftigt.</p>`)
+     +(F.length?`<p class="note">Geschafft: ${esc(F.slice(0,3).map(x=>"„"+x.text+"“").join(", "))}</p>`:"")}
   const sig=JSON.stringify([S.zieleListe,S.zieleFertig,S.wuensche,S.wuenscheErfuellt,S.stadtWuensche,S.coins,S.items,S.plan,S.planGestern,S.geldSorge,S.einsam,S.stolz]);if(sig===renderZiele.sig)return;renderZiele.sig=sig;
   {const P=S.plan&&S.plan.tag===S.day?S.plan:null,TZ=v=>v<11.5?"vormittags":v<14?"mittags":v<17.5?"nachmittags":"abends";
    const gef=[S.geldSorge?"macht sich Sorgen ums Geld":"",S.einsam?"fühlt sich einsam":"",S.stolz&&S.day-S.stolz.tag<=1?"ist stolz: "+S.stolz.was:""].filter(Boolean);
