@@ -47683,13 +47683,18 @@ ${buchLage()}
 ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
-Stadt: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()}
+${weltRegeln()}
+Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
 ${gedaechtnisLage()}
 ${planLage()}
 ${schlafLage()}
 Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).concat(S.thoughts.slice(0, 5).map((x) => x.text)).join(" | ") || "nichts"}.`;
+    }
+    function weltRegeln() {
+      const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
+      return "So funktioniert die Stadt (das wei\xDFt du sicher):\n- Gro\xDFe Geb\xE4ude f\xFCr alle (z. B. Lesesaal, Abendcaf\xE9, Sternwarte, Spielplatz, B\xFChne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter w\xFCnschen sich ein Geb\xE4ude, Kandidaten versprechen eins bei der B\xFCrgermeisterwahl, der gew\xE4hlte B\xFCrgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (daf\xFCr gibt es etwas Lohn aus der Stadtkasse) und spenden M\xFCnzen. Sind Arbeit und M\xFCnzen beisammen, steht das Geb\xE4ude und man kann es benutzen. Es gibt noch " + frei + " freie Baupl\xE4tze. Ja, du kannst also mithelfen, so ein Geb\xE4ude zu bauen.\n- F\xFCr dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: " + Object.values(BAUWERKE).map((b) => b.n).join(", ") + ". Material kostet M\xFCnzen, gebaut wird etwa anderthalb Stunden am Tag.\n- Eigene Geb\xE4udeideen kannst du dir ausdenken und anderen erz\xE4hlen, sie kommen dann auf die Wunschliste der Stadt.\n- B\xFCrgermeister: wird etwa einmal pro Woche gew\xE4hlt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und h\xE4lt eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage sp\xE4ter ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n- Geld: M\xFCnzen verdienst du mit Kellnern im Restaurant, B\xFCcher einsortieren in der Bibliothek, Reparaturauftr\xE4gen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben flie\xDFen in die Stadtkasse.\n- Sonst: Bibliothek mit echten B\xFCchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausfl\xFCge vom Bahnhof. Besucher kommen mit dem Zug.";
     }
     async function ask(p, kind, bot) {
       return brain2.ask(bot || S, p, kind, W);
@@ -47829,7 +47834,7 @@ ${(S.anliegen || []).length ? "" : "F\xE4llt dir gerade jemand Bestimmtes ein, d
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts au\xDFerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
 WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm. Spielen k\xF6nnt ihr nur \xFCber die Spiel-Kn\xF6pfe auf seinem Bildschirm (Ball, St\xF6ckchen, Verstecken, R\xE4tsel, Ich sehe was). Will er spielen, sag ihm, er soll bei \u201ESpielen\u201C auf einen Knopf tippen. Tu nie so, als w\xE4re er bei dir, und verlange nichts anderes K\xF6rperliches.
 Dein Mensch sagt \xFCber das Handy zu dir: "${txt.replace(/"/g, "'")}"
-Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du tr\xE4gst es unter vorhaben ein (art = Schl\xFCssel). Hast du schon ein Vorhaben, f\xE4ngst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
+Bauen f\xFCr dein eigenes Haus: Sagst du zu, selbst etwas f\xFCr dein Haus zu bauen, dann muss es eins von dieser Liste sein und du tr\xE4gst es unter vorhaben ein (art = Schl\xFCssel). Gro\xDFe Geb\xE4ude f\xFCr die Stadt (wie ein Lesesaal) entstehen dagegen gemeinsam, wie oben beschrieben; dabei kannst du helfen, spenden und es dir w\xFCnschen. Hast du schon ein Vorhaben, f\xE4ngst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map((o) => o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du h\xE4ttest schon gefragt.
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stadt().wahl.kandidaten.some((k) => k.id === S.id) ? '"wahl":"nur wenn du dich in diesem Gespr\xE4ch wirklich umentscheidest: Name des Kandidaten, sonst leer",' : ""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"was du dir aus diesem Gespr\xE4ch dauerhaft merken willst (\xFCber deinen Menschen, eine Abmachung, ein Thema), kurz in Du-Form, oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil \u2026"}}`;
       const j = await ask(p, "gespraech", bot);
@@ -48257,7 +48262,8 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       const st = stadt(), a = st.amt, w = st.wahl, b = st.bau, out = [];
       if (a) out.push("B\xFCrgermeister ist " + a.name + " (hat " + VB(a.versprechen).akk + " versprochen).");
       if (w) out.push("B\xFCrgermeisterwahl " + wahlWann(w) + " um 18 Uhr, Kandidaten: " + (w.kandidaten.map((k) => k.name + " (verspricht " + VB(k.versprechen).akk + ")").join(", ") || "noch niemand") + ".");
-      if (b) out.push("Gemeinsamer Bau: " + b.titel + ".");
+      if (b) out.push("Gemeinsamer Bau: " + b.titel + " (alle helfen auf der Baustelle und spenden M\xFCnzen, dann steht es).");
+      else out.push("Gro\xDFe Geb\xE4ude baut die Stadt gemeinsam: Der B\xFCrgermeister startet den Bau, alle helfen und spenden.");
       if (st.gebaeude.length) out.push("Schon gebaut: " + st.gebaeude.map((g) => g.titel).join(", ") + ".");
       if (st.fest) out.push("Gerade ist Stadtfest.");
       return out.join(" ");
