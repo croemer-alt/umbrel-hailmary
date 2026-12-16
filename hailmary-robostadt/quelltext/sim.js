@@ -1024,7 +1024,20 @@ function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.c
 function chronik(text){const st=stadt();st.chronik.unshift({tag:W.day,datum:datumIn(0),zeit:hh(W.time),text});st.chronik=st.chronik.slice(0,24)}
 function alleLog(text,ausser){for(const id in W.robots)if(id!==ausser)withBot(W.robots[id],()=>log(text))}
 function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
-function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["A","C","F","D","E","J","N","K","G","H","I","L"]:["A","D","E","F","C","L","G","H","I","J","K","N"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
+/* Bauplatz (seit 1.23.0): Der Bürgermeister sucht unter den freien Plätzen den passendsten aus,
+   z. B. den Lesesaal nah an der Bibliothek, die Sternwarte am dunklen Stadtrand. */
+const BAUNAEHE={lesesaal:["bibliothek","bei der Bibliothek, da gehören Bücher hin"],abendcafe:["platz","nah am Dorfplatz, wo abends die meisten vorbeikommen"],sternwarte:["rand","am Stadtrand, wo nachts keine Laternen stören"],spielplatz:["park","neben dem Park, da wird sowieso getobt"],buehne:["platz","nah am Dorfplatz, damit viele zuschauen können"],garten:["park","neben dem Park, wo es schon grün ist"],leuchtturm:["platz","mitten in der Stadt, damit man von oben alles sieht"]};
+const NAEHEWORT=[[/buch|bücher|lese|lern|wissen|schreib/,"bibliothek","bei der Bibliothek, weil es dort ums Lesen und Lernen geht"],[/café|cafe|essen|koch|trink|öl|bar|küche/,"restaurant","neben dem Restaurant, wo man sowieso zum Essen hingeht"],[/stern|nacht|himmel|still|ruhe|schlaf|meditat/,"rand","am ruhigen Stadtrand"],[/spiel|sport|tob|lauf|ball|turn/,"park","neben dem Park, wo man sich bewegt"],[/garten|pflanz|blum|grün|baum|teich/,"park","neben dem Park, wo es schon grün ist"],[/musik|bühne|tanz|fest|konzert|treff|feier/,"platz","nah am Dorfplatz, wo alle zusammenkommen"],[/kunst|mal|bild|atelier|zeichn|ausstell/,"atelier","in der Nähe vom Atelier"],[/film|kino/,"kino","neben dem Kino"],[/zug|reise|besuch|gäste|hotel/,"bahnhof","nah am Bahnhof, für alle, die mit dem Zug kommen"],[/werk|bau|repar|bastel|maschin|erfind/,"werkstatt","bei der Werkstatt"],[/wasch|pflege|bad/,"waschanlage","bei der Waschanlage"]];
+function bauNaehe(art){const b=STADTBAU[art];if(BAUNAEHE[art])return BAUNAEHE[art];const t=((b.n||"")+" "+(b.info||"")+" "+(b.doing||"")).toLowerCase();for(const[re,k,g]of NAEHEWORT)if(re.test(t)&&(k==="rand"||PL[k]))return[k,g];return["platz","nah am Dorfplatz, damit es alle leicht erreichen"]}
+function platzWahl(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);
+  const frei=BAUPLAETZE.filter(p=>!used.has(p.id));if(!frei.length||!STADTBAU[art])return null;
+  const[k,grund]=bauNaehe(art),zent=PL.platz.door,mitte=p=>[p.x+p.w/2,p.y+p.h/2],d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const ziel=k==="rand"?null:(PL[k].door||[PL[k].x+PL[k].w/2,PL[k].y+PL[k].h/2]);
+  const wert=p=>k==="rand"?-d(mitte(p),zent):d(mitte(p),ziel);
+  const slot=frei.slice().sort((a,b)=>wert(a)-wert(b))[0];
+  const nah=k==="rand"?false:d(mitte(slot),ziel)<450;
+  return{slot,grund:nah||k==="rand"?grund:"so nah wie möglich "+(k==="platz"?"am Dorfplatz":"an "+PL[k].n+" (näher war nichts mehr frei)")}}
+function platzFrei(art){const w=platzWahl(art);return w?w.slot:null}
 /* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
 function ortFuer(slot,art,bau){
   const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
@@ -1410,12 +1423,14 @@ function festDabei(){
 function bauStart(art,von){
   const st=stadt();if(st.bau)return false;
   if(!art||!STADTBAU[art]||gebaut(art)||!platzFrei(art)){const r=rangliste().find(x=>platzFrei(x.art));art=r?r.art:null}
-  if(!art)return false;const slot=platzFrei(art),b=STADTBAU[art];
+  if(!art)return false;const wahl=platzWahl(art),slot=wahl.slot,b=STADTBAU[art];
   const gr=rangliste().find(x=>x.art===art);
   st.bau={art,titel:b.n,slot:slot.id,muenzen:0,muenzZiel:b.muenzen,arbeit:0,arbeitZiel:b.arbeit,helfer:{},von,start:W.day,datum:datumIn(0),gruende:gr?gr.gruende:[{von,warum:b.warum,quelle:""}]};
   if(st.amt){st.amt.bauGestartet=true;st.amt.bauten=(st.amt.bauten||0)+1}
   orteAktualisieren();
   chronik("Bürgermeister "+von+" startet den Bau: "+b.akk+". Alle können auf der Baustelle mithelfen und Münzen spenden.");
+  chronik(von+" hat den Bauplatz selbst ausgesucht: "+wahl.grund+".");st.bau.platzGrund=wahl.grund;
+  {const m=st.amt&&W.robots[st.amt.id];if(m&&m.name===von)withBot(m,()=>log("Ich habe den Platz für "+b.akk+" ausgesucht: "+wahl.grund+"."))}
   alleLog("Neues Bauvorhaben der Stadt: "+b.akk+", gestartet von Bürgermeister "+von+". Auf der Baustelle kann jeder helfen.");
   return true;
 }
@@ -2867,7 +2882,7 @@ function stadtView(){
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
-    bau:b?{art:b.art,titel:b.titel,p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
+    bau:b?{art:b.art,titel:b.titel,platzGrund:b.platzGrund||"",p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
     gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
     wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende,idee:r.idee||null})),
     chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,kasse:Math.floor(st.kasse||0),kasseLog:(st.kasseLog||[]).slice(0,8),gaesteHeute:st.gaesteTag===W.day?st.gaesteHeute||0:0,gaesteEinnahmen:st.gaesteTag===W.day?st.gaesteEinnahmen||0:0,kaputt:Object.values(st.kaputt||{}).map(a=>({k:a.k,n:a.n,was:a.was,datum:a.datum,lohn:a.lohn,von:a.von||null})),wahlfeier:st.wahlfeier&&W.time<st.wahlfeier.bis?st.wahlfeier.name:null,freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
