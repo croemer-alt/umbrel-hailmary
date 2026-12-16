@@ -44019,7 +44019,7 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
           sz.n++;
           if (!ai) w.titel = sz.thema + ", Teil " + sz.n;
         }
-        S.works.unshift({ type, ...w, day, ort: PN(ort), mood: moodLabel(), ai, liked: false, serie: sz ? sz.id : void 0, serienTitel: sz ? sz.thema + " (" + sz.n + "/" + sz.ziel + ")" : void 0 });
+        S.works.unshift({ type, ...w, day, t: Date.now(), ort: PN(ort), mood: moodLabel(), ai, liked: false, serie: sz ? sz.id : void 0, serienTitel: sz ? sz.thema + " (" + sz.n + "/" + sz.ziel + ")" : void 0 });
         S.works = S.works.slice(0, 24);
         S.workRev = (S.workRev || 0) + 1;
         S.lastWorkDay = day;
@@ -46517,6 +46517,82 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (st.fest) out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
       return out.join(" ");
     }
+    var DISPLAY_TAKT = 15e3;
+    var PIXXEL = "Pixxelbeast-Werbung: \u201ELiebe auf den ersten Blick. Jetzt hier Werbezeit buchen!\u201C (pixxelbeast.de)";
+    var displayCache = { t: 0, f: null };
+    function displayWerk() {
+      let best = null, bid = null;
+      for (const id in W.robots) {
+        const w = (W.robots[id].works || [])[0];
+        if (!w) continue;
+        if (!best || (w.day || 0) > (best.day || 0) || (w.day || 0) === (best.day || 0) && (w.t || 0) > (best.t || 0)) {
+          best = w;
+          bid = id;
+        }
+      }
+      if (!best) return null;
+      const b = W.robots[bid];
+      return { art: "werk", kopf: best.day === W.day ? "Werk des Tages" : "Neuestes Werk", titel: best.titel, von: b.name, rid: bid, typ: best.type, text: best.type === "text" ? String(best.text || "").replace(/\s+/g, " ").slice(0, 260) : "", ort: best.ort || "" };
+    }
+    function displayNachrichten() {
+      const st = stadt(), z = [];
+      if (st.wahlfeier) z.push("Wahlfeier im Rathaus: " + st.wahlfeier + " ist neuer B\xFCrgermeister!");
+      if (st.wahl && !st.wahlfeier) z.push("B\xFCrgermeisterwahl " + (W.day === st.wahl.wahlTag ? "heute" : "am " + st.wahl.datum) + " um 18 Uhr" + (st.wahl.kandidaten.length ? ": " + st.wahl.kandidaten.map((k) => k.name).join(", ") : ""));
+      if (st.amt && !st.wahlfeier) z.push("B\xFCrgermeister: " + st.amt.name + (st.amt.festDatum ? ", Stadtfest am " + st.amt.festDatum : ""));
+      if (st.fest) z.push("Heute Stadtfest auf dem Dorfplatz!");
+      if (st.bau) z.push("Wir bauen: " + st.bau.titel + " (" + Math.min(100, Math.floor(st.bau.arbeit / st.bau.arbeitZiel * 100)) + " %)");
+      else if (st.gebaeude.length) z.push("Neu in der Stadt: " + st.gebaeude[st.gebaeude.length - 1].titel);
+      return z.length ? { art: "nachrichten", kopf: "Stadtnachrichten", zeilen: z.slice(0, 4) } : null;
+    }
+    function displayWillkommen() {
+      const neu = Object.values(W.robots).filter((b) => b.createdAt && Date.now() - b.createdAt < 3 * 864e5).map((b) => b.name);
+      const gs = gaeste().map((g) => g.name).slice(0, 3);
+      if (!neu.length && !gs.length) return null;
+      return { art: "willkommen", kopf: "Willkommen", neu, gaeste: gs };
+    }
+    function displayFolien() {
+      if (displayCache.f && Date.now() - displayCache.t < 2e4) return displayCache.f;
+      const f = [{ art: "werbung" }, displayNachrichten(), { art: "uhr" }, displayWerk(), { art: "werbung" }, displayWillkommen()].filter(Boolean);
+      displayCache = { t: Date.now(), f };
+      return f;
+    }
+    function displayJetzt() {
+      const f = displayFolien();
+      return f[Math.floor(Date.now() / DISPLAY_TAKT) % f.length];
+    }
+    function displayText(x) {
+      if (!x) return "";
+      return x.art === "werbung" ? PIXXEL : x.art === "uhr" ? "Uhrzeit und Wetter" : x.art === "nachrichten" ? "Stadtnachrichten: " + x.zeilen.join("; ") : x.art === "werk" ? x.kopf + ": \u201E" + x.titel + "\u201C von " + x.von : x.art === "willkommen" ? "Willkommen" + (x.neu.length ? " in der Stadt, " + x.neu.join(", ") : "") + (x.gaeste.length ? (x.neu.length ? "; " : ", ") + "Besuch: " + x.gaeste.join(", ") : "") : "";
+    }
+    function displayLage() {
+      const f = displayFolien(), w = f.find((x) => x.art === "werk");
+      return "Hinten am Rathaus (Richtung Markt) h\xE4ngt ein gro\xDFer leuchtender Bildschirm. Darauf laufen im Wechsel: " + f.filter((x, i) => !(x.art === "werbung" && i > 0)).map(displayText).join(" | ") + "." + (w && w.rid === S.id ? " Dein eigenes Werk l\xE4uft dort gerade, alle k\xF6nnen es sehen." : "");
+    }
+    function displaySpruch() {
+      const x = displayJetzt();
+      if (!x) return null;
+      if (x.art === "werbung") return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.", "Liebe auf den ersten Blick? Mit einem Bildschirm?", "Werbezeit buchen \u2026 was ich wohl zeigen w\xFCrde?", "Das pinke Monster leuchtet ganz sch\xF6n."]);
+      if (x.art === "werk") return x.rid === S.id ? pickLine(["Da oben auf dem Bildschirm, das ist meins!", "Mein Werk auf dem gro\xDFen Bildschirm. Ein komisches, sch\xF6nes Gef\xFChl."]) : pickLine(["\u201E" + x.titel + "\u201C von " + x.von + " l\xE4uft auf dem Bildschirm. Gef\xE4llt mir.", "Auf dem Bildschirm: \u201E" + x.titel + "\u201C. Typisch " + x.von + "."]);
+      if (x.art === "nachrichten") return "Auf dem Bildschirm steht: " + x.zeilen[0] + ".";
+      if (x.art === "willkommen" && x.neu.length && !x.neu.includes(S.name)) return "\u201EWillkommen " + x.neu[0] + "\u201C steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
+      if (x.art === "willkommen" && x.neu.includes(S.name)) return "Da steht mein Name auf dem Bildschirm!";
+      return null;
+    }
+    function displayMinuteBot() {
+      const me = S.me, w = displayFolien().find((x) => x.art === "werk");
+      if (w && w.rid === S.id && S.displayWerk !== w.titel) {
+        S.displayWerk = w.titel;
+        remember("display-" + w.titel, "Mein Werk \u201E" + w.titel + "\u201C lief auf dem gro\xDFen Bildschirm am Rathaus", 0.7);
+        feel(0.06, 0.05);
+      }
+      if (me.state === "at" && !me.hidden && (me.place === "rathaus" || me.place === "markt") && Math.random() < 1 / 25) {
+        const s = displaySpruch();
+        if (s) {
+          say(s);
+          remember("display-sah-" + W.day, s, 0.3);
+        }
+      }
+    }
     function stadtMinuteBot() {
       const st = stadt(), me = S.me, h = hour(), wach = me.state !== "sleep" && me.state !== "trip";
       if (S.time % 10 === 0) zieleCheck();
@@ -47080,6 +47156,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         }
       }
       stadtMinuteBot();
+      displayMinuteBot();
       folgenMinute();
       if (S.time % 10 === 5 && wuensche().some((w) => w.key === "freund")) {
         const f = Object.values(S.rel).find((r2) => r2.f >= 0.5 && !r2.gone);
@@ -47685,6 +47762,7 @@ ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
 Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()}
+${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
 ${gedaechtnisLage()}
@@ -48938,6 +49016,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         return { k, n: p.n, x: p.x, y: p.y, w: p.w, h: p.h, door: p.door, open: p.open, fill: p.fill, cost: p.cost || 0, col: p.col, ht: p.ht, art: p.stadt, slot: p.slot, bau: !!p.bau, frei: !!p.frei, area: p.area || null, form: p.form || null, doing: DOING[k], info: STADTBAU[p.stadt].info, p: p.bau && b ? Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)) : 100 };
       });
       return {
+        display: { takt: DISPLAY_TAKT, folien: displayFolien() },
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
