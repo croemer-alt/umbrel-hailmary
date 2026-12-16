@@ -87,13 +87,31 @@ function serveStatic(req, res, p) {
 }
 const isAdmin = req => config.checkAdmin(req.headers["x-admin-password"]);
 
+/* ---------- Spielzeit: wie lange der Mensch seinem Roboter zuschaut (seit 1.16.0) ----------
+   Die Seite fragt alle 1,5 s nach, solange sie sichtbar ist. Lücken bis 60 s zählen als „im Spiel“. */
+const tagHeute = () => new Date().toLocaleDateString("sv-SE", { timeZone: process.env.TZ || "Europe/Berlin" });
+function spielzeit(b) {
+  const now = Date.now(), gap = now - (b.ownerSeen || 0);
+  const z = b.spielzeit || (b.spielzeit = { gesamt: 0, tage: {}, seit: now });
+  if (gap > 0 && gap <= 60000) {
+    const s = gap / 1000, t = tagHeute();
+    z.gesamt += s; z.tage[t] = (z.tage[t] || 0) + s;
+    const keys = Object.keys(z.tage).sort(); if (keys.length > 14) for (const k of keys.slice(0, keys.length - 14)) delete z.tage[k];
+  }
+}
+function spielzeitInfo(b) {
+  const z = b.spielzeit || { gesamt: 0, tage: {} }, heute = tagHeute();
+  let woche = 0; for (let i = 0; i < 7; i++) { const d = new Date(Date.now() - i * 86400000).toLocaleDateString("sv-SE", { timeZone: process.env.TZ || "Europe/Berlin" }); woche += z.tage[d] || 0; }
+  return { heuteMin: Math.round((z.tage[heute] || 0) / 60), wocheMin: Math.round(woche / 60), gesamtMin: Math.round(z.gesamt / 60), erfasstSeit: z.seit || null, zuletzt: b.ownerSeen || null, online: Date.now() - (b.ownerSeen || 0) < 30000 };
+}
+
 /* ---------- API ---------- */
 async function api(req, res, p) {
   const W = sim.getWorld();
   const me = botByKey(req);
 
   if (req.method === "GET" && p === "/api/state") {
-    if (me) me.ownerSeen = Date.now();
+    if (me) { spielzeit(me); me.ownerSeen = Date.now(); }
     return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
@@ -106,7 +124,7 @@ async function api(req, res, p) {
   if (p === "/api/create") {
     if (me) return send(res, 400, { error: "Du hast schon einen Roboter." });
     const key = crypto.randomBytes(24).toString("base64url");
-    const b = sim.createRobot(body.cfg, body.name, sha(key));
+    const b = sim.createRobot(body.cfg, body.name, sha(key), body.owner);
     if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " Häuser belegt)." });
     saveWorld();
     return send(res, 200, { key, id: b.id });
@@ -115,7 +133,7 @@ async function api(req, res, p) {
   if (!me) return send(res, 401, { error: "Kein Roboter zu diesem Schlüssel." });
   if (p === "/api/action") { sim.action(me, body); return send(res, 200, { me: sim.privateView(me) }); }
   if (p === "/api/talk") { const r = await sim.talkTo(me, body.text); return send(res, 200, { reply: r, me: sim.privateView(me) }); }
-  if (p === "/api/rebuild") { sim.rebuildRobot(me, body.cfg, body.name); return send(res, 200, { me: sim.privateView(me) }); }
+  if (p === "/api/rebuild") { sim.rebuildRobot(me, body.cfg, body.name, body.owner); return send(res, 200, { me: sim.privateView(me) }); }
   if (p === "/api/delete") { sim.deleteRobot(me.id); saveWorld(); return send(res, 200, { ok: true }); }
   return send(res, 404, { error: "unbekannt" });
 }
@@ -130,7 +148,7 @@ function adminApi(req, res, p, body) {
   }
   if (!isAdmin(req)) return send(res, 401, { error: "Falsches Passwort." });
   if (p === "/api/admin/info") {
-    const robots = Object.values(W.robots).map(b => ({ id: b.id, name: b.name, since: b.createdAt, day: b.day, todayUsd: +((W.budget && W.budget.perBot && W.budget.perBot[b.id]) || 0).toFixed(4) }));
+    const robots = Object.values(W.robots).map(b => ({ id: b.id, name: b.name, owner: b.owner || "", spiel: spielzeitInfo(b), since: b.createdAt, day: b.day, todayUsd: +((W.budget && W.budget.perBot && W.budget.perBot[b.id]) || 0).toFixed(4) }));
     return send(res, 200, { budget: brain.summary(W), robots, keyFromEnv: config.get().keyFromEnv, keySet: !!config.get().apiKey });
   }
   if (p === "/api/admin/config") { config.update(body); return send(res, 200, { ok: true, budget: brain.summary(W) }); }
