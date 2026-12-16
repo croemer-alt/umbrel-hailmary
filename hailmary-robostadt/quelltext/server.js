@@ -55,15 +55,40 @@ for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { console.log("Be
 
 /* ---------- Hilfen ---------- */
 const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
-function botByKey(req) {
-  const k = req.headers["x-robot-key"]; if (!k || String(k).length < 20) return null;
+/* Zugang (seit 1.20.0): Schlüssel kommt per Kopfzeile (aus dem Browser-Speicher) oder per Cookie.
+   Ein Roboter kann mehrere gültige Schlüssel haben (keyHash + keyHashes), z. B. Handy und PC. */
+const COOKIE = "robostadt_key";
+function cookieKey(req) {
+  const c = req.headers.cookie || ""; const m = c.match(/(?:^|;\s*)robostadt_key=([A-Za-z0-9_-]{20,})/);
+  return m ? m[1] : null;
+}
+function botForKey(k) {
+  if (!k || String(k).length < 20) return null;
   const h = sha(k); const W = sim.getWorld();
-  for (const id in W.robots) if (W.robots[id].keyHash === h) return W.robots[id];
+  for (const id in W.robots) { const b = W.robots[id]; if (b.keyHash === h || (b.keyHashes && b.keyHashes.includes(h))) return b; }
   return null;
 }
-function send(res, code, obj) {
+// Liefert {bot, key, sent, via}: sent = ob überhaupt ein Schlüssel mitkam
+function auth(req) {
+  const hk = req.headers["x-robot-key"], ck = cookieKey(req);
+  let b = botForKey(hk); if (b) return { bot: b, key: String(hk), sent: true, via: "header" };
+  b = botForKey(ck); if (b) return { bot: b, key: ck, sent: true, via: "cookie" };
+  return { bot: null, key: null, sent: !!(hk || ck), via: null };
+}
+function addKey(b, key) {
+  const h = sha(key); if (b.keyHash === h) return;
+  b.keyHashes = (b.keyHashes || []).filter(x => x !== h); b.keyHashes.push(h);
+  if (b.keyHashes.length > 12) b.keyHashes = b.keyHashes.slice(-12);
+}
+const keyCookie = key => COOKIE + "=" + key + "; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax";
+const clearCookie = () => COOKIE + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax";
+// Wiederherstellungs-PIN: nur als gesalzener Hash gespeichert, Fehlversuche begrenzt
+const pinHash = (pin, salt) => crypto.scryptSync(String(pin), salt, 32).toString("hex");
+const pinFails = new Map();   // id -> {n, until}
+function send(res, code, obj, cookie) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  const h = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }; if (cookie) h["Set-Cookie"] = cookie;
+  res.writeHead(code, h);
   res.end(body);
 }
 function readBody(req) {
@@ -108,11 +133,15 @@ function spielzeitInfo(b) {
 /* ---------- API ---------- */
 async function api(req, res, p) {
   const W = sim.getWorld();
-  const me = botByKey(req);
+  const A = auth(req), me = A.bot;
 
   if (req.method === "GET" && p === "/api/state") {
     if (me) { spielzeit(me); me.ownerSeen = Date.now(); }
-    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
+    // keyStatus: "ok" | "unknown" (Schlüssel kam mit, passt aber zu keinem Roboter) | "none"
+    // key wird mitgeschickt, wenn der Browser-Speicher ihn nicht hatte (Cookie half) – so füllt die Seite ihn wieder auf.
+    const o = { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, keyStatus: me ? "ok" : A.sent ? "unknown" : "none", setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length };
+    if (me && A.via === "cookie") o.key = A.key;
+    return send(res, 200, o, me && cookieKey(req) !== A.key ? keyCookie(A.key) : null);
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)]; if (!b) return send(res, 404, { error: "unbekannt" });
@@ -127,14 +156,40 @@ async function api(req, res, p) {
     const b = sim.createRobot(body.cfg, body.name, sha(key), body.owner);
     if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " Häuser belegt)." });
     saveWorld();
-    return send(res, 200, { key, id: b.id });
+    return send(res, 200, { key, id: b.id }, keyCookie(key));
+  }
+  // Prüft eine Liste gemerkter Schlüssel und nennt den ersten, der noch zu einem Roboter gehört
+  if (p === "/api/check") {
+    const keys = Array.isArray(body.keys) ? body.keys.slice(0, 12) : [];
+    for (const k of keys) { const b = botForKey(k); if (b) return send(res, 200, { key: String(k), name: b.name }, keyCookie(String(k))); }
+    return send(res, 200, { key: null });
+  }
+  // Zugang wiederherstellen mit Roboter + PIN (auf neuem Gerät, anderem Browser, gelöschtem Speicher)
+  if (p === "/api/recover") {
+    const b = W.robots[body.id]; if (!b) return send(res, 404, { error: "Diesen Roboter gibt es nicht." });
+    if (!b.pin) return send(res, 400, { error: "Für " + b.name + " ist noch keine PIN festgelegt. Frag den Betreiber der Stadt nach einem neuen Link (Einstellungen → Neuer Link)." });
+    const f = pinFails.get(b.id) || { n: 0, until: 0 };
+    if (f.until > Date.now()) return send(res, 429, { error: "Zu viele falsche Versuche. Bitte in " + Math.ceil((f.until - Date.now()) / 60000) + " Minuten nochmal." });
+    if (pinHash(body.pin, b.pin.salt) !== b.pin.hash) {
+      f.n++; if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60000; } pinFails.set(b.id, f);
+      return send(res, 401, { error: "Die PIN stimmt nicht." });
+    }
+    pinFails.delete(b.id);
+    const key = crypto.randomBytes(24).toString("base64url"); addKey(b, key); saveWorld();
+    return send(res, 200, { key, name: b.name }, keyCookie(key));
   }
   if (p.startsWith("/api/admin/")) return adminApi(req, res, p, body);
   if (!me) return send(res, 401, { error: "Kein Roboter zu diesem Schlüssel." });
   if (p === "/api/action") { sim.action(me, body); return send(res, 200, { me: sim.privateView(me) }); }
   if (p === "/api/talk") { const r = await sim.talkTo(me, body.text); return send(res, 200, { reply: r, me: sim.privateView(me) }); }
   if (p === "/api/rebuild") { sim.rebuildRobot(me, body.cfg, body.name, body.owner); return send(res, 200, { me: sim.privateView(me) }); }
-  if (p === "/api/delete") { sim.deleteRobot(me.id); saveWorld(); return send(res, 200, { ok: true }); }
+  if (p === "/api/pin") {
+    const pin = String(body.pin || "").trim();
+    if (pin.length < 4 || pin.length > 20) return send(res, 400, { error: "Die PIN braucht 4 bis 20 Zeichen." });
+    const salt = crypto.randomBytes(12).toString("hex"); me.pin = { salt, hash: pinHash(pin, salt), seit: Date.now() }; saveWorld();
+    return send(res, 200, { ok: true, me: sim.privateView(me) });
+  }
+  if (p === "/api/delete") { sim.deleteRobot(me.id); saveWorld(); return send(res, 200, { ok: true }, clearCookie()); }
   return send(res, 404, { error: "unbekannt" });
 }
 
@@ -153,10 +208,10 @@ function adminApi(req, res, p, body) {
   }
   if (p === "/api/admin/config") { config.update(body); return send(res, 200, { ok: true, budget: brain.summary(W) }); }
   if (p === "/api/admin/remove") { if (W.robots[body.id]) { sim.deleteRobot(body.id); saveWorld(); } return send(res, 200, { ok: true }); }
-  // Neuer Schlüssel für einen Roboter, wenn der Besitzer sich ausgesperrt hat. Der alte Schlüssel gilt danach nicht mehr.
+  // Neuer Schlüssel für einen Roboter, wenn der Besitzer sich ausgesperrt hat. Seit 1.20.0 bleiben die alten Schlüssel gültig (andere Geräte fliegen nicht raus).
   if (p === "/api/admin/newkey") {
     const b = W.robots[body.id]; if (!b) return send(res, 404, { error: "Roboter nicht gefunden." });
-    const key = crypto.randomBytes(24).toString("base64url"); b.keyHash = sha(key); saveWorld();
+    const key = crypto.randomBytes(24).toString("base64url"); addKey(b, key); saveWorld();
     return send(res, 200, { ok: true, key, name: b.name });
   }
   if (p === "/api/admin/backup") { res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=robostadt-welt.json" }); return res.end(JSON.stringify(W)); }
