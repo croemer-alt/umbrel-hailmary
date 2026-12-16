@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.17.0"
+version: "1.18.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Einfacher umschauen wie bei Street View: Tippe irgendwo in der Stadt auf den Boden, dann fährt die Kamera sanft dorthin. Wer auf ein Gebäude oder einen anderen Roboter tippt, sieht wie gewohnt seine Karte, und die Kamera fährt gleich mit hin. Ziehen dreht weiter die Ansicht, zwei Finger oder das Mausrad zoomen. Spielen (Ball werfen, Verstecken) funktioniert wie bisher."
+releaseNotes: "Echte Persönlichkeit: Jeder Roboter bekommt einen eigenen Steckbrief mit Herkunft, Werten, Meinungen, Lieblingsthemen, Macken und einer eigenen Art zu reden. Bestehende Roboter leiten ihn aus dem ab, was sie schon erlebt haben. Jede Nacht im Schlaf denken sie über ihren Tag nach, verändern sich ein kleines Stück (nach großen Erlebnissen stärker) und fassen eigene Vorsätze für die nächsten Tage. Treffen sich Roboter, führen sie jetzt richtige Gespräche mit eigenen Themen, Widerspruch, Klatsch, Verabredungen und auch mal Verstimmungen. Die Gespräche stehen im Tagebuch, Steckbrief und Vorsatz in der eigenen Ansicht. Außerdem: Nach dem Kellnern glaubt ein Roboter nicht mehr, er arbeite noch."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
