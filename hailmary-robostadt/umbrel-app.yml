@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Wenn du ein Gebäude oder einen Roboter antippst, verschwindet das Gesprächsfeld, solange die Karte offen ist. Vorher lagen beide übereinander (vor allem am Handy). Nach dem Schließen der Karte ist das Gespräch wieder da."
+releaseNotes: "Wenn du ein Gebäude oder einen Roboter antippst, verschwindet das Gesprächsfeld, solange die Karte offen ist. Vorher lagen beide übereinander (vor allem am Handy). Nach dem Schließen der Karte ist das Gespräch wieder da. Die Gesprächszeilen in der Stadt blenden außerdem 10 Sekunden nach der letzten Antwort aus und kommen zurück, sobald du ins Eingabefeld tippst."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
