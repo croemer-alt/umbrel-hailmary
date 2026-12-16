@@ -388,7 +388,7 @@ Antworte NUR mit JSON: ${type==="bild"?'{"titel":"kurz","svg":"<svg viewBox=\\"0
     if(j&&j.titel){if(type==="bild"){const s=sanitizeSVG(j.svg);if(s){w={titel:String(j.titel).slice(0,60),svg:s};ai=true}}else if(j.text){w={titel:String(j.titel).slice(0,60),text:String(j.text).slice(0,500)};ai=true}if(ai&&j.stil&&!S.style)S.style=String(j.stil).slice(0,80)}
     if(!w)w=type==="bild"?{titel:rnd(["Ohne Titel","Studie","Licht am Nachmittag","Bewegung"])+" "+(S.skill.bild+1),svg:genArt()}:genText();
     const sz=serie&&ziele().find(x=>x.id===serie);if(sz){sz.n++;if(!ai)w.titel=sz.thema+", Teil "+sz.n}
-    S.works.unshift({type,...w,day,ort:PN(ort),mood:moodLabel(),ai,liked:false,serie:sz?sz.id:undefined,serienTitel:sz?sz.thema+" ("+sz.n+"/"+sz.ziel+")":undefined});S.works=S.works.slice(0,24);S.workRev=(S.workRev||0)+1;
+    S.works.unshift({type,...w,day,t:Date.now(),ort:PN(ort),mood:moodLabel(),ai,liked:false,serie:sz?sz.id:undefined,serienTitel:sz?sz.thema+" ("+sz.n+"/"+sz.ziel+")":undefined});S.works=S.works.slice(0,24);S.workRev=(S.workRev||0)+1;
     S.lastWorkDay=day;S.skill[type]=(S.skill[type]||0)+1;need("kreativ",30);feel(.15,.1);
     remember("werk-"+w.titel,"„"+w.titel+"“ erschaffen",.9);log("Ich habe "+(type==="bild"?"ein Bild":"einen Text")+" erschaffen: „"+w.titel+"“.");
     say("Fertig: „"+w.titel+"“.");setEx("happy");if(S.works.length===1)addSticker("stern","Stern für das erste eigene Werk");
@@ -1641,6 +1641,44 @@ function stadtLage(){
   if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
   return out.join(" ");
 }
+/* Großer Bildschirm hinten am Rathaus (seit 1.21.0): Werbung von Pixxelbeast im Wechsel mit
+   Stadtnachrichten, neuestem Werk, Uhrzeit/Wetter und Willkommen. Alle sehen dasselbe:
+   welche Tafel läuft, ergibt sich aus der Uhrzeit (DISPLAY_TAKT). */
+const DISPLAY_TAKT=15000,PIXXEL="Pixxelbeast-Werbung: „Liebe auf den ersten Blick. Jetzt hier Werbezeit buchen!“ (pixxelbeast.de)";
+let displayCache={t:0,f:null};
+function displayWerk(){let best=null,bid=null;
+  for(const id in W.robots){const w=(W.robots[id].works||[])[0];if(!w)continue;if(!best||(w.day||0)>(best.day||0)||((w.day||0)===(best.day||0)&&(w.t||0)>(best.t||0))){best=w;bid=id}}
+  if(!best)return null;const b=W.robots[bid];
+  return{art:"werk",kopf:best.day===W.day?"Werk des Tages":"Neuestes Werk",titel:best.titel,von:b.name,rid:bid,typ:best.type,text:best.type==="text"?String(best.text||"").replace(/\s+/g," ").slice(0,260):"",ort:best.ort||""}}
+function displayNachrichten(){const st=stadt(),z=[];
+  if(st.wahlfeier)z.push("Wahlfeier im Rathaus: "+st.wahlfeier+" ist neuer Bürgermeister!");
+  if(st.wahl&&!st.wahlfeier)z.push("Bürgermeisterwahl "+(W.day===st.wahl.wahlTag?"heute":"am "+st.wahl.datum)+" um 18 Uhr"+(st.wahl.kandidaten.length?": "+st.wahl.kandidaten.map(k=>k.name).join(", "):""));
+  if(st.amt&&!st.wahlfeier)z.push("Bürgermeister: "+st.amt.name+(st.amt.festDatum?", Stadtfest am "+st.amt.festDatum:""));
+  if(st.fest)z.push("Heute Stadtfest auf dem Dorfplatz!");
+  if(st.bau)z.push("Wir bauen: "+st.bau.titel+" ("+Math.min(100,Math.floor(st.bau.arbeit/st.bau.arbeitZiel*100))+" %)");
+  else if(st.gebaeude.length)z.push("Neu in der Stadt: "+st.gebaeude[st.gebaeude.length-1].titel);
+  return z.length?{art:"nachrichten",kopf:"Stadtnachrichten",zeilen:z.slice(0,4)}:null}
+function displayWillkommen(){const neu=Object.values(W.robots).filter(b=>b.createdAt&&Date.now()-b.createdAt<3*864e5).map(b=>b.name);
+  const gs=gaeste().map(g=>g.name).slice(0,3);
+  if(!neu.length&&!gs.length)return null;return{art:"willkommen",kopf:"Willkommen",neu,gaeste:gs}}
+function displayFolien(){if(displayCache.f&&Date.now()-displayCache.t<20000)return displayCache.f;
+  const f=[{art:"werbung"},displayNachrichten(),{art:"uhr"},displayWerk(),{art:"werbung"},displayWillkommen()].filter(Boolean);
+  displayCache={t:Date.now(),f};return f}
+function displayJetzt(){const f=displayFolien();return f[Math.floor(Date.now()/DISPLAY_TAKT)%f.length]}
+function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit und Wetter":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von:x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
+function displayLage(){const f=displayFolien(),w=f.find(x=>x.art==="werk");
+  return"Hinten am Rathaus (Richtung Markt) hängt ein großer leuchtender Bildschirm. Darauf laufen im Wechsel: "+f.filter((x,i)=>!(x.art==="werbung"&&i>0)).map(displayText).join(" | ")+"."+(w&&w.rid===S.id?" Dein eigenes Werk läuft dort gerade, alle können es sehen.":"")}
+/* Wer nah am Bildschirm ist (Rathaus oder Markt), schaut manchmal hin und sagt etwas dazu. */
+function displaySpruch(){const x=displayJetzt();if(!x)return null;
+  if(x.art==="werbung")return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.","Liebe auf den ersten Blick? Mit einem Bildschirm?","Werbezeit buchen … was ich wohl zeigen würde?","Das pinke Monster leuchtet ganz schön."]);
+  if(x.art==="werk")return x.rid===S.id?pickLine(["Da oben auf dem Bildschirm, das ist meins!","Mein Werk auf dem großen Bildschirm. Ein komisches, schönes Gefühl."]):pickLine(["„"+x.titel+"“ von "+x.von+" läuft auf dem Bildschirm. Gefällt mir.","Auf dem Bildschirm: „"+x.titel+"“. Typisch "+x.von+"."]);
+  if(x.art==="nachrichten")return"Auf dem Bildschirm steht: "+x.zeilen[0]+".";
+  if(x.art==="willkommen"&&x.neu.length&&!x.neu.includes(S.name))return"„Willkommen "+x.neu[0]+"“ steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
+  if(x.art==="willkommen"&&x.neu.includes(S.name))return"Da steht mein Name auf dem Bildschirm!";
+  return null}
+function displayMinuteBot(){const me=S.me,w=displayFolien().find(x=>x.art==="werk");
+  if(w&&w.rid===S.id&&S.displayWerk!==w.titel){S.displayWerk=w.titel;remember("display-"+w.titel,"Mein Werk „"+w.titel+"“ lief auf dem großen Bildschirm am Rathaus",.7);feel(.06,.05)}
+  if(me.state==="at"&&!me.hidden&&(me.place==="rathaus"||me.place==="markt")&&Math.random()<1/25){const s=displaySpruch();if(s){say(s);remember("display-sah-"+W.day,s,.3)}}}
 /* Einmal pro Minute für den aktuellen Roboter (aus minute()). */
 function stadtMinuteBot(){
   const st=stadt(),me=S.me,h=hour(),wach=me.state!=="sleep"&&me.state!=="trip";
@@ -1920,7 +1958,7 @@ function minute(){
       if(me.state==="at"&&!offline&&S.tricks.length&&S.mood.v>.4&&Math.random()<1/90){say(rnd(S.tricks)+".");anim("spin",1600)}
     }
   }
-  stadtMinuteBot();folgenMinute();
+  stadtMinuteBot();displayMinuteBot();folgenMinute();
   if(S.time%10===5&&wuensche().some(w=>w.key==="freund")){const f=Object.values(S.rel).find(r=>r.f>=.5&&!r.gone);if(f)wunschErfuellt("freund","mit "+f.name)}
   maybeInvite();maybePass();
   if(!offline&&!S.game&&me.state==="at"&&!me.hidden){for(const o of allOthers()){if(o.state==="at"&&!o.hidden&&!(o.bot&&o.bot.game)&&(o.place===me.place||nebenan(o))){const R=S.rel[o.id],anl=anliegenFuer(o.id);if(!R||S.time-R.last>MEET_GAP||(anl&&Date.now()>(S.fx.talkUntil||0)&&!agBusy(o))){meet(o);break}}}}
@@ -2178,6 +2216,7 @@ ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
 Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()}
+${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 ${gedaechtnisLage()}
@@ -2817,6 +2856,7 @@ function stadtView(){
   const st=stadt(),a=st.amt,w=st.wahl,b=st.bau;
   const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,form:p.form||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
   return{
+    display:{takt:DISPLAY_TAKT,folien:displayFolien()},
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
