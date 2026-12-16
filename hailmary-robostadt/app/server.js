@@ -43334,11 +43334,34 @@ var require_sim = __commonJS({
       S.diary.unshift({ t: stamp(), text, cls });
       S.diary = S.diary.slice(0, 50);
     }
+    var gedWorte = (t) => String(t).toLowerCase().replace(/[^a-zäöüß0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+    function gedankeWiederholt(text) {
+      const w = gedWorte(text), set = new Set(w.filter((x) => x.length > 3));
+      if (!w.length) return false;
+      const gr = [];
+      for (let i = 0; i + 2 < w.length; i++) {
+        const g = w.slice(i, i + 3);
+        if (g.some((x) => x.length >= 7)) gr.push(g.join(" "));
+      }
+      let wendung = 0;
+      for (const x of S.thoughts.slice(0, 10)) {
+        if (x.text === text) return true;
+        const v = new Set(gedWorte(x.text).filter((y) => y.length > 3));
+        let gl = 0;
+        for (const y of set) if (v.has(y)) gl++;
+        if (set.size >= 3 && gl / Math.max(1, Math.min(set.size, v.size)) >= 0.7) return true;
+        const xs = " " + gedWorte(x.text).join(" ") + " ";
+        if (gr.some((g) => xs.includes(" " + g + " "))) wendung++;
+      }
+      return wendung >= 1;
+    }
     function think(text, ai) {
-      if (offline) return;
-      if (S.thoughts.slice(0, 15).some((x) => x.text === text)) return;
+      if (offline) return false;
+      if (S.thoughts.slice(0, 15).some((x) => x.text === text)) return false;
+      if (ai && gedankeWiederholt(text)) return false;
       S.thoughts.unshift({ t: hh(S.time), text, ai: !!ai });
       S.thoughts = S.thoughts.slice(0, 30);
+      return true;
     }
     function feel(dv, da) {
       if (dv < 0) dv *= VORSICHT;
@@ -43516,7 +43539,7 @@ var require_sim = __commonJS({
       for (const k of PUBLIC.concat([S.home])) {
         const p = PL[k];
         if (!isOpen(k, h) || !isOpen(k, Math.min(23.99, h + 0.5))) continue;
-        const afford = S.coins >= (p.cost || 0);
+        const afford = S.coins >= (p.cost || 0) || jobMoeglich(k) && (S.geldSorge || !!(planPunkt(k, h) || {}).job);
         let s = 0;
         for (const q in p.fill) {
           s += p.fill[q] / 30 * Math.pow((100 - n[q]) / 100, 2) * 100;
@@ -43570,7 +43593,7 @@ var require_sim = __commonJS({
       const low = Object.keys(p.fill || {}).sort((a, b) => n[a] - n[b])[0];
       if (S.wish && S.wish.place === k) r.push("du hast es dir gew\xFCnscht");
       if (planPunkt(k, hour())) r.push("das hatte ich mir heute vorgenommen");
-      if (S.geldSorge && JOBS[k]) r.push("dort kann ich etwas verdienen");
+      if (S.geldSorge && JOBS[k]) r.unshift("ich muss erst was verdienen");
       if (k === "platz" && stadt().fest) r.push("heute ist Stadtfest");
       else if (k === "rathaus" && S.redeOffen && stadt().wahl) r.push("ich will meine Wahlrede halten");
       else if (k === "rathaus" && stadt().wahl && W.day === stadt().wahl.wahlTag) r.push("heute wird dort gew\xE4hlt");
@@ -43626,6 +43649,7 @@ var require_sim = __commonJS({
       }
       if (!planHeute() && h >= 6 && h < 20) tagesplanMachen();
       if (S.auftrag && auftragSchritt()) return;
+      if (geldSorgeEntscheiden()) return;
       if (S.vorhaben && !S.vorhaben.bezahlt && S.day - S.vorhaben.tag > 10) {
         log("Vorhaben \u201E" + S.vorhaben.titel + "\u201C aufgegeben, das Material war zu teuer.");
         S.vorhaben = null;
@@ -46245,12 +46269,49 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       restaurant: { tat: "kellnert im Restaurant", was: "Kellnern", sagt: ["Ich helfe heute im Restaurant aus.", "Was darf's sein?"] },
       bibliothek: { tat: "sortiert B\xFCcher in der Bibliothek", was: "B\xFCcher einsortieren", sagt: ["Ich sortiere heute B\xFCcher ein.", "Das geh\xF6rt ins dritte Regal."] }
     };
+    function jobMoeglich(k) {
+      const h = hour();
+      return !!JOBS[k] && !S.auftrag && !S.job && isOpen(k, h) && isOpen(k, Math.min(23.99, h + 0.75)) && !(S.jobTag === S.day && (S.jobsHeute || 0) >= jobsMax());
+    }
+    var jobsMax = () => S.geldSorge ? 3 : 2;
+    function geldDrang() {
+      return S.geldSorge ? clamp(0.45 + (4 - S.coins) * 0.18, 0, 1) : 0;
+    }
+    function geldSorgeEntscheiden() {
+      if (!S.geldSorge || S.job || S.auftrag) return false;
+      const me = S.me, h = hour();
+      {
+        const P2 = planHeute();
+        if (P2 && P2.punkte.some((x) => !x.done && !x.job && (x.k === "rathaus" || x.freund) && h >= x.von - 0.3 && h < x.bis)) return false;
+        if (S.wish && S.wish.place && isOpen(S.wish.place, h)) return false;
+      }
+      const jobs = Object.keys(JOBS).filter(jobMoeglich);
+      if (!jobs.length) {
+        const limit = S.jobTag === S.day && (S.jobsHeute || 0) >= jobsMax();
+        if ((limit || h >= 17) && S.arbeitMorgen !== S.day + 1) {
+          S.arbeitMorgen = S.day + 1;
+          think(limit ? "F\xFCr heute habe ich genug gearbeitet, aber das Geld reicht noch nicht. Morgen fr\xFCh gehe ich als Erstes wieder arbeiten." : "Heute kann ich nirgends mehr arbeiten. Morgen fr\xFCh gehe ich als Erstes arbeiten.");
+          log("Vorgenommen: morgen fr\xFCh zuerst arbeiten, weil das Geld knapp ist.");
+        }
+        return false;
+      }
+      if (Math.random() > geldDrang()) return false;
+      const P = planHeute(), pp = P && P.punkte.find((x) => !x.done && x.job && jobs.includes(x.k));
+      const weg = (q) => {
+        const [cx, cy] = center(q);
+        return Math.hypot(cx - me.x, cy - me.y);
+      };
+      const k = pp ? pp.k : jobs.sort((a, b) => weg(a) - weg(b))[0];
+      think(rnd(["Ich muss erst was verdienen.", "Erst arbeiten, dann sehe ich weiter.", "Mit " + S.coins + (S.coins === 1 ? " M\xFCnze" : " M\xFCnzen") + " komme ich nicht weit. Erst arbeiten."]) + " Ich gehe " + GO(k) + " arbeiten.");
+      goTo(me, k);
+      return true;
+    }
     function jobVielleicht(k) {
       const J = JOBS[k];
       if (!J || S.auftrag || S.job || !isOpen(k, hour())) return false;
-      if (S.jobTag === S.day && (S.jobsHeute || 0) >= 2) return false;
+      if (S.jobTag === S.day && (S.jobsHeute || 0) >= jobsMax()) return false;
       const pp = planPunkt(k, hour());
-      const lust2 = pp && pp.job ? 0.95 : (S.coins < 6 ? 0.55 : S.coins < 12 ? 0.3 : 0.08) + (S.geldSorge ? 0.3 : 0) + (k === "restaurant" ? S.traits.gesellig * 0.15 : S.traits.ruhig * 0.15);
+      const lust2 = S.geldSorge || pp && pp.job ? 0.97 : (S.coins < 6 ? 0.55 : S.coins < 12 ? 0.3 : 0.08) + (S.geldSorge ? 0.3 : 0) + (k === "restaurant" ? S.traits.gesellig * 0.15 : S.traits.ruhig * 0.15);
       if (Math.random() > lust2) return false;
       if (S.jobTag !== S.day) {
         S.jobTag = S.day;
@@ -46523,17 +46584,23 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const P = [], t = S.traits, st = stadt(), w = st.wahl;
       const frei = (von, bis) => !P.some((x) => von < x.bis && bis > x.von);
       const add = (k, von, bis, text, extra) => {
-        if (P.length >= 4 || P.some((x) => x.k === k)) return false;
-        if (bis <= h + 0.4) return false;
-        von = Math.max(von, h);
-        if (!frei(von, bis) || !PL[k]) return false;
+        if (P.length >= 4 || P.some((x) => x.k === k) || !PL[k] || kaputt(k)) return false;
+        const o = PL[k].open || [0, 24];
+        von = Math.max(von, h, o[0]);
+        bis = Math.min(bis, o[1]);
+        if (bis - von < 0.75) return false;
+        if (!frei(von, bis)) return false;
         P.push({ k, von, bis, text, done: false, ...extra || {} });
         return true;
       };
       if (w && W.day === w.wahlTag) add("rathaus", 16.8, 18.2, "zur Ausz\xE4hlung der B\xFCrgermeisterwahl ins Rathaus");
       const knapp = S.coins < 8 + RESERVE || wuensche().some((x) => x.art === "item" && x.preis > S.coins);
-      if (knapp) {
-        if (!add("restaurant", 11.5, 14, "im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true })) add("bibliothek", 9, 12, "in der Bibliothek B\xFCcher einsortieren, weil ich M\xFCnzen brauche", { job: true });
+      if (S.geldSorge || S.arbeitMorgen === S.day) {
+        const w2 = S.arbeitMorgen === S.day ? "wie gestern beschlossen " : "";
+        add("bibliothek", 9, 11.5, w2 + "gleich morgens in der Bibliothek B\xFCcher einsortieren, weil ich M\xFCnzen brauche", { job: true }) || add("restaurant", 8, 10.5, w2 + "gleich morgens im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true });
+        add("restaurant", 11.5, 14, "im Restaurant kellnern, damit wieder etwas auf der Seite ist", { job: true }) || add("restaurant", 18, 21, "abends im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true });
+      } else if (knapp) {
+        if (!add("restaurant", 11.5, 14, "im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true }) && !add("bibliothek", 9, 12, "in der Bibliothek B\xFCcher einsortieren, weil ich M\xFCnzen brauche", { job: true })) add("restaurant", 18, 21, "abends im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true });
       }
       if (S.bilder > 0) add("markt", 9, 12, "meine Skizzen auf dem Markt verkaufen");
       if (S.vorhaben && (S.vorhaben.bezahlt || S.coins >= S.vorhaben.mat + RESERVE)) add("werkstatt", 9, 12.5, "an \u201E" + S.vorhaben.titel + "\u201C weiterbauen", { zweck: "vorhaben" }) || add("werkstatt", 14, 17, "an \u201E" + S.vorhaben.titel + "\u201C weiterbauen", { zweck: "vorhaben" });
@@ -46550,7 +46617,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
             const o = allOthers().find((x) => x.id === fr[0]);
             if (o) {
               const k = lieblingsOrt(o);
-              const ok = add(k, 14.5, 17.5, "mit " + fr[1].name + " " + (GOP[k] || "in die Stadt"), { freund: fr[1].name, freundId: fr[0] }) || add(k, 17.5, 20.5, "mit " + fr[1].name + " " + (GOP[k] || "in die Stadt"), { freund: fr[1].name, freundId: fr[0] });
+              const mit = (q, a, b) => add(q, a, b, "mit " + fr[1].name + " " + (GOP[q] || "in die Stadt"), { freund: fr[1].name, freundId: fr[0] });
+              const ok = mit(k, 14.5, 17.5) || mit(k, 17.5, 20.5) || k !== "platz" && mit("platz", 17.5, 20.5);
               const x = ok && P[P.length - 1];
               if (x && o.bot) {
                 const me_ = S;
@@ -46622,11 +46690,15 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!P || P.rueck) return;
       P.rueck = true;
       const N = P.punkte.length, ok = P.punkte.filter((x) => x.done).length;
-      for (const x of P.punkte) if (!x.done && !x.grund) x.grund = kaputt(x.k) ? PL[x.k].n + " war kaputt" : x.geld && S.coins < x.geld + RESERVE ? "das Geld war zu knapp" : x.k === "rathaus" ? "ich habe es verpasst" : "es kam etwas dazwischen";
+      for (const x of P.punkte) if (!x.done && !x.grund) {
+        const o = PL[x.k] && PL[x.k].open;
+        x.grund = kaputt(x.k) ? PL[x.k].n + " war kaputt" : o && hour() >= o[1] && x.bis > o[1] - 0.5 ? (PL[x.k].n === "Bibliothek" ? "die Bibliothek" : PL[x.k].n) + " hatte schon zu" : x.geld && S.coins < x.geld + RESERVE ? "das Geld war zu knapp" : x.k === "rathaus" ? "ich habe es verpasst" : x.job && S.jobTag === S.day && (S.jobsHeute || 0) >= jobsMax() ? "ich hatte schon genug gearbeitet" : "ich habe mich anders entschieden";
+      }
       const nicht = P.punkte.filter((x) => !x.done).map((x) => x.text + " (" + x.grund + ")");
       for (const x of P.punkte) if (x.done && x.freund && !x.getroffen) x.allein = true;
       const allein = P.punkte.filter((x) => x.done && x.allein).map((x) => x.freund);
-      const satz = "Von " + N + " Vorhaben f\xFCr heute habe ich " + ok + " geschafft." + (nicht.length ? " Nicht geschafft: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "");
+      const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
+      const satz = (ok === N ? "Heute hat alles geklappt, was ich mir vorgenommen hatte." : ok === 0 ? "Von meinen Pl\xE4nen ist heute nichts geworden." : ok / N >= 0.5 ? "Das meiste, was ich mir vorgenommen hatte, hat geklappt." : "Nur ein Teil meiner Pl\xE4ne hat geklappt.") + (nicht.length ? " Nicht geklappt: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "") + (schoen ? " Am sch\xF6nsten war: " + schoen.text.replace(/[.!…]+$/, "") + "." : "");
       log("Tagesr\xFCckblick: " + satz);
       if (ok / N >= 0.75) {
         feel(0.1, 0.05);
@@ -46678,7 +46750,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       think("Darauf bin ich stolz: " + was + ".");
     }
     function folgenMinute() {
-      if (S.me.state === "sleep" || S.time % 30 !== 0) return;
+      if (S.me.state === "sleep") return;
       const h = hour();
       if (S.coins < 4 && !S.geldSorge) {
         S.geldSorge = true;
@@ -46691,6 +46763,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         feel(0.06, 0);
         think("Jetzt habe ich wieder etwas auf der Seite. Das beruhigt mich.");
       }
+      if (S.time % 30 !== 0) return;
       if (S.letzteBegegnung == null) S.letzteBegegnung = S.time;
       if (!S.einsam && h >= 9 && h < 21 && S.time - S.letzteBegegnung > 300 && S.needs.gesell < 55) {
         S.einsam = true;
@@ -46704,8 +46777,9 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     function folgenBonus(k, friends) {
       let s = 0;
       const p = PL[k];
-      if (p.cost && S.coins - p.cost < RESERVE) s -= S.geldSorge ? 40 : 20;
-      if (S.geldSorge && JOBS[k] && !(S.jobTag === S.day && (S.jobsHeute || 0) >= 2)) s += 28;
+      const arbeit = jobMoeglich(k);
+      if (p.cost && S.coins - p.cost < RESERVE && !(arbeit && S.geldSorge)) s -= S.geldSorge ? 40 : 20;
+      if (S.geldSorge && arbeit) s += 20 + geldDrang() * 90;
       if (S.einsam) {
         if (friends.length) s += 30;
         else if (k === "platz" || k === "park" || k === "markt") s += 10;
@@ -47452,11 +47526,11 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
       R_.aiBusy = true;
       me.until = S.time + 999;
       think("Ich \xFCberlege, was ich als N\xE4chstes mache \u2026");
-      const opts = list.map((x) => `${x.k} (${PN(x.k)}: ${x.k === "waschanlage" ? "w\xE4scht Schmutz ab" : x.k === "bau" ? "beim gemeinsamen Bau der Stadt helfen" : x.k === "werkstatt" ? S.vorhaben ? "an deinem Vorhaben weiterbauen" + (S.rust >= 15 ? ", entfernt auch Rost" : "") : "entfernt Rost" : x.k === "bahnhof" ? "Zugausflug" : "f\xFCllt " + Object.keys(PL[x.k].fill || {}).map((q) => NEEDS[q][0]).join(", ")}${PL[x.k].cost ? ", kostet " + PL[x.k].cost + " M\xFCnzen" : ""}${x.friends.length ? ", dort ist " + x.friends.join(" und ") : ""}${x.afford ? "" : ", ZU TEUER"})`).join("\n");
+      const opts = list.map((x) => `${x.k} (${PN(x.k)}: ${x.k === "waschanlage" ? "w\xE4scht Schmutz ab" : x.k === "bau" ? "beim gemeinsamen Bau der Stadt helfen" : x.k === "werkstatt" ? S.vorhaben ? "an deinem Vorhaben weiterbauen" + (S.rust >= 15 ? ", entfernt auch Rost" : "") : "entfernt Rost" : x.k === "bahnhof" ? "Zugausflug" : "f\xFCllt " + Object.keys(PL[x.k].fill || {}).map((q) => NEEDS[q][0]).join(", ")}${JOBS[x.k] && jobMoeglich(x.k) ? ", hier kannst du arbeiten und M\xFCnzen verdienen (dann zahlst du nichts)" : PL[x.k].cost ? ", kostet " + PL[x.k].cost + " M\xFCnzen" : ""}${x.friends.length ? ", dort ist " + x.friends.join(" und ") : ""}${x.afford ? "" : ", ZU TEUER"})`).join("\n");
       const p = lagebild() + `
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schl\xFCssel vorne):
 ${opts}
-Entscheide, was du WILLST, nach Gef\xFChlen und Bed\xFCrfnissen. Erst entscheiden, dann sprechen.
+Entscheide, was du WILLST, nach Gef\xFChlen und Bed\xFCrfnissen. Erst entscheiden, dann sprechen.${S.geldSorge ? " Dein Geld ist knapp, das dr\xFCckt: Arbeiten ist dir gerade wichtiger als Vergn\xFCgen." : ""} Wiederhole keinen Gedanken, auch nicht sinngem\xE4\xDF.
 ${S.vorhaben ? "" : "Wenn du dir gerade etwas zum Bauen vornimmst (selten, nur aus echtem Wunsch), trag es unter vorhaben ein, sonst lass vorhaben weg."}
 Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"${S.vorhaben ? "" : ',"vorhaben":{"art":"eins von: ' + Object.keys(BAUWERKE).join(", ") + '","titel":"kurzer eigener Name","warum":"weil \u2026"}'}}`;
       let j = null;
@@ -47472,7 +47546,7 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
         const ok = j && list.find((x) => x.k === j.ziel && x.afford);
         if (j && j.ziel && !ok) think("Die Welt sagt nein: " + (PL[j.ziel] ? PL[j.ziel].n + " geht gerade nicht" : "diesen Ort gibt es nicht") + ".");
         if (ok) {
-          think(String(j.gedanke || "Ich gehe " + GO(ok.k) + ".").slice(0, 220), true);
+          if (!think(String(j.gedanke || "Ich gehe " + GO(ok.k) + ".").slice(0, 220), true)) think("Ich gehe " + GO(ok.k) + ", denn " + why(ok.k, ok) + ".");
           if (j.sagt) say(String(j.sagt).slice(0, 140));
           goTo(me, ok.k);
         } else {
