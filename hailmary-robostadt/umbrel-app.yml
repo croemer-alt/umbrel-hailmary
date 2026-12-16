@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.24.1"
+version: "1.24.2"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Die Wahlfeier ist jetzt zu sehen: Die Roboter feiern draußen auf der Rathaustreppe und dem Vorplatz, darüber hängt eine bunte Wimpelkette mit Lichtern. Vorher standen sie unsichtbar im Gebäude. Der Bauplatz neben dem Kino liegt nicht mehr auf dem Weg zum Bahnhof, sondern rückt ein Stück zur Seite. Wird ein Bau nach 18 Uhr gestartet, steht in der Chronik, dass die Arbeit am nächsten Morgen um 8 Uhr beginnt."
+releaseNotes: "Der Bauplatz neben dem Kino ist umgezogen: Er liegt jetzt frei rechts neben dem Restaurant, auf keinem Weg und mit Abstand zu allen Gebäuden. Eine laufende Baustelle zieht mit. Vor jedem Bauplatz bleibt der Zugang zur Straße frei von Bäumen. Roboter laufen von den Bauplätzen in der oberen Häuserreihe nicht mehr quer durch Bibliothek, Waschanlage oder Restaurant, sondern außen herum."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
