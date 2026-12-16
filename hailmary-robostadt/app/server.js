@@ -46859,6 +46859,19 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!P) return S.planGestern && S.day - S.planGestern.tag === 1 ? "Gestern: " + S.planGestern.satz : "";
       return "Dein Plan f\xFCr heute (selbst vorgenommen, halte dich meist daran): " + P.punkte.map((x) => TAGESZEIT(x.von) + " " + x.text + (x.done ? " (erledigt)" : "")).join("; ") + ".";
     }
+    function menschMerken(text) {
+      const t = chStr(text, 160);
+      if (t.length < 4 || BODILY.test(t)) return;
+      const L = S.menschWissen || (S.menschWissen = []), k = t.toLowerCase().slice(0, 40);
+      const i = L.findIndex((x) => x.text.toLowerCase().slice(0, 40) === k);
+      if (i >= 0) L.splice(i, 1);
+      L.unshift({ text: t, tag: S.day });
+      if (L.length > 30) L.length = 30;
+    }
+    function menschLage() {
+      const L = S.menschWissen || [];
+      return L.length ? "\nWas du \xFCber deinen Menschen wei\xDFt und was ihr fr\xFCher besprochen habt (dauerhaft gemerkt): " + L.map((x) => x.text + " (" + tageHer(x.tag) + ")").join("; ") + "." : "";
+    }
     function heuteWar(k) {
       const H = S.heute && S.heute.tag === S.day ? S.heute : S.heute = { tag: S.day, orte: [] };
       if (k && !PL[k].home || k === S.home) {
@@ -46878,8 +46891,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         if (!orte.length || orte[orte.length - 1].n !== n) orte.push({ n, t: o.t });
       }
       const kennt = Object.keys(S.visits || {}).filter((k) => PL[k] && !PL[k].home && k !== "bau").map((k) => PL[k].n);
-      const M = (S.mitMensch || []).slice(0, 4).map((g) => tageHer(g.tag) + ": Mensch \u201E" + g.du + "\u201C \u2013 du \u201E" + g.ich + "\u201C");
-      return "Heute warst du schon: " + (orte.length ? orte.map((o) => o.n + " (" + o.t + ")").join(", ") : "noch nirgends") + ". Orte, die du schon kennst: " + (kennt.join(", ") || "noch keine") + "." + (M.length ? "\nFr\xFChere Gespr\xE4che mit deinem Menschen (kn\xFCpf daran an, wenn es passt, erfinde nichts dazu): " + M.join(" | ") : "");
+      const M = (S.mitMensch || []).slice(0, 10).reverse().map((g) => tageHer(g.tag) + " " + (g.t || "") + ": Mensch \u201E" + g.du + "\u201C \u2013 du \u201E" + g.ich + "\u201C");
+      return "Heute warst du schon: " + (orte.length ? orte.map((o) => o.n + " (" + o.t + ")").join(", ") : "noch nirgends") + ". Orte, die du schon kennst: " + (kennt.join(", ") || "noch keine") + "." + (M.length ? "\nEure letzten Gespr\xE4che, \xE4ltestes zuerst (das habt ihr wirklich besprochen; kn\xFCpf daran an, wenn es passt, erfinde nichts dazu):\n" + M.join("\n") : "") + menschLage();
     }
     var stolzAktiv = () => S.stolz && S.time - (S.stolz.zeit ?? -1e9) < 360;
     function stolzSetzen(was, satz) {
@@ -47818,7 +47831,7 @@ WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildsc
 Dein Mensch sagt \xFCber das Handy zu dir: "${txt.replace(/"/g, "'")}"
 Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du tr\xE4gst es unter vorhaben ein (art = Schl\xFCssel). Hast du schon ein Vorhaben, f\xE4ngst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map((o) => o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du h\xE4ttest schon gefragt.
-Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stadt().wahl.kandidaten.some((k) => k.id === S.id) ? '"wahl":"nur wenn du dich in diesem Gespr\xE4ch wirklich umentscheidest: Name des Kandidaten, sonst leer",' : ""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil \u2026"}}`;
+Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stadt().wahl.kandidaten.some((k) => k.id === S.id) ? '"wahl":"nur wenn du dich in diesem Gespr\xE4ch wirklich umentscheidest: Name des Kandidaten, sonst leer",' : ""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"was du dir aus diesem Gespr\xE4ch dauerhaft merken willst (\xFCber deinen Menschen, eine Abmachung, ein Thema), kurz in Du-Form, oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil \u2026"}}`;
       const j = await ask(p, "gespraech", bot);
       if (!j || !j.antwort) throw new Error("leer");
       return withBot(bot, () => {
@@ -47839,6 +47852,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
             }
           }
         }
+        if (j.merken && String(j.merken).length < 160) menschMerken(j.merken);
         if (j.merken && String(j.merken).length < 120 && !BODILY.test(String(j.merken))) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
         return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: kurz(j.antwort, 450) };
       });
@@ -47891,7 +47905,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
         beep(ak[0] === "happy" ? "happy" : "think");
         say(r.t, Math.max(4500, r.t.length * 75), true);
         log("Du: \u201E" + kurz(txt, 160) + "\u201C \u2013 Ich: \u201E" + r.t + "\u201C");
-        S.mitMensch = [{ tag: S.day, t: hh(S.time), du: kurz(txt, 140), ich: kurz(r.t, 160) }].concat(S.mitMensch || []).slice(0, 10);
+        S.mitMensch = [{ tag: S.day, t: hh(S.time), du: kurz(txt, 300), ich: kurz(r.t, 300) }].concat(S.mitMensch || []).slice(0, 40);
         S.letzteBegegnung = Math.max(S.letzteBegegnung || 0, S.time - 150);
         return { text: r.t };
       });
@@ -48085,6 +48099,7 @@ Es ist Nacht. Du schl\xE4fst und sortierst im Schlaf deinen Tag, so wie Menschen
 Dein Tag (Tagebuch): ${D.heute.join(" | ") || "ruhig, kaum etwas passiert"}
 Was h\xE4ngen geblieben ist: ${D.mem.join("; ") || "wenig"}
 Gespr\xE4che heute: ${D.gs.join(" | ") || "keine"}
+Mit deinem Menschen heute: ${(S.mitMensch || []).filter((g) => g.tag >= tag - 1).slice(0, 12).reverse().map((g) => "\u201E" + kurz(g.du, 120) + "\u201C \u2013 du \u201E" + kurz(g.ich, 120) + "\u201C").join(" | ") || "nicht geredet"}
 ${S.planGestern && S.planGestern.tag === S.day ? "R\xFCckblick auf deinen Plan: " + S.planGestern.satz : ""}
 ${v ? "Dein bisheriger Vorsatz: \u201E" + v.text + "\u201C (seit " + tageHer(v.seit) + ", geplant bis Tag " + v.bis + "). Sag, ob du dranbleibst, ihn geschafft hast oder aufgibst." : "Du hast gerade keinen Vorsatz."}
 Roboter, die du kennst: ${bek.join(", ") || "noch keine"}. Orte (Schl\xFCssel): ${PUBLIC.filter((k) => k !== "bau").map((k) => k + " = " + PL[k].n).join(", ")}.
@@ -48095,7 +48110,7 @@ Aufgaben:
 3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 h\xF6chstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend \xE4ndern. Herkunft bleibt. Gib den kompletten Steckbrief zur\xFCck (unver\xE4nderte Teile w\xF6rtlich gleich).
 5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit kl\xE4ren, ihn vermisst hast, etwas Gelerntes erz\xE4hlen, eine Frage, die dich besch\xE4ftigt), trag es unter anliegen ein. Sonst leer lassen.
 4. Nimm dir, wenn du willst, einen Vorsatz f\xFCr die n\xE4chsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem vers\xF6hnen, \xF6fter an einen Ort, f\xFCr etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
-Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0,"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
+Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gespr\xE4chen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, h\xF6chstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
       let j = null;
       try {
         j = await ask(p, "entscheiden", bot);
@@ -48137,6 +48152,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
           remember("vorsatz", "Mein Vorsatz: " + S.vorsatz.text, 0.8);
         }
         if (j.anliegen && typeof j.anliegen === "object" && j.anliegen.an && j.anliegen.was) anliegenNeu(j.anliegen.an, j.anliegen.was, "selbst");
+        if (Array.isArray(j.ueber_mensch)) j.ueber_mensch.slice(0, 3).forEach(menschMerken);
         const zi = Math.round(+j.ziel || 0);
         if (zi >= 1 && vor[zi - 1] && zielNeu(vor[zi - 1].z)) S.zielVonKi = Date.now();
         else if (vor.length) S.zielVonKi = Date.now();
@@ -48434,7 +48450,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       if (o.bot) withBot(o.bot, () => remember("gefragt-" + me_.id, me_.name + " hat mich gefragt: \u201E" + kurz(a.was, 80) + "\u201C", 0.6));
       if (a.quelle === "mensch") {
         const t = "Ich habe " + o.name + " gefragt. " + o.name + " sagt: \u201E" + kurz(antwort, 180) + "\u201C";
-        S.mitMensch = [{ tag: S.day, t: hh(S.time), du: "(dein Auftrag) " + kurz(a.was, 100), ich: kurz(t, 160) }].concat(S.mitMensch || []).slice(0, 10);
+        S.mitMensch = [{ tag: S.day, t: hh(S.time), du: "(dein Auftrag) " + kurz(a.was, 100), ich: kurz(t, 160) }].concat(S.mitMensch || []).slice(0, 40);
         setTimeout(() => {
           if (W.robots[me_.id]) withBot(me_, () => say(t, 9e3, true));
         }, Math.max(0, (S.fx.talkUntil || 0) - Date.now()) + 500);
@@ -48528,6 +48544,9 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             startStadtWunsch();
             zielSetzen();
           });
+        }
+        if (!b.menschWissen) {
+          b.menschWissen = (b.long || []).concat(b.short || []).filter((m) => /^chat-/.test(m.key || "")).map((m) => ({ text: m.text, tag: b.day || 1 })).slice(0, 30);
         }
         if (!b.v171) {
           b.v171 = true;

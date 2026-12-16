@@ -236,7 +236,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
   <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
   <section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
-  <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul></section>
+  <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul><h3>Über dich</h3><ul class="l" id="menschL"></ul></section>
   <section class="card"><h2>Die Stadt</h2><ul class="l" id="world"></ul><p class="note">Alle Roboter leben in dieser einen Stadt, rund um die Uhr. Was jemand denkt, erlebt und mit seinem Menschen bespricht, bleibt privat bei ihm.</p><div class="mine"><h3>Besitz</h3><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></div></section>
   <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
   <section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div></section>
@@ -992,6 +992,7 @@ function renderUI(){
   $("body").innerHTML=bodyRows.map(([a,b])=>`<li><span>${esc(a)}</span><em>${esc(b)}</em></li>`).join("");
   $("stHead").textContent="Kurzzeit ("+S.short.length+" von 24)";$("ltHead").textContent="Langzeit ("+S.long.length+" von 24)";
   const li=m=>`<li><span class="str"><i style="width:${Math.min(100,m.w/1.5*100)}%"></i></span><span>${esc(m.text)}${m.count>1?" ("+m.count+"×)":""}</span><em>${esc(m.t)}</em></li>`;
+  $("menschL").innerHTML=(S.menschWissen||[]).length?S.menschWissen.map(x=>`<li><span>${esc(x.text)}</span><em>Tag ${esc(String(x.tag))}</em></li>`).join(""):`<li class="empty">Noch nichts. Was er sich aus euren Gesprächen merkt, steht hier und bleibt dauerhaft.</li>`;
   $("shortL").innerHTML=S.short.length?S.short.slice(0,12).map(li).join(""):`<li class="empty">Noch nichts erlebt heute.</li>`;
   $("longL").innerHTML=S.long.length?S.long.slice(0,12).map(li).join(""):`<li class="empty">Wird im ersten Schlaf gefüllt.</li>`;
   renderWorldList();
