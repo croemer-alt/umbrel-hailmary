@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.14.3"
+version: "1.15.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -18,7 +18,7 @@ description: >-
 
 
   Die Stadt ist ohne Umbrel-Anmeldung erreichbar, damit Kollegen (z. B. über
-  Tailscale) mitmachen können. Platz für 8 Roboter.
+  Tailscale) mitmachen können. Platz für 20 Roboter.
 developer: Christian
 website: https://github.com/croemer-alt/umbrel-hailmary/tree/main/hailmary-robostadt
 dependencies: []
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Tagesplan repariert: Die Roboter planen nur noch Orte ein, die zu der Zeit geöffnet sind, und streichen Vorhaben, die sich erledigt haben (z. B. Skizzen, die schon ein Besucher gekauft hat). Wer sich ums Geld sorgt, geht jetzt wirklich arbeiten, je knapper das Geld, desto eher, und plant sonst „morgen früh zuerst arbeiten“ ein. Gedanken wiederholen sich nicht mehr sinngemäß, und der Tagesrückblick erzählt ehrlicher, was geklappt hat und was am schönsten war."
+releaseNotes: "Die Stadt wächst: Beide Hauptstraßen gehen jetzt nach Osten weiter, mit 12 neuen Häusern, einer zweiten Querstraße, Laternen, Bäumen und 7 freien Bauplätzen für künftige Gebäude. Platz ist jetzt für 20 Roboter. Bestehende Roboter, Häuser und Gebäude bleiben, wo sie sind."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

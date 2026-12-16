@@ -94,7 +94,7 @@ async function api(req, res, p) {
 
   if (req.method === "GET" && p === "/api/state") {
     if (me) me.ownerSeen = Date.now();
-    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < 8 });
+    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)]; if (!b) return send(res, 404, { error: "unbekannt" });
@@ -107,7 +107,7 @@ async function api(req, res, p) {
     if (me) return send(res, 400, { error: "Du hast schon einen Roboter." });
     const key = crypto.randomBytes(24).toString("base64url");
     const b = sim.createRobot(body.cfg, body.name, sha(key));
-    if (!b) return send(res, 409, { error: "Die Stadt ist voll (8 Häuser belegt)." });
+    if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " Häuser belegt)." });
     saveWorld();
     return send(res, 200, { key, id: b.id });
   }

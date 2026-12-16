@@ -346,11 +346,16 @@ const PL={
   werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5},
   rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],col:"#b5aa94",ht:6.5}
 };
-const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76"];
+const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76",
+  "#8e8676","#7a8580","#9b8a78","#858a96","#94947f","#8a7d88","#a0927c","#7b8676","#91897d","#8b8372","#80888a","#998a80"];
 [100,415,985,1270,1590].forEach((dx,i)=>{PL["h"+i]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i],ht:3.4}});
 [120,300,900,1100,1300,1500].forEach((dx,i)=>{const k="h"+(i+5);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i+5],ht:3.4}});
+// Ostviertel (wie im Server): 12 Häuser, zweite Querstraße bei x=2200
+const OSTHAEUSER=[1780,1930,2080,2330,2480,2630],QUER=[760,2200];
+OSTHAEUSER.forEach((dx,i)=>{const k="h"+(11+i);PL[k]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[11+i],ht:3.4}});
+OSTHAEUSER.forEach((dx,i)=>{const k="h"+(17+i);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[17+i],ht:3.4}});
 const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt","rathaus"];
-const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5"];
+const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5","h11","h17","h12","h18","h13","h19","h14","h20","h15","h21","h16","h22"];
 const DOING={rathaus:"ist im Rathaus",home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
 const ACTN={rathaus:"Ins Rathaus",home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
 const LINES={rathaus:["Mal sehen, was am Brett hängt.","Die Glocke schlägt gleich.","Ordnung muss sein."],home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
@@ -373,7 +378,7 @@ let AC=null,soundOn=false,offline=false;try{soundOn=localStorage.getItem("robost
 const TUNES={happy:[[660,.08],[880,.12]],excited:[[700,.06],[900,.06],[1150,.1]],sad:[[440,.16],[330,.28]],scared:[[1200,.05],[900,.05],[1200,.05]],angry:[[220,.14],[170,.22]],hello:[[520,.08],[780,.14]],sleep:[[190,.5]],love:[[600,.1],[750,.1],[900,.18]],think:[[500,.05],[560,.05]],coin:[[988,.06],[1319,.14]]};
 const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},{id:"text",label:"Schreib mir etwas",place:"bibliothek",type:"text"},{id:"wasch",label:"Fahr mal in die Waschanlage",place:"waschanlage"},{id:"freund",label:"Triff dich mit anderen",place:"platz"},{id:"lesen",label:"Lies ein Buch",place:"bibliothek"},{id:"ausflug",label:"Mach einen Ausflug",place:"bahnhof"},{id:"park",label:"Geh in den Park",place:"park"},{id:"bauen",label:"Bau etwas für dein Haus",place:"werkstatt",type:"bau"}];
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
-const BAUPLAETZE=[[800,310,170,150],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105]];
+const BAUPLAETZE=[[800,310,170,150],[385,1005,150,100],[500,95,200,105],[1360,95,150,105],[185,95,150,105],[1720,660,180,115],[1950,660,200,115],[2250,660,200,115],[1720,790,180,115],[2250,790,200,115],[1950,790,200,115],[2115,300,170,160]];
 /* ================= 3D-Stadt ================= */
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
 let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],rhGlocke,rhZeiger,water,rainPts,trainG,kinoBulbs;
@@ -422,18 +427,18 @@ function tree(x,z,s){const tr=cyl(.15*s,.22*s,1.6*s,mat("#4d3d2c"),x,.8*s,z,6);c
 function bench(x,z,ry){const g=new T3.Group();const m=mat("#5b4634");box(1.4,.08,.45,m,0,.45,0,g);box(1.4,.4,.08,m,0,.68,-.2,g);box(.08,.45,.4,mat("#2b2d30"),-.6,.22,0,g);box(.08,.45,.4,mat("#2b2d30"),.6,.22,0,g);g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g)}
 function lamp(x,z){cyl(.06,.08,3.2,mat("#2b2d30",{metalness:.5,roughness:.5}),x,1.6,z,8);const hm=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});const hd=new T3.Mesh(new T3.SphereGeometry(.2,10,8),hm);hd.position.set(x,3.25,z);scene.add(hd);lampMats.push(hm);return[x,z]}
 function buildWorld(){
-  scene=new T3.Scene();scene.fog=new T3.Fog("#b9c2c8",45,120);
+  scene=new T3.Scene();scene.fog=new T3.Fog("#b9c2c8",55,150);
   hemi=new T3.HemisphereLight("#dfe6ea","#5a5040",.6);scene.add(hemi);
   sun=new T3.DirectionalLight("#fff1dc",1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-50;sc.right=50;sc.top=40;sc.bottom=-40;sc.near=1;sc.far=150;sun.shadow.bias=-.0005;scene.add(sun);scene.add(sun.target);
   moon=new T3.DirectionalLight("#8fa6d8",0);moon.position.set(-30,40,20);scene.add(moon);
-  const ground=new T3.Mesh(new T3.PlaneGeometry(160,120),mat("#6f7d5e"));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+  const ground=new T3.Mesh(new T3.PlaneGeometry(200,120),mat("#6f7d5e"));ground.rotation.x=-Math.PI/2;ground.position.x=20;ground.receiveShadow=true;scene.add(ground);
   const asphalt=mat("#3a3d42",{roughness:.95}),paving=mat("#8a857b"),curb=mat("#9d988e");
   const road=(x,y,w,h,m,hgt)=>{const[cx,cz]=P3(x+w/2,y+h/2);const r=box(w/20,hgt||.04,h/20,m,cx,(hgt||.04)/2,cz);r.castShadow=false;return r};
-  road(66,574,1568,52,curb,.03);road(66,934,1568,52,curb,.03);road(70,578,1560,44,asphalt,.06);road(70,938,1560,44,asphalt,.06);road(738,600,44,360,asphalt,.06);
+  road(66,574,2668,52,curb,.03);road(66,934,2668,52,curb,.03);road(70,578,2660,44,asphalt,.06);road(70,938,2660,44,asphalt,.06);for(const q of QUER)road(q-22,600,44,360,asphalt,.06);
   for(const k in PL){const p=PL[k],d=p.door;if(k==="platz"||k==="park")continue;const ry=ROWY(d[1]);if(d[1]<ry)road(d[0]-15,d[1],30,ry-d[1],paving,.05);else road(d[0]-15,ry,30,d[1]-ry,paving,.05)}
   road(835,622,30,30,paving,.05);road(270,930,30,8,paving,.05);
   // Mittellinie
-  const dash=new T3.MeshBasicMaterial({color:"#c9c2b0"});for(let x=90;x<1620;x+=60){road(x,598,26,4,dash,.07);road(x,958,26,4,dash,.07)}
+  const dash=new T3.MeshBasicMaterial({color:"#c9c2b0"});for(let x=90;x<2720;x+=60){road(x,598,26,4,dash,.07);road(x,958,26,4,dash,.07)}
   // Park
   const[pcx,pcz]=P3(285,805);const park=new T3.Mesh(new T3.PlaneGeometry(390/20,250/20),mat("#62764f"));park.rotation.x=-Math.PI/2;park.position.set(pcx,.03,pcz);park.receiveShadow=true;scene.add(park);
   const[wx,wz]=P3(190,805);water=new T3.Mesh(new T3.CircleGeometry(1,32),new T3.MeshStandardMaterial({color:"#4b6f80",roughness:.15,metalness:.2}));water.rotation.x=-Math.PI/2;water.scale.set(3.9,2.2,1);water.position.set(wx,.05,wz);scene.add(water);
@@ -470,13 +475,13 @@ function buildWorld(){
     [[-1.7,-.7],[1.7,-.7],[-1.7,.7],[1.7,.7]].forEach(([a,b2])=>cyl(.05,.05,2.4,mat("#2b2d30"),sx+a,1.2,sz+b2,6));const aw=canvasTex(128,32,(cc)=>{for(let i=0;i<8;i++){cc.fillStyle=i%2?"#e8e1d4":c;cc.fillRect(i*16,0,16,32)}});const a=box(4,.1,2,mat("#fff",{map:aw}),sx,2.45,sz);a.userData.place="markt";pickables.push(a);
     for(let i=0;i<6;i++){const f=new T3.Mesh(new T3.SphereGeometry(.14,8,6),mat(rnd(["#a5493d","#c9a23a","#6f8a4a","#8a6aa0"])));f.position.set(sx-1.3+i*.5,.98,sz+rr2(-.3,.3));scene.add(f)}});
   // Gleise und Zug
-  const[,rz]=P3(0,57);const rail=mat("#6f7378",{metalness:.6,roughness:.4});box(170,.12,.12,rail,0,.12,rz-.45);box(170,.12,.12,rail,0,.12,rz+.45);
-  const sl=new T3.InstancedMesh(new T3.BoxGeometry(.3,.08,1.6),mat("#4d3d2c"),240);const dm=new T3.Object3D();for(let i=0;i<240;i++){dm.position.set(-84+i*.7,.04,rz);dm.updateMatrix();sl.setMatrixAt(i,dm.matrix)}sl.receiveShadow=true;scene.add(sl);
+  const[,rz]=P3(0,57);const rail=mat("#6f7378",{metalness:.6,roughness:.4});box(210,.12,.12,rail,20,.12,rz-.45);box(210,.12,.12,rail,20,.12,rz+.45);
+  const sl=new T3.InstancedMesh(new T3.BoxGeometry(.3,.08,1.6),mat("#4d3d2c"),300);const dm=new T3.Object3D();for(let i=0;i<300;i++){dm.position.set(-84+i*.7,.04,rz);dm.updateMatrix();sl.setMatrixAt(i,dm.matrix)}sl.receiveShadow=true;scene.add(sl);
   trainG=new T3.Group();[["#6e2e2a",0],["#3a4a5a",-4.4],["#3a4a5a",-8.8]].forEach(([c,o])=>{box(4.2,1.9,1.8,mat(c,{metalness:.3,roughness:.5}),o,1.25,0,trainG);const wm=new T3.MeshStandardMaterial({color:"#2c3640",emissive:"#ffd9a0",emissiveIntensity:0});nightMats.push(wm);box(3.6,.5,1.82,wm,o,1.6,0,trainG)});trainG.position.set(-200,0,rz);scene.add(trainG);
   // Bäume, Laternen
-  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE)if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(x>720&&x<800&&y>580&&y<980)return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
-  let placed=0;for(let i=0;i<900&&placed<70;i++){const x=rr2(20,1680),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
-  const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990]];
+  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE)if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
+  let placed=0;for(let i=0;i<1400&&placed<110;i++){const x=rr2(20,2760),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
+  const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990],[1880,570],[2170,570],[2560,570],[1880,930],[2170,930],[2560,930],[2230,780]];
   lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
   // Regen
   const rg=new T3.BufferGeometry(),N=1600,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=rr2(-30,30);pos[i*3+1]=rr2(0,25);pos[i*3+2]=rr2(-30,30)}rg.setAttribute("position",new T3.BufferAttribute(pos,3));
@@ -771,11 +776,11 @@ function frame(t){
   if(renderer&&WD&&$("builder").hidden){
     ensureObjs();updDeko();animDeko(T);
     const h=wHour(),sc=skyColors(h);scene.background=sc.sky;scene.fog.color.copy(sc.sky);
-    const ang=(h-6)/12*Math.PI;sun.position.set(Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),30);sun.intensity=1.15*sc.k*(WD.weather.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
+    const ang=(h-6)/12*Math.PI;const tx=controls.target.x,tz=controls.target.z;sun.target.position.set(tx,0,tz);sun.position.set(tx+Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),tz+30);sun.intensity=1.15*sc.k*(WD.weather.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
     const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);
     if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
-    if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>100){trainOn=false;trainG.position.x=-200}}
+    if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>130){trainOn=false;trainG.position.x=-200}}
     if(rhZeiger){const[hH,hM,f]=rhZeiger;hH.rotation.z=-f*(h%12)/12*Math.PI*2;hM.rotation.z=-f*(h%1)*Math.PI*2}
     if(rhGlocke){const feier=!!(WD.stadt&&WD.stadt.wahlfeier),m=(h%1)*60;rhGlocke.rotation.z=(feier||m<.5)?Math.sin(T*5)*.45:0}
     const washing=WD.robots.some(r=>r.state==="at"&&r.place==="waschanlage");brushes.forEach((b,i)=>{if(washing)b.rotation.y+=dt*(i?9:-9)});
@@ -863,7 +868,7 @@ function renderUI(){
     $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
     $("quote").hidden=true;
     renderRathaus();
-    $("guestNote").innerHTML=stageFree?"Du siehst die gemeinsame Stadt. Erschaffe deinen eigenen Roboter, dann lebt er hier rund um die Uhr mit den anderen.":"Die Stadt ist voll: alle 8 Häuser sind bewohnt. Du kannst trotzdem zuschauen.";
+    $("guestNote").innerHTML=stageFree?"Du siehst die gemeinsame Stadt. Erschaffe deinen eigenen Roboter, dann lebt er hier rund um die Uhr mit den anderen.":"Die Stadt ist voll: alle "+HOMESLOTS.length+" Häuser sind bewohnt. Du kannst trotzdem zuschauen.";
     renderWorldList();return;
   }
   const me=S.me;
@@ -1038,7 +1043,7 @@ $("cGo").onclick=()=>{if(!S)return;if(cardK===S.home)doAction({type:"act",what:"
 function setFollow(on){followOn=on&&!!MYID;$("bFollow").classList.toggle("on",followOn);$("bAll").classList.toggle("on",!followOn&&overview)}
 let overview=false;
 function camToMe(){const o=MYID&&ROB.get(MYID);if(!o)return;overview=false;setFollow(true);const[X,Z]=P3(o.x,o.y);controls.target.set(X,1,Z);camera.position.set(X+3,13,Z+13)}
-function camOverview(){overview=true;setFollow(false);controls.target.set(0,0,2);camera.position.set(0,62,52)}
+function camOverview(){overview=true;setFollow(false);controls.target.set(26,0,3);camera.position.set(26,80,68)}
 $("bFollow").onclick=()=>{if(MYID)camToMe();else flash("Du hast noch keinen eigenen Roboter, dem die Kamera folgen kann.")};
 $("bAll").onclick=camOverview;
 
@@ -1164,7 +1169,7 @@ function init3D(){
   const cv=$("gl");renderer=new T3.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFSoftShadowMap;renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   camera=new T3.PerspectiveCamera(45,1,.1,300);camera.position.set(10,10,14);
   buildWorld();
-  controls=new T3.OrbitControls(camera,cv);controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=1.42;controls.minDistance=3;controls.maxDistance=110;controls.target.set(0,1,0);
+  controls=new T3.OrbitControls(camera,cv);controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=1.42;controls.minDistance=3;controls.maxDistance=140;controls.target.set(0,1,0);
   const rs=()=>{const r=cv.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()};new ResizeObserver(rs).observe(cv);rs();
   let downXY=null;
   cv.addEventListener("pointerdown",e=>{downXY=[e.clientX,e.clientY]});

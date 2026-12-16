@@ -56,11 +56,18 @@ const PL={
   werkstatt:{n:"Werkstatt",x:560,y:1000,w:200,h:120,door:[660,1000],fill:{},dur:[20,30],open:[8,18],cost:2,col:"#66635c",ht:5},
   rathaus:{n:"Rathaus",x:1010,y:660,w:250,h:105,door:[1135,660],fill:{gesell:12,neugier:6},dur:[15,30],open:[7,22],col:"#b5aa94",ht:6.5}
 };
-const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76"];
+const HOUSECOL=["#9c8f7e","#7f8a86","#a08470","#8a8f9c","#9a9a88","#8c7f8f","#a39783","#7d8a79","#958b80","#8f8574","#857d76",
+  "#8e8676","#7a8580","#9b8a78","#858a96","#94947f","#8a7d88","#a0927c","#7b8676","#91897d","#8b8372","#80888a","#998a80"];
 [100,415,985,1270,1590].forEach((dx,i)=>{PL["h"+i]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i],ht:3.4}});
 [120,300,900,1100,1300,1500].forEach((dx,i)=>{const k="h"+(i+5);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[i+5],ht:3.4}});
+/* Ostviertel (ab 1.15.0): Die beiden Hauptstraßen gehen nach Osten weiter, bei x=2200 verbindet
+   eine zweite Querstraße. 12 neue Häuser (h11–h22) und 7 neue Bauplätze (G–N, L). */
+const OSTHAEUSER=[1780,1930,2080,2330,2480,2630];
+OSTHAEUSER.forEach((dx,i)=>{const k="h"+(11+i);PL[k]={n:"Haus",x:dx-65,y:95,w:130,h:105,door:[dx,200],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[11+i],ht:3.4}});
+OSTHAEUSER.forEach((dx,i)=>{const k="h"+(17+i);PL[k]={n:"Haus",x:dx-65,y:1000,w:130,h:100,door:[dx,1000],fill:{akku:30,ruhe:6},dur:[30,60],open:[0,24],home:1,col:HOUSECOL[17+i],ht:3.4}});
+const QUER=[760,2200];
 const PUBLIC=["waschanlage","bibliothek","bahnhof","kino","restaurant","park","platz","atelier","markt","bowling","werkstatt","rathaus"];
-const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5"];
+const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5","h11","h17","h12","h18","h13","h19","h14","h20","h15","h21","h16","h22"];
 const DOING={rathaus:"ist im Rathaus",home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
 const ACTN={rathaus:"Ins Rathaus",home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
 const LINES={rathaus:["Mal sehen, was am Brett hängt.","Die Glocke schlägt gleich.","Ordnung muss sein."],home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
@@ -82,7 +89,7 @@ function standPoint(k){const p=PL[k];
 function route(from,to){
   const a=PL[from].door,b=PL[to].door,ya=ROWY(a[1]),yb=ROWY(b[1]);
   const pts=[[a[0],a[1]],[a[0],ya]];
-  if(ya!==yb)pts.push([760,ya],[760,yb]);
+  if(ya!==yb){const q=QUER.reduce((m,c)=>Math.abs(a[0]-c)+Math.abs(b[0]-c)<Math.abs(a[0]-m)+Math.abs(b[0]-m)?c:m);pts.push([q,ya],[q,yb])}
   pts.push([b[0],yb],[b[0],b[1]],standPoint(to));
   return pts;
 }
@@ -993,7 +1000,15 @@ const BAUPLAETZE=[
   {id:"C",x:385,y:1005,w:150,h:100,door:[460,1005]},
   {id:"D",x:500,y:95,w:200,h:105,door:[600,200]},
   {id:"E",x:1360,y:95,w:150,h:105,door:[1435,200]},
-  {id:"F",x:185,y:95,w:150,h:105,door:[260,200]}];
+  {id:"F",x:185,y:95,w:150,h:105,door:[260,200]},
+  // Ostviertel
+  {id:"G",x:1720,y:660,w:180,h:115,door:[1810,660],stand:[1745,632,1875,652]},
+  {id:"H",x:1950,y:660,w:200,h:115,door:[2050,660],stand:[1975,632,2125,652]},
+  {id:"I",x:2250,y:660,w:200,h:115,door:[2350,660],stand:[2275,632,2425,652]},
+  {id:"J",x:1720,y:790,w:180,h:115,door:[1810,905]},
+  {id:"K",x:2250,y:790,w:200,h:115,door:[2350,905]},
+  {id:"N",x:1950,y:790,w:200,h:115,door:[2050,905]},
+  {id:"L",x:2115,y:300,w:170,h:160,door:[2200,460]}];
 const SWQUELLE={mangel:"Etwas fehlt",voll:"Zu voll",zu:"Schon geschlossen",buch:"Aus einem Buch",rechner:"Vom Rechner",erlebnis:"Gemeinsames Erlebnis",start:"Erster Eindruck",idee:"Eigene Idee",erzaehlt:"Von anderen gehört"};
 const KEINBAU={n:"Feste und gute Nachbarschaft",akk:"mehr Feste und gute Nachbarschaft"};
 const VB=art=>STADTBAU[art]||KEINBAU;
@@ -1001,7 +1016,7 @@ function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.c
 function chronik(text){const st=stadt();st.chronik.unshift({tag:W.day,datum:datumIn(0),zeit:hh(W.time),text});st.chronik=st.chronik.slice(0,24)}
 function alleLog(text,ausser){for(const id in W.robots)if(id!==ausser)withBot(W.robots[id],()=>log(text))}
 function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
-function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["A","C","F","D","E"]:["A","D","E","F","C"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
+function platzFrei(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot));if(st.bau)used.add(st.bau.slot);const ord=STADTBAU[art].typ==="frei"?["A","C","F","D","E","J","N","K","G","H","I","L"]:["A","D","E","F","C","L","G","H","I","J","K","N"];return ord.map(id=>BAUPLAETZE.find(p=>p.id===id)).find(p=>!used.has(p.id))||null}
 /* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
 function ortFuer(slot,art,bau){
   const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
@@ -2334,4 +2349,4 @@ function stadtView(){
     chronik:st.chronik.slice(0,12),fest:!!st.fest,orte,kasse:Math.floor(st.kasse||0),kasseLog:(st.kasseLog||[]).slice(0,8),gaesteHeute:st.gaesteTag===W.day?st.gaesteHeute||0:0,gaesteEinnahmen:st.gaesteTag===W.day?st.gaesteEinnahmen||0:0,kaputt:Object.values(st.kaputt||{}).map(a=>({k:a.k,n:a.n,was:a.was,datum:a.datum,lohn:a.lohn,von:a.von||null})),wahlfeier:st.wahlfeier&&W.time<st.wahlfeier.bis?st.wahlfeier.name:null,freiePlaetze:BAUPLAETZE.length-st.gebaeude.length-(b?1:0)};
 }
 
-module.exports={worldMinute,catchUp,newWorld,setWorld,getWorld,syncClock,worldSecond,createRobot,rebuildRobot,deleteRobot,publicView,privateView,publicWorks,action,talkTo,localMinute,PL,PUBLIC};
+module.exports={HOMESLOTS,worldMinute,catchUp,newWorld,setWorld,getWorld,syncClock,worldSecond,createRobot,rebuildRobot,deleteRobot,publicView,privateView,publicWorks,action,talkTo,localMinute,PL,PUBLIC};
