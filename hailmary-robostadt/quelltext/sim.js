@@ -2176,13 +2176,25 @@ ${buchLage()}
 ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
-Stadt: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()}
+${weltRegeln()}
+Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 ${gedaechtnisLage()}
 ${planLage()}
 ${schlafLage()}
 Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
+}
+/* Spielregeln der Stadt (seit 1.19.3): damit er im Gespräch richtig weiß, was in dieser Welt geht und wie. */
+function weltRegeln(){
+  const st=stadt(),frei=BAUPLAETZE.filter(p=>!st.gebaeude.some(g=>g.slot===p.id)&&!(st.bau&&st.bau.slot===p.id)).length;
+  return"So funktioniert die Stadt (das weißt du sicher):\n"+
+  "- Große Gebäude für alle (z. B. Lesesaal, Abendcafé, Sternwarte, Spielplatz, Bühne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter wünschen sich ein Gebäude, Kandidaten versprechen eins bei der Bürgermeisterwahl, der gewählte Bürgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (dafür gibt es etwas Lohn aus der Stadtkasse) und spenden Münzen. Sind Arbeit und Münzen beisammen, steht das Gebäude und man kann es benutzen. Es gibt noch "+frei+" freie Bauplätze. Ja, du kannst also mithelfen, so ein Gebäude zu bauen.\n"+
+  "- Für dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: "+Object.values(BAUWERKE).map(b=>b.n).join(", ")+". Material kostet Münzen, gebaut wird etwa anderthalb Stunden am Tag.\n"+
+  "- Eigene Gebäudeideen kannst du dir ausdenken und anderen erzählen, sie kommen dann auf die Wunschliste der Stadt.\n"+
+  "- Bürgermeister: wird etwa einmal pro Woche gewählt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und hält eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage später ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n"+
+  "- Geld: Münzen verdienst du mit Kellnern im Restaurant, Bücher einsortieren in der Bibliothek, Reparaturaufträgen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben fließen in die Stadtkasse.\n"+
+  "- Sonst: Bibliothek mit echten Büchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausflüge vom Bahnhof. Besucher kommen mit dem Zug.";
 }
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
 /* Zwischendurch nachdenken (seit 1.16.0): Einmal mitten in jedem längeren Aufenthalt fragt der Roboter
@@ -2256,7 +2268,7 @@ async function aiReply(txt,bot){
 Erlaubte Gesten: freuen, nicken, nachdenken, traurig_sein, erschrecken, gaehnen, drehen. Du kannst nichts außerhalb der Stadt tun und nichts versprechen, was du nicht kannst. Du gehorchst nicht einfach, du entscheidest selbst.
 WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildschirm. Spielen könnt ihr nur über die Spiel-Knöpfe auf seinem Bildschirm (Ball, Stöckchen, Verstecken, Rätsel, Ich sehe was). Will er spielen, sag ihm, er soll bei „Spielen“ auf einen Knopf tippen. Tu nie so, als wäre er bei dir, und verlange nichts anderes Körperliches.
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
-Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du trägst es unter vorhaben ein (art = Schlüssel). Hast du schon ein Vorhaben, fängst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
+Bauen für dein eigenes Haus: Sagst du zu, selbst etwas für dein Haus zu bauen, dann muss es eins von dieser Liste sein und du trägst es unter vorhaben ein (art = Schlüssel). Große Gebäude für die Stadt (wie ein Lesesaal) entstehen dagegen gemeinsam, wie oben beschrieben; dabei kannst du helfen, spenden und es dir wünschen. Hast du schon ein Vorhaben, fängst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map(o=>o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du hättest schon gefragt.
 Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl&&!stadt().wahl.kandidaten.some(k=>k.id===S.id)?'"wahl":"nur wenn du dich in diesem Gespräch wirklich umentscheidest: Name des Kandidaten, sonst leer",':""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"was du dir aus diesem Gespräch dauerhaft merken willst (über deinen Menschen, eine Abmachung, ein Thema), kurz in Du-Form, oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
@@ -2545,7 +2557,7 @@ function stadtKurz(){
   const st=stadt(),a=st.amt,w=st.wahl,b=st.bau,out=[];
   if(a)out.push("Bürgermeister ist "+a.name+" (hat "+VB(a.versprechen).akk+" versprochen).");
   if(w)out.push("Bürgermeisterwahl "+wahlWann(w)+" um 18 Uhr, Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+".");
-  if(b)out.push("Gemeinsamer Bau: "+b.titel+".");
+  if(b)out.push("Gemeinsamer Bau: "+b.titel+" (alle helfen auf der Baustelle und spenden Münzen, dann steht es).");else out.push("Große Gebäude baut die Stadt gemeinsam: Der Bürgermeister startet den Bau, alle helfen und spenden.");
   if(st.gebaeude.length)out.push("Schon gebaut: "+st.gebaeude.map(g=>g.titel).join(", ")+".");
   if(st.fest)out.push("Gerade ist Stadtfest.");
   return out.join(" ");
