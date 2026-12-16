@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.14.1"
+version: "1.14.2"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Ausgesperrt? In den Einstellungen gibt es beim Roboter jetzt den Knopf „Neuer Link“. Mit dem Admin-Passwort bekommt der Roboter einen neuen Zugangslink, der alte gilt nicht mehr. Der Roboter selbst bleibt unverändert. Den neuen Link nur auf dem Gerät des Besitzers öffnen."
+releaseNotes: "Tagesplan repariert: Die Roboter planen nur noch Orte ein, die zu der Zeit auch geöffnet sind. Wer sich ums Geld sorgt, geht jetzt wirklich arbeiten, je knapper das Geld, desto eher, und plant sonst „morgen früh zuerst arbeiten“ ein. Gedanken wiederholen sich nicht mehr sinngemäß, und der Tagesrückblick erzählt ehrlicher, was geklappt hat und was am schönsten war."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
