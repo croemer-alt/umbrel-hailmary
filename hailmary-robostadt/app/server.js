@@ -43325,6 +43325,8 @@ var require_sim = __commonJS({
         const [a, b, w, h] = p.area || [p.x, p.y, p.w, p.h];
         return x + 12 > a && x - 12 < a + w && Math.max(my, ry) > b && Math.min(my, ry) < b + h;
       });
+      const wege = Object.keys(PL).filter((o) => o !== k && !PL[o].area && ROWY(PL[o].door[1]) === ry && PL[o].door[1] < ry === d[1] < ry).map((o) => PL[o].door[0]).filter(fr).sort((a, b) => Math.abs(a - d[0]) - Math.abs(b - d[0]));
+      if (wege.length) return [[d[0], my], [wege[0], my], [wege[0], ry]];
       for (let i = 5; i < 500; i += 5) for (const x of [d[0] - i, d[0] + i]) if (fr(x)) return [[d[0], my], [x, my], [x, ry]];
       return [[d[0], ry]];
     }

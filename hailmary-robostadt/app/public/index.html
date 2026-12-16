@@ -399,6 +399,11 @@ const WISHES=[{id:"bild",label:"Male mir ein Bild",place:"atelier",type:"bild"},
 const GIFTNAMES=["Blume","Pinsel","Buch","Ölkännchen","Regenschirm","Ball"];
 const BAUPLAETZE=[[1620,300,130,160],[385,1005,150,100],[500,95,160,105],[1360,95,150,105],[185,95,150,105],[1720,660,180,115],[1950,660,200,115],[2250,660,200,115],[1720,790,180,115],[2250,790,200,115],[1950,790,200,115],[2115,300,170,160]];
 /* ================= 3D-Stadt ================= */
+function BAUABZWEIG(a,b,w,h){const dx=a+w/2,dy=b+h,ry=ROWY(dy);if(dy>=ry)return null;
+  const hit=(x,y0,y1)=>Object.keys(PL).some(o=>{const p=PL[o];if(p.area)return false;return x+12>p.x&&x-12<p.x+p.w&&y1>p.y&&y0<p.y+p.h});
+  if(!hit(dx,dy+1,ry-1))return null;const my=dy+48;
+  const xs=Object.keys(PL).filter(o=>!PL[o].area&&PL[o].door[1]<ry&&ROWY(PL[o].door[1])===ry).map(o=>PL[o].door[0]).filter(x=>!hit(x,my,ry)).sort((p,q)=>Math.abs(p-dx)-Math.abs(q-dx));
+  return xs.length?[dx,dy,my,xs[0]]:null}
 const P3=(x,y)=>[(x-850)/20,(y-575)/20];
 let renderer,scene,camera,controls,sun,hemi,moon,ray,lampLights=[],nightMats=[],lampMats=[],brushes=[],rhGlocke,rhZeiger,water,rainPts,trainG,kinoBulbs;
 const pickables=[];
@@ -613,6 +618,9 @@ function buildWorld(){
   road(66,574,2668,52,curb,.03);road(66,934,2668,52,curb,.03);road(70,578,2660,44,asphalt,.06);road(70,938,2660,44,asphalt,.06);for(const q of QUER)road(q-22,600,44,360,asphalt,.06);
   for(const k in PL){const p=PL[k],d=p.door;if(k==="platz"||k==="park")continue;const ry=ROWY(d[1]);if(d[1]<ry)road(d[0]-15,d[1],30,ry-d[1],paving,.05);else road(d[0]-15,ry,30,d[1]-ry,paving,.05)}
   road(835,622,30,30,paving,.05);road(270,930,30,8,paving,.05);
+  // Abzweige: Bauplätze, deren gerader Weg zur Straße durch ein Gebäude ginge (obere Häuserreihe), bekommen ein
+  // Pflasterstück zum nächsten vorhandenen Fußweg. Gleiche Rechnung wie zurStrasse() auf dem Server.
+  for(const[a,b,w,h]of BAUPLAETZE){const bl=BAUABZWEIG(a,b,w,h);if(!bl)continue;const[dx,dy,my,fx]=bl;road(dx-15,dy,30,my-dy+15,paving,.05);road(Math.min(dx,fx)-15,my-15,Math.abs(fx-dx)+30,30,paving,.05)}
   // Mittellinie
   const dash=new T3.MeshBasicMaterial({color:"#c9c2b0"});for(let x=90;x<2720;x+=60){road(x,598,26,4,dash,.07);road(x,958,26,4,dash,.07)}
   // Park
@@ -655,7 +663,7 @@ function buildWorld(){
   const sl=new T3.InstancedMesh(new T3.BoxGeometry(.3,.08,1.6),mat("#4d3d2c"),300);const dm=new T3.Object3D();for(let i=0;i<300;i++){dm.position.set(-84+i*.7,.04,rz);dm.updateMatrix();sl.setMatrixAt(i,dm.matrix)}sl.receiveShadow=true;scene.add(sl);
   trainG=new T3.Group();[["#6e2e2a",0],["#3a4a5a",-4.4],["#3a4a5a",-8.8]].forEach(([c,o])=>{box(4.2,1.9,1.8,mat(c,{metalness:.3,roughness:.5}),o,1.25,0,trainG);const wm=new T3.MeshStandardMaterial({color:"#2c3640",emissive:"#ffd9a0",emissiveIntensity:0});nightMats.push(wm);box(3.6,.5,1.82,wm,o,1.6,0,trainG)});trainG.position.set(-200,0,rz);scene.add(trainG);
   // Bäume, Laternen
-  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE){if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;/* Zugang zur Straße frei lassen */const ry=ROWY(b+h/2),oben=b+h<ry?b+h:ry,unten=b+h<ry?ry:b;if(Math.abs(x-(a+w/2))<45&&y>oben-10&&y<unten+10)return true}for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
+  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE){if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;/* Zugang zur Straße frei lassen */{const bl=BAUABZWEIG(a,b,w,h);if(bl&&y>bl[2]-30&&y<bl[2]+30&&x>Math.min(bl[0],bl[3])-30&&x<Math.max(bl[0],bl[3])+30)return true}const ry=ROWY(b+h/2),oben=b+h<ry?b+h:ry,unten=b+h<ry?ry:b;if(Math.abs(x-(a+w/2))<45&&y>oben-10&&y<unten+10)return true}for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
   let placed=0;for(let i=0;i<1400&&placed<110;i++){const x=rr2(20,2760),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
   const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990],[1880,570],[2170,570],[2560,570],[1880,930],[2170,930],[2560,930],[2230,780]];
   lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);plakatPos.push([p[0],p[1],x===2230?-Math.PI/2:y>960?Math.PI:0]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
