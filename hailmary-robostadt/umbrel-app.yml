@@ -1,13 +1,13 @@
 manifestVersion: 1
 id: hailmary-robostadt
 category: social
-name: Robo-Stadt (Test)
+name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.24.1"
-tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
+version: "1.25.0"
+tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
-  Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
-  ruhigen 3D-Kleinstadt: Er hat Bedürfnisse, Gefühle und ein Gedächtnis, trifft
+  Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
+  Bitsbury, einer ruhigen 3D-Kleinstadt: Er hat Bedürfnisse, Gefühle und ein Gedächtnis, trifft
   die Roboter der Kollegen, wird schmutzig, fährt in die Waschanlage und
   erschafft ab und zu eigene Texte und Bilder.
 
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Die Wahlfeier ist jetzt zu sehen: Die Roboter feiern draußen auf der Rathaustreppe und dem Vorplatz, darüber hängt eine bunte Wimpelkette mit Lichtern. Vorher standen sie unsichtbar im Gebäude. Der Bauplatz neben dem Kino liegt nicht mehr auf dem Weg zum Bahnhof, sondern rückt ein Stück zur Seite. Wird ein Bau nach 18 Uhr gestartet, steht in der Chronik, dass die Arbeit am nächsten Morgen um 8 Uhr beginnt."
+releaseNotes: "Neuer Name: Die App heißt jetzt Small Souls, und die Stadt darin heißt Bitsbury. Das steht im Titel, in der Begrüßung, auf der Rathaus-Tafel, und die Roboter wissen jetzt, wie ihre Stadt heißt. Eure Roboter, die Welt und eure Zugänge bleiben unverändert."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

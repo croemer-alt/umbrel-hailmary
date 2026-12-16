@@ -1,5 +1,5 @@
 "use strict";
-/* Robo-Stadt Server: hält die gemeinsame Welt am Leben, speichert sie und liefert die 3D-Seite aus. */
+/* Small Souls (früher Robo-Stadt) Server: hält die gemeinsame Welt am Leben, speichert sie und liefert die 3D-Seite aus. */
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -214,7 +214,7 @@ function adminApi(req, res, p, body) {
     const key = crypto.randomBytes(24).toString("base64url"); addKey(b, key); saveWorld();
     return send(res, 200, { ok: true, key, name: b.name });
   }
-  if (p === "/api/admin/backup") { res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=robostadt-welt.json" }); return res.end(JSON.stringify(W)); }
+  if (p === "/api/admin/backup") { res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": "attachment; filename=smallsouls-welt.json" }); return res.end(JSON.stringify(W)); }
   return send(res, 404, { error: "unbekannt" });
 }
 
@@ -224,4 +224,4 @@ http.createServer((req, res) => {
   if (p.startsWith("/api/")) return api(req, res, p).catch(e => { console.error(e); send(res, 500, { error: "Serverfehler" }); });
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
   serveStatic(req, res, p);
-}).listen(PORT, () => console.log("Robo-Stadt läuft auf Port " + PORT));
+}).listen(PORT, () => console.log("Small Souls läuft auf Port " + PORT));

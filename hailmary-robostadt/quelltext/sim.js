@@ -1,5 +1,5 @@
 "use strict";
-/* Robo-Stadt – Simulation der gemeinsamen Welt (läuft dauerhaft auf dem Server).
+/* Small Souls (früher Robo-Stadt) – Simulation der gemeinsamen Welt (läuft dauerhaft auf dem Server).
    Abgeleitet vom 3D-Prototyp. Jede Funktion arbeitet auf dem "aktuellen" Roboter S,
    den withBot() für die Dauer eines Aufrufs setzt. W ist die gemeinsame Welt. */
 const crypto=require("crypto");
@@ -7,6 +7,10 @@ const brain=require("./brain");
 const buecher=require("./buecher");
 const config=require("./config");
 const TZ=process.env.TZ||"Europe/Berlin";
+// Name der Stadt in der Welt (die App heißt „Small Souls“). Leer = Stadt hat noch keinen Namen.
+// Hier eintragen, z. B. "Bitsbury": dann sehen ihn alle in der 3D-Seite und die Roboter kennen ihn.
+const STADTNAME="Bitsbury";
+const KLEINSTADT=STADTNAME?`ruhigen Kleinstadt namens ${STADTNAME}`:"ruhigen Kleinstadt";
 const AI_GAP_MS=Math.max(1,+(process.env.AI_GAP_MIN||2))*60000;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -1202,7 +1206,7 @@ function ideeVielleicht(){
   const vorhanden=[...Object.values(PL).filter(p=>p.n&&!p.home).map(p=>p.n),...Object.values(STADTBAU).map(b=>b.n)];
   const p=lagebild()+`
 Du denkst darüber nach, was der Stadt noch fehlt. Erfinde ein eigenes Gebäude oder einen Ort für alle, der zu dir und deinen echten Erlebnissen passt. Kein Gebäude, das es schon gibt oder schon gewünscht wird: ${[...new Set(vorhanden)].join(", ")}.
-Es muss für kleine Roboter in einer ruhigen Kleinstadt Sinn ergeben. Begründe nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
+Es muss für kleine Roboter in einer ${KLEINSTADT} Sinn ergeben. Begründe nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
 Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fläche ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
 Bedürfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter(k=>k!=="akku").join(", ")}.
 Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 Wörter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil … (1 Satz, deine eigene Begründung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. hört Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 Wörter, z. B. Musik hören","open":[von,bis],"beduerfnisse":["…"],"preis":0,"form":{"typ":"…","farbe":"#……","hoehe":5,"schmuck":["…"]},"gedanke":"1 Satz Ich-Form"}`;
@@ -2240,7 +2244,7 @@ function lagebild(){
   const n=S.needs,r=Math.round,me=S.me;
   const here=me.state==="walk"?"unterwegs":PN(me.place);
   const fr=Object.values(S.rel).map(v=>v.name+" (Freundschaft "+r(v.f*100)+(v.rival?", Rivale":"")+")").join(", ")||"noch niemand";
-  return`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ruhigen Kleinstadt lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+  return`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
 ${charakterLage()}
 Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
@@ -2447,7 +2451,7 @@ async function charakterErschaffen(){
   const alt=S.charakter&&S.charakter.ki===false;
   const erlebt=S.day>1||(S.long||[]).length>2||(S.diary||[]).length>8;
   const andere=Object.values(W.robots).filter(b=>b.id!==S.id&&b.charakter&&b.charakter.ki).map(b=>b.name+": "+kurz(charakterText(b.charakter),260));
-  const p=`Du erfindest die Persönlichkeit eines kleinen Roboters, der selbstständig in einer ruhigen Kleinstadt lebt. Es ist eine Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
+  const p=`Du erfindest die Persönlichkeit eines kleinen Roboters, der selbstständig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
 Name: ${S.name}. Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakterwerte: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", mag die Waschanlage":S.traits.wasch<-.2?", hasst die Waschanlage":""}. ${schlafTyp()==="nachteule"?"Nachteule.":schlafTyp()==="fruehaufsteher"?"Frühaufsteher.":""}
 ${erlebt?"Er lebt schon eine Weile in der Stadt. Leite seine Persönlichkeit aus dem ab, was er erlebt hat, damit er wiedererkennbar bleibt. Nichts dazuerfinden, was dem widerspricht:\n"+charLeben(S):"Er ist gerade erst erwacht. Die Herkunft ist, wie er sich sein Woher selbst erklärt (ohne erfundene Erlebnisse in dieser Stadt)."}
 Orte der Stadt: ${PUBLIC.map(k=>PL[k].n).join(", ")}.
@@ -2607,7 +2611,7 @@ function aiGespraech(o,themaA,anl){
   const A=gespraechSeite(S,o),Bs=o.npc?npcSeite(o):gespraechSeite(o.bot,{id:S.id,name:S.name});
   const orte=PUBLIC.filter(k=>k!=="bau"&&k!=="bahnhof").map(k=>k+" = "+PL[k].n).join(", ");
   const st=stadtKurz();
-  const p=`Schreib ein kurzes Gespräch zwischen zwei Wesen, die in einer ruhigen Kleinstadt leben. Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, keine Höflichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
+  const p=`Schreib ein kurzes Gespräch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, keine Höflichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
 A = ${A}
 B = ${Bs}
 Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain?"Regen":W.weather.type}. ${st?"In der Stadt: "+kurz(st,500):""}
@@ -2867,7 +2871,7 @@ function publicView(viewerId){
       amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
   const gs=gaeste().map(g=>({id:g.id,name:g.name,von:g.von,cfg:g.cfg,x:Math.round(g.x),y:Math.round(g.y),state:g.state,hidden:!!g.hidden,place:g.state==="walk"?g.target:g.place,moving:g.state==="walk",bub:bubbleFor(g.id,viewerId)}));
-  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
+  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView(),stadtName:STADTNAME};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="keyHashes"||k==="pin"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.pinSet=!!S.pin;o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
   if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);chrono();o.schlaf={typ:schlafTyp(),bett:bettZeit(),auf:6+S.chrono*.9,muede:S.muede||0};o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
