@@ -43130,7 +43130,7 @@ var require_sim = __commonJS({
     var buecher = require_buecher();
     var config2 = require_config();
     var TZ = process.env.TZ || "Europe/Berlin";
-    var AI_GAP_MS = Math.max(1, +(process.env.AI_GAP_MIN || 4)) * 6e4;
+    var AI_GAP_MS = Math.max(1, +(process.env.AI_GAP_MIN || 2)) * 6e4;
     var clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     var rnd = (a) => a[Math.floor(Math.random() * a.length)];
     var kurz = (t, n) => {
@@ -43503,6 +43503,7 @@ var require_sim = __commonJS({
       if (!PL[to]) to = "platz";
       if (from === to && ag.state === "at") {
         ag.until = W.time + (opts.dur || 30);
+        ag.mitte = null;
         return;
       }
       ag.path = route(from, to);
@@ -43557,6 +43558,7 @@ var require_sim = __commonJS({
       const k = ag.target, p = PL[k];
       ag.place = k;
       ag.state = "at";
+      ag.mitte = null;
       ag.until = W.time + (ag.dur || Math.max(6, Math.round(rr2(...p.dur || [30, 60]) * STAY)));
       ag.pose = null;
       ag.hidden = !!p.inside;
@@ -46947,13 +46949,20 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         if (S.time >= me.until && !S.game) {
           finish(me.place);
           if (me.state === "at") decide();
+        } else if (zwischenFaellig()) {
+          aiZwischen();
         } else {
           const every = Math.round(24 - (S.mood.a + 1) / 2 * 16);
           if (S.time % every === 0 && !offline && !S.game && !rt().aiBusy) {
             const l = scorePlaces()[0];
             if (l && l.k !== me.place && l.s > 65 && l.afford && me.place !== "kino" && me.place !== "waschanlage" && !(me.place === "werkstatt" && S.vorhaben)) {
-              think("Ich will jetzt lieber " + GO(l.k) + ", denn " + why(l.k, l) + ".");
-              goTo(me, l.k);
+              if (brainOk(S) && Date.now() - S.lastAI > AI_GAP_MS) {
+                me.mitte = -1;
+                aiZwischen();
+              } else {
+                think("Ich will jetzt lieber " + GO(l.k) + ", denn " + why(l.k, l) + ".");
+                goTo(me, l.k);
+              }
             }
           }
           if (me.state === "at" && !S.game && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
@@ -47586,16 +47595,40 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
     async function ask(p, kind, bot) {
       return brain2.ask(bot || S, p, kind, W);
     }
-    async function aiDecide(list, fallback) {
-      const bot = S, R_ = rt(), me = S.me;
+    var ZWISCHEN_MIN = 6;
+    function zwischenFaellig() {
+      const me = S.me;
+      if (me.mitte == null) {
+        const rest = me.until - S.time;
+        me.mitte = rest >= ZWISCHEN_MIN ? S.time + Math.floor(rest / 2) : -1;
+        return false;
+      }
+      if (me.mitte < 0 || S.time < me.mitte) return false;
+      me.mitte = -1;
+      const p = PL[me.place];
+      if (!p || p.inside || me.hidden || me.place === "waschanlage" || me.place === "bahnhof" || S.game || S.job || S.auftrag || me.place === "werkstatt" && S.vorhaben) return false;
+      if (istNacht(hour()) || offline || rt().aiBusy || rt().creating || rt().reading || rt().researching || rt().sketching) return false;
+      if (Date.now() - S.lastAI <= AI_GAP_MS || !brainOk(S)) return false;
+      return true;
+    }
+    function aiZwischen() {
+      const me = S.me, list = scorePlaces();
+      const da = list.find((x) => x.k === me.place);
+      if (da) da.afford = true;
+      else list.unshift({ k: me.place, s: 0, afford: true, friends: [] });
+      S.lastAI = Date.now();
+      aiDecide(list, { k: me.place, s: 0, friends: [] }, true);
+    }
+    async function aiDecide(list, fallback, zwischen) {
+      const bot = S, R_ = rt(), me = S.me, hier = me.place, rest = me.until;
       R_.aiBusy = true;
       me.until = S.time + 999;
-      think("Ich \xFCberlege, was ich als N\xE4chstes mache \u2026");
-      const opts = list.map((x) => `${x.k} (${PN(x.k)}: ${x.k === "waschanlage" ? "w\xE4scht Schmutz ab" : x.k === "bau" ? "beim gemeinsamen Bau der Stadt helfen" : x.k === "werkstatt" ? S.vorhaben ? "an deinem Vorhaben weiterbauen" + (S.rust >= 15 ? ", entfernt auch Rost" : "") : "entfernt Rost" : x.k === "bahnhof" ? "Zugausflug" : "f\xFCllt " + Object.keys(PL[x.k].fill || {}).map((q) => NEEDS[q][0]).join(", ")}${JOBS[x.k] && jobMoeglich(x.k) ? ", hier kannst du arbeiten und M\xFCnzen verdienen (dann zahlst du nichts)" : PL[x.k].cost ? ", kostet " + PL[x.k].cost + " M\xFCnzen" : ""}${x.friends.length ? ", dort ist " + x.friends.join(" und ") : ""}${x.afford ? "" : ", ZU TEUER"})`).join("\n");
+      if (!zwischen) think("Ich \xFCberlege, was ich als N\xE4chstes mache \u2026");
+      const opts = list.map((x) => zwischen && x.k === hier ? `${x.k} (${PN(x.k)}: hier bist du gerade, bleiben kostet nichts${x.friends.length ? ", hier ist " + x.friends.join(" und ") : ""})` : `${x.k} (${PN(x.k)}: ${x.k === "waschanlage" ? "w\xE4scht Schmutz ab" : x.k === "bau" ? "beim gemeinsamen Bau der Stadt helfen" : x.k === "werkstatt" ? S.vorhaben ? "an deinem Vorhaben weiterbauen" + (S.rust >= 15 ? ", entfernt auch Rost" : "") : "entfernt Rost" : x.k === "bahnhof" ? "Zugausflug" : "f\xFCllt " + Object.keys(PL[x.k].fill || {}).map((q) => NEEDS[q][0]).join(", ")}${JOBS[x.k] && jobMoeglich(x.k) ? ", hier kannst du arbeiten und M\xFCnzen verdienen (dann zahlst du nichts)" : PL[x.k].cost ? ", kostet " + PL[x.k].cost + " M\xFCnzen" : ""}${x.friends.length ? ", dort ist " + x.friends.join(" und ") : ""}${x.afford ? "" : ", ZU TEUER"})`).join("\n");
       const p = lagebild() + `
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schl\xFCssel vorne):
 ${opts}
-Entscheide, was du WILLST, nach Gef\xFChlen und Bed\xFCrfnissen. Erst entscheiden, dann sprechen.${S.geldSorge ? " Dein Geld ist knapp, das dr\xFCckt: Arbeiten ist dir gerade wichtiger als Vergn\xFCgen." : ""} Wiederhole keinen Gedanken, auch nicht sinngem\xE4\xDF.
+${zwischen ? "Du bist gerade " + PN(hier) + " und eigentlich noch eine Weile hier. Schau dich um: Willst du bleiben (dann " + hier + " als ziel) oder lieber woanders hin, weil sich etwas ge\xE4ndert hat? Bleiben ist v\xF6llig in Ordnung.\n" : ""}Entscheide, was du WILLST, nach Gef\xFChlen und Bed\xFCrfnissen. Erst entscheiden, dann sprechen.${S.geldSorge ? " Dein Geld ist knapp, das dr\xFCckt: Arbeiten ist dir gerade wichtiger als Vergn\xFCgen." : ""} Wiederhole keinen Gedanken, auch nicht sinngem\xE4\xDF.
 ${S.vorhaben ? "" : "Wenn du dir gerade etwas zum Bauen vornimmst (selten, nur aus echtem Wunsch), trag es unter vorhaben ein, sonst lass vorhaben weg."}
 Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"${S.vorhaben ? "" : ',"vorhaben":{"art":"eins von: ' + Object.keys(BAUWERKE).join(", ") + '","titel":"kurzer eigener Name","warum":"weil \u2026"}'}}`;
       let j = null;
@@ -47606,10 +47639,17 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
       withBot(bot, () => {
         R_.aiBusy = false;
         if (!W.robots[bot.id] || me.state !== "at") return;
-        if (me.until > S.time + 600) me.until = S.time;
+        if (me.until > S.time + 600) me.until = zwischen ? rest : S.time;
         if (j && j.vorhaben && typeof j.vorhaben === "object" && j.vorhaben.art) vorhabenStart(j.vorhaben.art, j.vorhaben.titel, j.vorhaben.warum, "ki");
         const ok = j && list.find((x) => x.k === j.ziel && x.afford);
         if (j && j.ziel && !ok) think("Die Welt sagt nein: " + (PL[j.ziel] ? PL[j.ziel].n + " geht gerade nicht" : "diesen Ort gibt es nicht") + ".");
+        if (zwischen && (!ok || ok.k === hier)) {
+          if (ok) {
+            if (j.gedanke) think(String(j.gedanke).slice(0, 220), true);
+            if (j.sagt) say(String(j.sagt).slice(0, 140));
+          }
+          return;
+        }
         if (ok) {
           if (!think(String(j.gedanke || "Ich gehe " + GO(ok.k) + ".").slice(0, 220), true)) think("Ich gehe " + GO(ok.k) + ", denn " + why(ok.k, ok) + ".");
           if (j.sagt) say(String(j.sagt).slice(0, 140));
@@ -47948,12 +47988,19 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       return o;
     }
     var cleanName = (n, f) => String(n || "").replace(/[<>"'`]/g, "").trim().slice(0, 16) || f;
+    var cleanOwner = (n) => String(n || "").replace(/[^\p{L}\p{N} .-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20);
+    function ownerSetzen(o) {
+      o = cleanOwner(o);
+      if (o.length < 2 || o === S.owner) return;
+      S.owner = o;
+      remember("name", "Du hei\xDFt " + o, 0.9);
+    }
     function pickHome() {
       const used = new Set(NPCDEF.map((d) => d.home));
       for (const id in W.robots) used.add(W.robots[id].home);
       return HOMESLOTS.find((h) => !used.has(h)) || null;
     }
-    function createRobot(cfg, name, keyHash) {
+    function createRobot(cfg, name, keyHash, owner) {
       const home = pickHome();
       if (!home) return null;
       cfg = validCfg(cfg);
@@ -47970,6 +48017,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       st.v171 = true;
       W.robots[st.id] = st;
       withBot(st, () => {
+        ownerSetzen(owner);
         log("Ich bin aufgewacht. Ich bin " + name + ": " + Object.keys(PARTS).map((k) => partName(k, cfg[k])).join(", ") + ". Ich wohne jetzt in dieser Stadt.");
         think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");
         setEx("curious", 5e3);
@@ -47981,9 +48029,11 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
       });
       return st;
     }
-    function rebuildRobot(b, cfg, name) {
+    function rebuildRobot(b, cfg, name, owner) {
       withBot(b, () => {
+        ownerSetzen(owner);
         cfg = validCfg(cfg);
+        if (JSON.stringify(cfg) === JSON.stringify(S.cfg) && cleanName(name, S.name) === S.name) return;
         const old = traitsFor(S.cfg), nw = traitsFor(cfg);
         for (const k in TRAITS) {
           S.traits[k] = clamp(S.traits[k] + (nw[k] - old[k]) * 0.5, 0.05, 0.95);
@@ -48029,6 +48079,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
           robots.push({
             id,
             name: S.name,
+            owner: S.owner || "",
             cfg: S.cfg,
             home: S.home,
             x: Math.round(me.x),
@@ -48343,11 +48394,35 @@ function serveStatic(req, res, p) {
   });
 }
 var isAdmin = (req) => config.checkAdmin(req.headers["x-admin-password"]);
+var tagHeute = () => (/* @__PURE__ */ new Date()).toLocaleDateString("sv-SE", { timeZone: process.env.TZ || "Europe/Berlin" });
+function spielzeit(b) {
+  const now = Date.now(), gap = now - (b.ownerSeen || 0);
+  const z = b.spielzeit || (b.spielzeit = { gesamt: 0, tage: {}, seit: now });
+  if (gap > 0 && gap <= 6e4) {
+    const s = gap / 1e3, t = tagHeute();
+    z.gesamt += s;
+    z.tage[t] = (z.tage[t] || 0) + s;
+    const keys = Object.keys(z.tage).sort();
+    if (keys.length > 14) for (const k of keys.slice(0, keys.length - 14)) delete z.tage[k];
+  }
+}
+function spielzeitInfo(b) {
+  const z = b.spielzeit || { gesamt: 0, tage: {} }, heute = tagHeute();
+  let woche = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(Date.now() - i * 864e5).toLocaleDateString("sv-SE", { timeZone: process.env.TZ || "Europe/Berlin" });
+    woche += z.tage[d] || 0;
+  }
+  return { heuteMin: Math.round((z.tage[heute] || 0) / 60), wocheMin: Math.round(woche / 60), gesamtMin: Math.round(z.gesamt / 60), erfasstSeit: z.seit || null, zuletzt: b.ownerSeen || null, online: Date.now() - (b.ownerSeen || 0) < 3e4 };
+}
 async function api(req, res, p) {
   const W = sim.getWorld();
   const me = botByKey(req);
   if (req.method === "GET" && p === "/api/state") {
-    if (me) me.ownerSeen = Date.now();
+    if (me) {
+      spielzeit(me);
+      me.ownerSeen = Date.now();
+    }
     return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
@@ -48365,7 +48440,7 @@ async function api(req, res, p) {
   if (p === "/api/create") {
     if (me) return send(res, 400, { error: "Du hast schon einen Roboter." });
     const key = crypto.randomBytes(24).toString("base64url");
-    const b = sim.createRobot(body.cfg, body.name, sha(key));
+    const b = sim.createRobot(body.cfg, body.name, sha(key), body.owner);
     if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " H\xE4user belegt)." });
     saveWorld();
     return send(res, 200, { key, id: b.id });
@@ -48381,7 +48456,7 @@ async function api(req, res, p) {
     return send(res, 200, { reply: r, me: sim.privateView(me) });
   }
   if (p === "/api/rebuild") {
-    sim.rebuildRobot(me, body.cfg, body.name);
+    sim.rebuildRobot(me, body.cfg, body.name, body.owner);
     return send(res, 200, { me: sim.privateView(me) });
   }
   if (p === "/api/delete") {
@@ -48401,7 +48476,7 @@ function adminApi(req, res, p, body) {
   }
   if (!isAdmin(req)) return send(res, 401, { error: "Falsches Passwort." });
   if (p === "/api/admin/info") {
-    const robots = Object.values(W.robots).map((b) => ({ id: b.id, name: b.name, since: b.createdAt, day: b.day, todayUsd: +(W.budget && W.budget.perBot && W.budget.perBot[b.id] || 0).toFixed(4) }));
+    const robots = Object.values(W.robots).map((b) => ({ id: b.id, name: b.name, owner: b.owner || "", spiel: spielzeitInfo(b), since: b.createdAt, day: b.day, todayUsd: +(W.budget && W.budget.perBot && W.budget.perBot[b.id] || 0).toFixed(4) }));
     return send(res, 200, { budget: brain.summary(W), robots, keyFromEnv: config.get().keyFromEnv, keySet: !!config.get().apiKey });
   }
   if (p === "/api/admin/config") {

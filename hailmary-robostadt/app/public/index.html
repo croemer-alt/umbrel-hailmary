@@ -42,6 +42,8 @@ header h1{font-size:clamp(28px,4.4vw,40px);margin-right:auto}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;transform:translate(-50%,-100%);font-size:12px;font-weight:700;color:#fff;background:rgba(15,17,20,.7);padding:1px 7px;border-radius:8px;white-space:nowrap}
 .tag.me{background:var(--acc);color:#1b1408}
+.playtab{width:100%;border-collapse:collapse;font-size:13px}.playtab th,.playtab td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.playtab th{color:var(--soft);font-weight:600}
+.tag small{display:block;font-size:10px;font-weight:500;opacity:.8;text-align:center;line-height:1.1}
 .bub{position:absolute;transform:translate(-50%,-100%);max-width:220px;background:#f4f1ea;color:#1b1e23;border-radius:12px;padding:6px 10px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .bub::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#f4f1ea;border-bottom:0}
 .ptag{position:absolute;transform:translate(-50%,-100%);font-size:12px;font-weight:700;color:#e9e4da;background:rgba(15,17,20,.55);padding:1px 7px;border-radius:6px;white-space:nowrap;letter-spacing:.01em}
@@ -104,7 +106,7 @@ ul.l time{font-weight:700;margin-right:6px;color:var(--soft)}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .sw{width:44px;height:44px;border-radius:50%;padding:0;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
 .sw.on{box-shadow:0 0 0 3px var(--acc)}
-#bname{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:8px 12px;width:min(100%,320px);font-size:16px;font-weight:600}
+#bname,#bowner{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:8px 12px;width:min(100%,320px);font-size:16px;font-weight:600}
 .bfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .intro{color:var(--soft);max-width:62ch;margin:0 0 14px}
 #share{font-size:14px;color:var(--soft)}
@@ -275,6 +277,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
       <label for="admSearches">Recherchen je Roboter und Tag (0 bis 5)</label><div class="inrow"><input id="admSearches" type="number" min="0" max="5" step="1"></div>
       <div class="inrow"><button class="pri">Speichern</button></div>
     </form>
+    <h3>Wer war wie lange im Spiel?</h3><p class="note" style="margin-top:0">Gezählt wird, solange die Stadt mit dem eigenen Roboter offen und sichtbar ist. Erfasst ab Version 1.16.0.</p><div id="admPlay" style="overflow-x:auto"></div>
     <h3>Roboter in der Stadt</h3><ul class="l" id="admRobots"></ul>
     <div class="inrow" style="margin-top:12px"><button id="admBackup">Sicherung herunterladen</button></div>
   </div>
@@ -290,6 +293,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
       <div>
         <div id="bsecs"></div>
         <div class="sec"><h3>Name</h3><input id="bname" maxlength="16" value="Ion"></div>
+        <div class="sec"><h3>Dein Name</h3><input id="bowner" class="bname2" maxlength="20" placeholder="z. B. Christian" autocomplete="given-name"><p class="note" style="margin:6px 0 0">Steht klein unter deinem Roboter, damit alle sehen, zu wem er gehört.</p></div>
         <div class="bfoot">
           <button class="pri" id="bgo">Zum Leben erwecken</button>
           <button id="brand">Zufällig</button>
@@ -310,6 +314,8 @@ const $=id=>document.getElementById(id);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const rr2=(a,b)=>a+Math.random()*(b-a);
+const dauer=m=>!m?"–":m<60?m+" Min.":Math.floor(m/60)+" Std. "+(m%60?m%60+" Min.":"");
+const zuletzt=t=>{const d=new Date(t),h=new Date();const tag=d.toDateString()===h.toDateString()?"heute":d.toDateString()===new Date(h-864e5).toDateString()?"gestern":d.toLocaleDateString("de-DE",{day:"numeric",month:"numeric"});return tag+", "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const WALKPX=26;
 const T3=window.THREE;
@@ -839,12 +845,12 @@ function idle(st,o,d,dt,T,now){
 function partner(st){let best=null,bd=60;const chk=v=>{if(!v||v===st||!v.d||v.d.hidden)return;const dd=Math.hypot(v.x-st.x,v.y-st.y);if(dd<bd&&v.d.talk){bd=dd;best=v}};for(const[,v]of ROB)chk(v);for(const k in NPV)chk(NPV[k]);return best}
 function drawLabels(T){
   const now=Date.now();const seen=new Set();const placed=[];
-  const doLbl=(id,name,hidden,o,isMe,bubText,bubUntil)=>{seen.add(id);const L=getLabel(id,isMe);if(hidden||!o.g.visible){L.tag.style.display="none";L.bub.style.display="none";return}
+  const doLbl=(id,name,hidden,o,isMe,bubText,bubUntil,owner)=>{owner=owner||"";seen.add(id);const L=getLabel(id,isMe);if(hidden||!o.g.visible){L.tag.style.display="none";L.bub.style.display="none";return}
     const p=project(o.g.position.x,o.g.position.y+2.25,o.g.position.z);if(!p){L.tag.style.display="none";L.bub.style.display="none";return}
     const dist=camera.position.distanceTo(o.g.position);
-    L.tag.style.display=dist<70?"block":"none";L.tag.textContent=name;L.tag.style.left=p[0]+"px";L.tag.style.top=p[1]+"px";
-    if(bubText&&bubUntil>now&&dist<60){L.bub.style.display="block";if(L.bub.textContent!==bubText)L.bub.textContent=bubText;const bw=L.bub.offsetWidth,bh=L.bub.offsetHeight;let top=p[1]-24;for(let k=0;k<4;k++){const c=placed.find(q=>Math.abs(q.x-p[0])<(q.w+bw)/2&&Math.abs(q.y-top)<(q.h+bh)/2+2);if(!c)break;top=c.y-c.h/2-bh/2-6}placed.push({x:p[0],y:top,w:bw,h:bh});L.bub.style.left=p[0]+"px";L.bub.style.top=top+"px"}else L.bub.style.display="none"};
-  for(const[id,o]of ROB)if(o.obj)doLbl(id,o.d.name,o.d.hidden,o.obj,id===MYID,o.bubText,o.bubUntil);
+    L.tag.style.display=dist<70?"block":"none";if(L.nm!==name||L.ow!==owner){L.nm=name;L.ow=owner;L.tag.textContent=name;if(owner){const sm=document.createElement("small");sm.textContent=owner;L.tag.appendChild(sm)}}L.tag.style.left=p[0]+"px";L.tag.style.top=p[1]+"px";
+    if(bubText&&bubUntil>now&&dist<60){L.bub.style.display="block";if(L.bub.textContent!==bubText)L.bub.textContent=bubText;const bw=L.bub.offsetWidth,bh=L.bub.offsetHeight;let top=p[1]-(owner?36:24);for(let k=0;k<4;k++){const c=placed.find(q=>Math.abs(q.x-p[0])<(q.w+bw)/2&&Math.abs(q.y-top)<(q.h+bh)/2+2);if(!c)break;top=c.y-c.h/2-bh/2-6}placed.push({x:p[0],y:top,w:bw,h:bh});L.bub.style.left=p[0]+"px";L.bub.style.top=top+"px"}else L.bub.style.display="none"};
+  for(const[id,o]of ROB)if(o.obj)doLbl(id,o.d.name,o.d.hidden,o.obj,id===MYID,o.bubText,o.bubUntil,o.d.owner);
   for(const d of NPCDEF){const v=NPV[d.name];if(v&&NPCOBJ[d.name])doLbl(d.name,d.name,v.d.hidden,NPCOBJ[d.name],false,v.bubText,v.bubUntil)}
   for(const[id,v]of GST)if(v.obj)doLbl(id,v.d.name+" (Gast aus "+v.d.von+")",v.d.hidden,v.obj,false,v.bubText,v.bubUntil);
   for(const id in LBL)if(!seen.has(id)){LBL[id].tag.style.display="none";LBL[id].bub.style.display="none"}
@@ -1064,7 +1070,7 @@ function renderBuilder(){
   const t=traitsFor(B);$("pvTxt").textContent="Wird vermutlich: "+traitWords(t).join(", ")+(t.fernweh>.4?", mit Fernweh":"")+(t.wasch>.2?", mag Waschanlagen":t.wasch<-.2?", hasst Waschanlagen":"")+".";
 }
 function openBuilder(){
-  if(S){B={...S.cfg};$("bname").value=S.name;$("bcancel").hidden=false;$("breset").hidden=false;$("bTitle").textContent="Umbauen";$("bIntro").textContent="Nur du als Erschaffer kannst ihn umbauen. Gedächtnis und Freunde bleiben, sein Charakter verschiebt sich etwas in Richtung der neuen Teile.";$("bgo").textContent="Umbau übernehmen";$("bwarn").hidden=true}
+  if(S){B={...S.cfg};$("bname").value=S.name;$("bowner").value=S.owner||"";$("bcancel").hidden=false;$("breset").hidden=false;$("bTitle").textContent="Umbauen";$("bIntro").textContent="Nur du als Erschaffer kannst ihn umbauen. Gedächtnis und Freunde bleiben, sein Charakter verschiebt sich etwas in Richtung der neuen Teile.";$("bgo").textContent="Umbau übernehmen";$("bwarn").hidden=true}
   else{$("bcancel").hidden=false;$("breset").hidden=true;$("bTitle").textContent="Erschaffe deinen Roboter";$("bIntro").textContent="Du baust ihn, danach lebt er selbst in der gemeinsamen Stadt, auch wenn du die Seite schließt. Die Bauteile prägen seinen Charakter.";$("bgo").textContent="Zum Leben erwecken";$("bwarn").hidden=true}
   $("builder").hidden=false;renderBuilder();window.scrollTo(0,0);
 }
@@ -1075,11 +1081,11 @@ let resetArm=false;
 $("breset").onclick=async()=>{if(!resetArm){resetArm=true;$("bwarn").hidden=false;$("bwarn").textContent="Nochmal tippen: Dann wird "+S.name+" samt Gedächtnis, Werken und Freunden aus der Stadt genommen, und du baust einen neuen Roboter.";return}
   resetArm=false;try{await api("/api/delete",{});}catch(e){flash(e.message);return}try{localStorage.removeItem(LSKEY)}catch(e){}KEY=null;S=null;MYID=null;robotGone=true;openBuilder()};
 $("bgo").onclick=async()=>{
-  initAudio();const name=($("bname").value||"Ion").trim().slice(0,16)||"Ion";$("bgo").disabled=true;
+  initAudio();const name=($("bname").value||"Ion").trim().slice(0,16)||"Ion",owner=($("bowner").value||"").trim().slice(0,20);$("bgo").disabled=true;
   try{
-    if(!S){const j=await api("/api/create",{cfg:B,name});KEY=j.key;robotGone=false;try{localStorage.setItem(LSKEY,KEY)}catch(e){}firstState=true;
+    if(!S){const j=await api("/api/create",{cfg:B,name,owner});KEY=j.key;robotGone=false;try{localStorage.setItem(LSKEY,KEY)}catch(e){}firstState=true;
       flash("Willkommen in der Stadt. Tipp: Unter „Dein Zugang“ findest du einen Link, mit dem du deinen Roboter auch auf dem Handy siehst.")}
-    else{const j=await api("/api/rebuild",{cfg:B,name});S=j.me}
+    else{const j=await api("/api/rebuild",{cfg:B,name,owner});S=j.me}
     $("builder").hidden=true;await poll();if(S)camToMe();
   }catch(e){$("bwarn").hidden=false;$("bwarn").textContent=e.message}
   $("bgo").disabled=false;
@@ -1150,6 +1156,7 @@ async function loadAdmin(){
   $("admBudget").innerHTML=[["KI",b.configured?(b.paused?"macht kurz Pause":"eingerichtet"):"noch kein API-Schlüssel"],["Modell",b.model],["Monatsgrenze",b.monthlyUsd.toFixed(2)+" $"],["Verbraucht im "+b.month,b.spentUsd.toFixed(2)+" $ ("+b.calls+" Anfragen)"],["Tagesbudget je Roboter",b.allowancePerRobotUsd.toFixed(3)+" $ (noch "+b.daysLeft+" Tage im Monat)"],["Websuche",b.webSearch?(b.searchPaused?"pausiert nach einem Fehler":"an, "+b.searchesPerDay+" je Roboter und Tag")+" · "+(b.searches||0)+" Suchen in diesem Monat":"aus"],...(b.lastError?[["Letzter Fehler",b.lastError+" ("+new Date(b.lastErrorAt).toLocaleString("de-DE")+")"]]:[])].map(([a,c])=>`<li><span>${esc(a)}</span><em style="color:var(--ink);white-space:normal;text-align:right">${esc(c)}</em></li>`).join("");
   $("admKeyNote").textContent=j.keyFromEnv?"Der Schlüssel ist fest im Server hinterlegt (Umgebungsvariable) und kann hier nicht geändert werden.":j.keySet?"Ein Schlüssel ist gespeichert. Neu eintragen ersetzt ihn, leer lassen behält ihn.":"Noch kein Schlüssel gespeichert.";
   $("admMonthly").value=b.monthlyUsd;$("admModel").value=b.model;$("admWeb").checked=!!b.webSearch;$("admSearches").value=b.searchesPerDay;
+  $("admPlay").innerHTML=j.robots.length?`<table class="playtab"><tr><th>Mensch</th><th>Roboter</th><th>Heute</th><th>7 Tage</th><th>Gesamt</th><th>Zuletzt da</th></tr>`+j.robots.slice().sort((a,b)=>(b.spiel.wocheMin-a.spiel.wocheMin)||((b.spiel.zuletzt||0)-(a.spiel.zuletzt||0))).map(r=>{const s=r.spiel;return`<tr><td>${esc(r.owner||"unbekannt")}</td><td>${esc(r.name)}</td><td>${dauer(s.heuteMin)}</td><td>${dauer(s.wocheMin)}</td><td>${dauer(s.gesamtMin)}</td><td>${s.online?"<b>gerade da</b>":s.zuletzt?zuletzt(s.zuletzt):"–"}</td></tr>`}).join("")+`</table>`:`<p class="note">Noch keine Roboter.</p>`;
   $("admRobots").innerHTML=j.robots.length?j.robots.map(r=>`<li><span>${esc(r.name)}</span><em>seit ${new Date(r.since).toLocaleDateString("de-DE")}, heute ${r.todayUsd.toFixed(3)} $</em><button data-nk="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Neuer Link</button><button data-rm="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Entfernen</button></li>`).join(""):`<li class="empty">Noch keine Roboter.</li>`;
 }
 $("admCfgF").onsubmit=async e=>{e.preventDefault();const o={monthlyUsd:$("admMonthly").value,model:$("admModel").value,webSearch:$("admWeb").checked,searchesPerDay:$("admSearches").value};const k=$("admKey").value.trim();if(k)o.apiKey=k;try{await adminApi("/api/admin/config",o);$("admKey").value="";admMsg("Gespeichert.");loadAdmin()}catch(err){admMsg(err.message)}};

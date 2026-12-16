@@ -7,7 +7,7 @@ const brain=require("./brain");
 const buecher=require("./buecher");
 const config=require("./config");
 const TZ=process.env.TZ||"Europe/Berlin";
-const AI_GAP_MS=Math.max(1,+(process.env.AI_GAP_MIN||4))*60000;
+const AI_GAP_MS=Math.max(1,+(process.env.AI_GAP_MIN||2))*60000;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 /* Text kürzen, ohne mitten im Wort abzubrechen; Gekürztes endet mit „…“. */
@@ -184,7 +184,7 @@ function pickLine(arr){const f=arr.filter(x=>!S.said.includes(x));return rnd(f.l
 /* ================= Bewegung ================= */
 function goTo(ag,to,opts){
   opts=opts||{};const from=PL[ag.place]?ag.place:"platz";if(!PL[to])to="platz";
-  if(from===to&&ag.state==="at"){ag.until=W.time+(opts.dur||30);return}
+  if(from===to&&ag.state==="at"){ag.until=W.time+(opts.dur||30);ag.mitte=null;return}
   ag.path=route(from,to);ag.path.unshift([ag.x,ag.y]);
   ag.state="walk";ag.target=to;ag.hidden=false;ag.micro=null;ag.pose=null;ag.sleepOnArrive=!!opts.sleep;ag.dur=opts.dur||null;
 }
@@ -197,7 +197,7 @@ function stepAgent(ag,dist,isMe){
 }
 function arrive(ag,isMe){
   if(!PL[ag.target])ag.target="platz";
-  const k=ag.target,p=PL[k];ag.place=k;ag.state="at";
+  const k=ag.target,p=PL[k];ag.place=k;ag.state="at";ag.mitte=null;
   ag.until=W.time+(ag.dur||Math.max(6,Math.round(rr2(...(p.dur||[30,60]))*STAY)));ag.pose=null;ag.hidden=!!p.inside;
   if(ag.sleepOnArrive){ag.sleepOnArrive=false;if(isMe)withBot(isMe,()=>fallAsleep("abend"));else{ag.state="sleep";ag.hidden=true}return}
   if(isMe)withBot(isMe,()=>onArrive(k));
@@ -1871,9 +1871,10 @@ function minute(){
     if(istNacht(h)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
     if(me.place==="werkstatt"&&S.vorhaben&&S.time<me.until)bauen();
     if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
+    else if(zwischenFaellig()){aiZwischen()}
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
-      if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"&&!(me.place==="werkstatt"&&S.vorhaben)){think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}
+      if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"&&!(me.place==="werkstatt"&&S.vorhaben)){if(brainOk(S)&&Date.now()-S.lastAI>AI_GAP_MS){me.mitte=-1;aiZwischen()}else{think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}}
       if(me.state==="at"&&!S.game&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
@@ -2144,22 +2145,43 @@ ${schlafLage()}
 Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
 }
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
-async function aiDecide(list,fallback){
-  const bot=S,R_=rt(),me=S.me;R_.aiBusy=true;me.until=S.time+999;think("Ich überlege, was ich als Nächstes mache …");
-  const opts=list.map(x=>`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="bau"?"beim gemeinsamen Bau der Stadt helfen":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${JOBS[x.k]&&jobMoeglich(x.k)?", hier kannst du arbeiten und Münzen verdienen (dann zahlst du nichts)":PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
+/* Zwischendurch nachdenken (seit 1.16.0): Einmal mitten in jedem längeren Aufenthalt fragt der Roboter
+   seine KI, ob er bleiben oder lieber woanders hin will. So kommt etwa doppelt so viel von der KI wie vorher. */
+const ZWISCHEN_MIN=6;
+function zwischenFaellig(){
+  const me=S.me;
+  if(me.mitte==null){const rest=me.until-S.time;me.mitte=rest>=ZWISCHEN_MIN?S.time+Math.floor(rest/2):-1;return false}
+  if(me.mitte<0||S.time<me.mitte)return false;
+  me.mitte=-1;
+  const p=PL[me.place];
+  if(!p||p.inside||me.hidden||me.place==="waschanlage"||me.place==="bahnhof"||S.game||S.job||S.auftrag||(me.place==="werkstatt"&&S.vorhaben))return false;
+  if(istNacht(hour())||offline||rt().aiBusy||rt().creating||rt().reading||rt().researching||rt().sketching)return false;
+  if(Date.now()-S.lastAI<=AI_GAP_MS||!brainOk(S))return false;
+  return true;
+}
+function aiZwischen(){
+  const me=S.me,list=scorePlaces();
+  const da=list.find(x=>x.k===me.place);if(da)da.afford=true;else list.unshift({k:me.place,s:0,afford:true,friends:[]});
+  S.lastAI=Date.now();
+  aiDecide(list,{k:me.place,s:0,friends:[]},true);
+}
+async function aiDecide(list,fallback,zwischen){
+  const bot=S,R_=rt(),me=S.me,hier=me.place,rest=me.until;R_.aiBusy=true;me.until=S.time+999;if(!zwischen)think("Ich überlege, was ich als Nächstes mache …");
+  const opts=list.map(x=>zwischen&&x.k===hier?`${x.k} (${PN(x.k)}: hier bist du gerade, bleiben kostet nichts${x.friends.length?", hier ist "+x.friends.join(" und "):""})`:`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="bau"?"beim gemeinsamen Bau der Stadt helfen":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${JOBS[x.k]&&jobMoeglich(x.k)?", hier kannst du arbeiten und Münzen verdienen (dann zahlst du nichts)":PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
   const p=lagebild()+`
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schlüssel vorne):
 ${opts}
-Entscheide, was du WILLST, nach Gefühlen und Bedürfnissen. Erst entscheiden, dann sprechen.${S.geldSorge?" Dein Geld ist knapp, das drückt: Arbeiten ist dir gerade wichtiger als Vergnügen.":""} Wiederhole keinen Gedanken, auch nicht sinngemäß.
+${zwischen?"Du bist gerade "+PN(hier)+" und eigentlich noch eine Weile hier. Schau dich um: Willst du bleiben (dann "+hier+" als ziel) oder lieber woanders hin, weil sich etwas geändert hat? Bleiben ist völlig in Ordnung.\n":""}Entscheide, was du WILLST, nach Gefühlen und Bedürfnissen. Erst entscheiden, dann sprechen.${S.geldSorge?" Dein Geld ist knapp, das drückt: Arbeiten ist dir gerade wichtiger als Vergnügen.":""} Wiederhole keinen Gedanken, auch nicht sinngemäß.
 ${S.vorhaben?"":"Wenn du dir gerade etwas zum Bauen vornimmst (selten, nur aus echtem Wunsch), trag es unter vorhaben ein, sonst lass vorhaben weg."}
 Antworte NUR mit JSON: {"ziel":"Schlüssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"${S.vorhaben?"":',"vorhaben":{"art":"eins von: '+Object.keys(BAUWERKE).join(", ")+'","titel":"kurzer eigener Name","warum":"weil …"}'}}`;
   let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
   withBot(bot,()=>{
     R_.aiBusy=false;if(!W.robots[bot.id]||me.state!=="at")return;
-    if(me.until>S.time+600)me.until=S.time;
+    if(me.until>S.time+600)me.until=zwischen?rest:S.time;
     if(j&&j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"ki");
     const ok=j&&list.find(x=>x.k===j.ziel&&x.afford);
     if(j&&j.ziel&&!ok)think("Die Welt sagt nein: "+(PL[j.ziel]?PL[j.ziel].n+" geht gerade nicht":"diesen Ort gibt es nicht")+".");
+    if(zwischen&&(!ok||ok.k===hier)){if(ok){if(j.gedanke)think(String(j.gedanke).slice(0,220),true);if(j.sagt)say(String(j.sagt).slice(0,140))}return}
     if(ok){if(!think(String(j.gedanke||"Ich gehe "+GO(ok.k)+".").slice(0,220),true))think("Ich gehe "+GO(ok.k)+", denn "+why(ok.k,ok)+".");if(j.sagt)say(String(j.sagt).slice(0,140));goTo(me,ok.k)}
     else{think("Ich gehe "+GO(fallback.k)+", denn "+why(fallback.k,fallback)+".");goTo(me,fallback.k)}
   });
@@ -2285,17 +2307,22 @@ function syncClock(){
 function validCfg(c){c=c||{};const o={};for(const k in PARTS){const v=String(c[k]||"");o[k]=PARTS[k].o.some(x=>x[0]===v)?v:PARTS[k].o[0][0]}
   o.paint=PAINTS.includes(c.paint)?c.paint:PAINTS[0];o.light=LIGHTS.includes(c.light)?c.light:LIGHTS[0];return o}
 const cleanName=(n,f)=>String(n||"").replace(/[<>"'`]/g,"").trim().slice(0,16)||f;
+// Name des Menschen (Besitzers), steht klein unter dem Roboter. Leer = unverändert.
+const cleanOwner=n=>String(n||"").replace(/[^\p{L}\p{N} .-]/gu,"").replace(/\s+/g," ").trim().slice(0,20);
+function ownerSetzen(o){o=cleanOwner(o);if(o.length<2||o===S.owner)return;S.owner=o;remember("name","Du heißt "+o,.9)}
 function pickHome(){const used=new Set(NPCDEF.map(d=>d.home));for(const id in W.robots)used.add(W.robots[id].home);return HOMESLOTS.find(h=>!used.has(h))||null}
-function createRobot(cfg,name,keyHash){
+function createRobot(cfg,name,keyHash,owner){
   const home=pickHome();if(!home)return null;
   cfg=validCfg(cfg);name=cleanName(name,"Ion");
   const st=newState(cfg,name,home);st.id=crypto.randomBytes(5).toString("hex");st.keyHash=keyHash;st.fx={};st.bauGeprueft=true;st.deko=[];st.createdAt=Date.now();st.workRev=0;st.v17=true;st.v171=true;
   W.robots[st.id]=st;
-  withBot(st,()=>{log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000);einstieg();wunschIdee(true);startStadtWunsch();zielSetzen()});
+  withBot(st,()=>{ownerSetzen(owner);log("Ich bin aufgewacht. Ich bin "+name+": "+Object.keys(PARTS).map(k=>partName(k,cfg[k])).join(", ")+". Ich wohne jetzt in dieser Stadt.");think("Eine Stadt. Ich will verstehen, wie sie funktioniert.");setEx("curious",5000);say("Hallo. Ich bin "+name+". Ich sehe mich erst einmal um.",6000);einstieg();wunschIdee(true);startStadtWunsch();zielSetzen()});
   return st;
 }
-function rebuildRobot(b,cfg,name){withBot(b,()=>{
-  cfg=validCfg(cfg);const old=traitsFor(S.cfg),nw=traitsFor(cfg);for(const k in TRAITS){S.traits[k]=clamp(S.traits[k]+(nw[k]-old[k])*.5,.05,.95);S.base[k]=nw[k]}
+function rebuildRobot(b,cfg,name,owner){withBot(b,()=>{
+  ownerSetzen(owner);
+  cfg=validCfg(cfg);if(JSON.stringify(cfg)===JSON.stringify(S.cfg)&&cleanName(name,S.name)===S.name)return; // nur der Menschen-Name geändert: kein Umbau
+  const old=traitsFor(S.cfg),nw=traitsFor(cfg);for(const k in TRAITS){S.traits[k]=clamp(S.traits[k]+(nw[k]-old[k])*.5,.05,.95);S.base[k]=nw[k]}
   S.cfg=cfg;S.name=cleanName(name,S.name);remember("umbau","Du hast mich umgebaut",1);log("Ich wurde umgebaut.");feel(.02,.3);setEx("curious",3500);say("Ich fühle mich anders. Ungewohnt.");
 })}
 function deleteRobot(id){const st=W.stadt;if(st&&st.wahl)st.wahl.kandidaten=st.wahl.kandidaten.filter(k=>k.id!==id);delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
@@ -2305,7 +2332,7 @@ function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())retu
 function publicView(viewerId){
   const robots=[];
   for(const id in W.robots){const b=W.robots[id];withBot(b,()=>{const me=S.me;const w0=S.works[0];
-    robots.push({id,name:S.name,cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
+    robots.push({id,name:S.name,owner:S.owner||"",cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
       vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),
