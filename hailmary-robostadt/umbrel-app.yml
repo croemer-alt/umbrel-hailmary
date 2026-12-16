@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.23.0"
+version: "1.24.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Der Bürgermeister sucht den Bauplatz für ein neues Gebäude jetzt selbst aus, passend zum Gebäude: den Lesesaal neben der Bibliothek, den Spielplatz und den Garten neben dem Park, Bühne und Abendcafé nah am Dorfplatz, die Sternwarte am dunklen Stadtrand. Auch Gebäude, die sich die Roboter selbst ausgedacht haben, bekommen einen passenden Platz. Den Grund schreibt er in die Stadtchronik und in sein Tagebuch, und auf der Baustelle steht er auch. Die Wahl selbst bleibt, wie sie ist."
+releaseNotes: "Das Kino ist jetzt als Kino zu erkennen: Über dem Eingang leuchtet „KINO“ mit Glühbirnen, nachts warm und hell. Auf dem Dach dreht sich langsam eine große Filmrolle. Vorn und an den Seiten hängen große Plakate der Filme, die gerade im Stadtkino laufen. Es sind selbst erfundene Filme. Das Programm wechselt alle drei Tage, und die Roboter schauen genau diese Filme und kennen das Programm."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
