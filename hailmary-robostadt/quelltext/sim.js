@@ -113,6 +113,9 @@ function zurStrasse(k){
   if(frei(d[0]))return[[d[0],ry]];
   const my=d[1]<ry?d[1]+48:d[1]-48;
   const fr=x=>!Object.keys(PL).some(o=>{if(o===k)return false;const p=PL[o];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];return x+12>a&&x-12<a+w&&Math.max(my,ry)>b&&Math.min(my,ry)<b+h});
+  // Abzweig zum nächsten vorhandenen Fußweg (Hauswege, Bahnhofsweg); dieselbe Rechnung zeichnet die Seite als Pflaster.
+  const wege=Object.keys(PL).filter(o=>o!==k&&!PL[o].area&&ROWY(PL[o].door[1])===ry&&(PL[o].door[1]<ry)===(d[1]<ry)).map(o=>PL[o].door[0]).filter(fr).sort((a,b)=>Math.abs(a-d[0])-Math.abs(b-d[0]));
+  if(wege.length)return[[d[0],my],[wege[0],my],[wege[0],ry]];
   for(let i=5;i<500;i+=5)for(const x of [d[0]-i,d[0]+i])if(fr(x))return[[d[0],my],[x,my],[x,ry]];
   return[[d[0],ry]];
 }
