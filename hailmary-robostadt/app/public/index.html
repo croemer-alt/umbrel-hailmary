@@ -248,7 +248,7 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
   <h3>Worum geht es?</h3>
   <p>Dein Roboter lebt selbstständig in dieser Stadt, rund um die Uhr, auch wenn die Seite zu ist. Er hat Gefühle, Bedürfnisse, ein Gedächtnis, eigene Ziele und Wünsche. Du bist nicht in der Stadt, sondern schaust zu und begleitest ihn. Er entscheidet immer selbst.</p>
   <h3>Was kann ich tun?</h3>
-  <ul><li><b>Reden:</b> Schreib ihm etwas. Er antwortet nur dir.</li><li><b>Loben und Kritisieren:</b> Er merkt sich, wofür, und macht das öfter oder seltener.</li><li><b>Notiz:</b> Er liest sie beim nächsten Überlegen. So kannst du ihm Bücher empfehlen oder ihn bei der Wahl beeinflussen.</li><li><b>Um etwas bitten:</b> zum Beispiel „Male mir ein Bild“. Er kann ablehnen.</li><li><b>Schenken:</b> Am meisten freut er sich über Dinge von seiner Wunschliste.</li><li><b>Spielen:</b> Ball, Stöckchen, Verstecken, Rätsel. Nur, wenn er Lust hat.</li><li><b>In der Stadt tippen:</b> auf einen Ort, um ihn vorzuschlagen, oder auf einen Roboter, um zu sehen, was er macht.</li></ul>
+  <ul><li><b>Reden:</b> Schreib ihm etwas. Er antwortet nur dir.</li><li><b>Loben und Kritisieren:</b> Er merkt sich, wofür, und macht das öfter oder seltener.</li><li><b>Notiz:</b> Er liest sie beim nächsten Überlegen. So kannst du ihm Bücher empfehlen oder ihn bei der Wahl beeinflussen.</li><li><b>Um etwas bitten:</b> zum Beispiel „Male mir ein Bild“. Er kann ablehnen.</li><li><b>Schenken:</b> Am meisten freut er sich über Dinge von seiner Wunschliste.</li><li><b>Spielen:</b> Ball, Stöckchen, Verstecken, Rätsel. Nur, wenn er Lust hat.</li><li><b>In der Stadt tippen:</b> auf einen Ort, um ihn vorzuschlagen, oder auf einen Roboter, um zu sehen, was er macht. Die Kamera fährt dabei sanft hin.</li><li><b>Umschauen:</b> Tippe irgendwo auf den Boden, dann fährt die Kamera dorthin. Ziehen dreht die Ansicht, zwei Finger oder das Mausrad zoomen. „Folgen“ bringt dich zurück zu deinem Roboter.</li></ul>
   <h3>Die Anzeigen oben links</h3>
   <ul><li><b>Münzen:</b> verdient er mit Skizzen auf dem Markt. Er gibt sie für Kino, Essen, Ausflüge, Material und Wünsche aus (siehe Kassenbuch).</li><li><b>Sauber:</b> 100 ist frisch gewaschen. Draußen und im Regen wird er schmutzig.</li><li><b>Rost:</b> entsteht bei Regen und Schmutz. In der Werkstatt oder mit dem Ölkännchen wird er wieder weniger.</li></ul>
   <h3>Innenleben</h3>
@@ -771,6 +771,15 @@ function placeAgent(o,ag,dt,T){
 /* Sanft zur Server-Position gleiten (der Server meldet sich alle 1,5 Sek.). */
 function glide(o,tx,ty,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),st=WALKPX*dt*1.7;if(d<=st||d>400){o.x=tx;o.y=ty;return d>.5&&d<=st}o.x+=dx/d*st;o.y+=dy/d*st;return true}
 let followOn=true,lastFrame=performance.now(),blinkT=0;
+/* Kamerafahrt wie bei Street View: Blickziel gleitet sanft an eine Stelle, Blickrichtung bleibt, Abstand wird angenehm. */
+let camFly=null;
+function flyTo(X,Z,dist){if(!camera)return;const off=camera.position.clone().sub(controls.target);const len=off.length()||20;
+  off.setLength(dist||Math.min(32,Math.max(14,len)));
+  X=Math.max(-78,Math.min(118,X));Z=Math.max(-58,Math.min(58,Z));
+  const tT=new T3.Vector3(X,1,Z),way=tT.distanceTo(controls.target);
+  camFly={t:0,dur:Math.min(1.6,Math.max(.7,way/45)),fT:controls.target.clone(),fP:camera.position.clone(),tT,tP:tT.clone().add(off)}}
+function stepFly(dt){const f=camFly;f.t+=dt;const k=Math.min(1,f.t/f.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  controls.target.lerpVectors(f.fT,f.tT,e);camera.position.lerpVectors(f.fP,f.tP,e);if(k>=1)camFly=null}
 const tmpV=T3?new T3.Vector3():null;
 function skyColors(h){
   const k=h<5?0:h<7?(h-5)/2:h<18?1:h<21?1-(h-18)/3:0;
@@ -803,7 +812,7 @@ function frame(t){
     for(const[id,v]of GST){if(!v.obj){v.obj=makeRobot(v.d.cfg,.82);scene.add(v.obj.g)}const g=v.d,mv=glide(v,g.x,g.y,dt);
       v.obj.setFace(v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(v.obj,{x:v.x,y:v.y,state:mv||g.state==="walk"?"walk":g.state,micro:false,hidden:g.hidden},dt,T)}
     const mine=MYID&&ROB.get(MYID);
-    if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
+    if(camFly)stepFly(dt);else if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
     controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.near=cd+25;scene.fog.far=cd*2.2+90}renderer.render(scene,camera);
     drawLabels(T);
   }
@@ -920,7 +929,7 @@ function renderEinstieg(){
 }
 $("eAus").onclick=()=>doAction({type:"einstieg",aus:true});
 $("eHilfe").onclick=()=>{$("help").hidden=false};
-$("eHaus").onclick=()=>{if(!S)return;const p=PL[S.home];overview=false;setFollow(false);const[X,Z]=P3(p.door[0],p.door[1]);controls.target.set(X,1,Z);camera.position.set(X+4,12,Z+(p.door[1]>=1000?-12:12));$("stage").scrollIntoView({behavior:"smooth",block:"center"});openCard(S.home)};
+$("eHaus").onclick=()=>{if(!S)return;const p=PL[S.home];overview=false;setFollow(false);camFly=null;const[X,Z]=P3(p.door[0],p.door[1]);controls.target.set(X,1,Z);camera.position.set(X+4,12,Z+(p.door[1]>=1000?-12:12));$("stage").scrollIntoView({behavior:"smooth",block:"center"});openCard(S.home)};
 $("helpBtn").onclick=()=>{$("help").hidden=false};$("helpClose").onclick=()=>{$("help").hidden=true};
 $("help").addEventListener("click",e=>{if(e.target.id==="help")$("help").hidden=true});
 /* ---------- Ziele und Wünsche ---------- */
@@ -1048,8 +1057,8 @@ $("cardX").onclick=()=>{$("card").hidden=true};
 $("cGo").onclick=()=>{if(!S)return;if(cardK===S.home)doAction({type:"act",what:"rufen"});else if(cardK)doAction({type:"suggest",place:cardK});$("card").hidden=true};
 function setFollow(on){followOn=on&&!!MYID;$("bFollow").classList.toggle("on",followOn);$("bAll").classList.toggle("on",!followOn&&overview)}
 let overview=false;
-function camToMe(){const o=MYID&&ROB.get(MYID);if(!o)return;overview=false;setFollow(true);const[X,Z]=P3(o.x,o.y);controls.target.set(X,1,Z);camera.position.set(X+3,13,Z+13)}
-function camOverview(){overview=true;setFollow(false);controls.target.set(26,0,3);camera.position.set(26,80,68)}
+function camToMe(){const o=MYID&&ROB.get(MYID);if(!o)return;overview=false;setFollow(true);camFly=null;const[X,Z]=P3(o.x,o.y);controls.target.set(X,1,Z);camera.position.set(X+3,13,Z+13)}
+function camOverview(){overview=true;setFollow(false);camFly=null;controls.target.set(26,0,3);camera.position.set(26,80,68)}
 $("bFollow").onclick=()=>{if(MYID)camToMe();else flash("Du hast noch keinen eigenen Roboter, dem die Kamera folgen kann.")};
 $("bAll").onclick=camOverview;
 
@@ -1178,14 +1187,19 @@ function init3D(){
   buildWorld();
   controls=new T3.OrbitControls(camera,cv);controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=1.42;controls.minDistance=3;controls.maxDistance=140;controls.target.set(0,1,0);
   const rs=()=>{const r=cv.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()};new ResizeObserver(rs).observe(cv);rs();
-  let downXY=null;
-  cv.addEventListener("pointerdown",e=>{downXY=[e.clientX,e.clientY]});
+  let downXY=null,downT=0,ptrs=0,multi=false;
+  cv.addEventListener("pointerdown",e=>{ptrs++;if(ptrs>1)multi=true;downXY=[e.clientX,e.clientY];downT=performance.now();camFly=null});
+  const ptrEnd=()=>{ptrs=Math.max(0,ptrs-1);if(!ptrs)setTimeout(()=>{if(!ptrs)multi=false},0)};
+  cv.addEventListener("pointercancel",()=>{ptrEnd();downXY=null});
   cv.addEventListener("pointermove",e=>{if(downXY&&Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>6&&followOn&&e.buttons){setFollow(false)}});
-  cv.addEventListener("pointerup",e=>{if(!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>6||!WD)return;if(tapPlay(e))return;
+  cv.addEventListener("pointerup",e=>{ptrEnd();if(!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>6||multi||performance.now()-downT>700||!WD)return;if(tapPlay(e))return;
     const r=cv.getBoundingClientRect();const m=new T3.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(m,camera);
-    const hit=ray.intersectObjects(pickables,true)[0];if(!hit)return;let o=hit.object;while(o&&!o.userData.rid&&!o.userData.place)o=o.parent;if(!o)return;
-    if(o.userData.rid)openRobotCard(o.userData.rid);else openCard(o.userData.place)});
-  cv.addEventListener("wheel",()=>{if(followOn)setFollow(false)},{passive:true});
+    const hit=ray.intersectObjects(pickables,true)[0];let o=hit&&hit.object;while(o&&!o.userData.rid&&!o.userData.place)o=o.parent;
+    if(!o){const g=groundAt(e);if(!g)return;overview=false;setFollow(false);mark(g.X,g.Z);flyTo(g.X,g.Z);return}
+    overview=false;
+    if(o.userData.rid){const id=o.userData.rid;if(id===MYID){setFollow(true);camFly=null}else{setFollow(false);flyTo(hit.point.x,hit.point.z,16)}openRobotCard(id);return}
+    const k=o.userData.place,pl=PL[k];setFollow(false);if(pl&&pl.door){const[X,Z]=P3(pl.door[0],pl.door[1]);flyTo(X,Z,22)}else flyTo(hit.point.x,hit.point.z,22);openCard(k)});
+  cv.addEventListener("wheel",()=>{camFly=null;if(followOn)setFollow(false)},{passive:true});
 }
 if(T3){init3D();requestAnimationFrame(frame)}
 poll();setInterval(()=>{if(!document.hidden)poll()},1500);
