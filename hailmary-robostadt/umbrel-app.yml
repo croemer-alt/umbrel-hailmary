@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.19.1"
+version: "1.19.2"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Wahl: Was ein Roboter über seine Wahl sagt, stimmt jetzt mit seiner Stimme im Rathaus überein. Er kennt im Gespräch seine tatsächliche Wahl-Neigung samt Gründen, schwankt nicht mehr bei jeder Kleinigkeit hin und her, und am Wahltag wählt er genau den, den er zuletzt genannt hat. Überzeugst du ihn im Gespräch wirklich von jemand anderem, zählt das auch für seine Stimme."
+releaseNotes: "Besseres Gedächtnis für Gespräche mit dir: Dein Roboter sieht jetzt eure letzten zehn Wortwechsel statt nur vier und merkt sich wichtige Dinge über dich dauerhaft, auch über Nächte und Neustarts hinweg. Nachts im Schlaf fasst er zusammen, was er aus euren Gesprächen behalten will. Unter „Gedächtnis“ siehst du, was er über dich weiß."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
