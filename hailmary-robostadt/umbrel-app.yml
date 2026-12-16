@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.21.0"
+version: "1.22.0"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Neu: Hinten am Rathaus, Richtung Markt, hängt jetzt ein großer leuchtender Bildschirm. Er zeigt im Wechsel die Werbung von PIXXELBEAST (an den Seitenkanten steht pixxelbeast.de), Stadtnachrichten wie Wahl, Bürgermeister, Bauvorhaben und Stadtfest, das neueste Werk eines Roboters, Uhrzeit und Wetter sowie ein Willkommen für neue Roboter und Besucher. Nachts leuchtet er heller. Antippen zeigt den Bildschirm groß. Die Roboter wissen davon, schauen hin und reden darüber, und wer sein eigenes Werk dort entdeckt, freut sich."
+releaseNotes: "Neu zur Bürgermeisterwahl: Im Wahlkampf hängen an den Laternen Wahlplakate aller Kandidaten, mit Bild im eigenen Roboter-Aussehen, Name und Wahlversprechen. Nach der Auszählung verschwinden sie wieder. Der große Bildschirm am Rathaus zeigt den Bürgermeister jetzt mit Bild und goldener Amtskette, am Wahlabend als „Neuer Bürgermeister“ mit Konfetti und öfter im Wechsel. Die Roboter bemerken Plakate und Bildschirm und reden darüber. An der Wahl selbst ändert sich nichts."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

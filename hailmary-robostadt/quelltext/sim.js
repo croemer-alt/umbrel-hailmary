@@ -1658,25 +1658,32 @@ function displayNachrichten(){const st=stadt(),z=[];
   if(st.bau)z.push("Wir bauen: "+st.bau.titel+" ("+Math.min(100,Math.floor(st.bau.arbeit/st.bau.arbeitZiel*100))+" %)");
   else if(st.gebaeude.length)z.push("Neu in der Stadt: "+st.gebaeude[st.gebaeude.length-1].titel);
   return z.length?{art:"nachrichten",kopf:"Stadtnachrichten",zeilen:z.slice(0,4)}:null}
+function displayBuergermeister(){const st=stadt(),a=st.amt;if(!a)return null;
+  return{art:"buergermeister",kopf:st.wahlfeier?"Neuer Bürgermeister":"Unser Bürgermeister",feier:!!st.wahlfeier,id:a.id,name:a.name,stimmen:a.stimmen||0,von:a.von||0,versprechen:VB(a.versprechen).n,fest:a.festDatum||"",bis:a.bisDatum||""}}
 function displayWillkommen(){const neu=Object.values(W.robots).filter(b=>b.createdAt&&Date.now()-b.createdAt<3*864e5).map(b=>b.name);
   const gs=gaeste().map(g=>g.name).slice(0,3);
   if(!neu.length&&!gs.length)return null;return{art:"willkommen",kopf:"Willkommen",neu,gaeste:gs}}
 function displayFolien(){if(displayCache.f&&Date.now()-displayCache.t<20000)return displayCache.f;
-  const f=[{art:"werbung"},displayNachrichten(),{art:"uhr"},displayWerk(),{art:"werbung"},displayWillkommen()].filter(Boolean);
+  const bm=displayBuergermeister();
+  const f=(bm&&bm.feier?[bm,{art:"werbung"},bm,displayNachrichten(),displayWerk(),{art:"werbung"},bm,{art:"uhr"},displayWillkommen()]:[{art:"werbung"},displayNachrichten(),bm,{art:"uhr"},displayWerk(),{art:"werbung"},displayWillkommen()]).filter(Boolean);
   displayCache={t:Date.now(),f};return f}
 function displayJetzt(){const f=displayFolien();return f[Math.floor(Date.now()/DISPLAY_TAKT)%f.length]}
-function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit und Wetter":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von:x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
+function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit und Wetter":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von:x.art==="buergermeister"?x.kopf+" "+x.name+", mit Bild und Amtskette":x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
 function displayLage(){const f=displayFolien(),w=f.find(x=>x.art==="werk");
-  return"Hinten am Rathaus (Richtung Markt) hängt ein großer leuchtender Bildschirm. Darauf laufen im Wechsel: "+f.filter((x,i)=>!(x.art==="werbung"&&i>0)).map(displayText).join(" | ")+"."+(w&&w.rid===S.id?" Dein eigenes Werk läuft dort gerade, alle können es sehen.":"")}
+  const wl=stadt().wahl,pl=wl&&wl.kandidaten.length&&!stadt().wahlfeier?" Im Wahlkampf hängen an den Laternen Wahlplakate aller Kandidaten mit Bild, Name und Versprechen"+(wl.kandidaten.some(k=>k.id===S.id)?", auch deins":"")+".":"";
+  return"Hinten am Rathaus (Richtung Markt) hängt ein großer leuchtender Bildschirm. Darauf laufen im Wechsel: "+f.filter((x,i)=>!(x.art==="werbung"&&i>0)).map(displayText).join(" | ")+"."+(w&&w.rid===S.id?" Dein eigenes Werk läuft dort gerade, alle können es sehen.":"")+pl}
 /* Wer nah am Bildschirm ist (Rathaus oder Markt), schaut manchmal hin und sagt etwas dazu. */
 function displaySpruch(){const x=displayJetzt();if(!x)return null;
   if(x.art==="werbung")return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.","Liebe auf den ersten Blick? Mit einem Bildschirm?","Werbezeit buchen … was ich wohl zeigen würde?","Das pinke Monster leuchtet ganz schön."]);
   if(x.art==="werk")return x.rid===S.id?pickLine(["Da oben auf dem Bildschirm, das ist meins!","Mein Werk auf dem großen Bildschirm. Ein komisches, schönes Gefühl."]):pickLine(["„"+x.titel+"“ von "+x.von+" läuft auf dem Bildschirm. Gefällt mir.","Auf dem Bildschirm: „"+x.titel+"“. Typisch "+x.von+"."]);
+  if(x.art==="buergermeister")return x.id===S.id?pickLine(["Das bin ja ich, da oben mit der Amtskette!","Mein Bild auf dem großen Bildschirm. Jetzt muss ich mein Versprechen halten."]):pickLine(["Da ist "+x.name+" mit der Amtskette auf dem Bildschirm.",x.name+" sieht auf dem Bildschirm richtig nach Bürgermeister aus."]);
   if(x.art==="nachrichten")return"Auf dem Bildschirm steht: "+x.zeilen[0]+".";
   if(x.art==="willkommen"&&x.neu.length&&!x.neu.includes(S.name))return"„Willkommen "+x.neu[0]+"“ steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
   if(x.art==="willkommen"&&x.neu.includes(S.name))return"Da steht mein Name auf dem Bildschirm!";
   return null}
 function displayMinuteBot(){const me=S.me,w=displayFolien().find(x=>x.art==="werk");
+  {const st=stadt(),wl=st.wahl;if(wl&&wl.kandidaten.length&&!st.wahlfeier&&!me.hidden&&(me.state==="walk"||(me.state==="at"&&!PL[me.place].inside))&&Math.random()<1/70){const k=rnd(wl.kandidaten);
+    say(k.id===S.id?pickLine(["Mein Wahlplakat hängt an der Laterne. Ganz schön ungewohnt, mich da zu sehen.","Da hänge ich. Hoffentlich lesen die Leute auch das Versprechen."]):pickLine(["Auf dem Plakat da: "+k.name+" verspricht "+VB(k.versprechen).akk+".","Überall hängen jetzt Wahlplakate. "+k.name+" schaut von der Laterne.",k.name+" auf dem Wahlplakat. Gut getroffen."]))}}
   if(w&&w.rid===S.id&&S.displayWerk!==w.titel){S.displayWerk=w.titel;remember("display-"+w.titel,"Mein Werk „"+w.titel+"“ lief auf dem großen Bildschirm am Rathaus",.7);feel(.06,.05)}
   if(me.state==="at"&&!me.hidden&&(me.place==="rathaus"||me.place==="markt")&&Math.random()<1/25){const s=displaySpruch();if(s){say(s);remember("display-sah-"+W.day,s,.3)}}}
 /* Einmal pro Minute für den aktuellen Roboter (aus minute()). */
