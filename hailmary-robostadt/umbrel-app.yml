@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Zugang: Niemand verliert mehr seinen Roboter, nur weil die Stadt neu startet oder ein Update läuft. Der Zugang wird jetzt doppelt gemerkt und nie mehr von selbst gelöscht. Neu unter „Dein Zugang“: eine eigene Wiederherstellungs-PIN. Damit holt sich jeder seinen Roboter auf ein neues Gerät oder in einen anderen Browser zurück („Ich habe schon einen Roboter“). „Neuer Link“ in den Einstellungen wirft andere Geräte nicht mehr raus."
+releaseNotes: "Enthält auch 1.19.2 (besseres Gedächtnis für Gespräche mit dir). Neu – Zugang: Niemand verliert mehr seinen Roboter, nur weil die Stadt neu startet oder ein Update läuft. Der Zugang wird jetzt doppelt gemerkt und nie mehr von selbst gelöscht. Neu unter „Dein Zugang“: eine eigene Wiederherstellungs-PIN. Damit holt sich jeder seinen Roboter auf ein neues Gerät oder in einen anderen Browser zurück („Ich habe schon einen Roboter“). „Neuer Link“ in den Einstellungen wirft andere Geräte nicht mehr raus."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

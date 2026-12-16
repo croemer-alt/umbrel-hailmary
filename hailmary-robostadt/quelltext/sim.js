@@ -1825,6 +1825,14 @@ function planLage(){
   planPruefen();const P=planHeute();if(!P)return S.planGestern&&S.day-S.planGestern.tag===1?"Gestern: "+S.planGestern.satz:"";
   return"Dein Plan für heute (selbst vorgenommen, halte dich meist daran): "+P.punkte.map(x=>TAGESZEIT(x.von)+" "+x.text+(x.done?" (erledigt)":"")).join("; ")+"."}
 
+/* --- Gedächtnis über den eigenen Menschen (seit 1.19.2): bleibt dauerhaft, auch über Nächte und Neustarts --- */
+function menschMerken(text){
+  const t=chStr(text,160);if(t.length<4||BODILY.test(t))return;
+  const L=S.menschWissen||(S.menschWissen=[]),k=t.toLowerCase().slice(0,40);
+  const i=L.findIndex(x=>x.text.toLowerCase().slice(0,40)===k);if(i>=0)L.splice(i,1);
+  L.unshift({text:t,tag:S.day});if(L.length>30)L.length=30;
+}
+function menschLage(){const L=S.menschWissen||[];return L.length?"\nWas du über deinen Menschen weißt und was ihr früher besprochen habt (dauerhaft gemerkt): "+L.map(x=>x.text+" ("+tageHer(x.tag)+")").join("; ")+".":""}
 /* --- Gedächtnis --- */
 function heuteWar(k){const H=S.heute&&S.heute.tag===S.day?S.heute:(S.heute={tag:S.day,orte:[]});if(k&&!PL[k].home||k===S.home){H.orte.push({k,t:hh(S.time)});if(H.orte.length>30)H.orte.shift()}}
 const tageHer=tag=>{const d=S.day-tag;return d<=0?"heute":d===1?"gestern":d===2?"vorgestern":"vor "+d+" Tagen"};
@@ -1832,8 +1840,8 @@ function gedaechtnisLage(){
   const H=S.heute&&S.heute.tag===S.day?S.heute.orte:[];
   const orte=[];for(const o of H){const n=o.k===S.home?"zu Hause":(PL[o.k]||{n:"Baustelle"}).n;if(!orte.length||orte[orte.length-1].n!==n)orte.push({n,t:o.t})}
   const kennt=Object.keys(S.visits||{}).filter(k=>PL[k]&&!PL[k].home&&k!=="bau").map(k=>PL[k].n);
-  const M=(S.mitMensch||[]).slice(0,4).map(g=>tageHer(g.tag)+": Mensch „"+g.du+"“ – du „"+g.ich+"“");
-  return"Heute warst du schon: "+(orte.length?orte.map(o=>o.n+" ("+o.t+")").join(", "):"noch nirgends")+". Orte, die du schon kennst: "+(kennt.join(", ")||"noch keine")+"."+(M.length?"\nFrühere Gespräche mit deinem Menschen (knüpf daran an, wenn es passt, erfinde nichts dazu): "+M.join(" | "):"")}
+  const M=(S.mitMensch||[]).slice(0,10).reverse().map(g=>tageHer(g.tag)+" "+(g.t||"")+": Mensch „"+g.du+"“ – du „"+g.ich+"“");
+  return"Heute warst du schon: "+(orte.length?orte.map(o=>o.n+" ("+o.t+")").join(", "):"noch nirgends")+". Orte, die du schon kennst: "+(kennt.join(", ")||"noch keine")+"."+(M.length?"\nEure letzten Gespräche, ältestes zuerst (das habt ihr wirklich besprochen; knüpf daran an, wenn es passt, erfinde nichts dazu):\n"+M.join("\n"):"")+menschLage()}
 
 /* --- Spürbare Folgen --- */
 const stolzAktiv=()=>S.stolz&&S.time-(S.stolz.zeit??-1e9)<360;     // Stolz hält einige Stunden
@@ -2250,13 +2258,14 @@ WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildsc
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
 Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du trägst es unter vorhaben ein (art = Schlüssel). Hast du schon ein Vorhaben, fängst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map(o=>o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du hättest schon gefragt.
-Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl&&!stadt().wahl.kandidaten.some(k=>k.id===S.id)?'"wahl":"nur wenn du dich in diesem Gespräch wirklich umentscheidest: Name des Kandidaten, sonst leer",':""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
+Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl&&!stadt().wahl.kandidaten.some(k=>k.id===S.id)?'"wahl":"nur wenn du dich in diesem Gespräch wirklich umentscheidest: Name des Kandidaten, sonst leer",':""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"was du dir aus diesem Gespräch dauerhaft merken willst (über deinen Menschen, eine Abmachung, ein Thema), kurz in Du-Form, oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
   return withBot(bot,()=>{
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
     if(j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"gespraech");
     if(j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was)anliegenNeu(j.anliegen.an,j.anliegen.was,"mensch");
     {const w=stadt().wahl,k=w&&j.wahl&&w.kandidaten.find(x=>x.name.toLowerCase()===String(j.wahl).toLowerCase().trim());if(k&&k.id!==S.id){const n=wahlNeigung(S);if(!n||n.name!==k.name){S.wahlEntschluss={id:k.id,tag:S.day};log("Ich habe mich umentschieden: Bei der Wahl stimme ich für "+k.name+".");remember("wahl-entschluss","Ich wähle "+k.name,.8)}}}
+    if(j.merken&&String(j.merken).length<160)menschMerken(j.merken);
     if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
     return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:kurz(j.antwort,450)};
   });
@@ -2276,7 +2285,7 @@ async function talk(txt){
     const g=GEF[r.g]||GEF.ruhe,ak=AKT[r.a]||AKT.nachdenken;
     feel(g[0]*(.5+r.s),g[1]*(.5+r.s));setEx(ak[0]||g[2],4500);if(ak[1])anim(ak[1],2000);beep(ak[0]==="happy"?"happy":"think");
     say(r.t,Math.max(4500,r.t.length*75),true);log("Du: „"+kurz(txt,160)+"“ – Ich: „"+r.t+"“");
-    S.mitMensch=[{tag:S.day,t:hh(S.time),du:kurz(txt,140),ich:kurz(r.t,160)}].concat(S.mitMensch||[]).slice(0,10);
+    S.mitMensch=[{tag:S.day,t:hh(S.time),du:kurz(txt,300),ich:kurz(r.t,300)}].concat(S.mitMensch||[]).slice(0,40);
     S.letzteBegegnung=Math.max(S.letzteBegegnung||0,S.time-150);
     return{text:r.t};
   });
@@ -2424,6 +2433,7 @@ Es ist Nacht. Du schläfst und sortierst im Schlaf deinen Tag, so wie Menschen i
 Dein Tag (Tagebuch): ${D.heute.join(" | ")||"ruhig, kaum etwas passiert"}
 Was hängen geblieben ist: ${D.mem.join("; ")||"wenig"}
 Gespräche heute: ${D.gs.join(" | ")||"keine"}
+Mit deinem Menschen heute: ${(S.mitMensch||[]).filter(g=>g.tag>=tag-1).slice(0,12).reverse().map(g=>"„"+kurz(g.du,120)+"“ – du „"+kurz(g.ich,120)+"“").join(" | ")||"nicht geredet"}
 ${S.planGestern&&S.planGestern.tag===S.day?"Rückblick auf deinen Plan: "+S.planGestern.satz:""}
 ${v?"Dein bisheriger Vorsatz: „"+v.text+"“ (seit "+tageHer(v.seit)+", geplant bis Tag "+v.bis+"). Sag, ob du dranbleibst, ihn geschafft hast oder aufgibst.":"Du hast gerade keinen Vorsatz."}
 Roboter, die du kennst: ${bek.join(", ")||"noch keine"}. Orte (Schlüssel): ${PUBLIC.filter(k=>k!=="bau").map(k=>k+" = "+PL[k].n).join(", ")}.
@@ -2434,7 +2444,7 @@ Aufgaben:
 3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 höchstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend ändern. Herkunft bleibt. Gib den kompletten Steckbrief zurück (unveränderte Teile wörtlich gleich).
 5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit klären, ihn vermisst hast, etwas Gelerntes erzählen, eine Frage, die dich beschäftigt), trag es unter anliegen ein. Sonst leer lassen.
 4. Nimm dir, wenn du willst, einen Vorsatz für die nächsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem versöhnen, öfter an einen Ort, für etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
-Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
+Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gesprächen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, höchstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
   let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
   withBot(bot,()=>{
     R_.nachtBusy=false;if(!W.robots[bot.id]||!j)return;
@@ -2457,6 +2467,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz
       S.vorsatz={text:chStr(vs.text,140),art:VS_ART[vs.art]?vs.art:"sonst",mit:mitR?mitR[0]:"",mitName:mitR?mitR[1].name:"",ort,seit:tag+1,bis:tag+tage};
       log("Vorsatz für die nächsten Tage: "+S.vorsatz.text+".");remember("vorsatz","Mein Vorsatz: "+S.vorsatz.text,.8)}
     if(j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was)anliegenNeu(j.anliegen.an,j.anliegen.was,"selbst");
+    if(Array.isArray(j.ueber_mensch))j.ueber_mensch.slice(0,3).forEach(menschMerken);
     const zi=Math.round(+j.ziel||0);
     if(zi>=1&&vor[zi-1]&&zielNeu(vor[zi-1].z))S.zielVonKi=Date.now();
     else if(vor.length)S.zielVonKi=Date.now();  // bewusst kein neues Ziel gewählt
@@ -2656,7 +2667,7 @@ function anliegenErledigt(a,o,antwort){
   log("Ich habe "+o.name+" angesprochen: „"+a.was+"“ "+o.name+" sagt: „"+antwort+"“");
   if(o.bot)withBot(o.bot,()=>remember("gefragt-"+me_.id,me_.name+" hat mich gefragt: „"+kurz(a.was,80)+"“",.6));
   if(a.quelle==="mensch"){const t="Ich habe "+o.name+" gefragt. "+o.name+" sagt: „"+kurz(antwort,180)+"“";
-    S.mitMensch=[{tag:S.day,t:hh(S.time),du:"(dein Auftrag) "+kurz(a.was,100),ich:kurz(t,160)}].concat(S.mitMensch||[]).slice(0,10);
+    S.mitMensch=[{tag:S.day,t:hh(S.time),du:"(dein Auftrag) "+kurz(a.was,100),ich:kurz(t,160)}].concat(S.mitMensch||[]).slice(0,40);
     setTimeout(()=>{if(W.robots[me_.id])withBot(me_,()=>say(t,9000,true))},Math.max(0,(S.fx.talkUntil||0)-Date.now())+500)}
 }
 /* Ohne KI: kurz und schlicht, aber das Anliegen kommt trotzdem an. */
@@ -2689,6 +2700,7 @@ function setWorld(w){
       const e=einstieg();if(S.owner)e.done.hallo=1;if(S.notes&&S.notes.length)e.done.notiz=1;if(S.items&&S.items.length)e.done.geschenk=1;if(S.stats&&S.stats.loben)e.done.loben=1;
       S.begruesst=false;wunschIdee(true);startStadtWunsch();zielSetzen()})}
     /* 1.7.1: alte, für alle gleiche Begründungen durch eigene ersetzen. */
+    if(!b.menschWissen){b.menschWissen=(b.long||[]).concat(b.short||[]).filter(m=>/^chat-/.test(m.key||"")).map(m=>({text:m.text,tag:b.day||1})).slice(0,30)}
     if(!b.v171){b.v171=true;withBot(b,()=>{for(const x of S.stadtWuensche||[])if(STADTBAU[x.art]&&x.warum===STADTBAU[x.art].warum)x.warum=grundFuer(x.art)})}}
 }
 function getWorld(){return W}
