@@ -428,7 +428,7 @@ function building(k){
   const fm=facade(k,w,h,true),sm=facade(k,d,h,false),plain=mat(p.col),roof=mat(new T3.Color(p.col).multiplyScalar(.7));
   const mats=[sm,sm,roof,plain,frontPos?fm:plain,frontPos?plain:fm];
   const g=box(w,h,d,mats,cx,h/2,cz);g.userData.place=k;pickables.push(g);
-  if(p.home){const r=new T3.Mesh(new T3.ConeGeometry(Math.max(w,d)*.78,2,4),mat("#4a4440",{roughness:.8}));r.rotation.y=Math.PI/4;r.scale.set(1,1,d/w);r.position.set(cx,h+1,cz);r.castShadow=true;scene.add(r);r.userData.place=k;pickables.push(r)}
+  if(p.home){const r=new T3.Mesh(new T3.ConeGeometry(Math.max(w,d)*.78,2,4),mat("#4a4440",{roughness:.8}));r.rotation.y=Math.PI/4;r.scale.set(1,1,d/w);r.position.set(cx,h+1,cz);r.castShadow=true;scene.add(r);groundMats.push([r.material,r.material.color.clone()]);r.userData.place=k;pickables.push(r)}
   else box(w+.3,.4,d+.3,roof,cx,h+.2,cz);
   return{cx,cz,w,d,h,front:frontPos?1:-1};
 }
@@ -440,7 +440,7 @@ function buildWorld(){
   hemi=new T3.HemisphereLight("#dfe6ea","#5a5040",.6);scene.add(hemi);
   sun=new T3.DirectionalLight("#fff1dc",1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-50;sc.right=50;sc.top=40;sc.bottom=-40;sc.near=1;sc.far=150;sun.shadow.bias=-.0005;scene.add(sun);scene.add(sun.target);
   moon=new T3.DirectionalLight("#8fa6d8",0);moon.position.set(-30,40,20);scene.add(moon);
-  const ground=new T3.Mesh(new T3.PlaneGeometry(200,120),mat("#6f7d5e"));ground.rotation.x=-Math.PI/2;ground.position.x=20;ground.receiveShadow=true;scene.add(ground);
+  const ground=new T3.Mesh(new T3.PlaneGeometry(1200,1200),mat("#6f7d5e"));groundMats.push([ground.material,ground.material.color.clone()]);ground.rotation.x=-Math.PI/2;ground.position.x=20;ground.receiveShadow=true;scene.add(ground);
   const asphalt=mat("#3a3d42",{roughness:.95}),paving=mat("#8a857b"),curb=mat("#9d988e");
   const road=(x,y,w,h,m,hgt)=>{const[cx,cz]=P3(x+w/2,y+h/2);const r=box(w/20,hgt||.04,h/20,m,cx,(hgt||.04)/2,cz);r.castShadow=false;return r};
   road(66,574,2668,52,curb,.03);road(66,934,2668,52,curb,.03);road(70,578,2660,44,asphalt,.06);road(70,938,2660,44,asphalt,.06);for(const q of QUER)road(q-22,600,44,360,asphalt,.06);
@@ -449,7 +449,7 @@ function buildWorld(){
   // Mittellinie
   const dash=new T3.MeshBasicMaterial({color:"#c9c2b0"});for(let x=90;x<2720;x+=60){road(x,598,26,4,dash,.07);road(x,958,26,4,dash,.07)}
   // Park
-  const[pcx,pcz]=P3(285,805);const park=new T3.Mesh(new T3.PlaneGeometry(390/20,250/20),mat("#62764f"));park.rotation.x=-Math.PI/2;park.position.set(pcx,.03,pcz);park.receiveShadow=true;scene.add(park);
+  const[pcx,pcz]=P3(285,805);const park=new T3.Mesh(new T3.PlaneGeometry(390/20,250/20),mat("#62764f"));park.rotation.x=-Math.PI/2;groundMats.push([park.material,park.material.color.clone()]);park.position.set(pcx,.03,pcz);park.receiveShadow=true;scene.add(park);
   const[wx,wz]=P3(190,805);water=new T3.Mesh(new T3.CircleGeometry(1,32),new T3.MeshStandardMaterial({color:"#4b6f80",roughness:.15,metalness:.2}));water.rotation.x=-Math.PI/2;water.scale.set(3.9,2.2,1);water.position.set(wx,.05,wz);scene.add(water);
   [[140,720],[440,715],[452,896],[126,906],[330,700],[460,800]].forEach(([x,y])=>{const p=P3(x,y);tree(p[0],p[1],1)});
   bench(...P3(330,745),0);bench(...P3(395,885),Math.PI);
@@ -496,7 +496,7 @@ function buildWorld(){
   const rg=new T3.BufferGeometry(),N=1600,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=rr2(-30,30);pos[i*3+1]=rr2(0,25);pos[i*3+2]=rr2(-30,30)}rg.setAttribute("position",new T3.BufferAttribute(pos,3));
   rainPts=new T3.Points(rg,new T3.PointsMaterial({color:"#b8c6d4",size:.08,transparent:true,opacity:.6}));rainPts.visible=false;scene.add(rainPts);
   ray=new T3.Raycaster();
-  festDeko();
+  festDeko();buildSky();
 }
 /* Wimpelketten und Lichter am Dorfplatz, sichtbar während des Stadtfests. */
 let festG=null;
@@ -784,17 +784,103 @@ function flyTo(X,Z,dist){if(!camera)return;const off=camera.position.clone().sub
 function stepFly(dt){const f=camFly;f.t+=dt;const k=Math.min(1,f.t/f.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
   controls.target.lerpVectors(f.fT,f.tT,e);camera.position.lerpVectors(f.fP,f.tP,e);if(k>=1)camFly=null}
 const tmpV=T3?new T3.Vector3():null;
+/* ================= Himmel =================
+   Farbverlauf über den Tag, Sonne, ziehende Wolken, Sterne, Mond, Sternschnuppen, Schnee.
+   Alles hängt an der Kamera, damit der Himmel überall gleich weit weg wirkt. */
+const SKYKEYS=[ // Stunde, Zenit, Horizont, Sonnenlicht
+  [0,"#0b1430","#1f2b48","#8fa6d8"],[4.5,"#0d1633","#25304c","#8fa6d8"],[5.4,"#1c2442","#4b4660","#c98a6a"],
+  [6.2,"#33416e","#d9927a","#ff9a62"],[7,"#4f72aa","#e9b996","#ffc28a"],[8.5,"#3f77b8","#b3cddc","#fff0dc"],
+  [12,"#2f6cb5","#a9c8de","#fff6e8"],[16,"#3a72b3","#bfcdd2","#fff0dc"],[17.4,"#4a6aa0","#f2c08e","#ffc07a"],
+  [18.4,"#34417a","#ec8f6a","#ff8a52"],[19.3,"#232a52","#8a5a72","#d0706a"],[20.3,"#17214a","#3a3a5e","#8fa6d8"],
+  [21.5,"#0d1636","#23304e","#8fa6d8"],[24,"#0b1430","#1f2b48","#8fa6d8"]];
+const SKYC=!T3?[]:SKYKEYS.map(k=>[k[0],new T3.Color(k[1]),new T3.Color(k[2]),new T3.Color(k[3])]);
+const skyTmp=!T3?null:{z:new T3.Color(),h:new T3.Color(),s:new T3.Color()};
+function skyAt(h){let i=0;while(i<SKYC.length-2&&SKYC[i+1][0]<=h)i++;const a=SKYC[i],b=SKYC[i+1],t=Math.max(0,Math.min(1,(h-a[0])/(b[0]-a[0]))),e=t*t*(3-2*t);
+  skyTmp.z.copy(a[1]).lerp(b[1],e);skyTmp.h.copy(a[2]).lerp(b[2],e);skyTmp.s.copy(a[3]).lerp(b[3],e);return skyTmp}
 function skyColors(h){
   const k=h<5?0:h<7?(h-5)/2:h<18?1:h<21?1-(h-18)/3:0;
   const dusk=(h>=5&&h<8)||(h>=17&&h<21);
   return{k,sky:new T3.Color("#151a24").lerp(new T3.Color(dusk?"#c9a68c":"#b9c4cc"),k)};
 }
+let SKY=null;
+function softTex(w,h,draw){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t}
+function buildSky(){
+  const g=new T3.Group();g.renderOrder=-10;scene.add(g);
+  // Himmelskuppel mit Farbverlauf und Sonnenschein
+  const dome=new T3.Mesh(new T3.SphereGeometry(260,48,24),new T3.ShaderMaterial({side:T3.BackSide,depthWrite:false,fog:false,toneMapped:false,
+    uniforms:{zen:{value:new T3.Color()},hor:{value:new T3.Color()},sunCs:{value:new T3.Color()},sunD:{value:new T3.Vector3(0,1,0)},sunA:{value:1},grey:{value:0}},
+    vertexShader:"varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}",
+    fragmentShader:"uniform vec3 zen,hor,sunCs,sunD;uniform float sunA,grey;varying vec3 vP;void main(){vec3 vD=normalize(vP);float y=vD.y;float t=smoothstep(-.02,.5,y);vec3 c=pow(mix(hor,zen,t),vec3(2.2));vec3 sunC=pow(sunCs,vec3(2.2));float d=max(dot(vD,normalize(sunD)),0.);float hz=1.-abs(y);c+=sunC*(pow(d,6.)*.35*hz*hz+pow(d,60.)*.25)*sunA;c=mix(c,sunC*1.08,smoothstep(.9993,.9997,d)*sunA*(1.-grey*.9));float l=dot(c,vec3(.3,.55,.15));c=mix(c,vec3(l)*vec3(.97,.99,1.03),grey*.8);gl_FragColor=vec4(c,1.);\n#include <encodings_fragment>\n}"}));
+  dome.renderOrder=-10;g.add(dome);
+  // Sterne
+  const N=1400,sp=new Float32Array(N*3),ss=new Float32Array(N),sph=new Float32Array(N);
+  for(let i=0;i<N;i++){const u=Math.random(),th=Math.random()*Math.PI*2,y=.06+u*.94,r=Math.sqrt(1-y*y);sp[i*3]=Math.cos(th)*r*240;sp[i*3+1]=y*240;sp[i*3+2]=Math.sin(th)*r*240;ss[i]=Math.random()<.08?3.2:1+Math.random()*1.4;sph[i]=Math.random()*6.28}
+  const sg=new T3.BufferGeometry();sg.setAttribute("position",new T3.BufferAttribute(sp,3));sg.setAttribute("sz",new T3.BufferAttribute(ss,1));sg.setAttribute("ph",new T3.BufferAttribute(sph,1));
+  const stars=new T3.Points(sg,new T3.ShaderMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false,uniforms:{a:{value:0},t:{value:0},px:{value:1}},
+    vertexShader:"attribute float sz,ph;uniform float t,px;varying float vA;void main(){vA=.65+.35*sin(t*(1.3+ph*.4)+ph*7.);gl_PointSize=sz*px;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:"uniform float a;varying float vA;void main(){vec2 p=gl_PointCoord-.5;float d=length(p);float s=smoothstep(.5,.0,d);gl_FragColor=vec4(vec3(1.,.97,.9),s*s*a*vA);}"}));
+  stars.renderOrder=-9;g.add(stars);
+  // Mond mit Schein
+  const moonS=new T3.Sprite(new T3.SpriteMaterial({map:softTex(256,256,(c,w)=>{const m=w/2;let gr=c.createRadialGradient(m,m,10,m,m,m);gr.addColorStop(0,"rgba(220,228,255,.55)");gr.addColorStop(.25,"rgba(190,205,245,.18)");gr.addColorStop(1,"rgba(190,205,245,0)");c.fillStyle=gr;c.fillRect(0,0,w,w);
+    c.fillStyle="#f3efe2";c.beginPath();c.arc(m,m,26,0,7);c.fill();c.fillStyle="rgba(170,170,160,.35)";[[-8,-6,7],[9,5,5],[-2,11,4],[6,-12,3]].forEach(([x,y,r])=>{c.beginPath();c.arc(m+x,m+y,r,0,7);c.fill()})}),transparent:true,depthWrite:false,fog:false,toneMapped:false}));
+  moonS.scale.set(46,46,1);moonS.renderOrder=-8;g.add(moonS);
+  // Sternschnuppe
+  const shoot=new T3.Sprite(new T3.SpriteMaterial({map:softTex(256,16,(c,w,h)=>{const gr=c.createLinearGradient(0,0,w,0);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.85,"rgba(230,238,255,.7)");gr.addColorStop(1,"rgba(255,255,255,1)");c.fillStyle=gr;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2-3);c.lineTo(w,h/2+3);c.fill()}),transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:T3.AdditiveBlending}));
+  shoot.scale.set(40,2.5,1);shoot.visible=false;shoot.renderOrder=-7;g.add(shoot);
+  // Wolken: weiche Haufen aus mehreren Bällchen, flache Unterseite
+  const cloudTex=[0,1,2,3].map(v=>softTex(256,128,(c,w,h)=>{const n=7+v*2;for(let i=0;i<n;i++){const x=w*(.18+.64*Math.random()),y=h*(.5+Math.random()*.2),r=h*(.16+.18*Math.random()*(1-Math.abs(x/w-.5)));const gr=c.createRadialGradient(x,y-r*.2,0,x,y,r);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.7,"rgba(255,255,255,.9)");gr.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=gr;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+    const sh=c.createLinearGradient(0,h*.35,0,h*.85);sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(1,"rgba(60,70,90,.45)");c.globalCompositeOperation="source-atop";c.fillStyle=sh;c.fillRect(0,0,w,h)}));
+  const clouds=[];for(let i=0;i<44;i++){const m=new T3.SpriteMaterial({map:cloudTex[i%4],transparent:true,depthWrite:false,fog:false,toneMapped:false,opacity:0});const s=new T3.Sprite(m);
+    const a=i/30*Math.PI*2*2.3+Math.random()*.5,r=170+Math.random()*50,sc=34+Math.random()*40;s.userData={a,r,y:10+Math.random()*48,sc,v:(.004+Math.random()*.004),dense:i>=26};s.scale.set(sc,sc*.5,1);s.renderOrder=-6;g.add(s);clouds.push(s)}
+  // Schnee
+  const SN=2600,snp=new Float32Array(SN*3),snd=[];for(let i=0;i<SN;i++){snp[i*3]=rr2(-35,35);snp[i*3+1]=rr2(0,28);snp[i*3+2]=rr2(-35,35);snd.push(Math.random()*6.28)}
+  const sng=new T3.BufferGeometry();sng.setAttribute("position",new T3.BufferAttribute(snp,3));
+  const snow=new T3.Points(sng,new T3.PointsMaterial({map:softTex(32,32,(c,w)=>{const gr=c.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.5,"rgba(255,255,255,.7)");gr.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=gr;c.fillRect(0,0,w,w)}),size:.45,transparent:true,depthWrite:false,opacity:.9}));
+  snow.visible=false;scene.add(snow);
+  SKY={g,dome,stars,moonS,shoot,clouds,snow,snd,shootT:8,shootOn:null,cover:0,sunDir:new T3.Vector3()};
+}
+/* Vorschau: ?zeit=18.5&wetter=schnee|regen|bewoelkt|klar */
+const SKYOV=(()=>{const q=new URLSearchParams(location.search);const z=q.get("zeit"),w=q.get("wetter");return{h:z!=null?+z:null,w}})();
+function skyWeather(){const w=SKYOV.w;if(w)return{type:w==="regen"?"Regen":w==="bewoelkt"?"bewölkt":w==="schnee"?"Schnee":"klar",rain:w==="regen",snow:w==="schnee"};const W_=WD.weather;return{type:W_.type,rain:!!W_.rain,snow:!!W_.snow}}
+function updSky(h,dt,T){
+  if(!SKY)return skyColors(h);const wx=skyWeather();
+  const grey=wx.rain?.85:wx.snow?.7:wx.type==="Regen"?.6:wx.type==="bewölkt"?.45:wx.type==="Schnee"?.55:0;
+  const c=skyAt(h),k=skyColors(h).k;
+  const u=SKY.dome.material.uniforms;u.zen.value.copy(c.z);u.hor.value.copy(c.h);u.sunCs.value.copy(c.s);u.grey.value=grey;
+  // Sonnenstand: Aufgang 6 Uhr im Osten, Untergang 18 Uhr im Westen
+  const ang=(h-6)/12*Math.PI;SKY.sunDir.set(-Math.cos(ang)*60,Math.sin(ang)*70,30).normalize();u.sunD.value.copy(SKY.sunDir);u.sunA.value=Math.max(0,Math.min(1,(SKY.sunDir.y+.12)*5))*(1-grey*.8);
+  SKY.g.position.copy(camera.position);
+  const night=1-k;const starA=Math.max(0,night*1.15-.15)*(1-grey*.95);SKY.stars.material.uniforms.a.value=starA;SKY.stars.material.uniforms.t.value=T;SKY.stars.material.uniforms.px.value=renderer.getPixelRatio()*1.6;
+  SKY.stars.rotation.y=h/24*Math.PI*2*.25;
+  // Mond: steht nachts im Süden, wandert langsam
+  const ma=((h+6)%24)/12*Math.PI;SKY.moonS.position.set(-Math.cos(ma)*170,Math.max(-40,Math.sin(ma)*40)+12,-150);SKY.moonS.material.opacity=Math.max(0,night*1.2-.2)*(1-grey*.85);SKY.moonS.visible=SKY.moonS.material.opacity>.01;
+  // Wolken
+  const cloudAmt=wx.rain||wx.snow?1:grey>.4?.85:.45;const lum=skyTmp.h.clone().lerp(new T3.Color("#ffffff"),k*.55*(1-grey*.6));
+  lum.multiplyScalar(.55+.45*k);if(grey>0)lum.lerp(new T3.Color(wx.rain?"#8d939b":"#b9bec4").multiplyScalar(.35+.65*k),grey*.7);
+  for(const s of SKY.clouds){const d=s.userData;d.a+=dt*d.v*(wx.rain?2:1);s.position.set(Math.cos(d.a)*d.r,d.y,Math.sin(d.a)*d.r);
+    const want=(d.dense?(cloudAmt>.6?1:0):1)*(cloudAmt>.6?.95:.8);s.material.opacity+=(want-s.material.opacity)*Math.min(1,dt*.8+(SKYOV.w?1:0));s.material.color.copy(lum);
+    const sc=d.sc*(grey>.4?1.35:1);s.scale.set(sc,sc*.5,1)}
+  // Sternschnuppe ab und zu
+  if(starA>.4&&!SKY.shootOn){SKY.shootT-=dt*(SKYOV.h!=null?6:1);if(SKY.shootT<0){const a=Math.random()*Math.PI*2;SKY.shootOn={t:0,a,p:new T3.Vector3(Math.cos(a)*170,110+Math.random()*50,Math.sin(a)*170),v:new T3.Vector3(-Math.sin(a)*90,-35,Math.cos(a)*90)};SKY.shootT=rr2(25,70)}}
+  if(SKY.shootOn){const o=SKY.shootOn;o.t+=dt;SKY.shoot.visible=true;SKY.shoot.position.copy(o.p).addScaledVector(o.v,o.t);
+    const p1=SKY.shoot.position.clone().add(SKY.g.position).project(camera),p0=SKY.shoot.position.clone().sub(o.v).add(SKY.g.position).project(camera);SKY.shoot.material.rotation=Math.atan2((p1.y-p0.y),(p1.x-p0.x)*camera.aspect);
+    SKY.shoot.material.opacity=Math.sin(Math.min(1,o.t/.9)*Math.PI)*starA;if(o.t>.9){SKY.shootOn=null;SKY.shoot.visible=false}}
+  // Schnee
+  SKY.snow.visible=!!wx.snow;if(wx.snow){const p=SKY.snow.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*1.6;if(y<0)y=28;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(T*.8+SKY.snd[i])*dt*.4)}p.needsUpdate=true;SKY.snow.position.set((controls.target.x+camera.position.x)/2,0,(controls.target.z+camera.position.z)/2);SKY.snow.material.color.setScalar(.55+.45*k)}
+  SKY.cover+=((wx.snow||wx.type==="Schnee"?.75:0)-SKY.cover)*Math.min(1,dt*.05+(SKYOV.w?1:0));
+  if(groundMats.length)groundMats.forEach(([m,base])=>m.color.copy(base).lerp(SNOWC,SKY.cover));
+  // Nebel und Licht passend zum Himmel
+  const fogS=c.h.clone();{const l=fogS.r*.3+fogS.g*.55+fogS.b*.15;fogS.lerp(new T3.Color(l,l,l*1.03),grey*.8)}scene.background=fogS;scene.fog.color.copy(fogS);
+  sun.color.copy(c.s);hemi.color.copy(c.z).lerp(new T3.Color("#ffffff"),.55);hemi.groundColor.set("#5a5040").lerp(new T3.Color("#c8ccd2"),SKY.cover*.6);
+  return{k};
+}
+const groundMats=[],SNOWC=T3?new T3.Color("#e9eef2"):null;
 function frame(t){
   const dt=Math.min(.25,(t-lastFrame)/1000);lastFrame=t;const T=t/1000;
   if(renderer&&WD&&$("builder").hidden){
     ensureObjs();updDeko();animDeko(T);
-    const h=wHour(),sc=skyColors(h);scene.background=sc.sky;scene.fog.color.copy(sc.sky);
-    const ang=(h-6)/12*Math.PI;const tx=controls.target.x,tz=controls.target.z;sun.target.position.set(tx,0,tz);sun.position.set(tx+Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),tz+30);sun.intensity=1.15*sc.k*(WD.weather.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
+    const h=SKYOV.h!=null?SKYOV.h:wHour(),sc=updSky(h,dt,T),wx=skyWeather();
+    const ang=(h-6)/12*Math.PI;const tx=controls.target.x,tz=controls.target.z;sun.target.position.set(tx,0,tz);sun.position.set(tx+Math.cos(ang)*-60,Math.max(4,Math.sin(ang)*70),tz+30);sun.intensity=1.15*sc.k*(wx.type==="klar"?1:.55);hemi.intensity=.25+.45*sc.k;moon.intensity=.25*(1-sc.k);
     const night=1-sc.k;nightMats.forEach(m=>m.emissiveIntensity=night*1.1);lampMats.forEach(m=>m.emissiveIntensity=night*2);lampLights.forEach(L=>L.intensity=night*1.4);
     if(festG){festG.visible=!!(WD.stadt&&WD.stadt.fest);if(festG.visible)festG.children.forEach((c,i)=>{if(c.geometry.type==="ConeGeometry")c.rotation.z=Math.sin(T*2.2+i)*.15})}
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
@@ -802,7 +888,7 @@ function frame(t){
     if(rhZeiger){const[hH,hM,f]=rhZeiger;hH.rotation.z=-f*(h%12)/12*Math.PI*2;hM.rotation.z=-f*(h%1)*Math.PI*2}
     if(rhGlocke){const feier=!!(WD.stadt&&WD.stadt.wahlfeier),m=(h%1)*60;rhGlocke.rotation.z=(feier||m<.5)?Math.sin(T*5)*.45:0}
     const washing=WD.robots.some(r=>r.state==="at"&&r.place==="waschanlage");brushes.forEach((b,i)=>{if(washing)b.rotation.y+=dt*(i?9:-9)});
-    rainPts.visible=!!WD.weather.rain;if(rainPts.visible){const p=rainPts.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*18;if(y<0)y=25;p.setY(i,y)}p.needsUpdate=true;rainPts.position.set(controls.target.x,0,controls.target.z)}
+    rainPts.visible=!!wx.rain;if(rainPts.visible){const p=rainPts.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*18;if(y<0)y=25;p.setY(i,y)}p.needsUpdate=true;rainPts.position.set(controls.target.x,0,controls.target.z)}
     blinkT-=dt;let blink=false;if(blinkT<0){blink=true;if(blinkT<-.12)blinkT=rr2(3,6)}
     const now=Date.now();
     for(const[id,o]of ROB){if(!o.obj)continue;const r=o.d;const mv=glide(o,r.x,r.y,dt);
@@ -816,7 +902,7 @@ function frame(t){
       v.obj.setFace(v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(v.obj,{x:v.x,y:v.y,state:mv||g.state==="walk"?"walk":g.state,micro:false,hidden:g.hidden},dt,T)}
     const mine=MYID&&ROB.get(MYID);
     if(camFly)stepFly(dt);else if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
-    controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.near=cd+25;scene.fog.far=cd*2.2+90}renderer.render(scene,camera);
+    controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.far=Math.min(210,cd*2.2+90);scene.fog.near=Math.min(cd+20,scene.fog.far*.55)}renderer.render(scene,camera);
     drawLabels(T);
   }
   requestAnimationFrame(frame);
@@ -883,7 +969,7 @@ function renderUI(){
   if(!S){
     $("title").textContent="Robo-Stadt";$("hName").textContent="Du schaust zu";$("hMood").textContent="";
     $("hDoing").textContent=others?others+(others>1?" Roboter leben":" Roboter lebt")+" hier, dazu die Nachbarn Kiko, Bolzen und Summ.":"Noch lebt hier nur die Nachbarschaft: Kiko, Bolzen und Summ.";
-    $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
+    $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.snow?"Schneefall":WD.weather.type;
     $("quote").hidden=true;
     renderRathaus();
     $("guestNote").innerHTML=stageFree?"Du siehst die gemeinsame Stadt. Erschaffe deinen eigenen Roboter, dann lebt er hier rund um die Uhr mit den anderen.":"Die Stadt ist voll: alle "+HOMESLOTS.length+" Häuser sind bewohnt. Du kannst trotzdem zuschauen.";
@@ -893,7 +979,7 @@ function renderUI(){
   $("hCoins").parentElement.hidden=false;$("hClean").parentElement.hidden=false;$("hRust").parentElement.hidden=false;$("quote").hidden=false;
   $("title").textContent=S.name;$("hName").textContent=S.name;
   const ml=S.moodLabel;$("hMood").textContent=ml;$("moodName").textContent=ml;$("hCoins").textContent=S.coins;$("hClean").textContent=Math.round(100-S.dirt);$("hRust").textContent=Math.round(S.rust);
-  $("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
+  $("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.snow?"Schneefall":WD.weather.type;
   $("hDoing").textContent=S.doing;renderPlay();
   $("quote").textContent=S.thoughts[0]?"„"+S.thoughts[0].text+"“":"";
   $("needs").innerHTML=Object.entries(NEEDS).map(([k,[n,c]])=>{const v=Math.round(S.needs[k]);return`<div class="row"><span>${n}</span><div class="bar"><i style="width:${v}%;background:${v<20?"var(--bad)":c}"></i></div><b>${v}</b></div>`}).join("");
