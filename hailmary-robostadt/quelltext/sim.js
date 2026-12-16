@@ -71,7 +71,22 @@ const HOMESLOTS=["h3","h4","h7","h8","h9","h10","h6","h5","h11","h17","h12","h18
 const DOING={rathaus:"ist im Rathaus",home:"ruht sich zu Hause aus",bibliothek:"liest in der Bibliothek",kino:"sitzt im Kino",restaurant:"isst im Restaurant",park:"streift durch den Park",platz:"sitzt am Dorfplatz",atelier:"arbeitet im Atelier",markt:"bummelt über den Markt",bowling:"spielt Bowling",bahnhof:"steht am Bahnhof",waschanlage:"ist in der Waschanlage",werkstatt:"ist in der Werkstatt"};
 const ACTN={rathaus:"Ins Rathaus",home:"Ausruhen",bibliothek:"Lesen",kino:"Kinogehen",restaurant:"Essengehen",park:"Spazieren im Park",platz:"Leutetreffen",atelier:"Arbeiten im Atelier",markt:"Verkaufen",bowling:"Bowling",bahnhof:"Ausflüge",waschanlage:"Waschen",werkstatt:"Reparieren"};
 const LINES={rathaus:["Mal sehen, was am Brett hängt.","Die Glocke schlägt gleich.","Ordnung muss sein."],home:["Ruhe tut gut.","Ich sortiere meine Gedanken."],bibliothek:["Ein Buch über alte Brücken.","Hier ist es still.","Ich lese über Züge."],restaurant:["Die Suppe ist heute gut.","Noch ein Glas Öl, bitte."],park:["Die Ente ist wieder da.","Das Laub raschelt.","Eine Runde um den Teich."],platz:["Der Brunnen klingt beruhigend.","Mal sehen, wer heute vorbeikommt."],atelier:["Das Licht ist gut heute.","Noch ein Strich, dann ist es fertig.","Ich probiere etwas Neues."],markt:["Viel los heute.","Was die wohl verkaufen?"],bowling:["Die Kugel ist schwer.","Konzentration."],bahnhof:["Wohin der Zug wohl fährt?"],werkstatt:["Riecht nach Öl hier."]};
-const FILMS=["Die stille Fabrik","Signal aus dem Norden","Der letzte Zug nach Ostende","Rost und Regen"];
+/* Kinoprogramm (seit 1.24.0): selbst erfundene Filme, alle drei Tage laufen drei andere. */
+const FILMKATALOG=[
+  {titel:"Die stille Fabrik",genre:"Drama",zeile:"Als die Maschinen schwiegen, begann das Zuhören.",motiv:"fabrik",farben:["#2d3a46","#e8a33d"]},
+  {titel:"Signal aus dem Norden",genre:"Science-Fiction",zeile:"Jemand funkt zurück.",motiv:"signal",farben:["#14213d","#7fe3ff"]},
+  {titel:"Der letzte Zug nach Ostende",genre:"Krimi",zeile:"Ein Abteil. Sechs Fahrgäste. Ein fehlender Koffer.",motiv:"zug",farben:["#3b1f1f","#f2c14e"]},
+  {titel:"Rost und Regen",genre:"Liebesfilm",zeile:"Manche Geschichten brauchen Zeit, um anzusetzen.",motiv:"regen",farben:["#33414d","#ff8fb1"]},
+  {titel:"Der Leuchtturmwärter",genre:"Abenteuer",zeile:"Eine Nacht. Ein Sturm. Ein Licht.",motiv:"leuchtturm",farben:["#0f2a3a","#ffd27a"]},
+  {titel:"Kurbelherz",genre:"Komödie",zeile:"Wer zu viel aufzieht, läuft zu lange.",motiv:"herz",farben:["#5a1f3d","#ffcf4a"]},
+  {titel:"Unter dem Kupfermond",genre:"Fantasy",zeile:"Einmal im Jahr leuchtet die Stadt anders.",motiv:"mond",farben:["#1d1a33","#e08a4a"]},
+  {titel:"Schrauben im Schnee",genre:"Familienfilm",zeile:"Der kälteste Winter. Die wärmste Werkstatt.",motiv:"schnee",farben:["#20384a","#e9f2f7"]},
+  {titel:"Die Uhr am Rathaus",genre:"Krimi",zeile:"Sie ging eine Minute vor. Seit 30 Jahren.",motiv:"uhr",farben:["#2a2420","#d6b26a"]},
+  {titel:"Ölwechsel",genre:"Roadmovie",zeile:"1000 Kilometer. Ein Tank. Zwei alte Freunde.",motiv:"strasse",farben:["#3a2a18","#ff9a3d"]},
+  {titel:"Das Gewächshaus",genre:"Drama",zeile:"Was wächst, wenn niemand hinsieht?",motiv:"pflanze",farben:["#1f3a2a","#9be27a"]},
+  {titel:"Antenne 7",genre:"Science-Fiction",zeile:"Sie empfängt Dinge, die noch nicht passiert sind.",motiv:"antenne",farben:["#1a1f2e","#b88cff"]}];
+const FILMS=FILMKATALOG.map(f=>f.titel);
+function filmeJetzt(){const n=FILMKATALOG.length,r=Math.floor((W.day||1)/3);return[0,1,2].map(i=>FILMKATALOG[(r*3+i)%n])}
 const TRICKS=["Pirouette","Rückwärtsfahren auf einem Rad","Zeitlupen-Winken","Kopfnicken im Takt"];
 const SOUV=[["am Meer","eine Muschel"],["in den Bergen","einen Bergkristall"],["in der großen Stadt","eine Fahrkarte"],["im Wald","einen Tannenzapfen"],["an einem See","einen glatten Stein"]];
 const isOpen=(k,h)=>{const o=PL[k].open;return h>=o[0]&&h<o[1]&&!kaputt(k)};
@@ -313,7 +328,7 @@ function onArrive(k){
   if(k==="markt"&&S.bilder>0){const g=S.bilder*3;buchen(g,(S.bilder>1?S.bilder+" Skizzen":"1 Skizze")+" auf dem Markt verkauft");say((S.bilder>1?S.bilder+" Skizzen":"Eine Skizze")+" verkauft. +"+g+" Münzen.");beep("coin");feel(.15,.15);setEx("happy");remember("verkauf","Skizzen auf dem Markt verkauft",.6);log("Skizzen für "+g+" Münzen verkauft.");S.bilder=0;for(const x of S.skizzen||[])if(!x.verkauft){x.verkauft=true;x.verkauftTag=S.day}S.workRev=(S.workRev||0)+1;selbstKaufen();return}
   if(k==="bahnhof"){S.me.state="trip";S.me.hidden=true;S.me.until=S.time+Math.round(rr2(90,180));{const rw=wuensche().find(w=>w.art==="reise");S.me.trip=rw?SOUV.find(x=>x[0]===rw.ziel)||rnd(SOUV):rnd(SOUV)}trainRun();say("Ich fahre ein Stück mit dem Zug.");log("Mit dem Zug weggefahren.");S.lastTrip=S.day;stat("ausflug");return}
   if(k==="waschanlage"){const love=S.traits.wasch;say(love>.2?"Endlich! Bürsten!":love<-.2?"Na gut. Aber nur kurz.":"Einmal sauber, bitte.");return}
-  if(k==="kino"){S.me.film=rnd(FILMS);say("Heute läuft „"+S.me.film+"“.",3500)}
+  if(k==="kino"){S.me.film=rnd(filmeJetzt()).titel;say("Heute läuft „"+S.me.film+"“.",3500)}
   else if(k==="bibliothek"&&buecher.verfuegbar())bibliothekAnkunft();
   else if(LINES[k]&&Math.random()<.5)say(pickLine(LINES[k]));
 }
@@ -2237,7 +2252,7 @@ ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
-Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()}
+Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
@@ -2879,6 +2894,7 @@ function stadtView(){
   const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,form:p.form||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
   return{
     display:{takt:DISPLAY_TAKT,folien:displayFolien()},
+    kino:{filme:filmeJetzt()},
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,

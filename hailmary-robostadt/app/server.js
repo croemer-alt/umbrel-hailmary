@@ -43261,7 +43261,25 @@ var require_sim = __commonJS({
     var DOING = { rathaus: "ist im Rathaus", home: "ruht sich zu Hause aus", bibliothek: "liest in der Bibliothek", kino: "sitzt im Kino", restaurant: "isst im Restaurant", park: "streift durch den Park", platz: "sitzt am Dorfplatz", atelier: "arbeitet im Atelier", markt: "bummelt \xFCber den Markt", bowling: "spielt Bowling", bahnhof: "steht am Bahnhof", waschanlage: "ist in der Waschanlage", werkstatt: "ist in der Werkstatt" };
     var ACTN = { rathaus: "Ins Rathaus", home: "Ausruhen", bibliothek: "Lesen", kino: "Kinogehen", restaurant: "Essengehen", park: "Spazieren im Park", platz: "Leutetreffen", atelier: "Arbeiten im Atelier", markt: "Verkaufen", bowling: "Bowling", bahnhof: "Ausfl\xFCge", waschanlage: "Waschen", werkstatt: "Reparieren" };
     var LINES = { rathaus: ["Mal sehen, was am Brett h\xE4ngt.", "Die Glocke schl\xE4gt gleich.", "Ordnung muss sein."], home: ["Ruhe tut gut.", "Ich sortiere meine Gedanken."], bibliothek: ["Ein Buch \xFCber alte Br\xFCcken.", "Hier ist es still.", "Ich lese \xFCber Z\xFCge."], restaurant: ["Die Suppe ist heute gut.", "Noch ein Glas \xD6l, bitte."], park: ["Die Ente ist wieder da.", "Das Laub raschelt.", "Eine Runde um den Teich."], platz: ["Der Brunnen klingt beruhigend.", "Mal sehen, wer heute vorbeikommt."], atelier: ["Das Licht ist gut heute.", "Noch ein Strich, dann ist es fertig.", "Ich probiere etwas Neues."], markt: ["Viel los heute.", "Was die wohl verkaufen?"], bowling: ["Die Kugel ist schwer.", "Konzentration."], bahnhof: ["Wohin der Zug wohl f\xE4hrt?"], werkstatt: ["Riecht nach \xD6l hier."] };
-    var FILMS = ["Die stille Fabrik", "Signal aus dem Norden", "Der letzte Zug nach Ostende", "Rost und Regen"];
+    var FILMKATALOG = [
+      { titel: "Die stille Fabrik", genre: "Drama", zeile: "Als die Maschinen schwiegen, begann das Zuh\xF6ren.", motiv: "fabrik", farben: ["#2d3a46", "#e8a33d"] },
+      { titel: "Signal aus dem Norden", genre: "Science-Fiction", zeile: "Jemand funkt zur\xFCck.", motiv: "signal", farben: ["#14213d", "#7fe3ff"] },
+      { titel: "Der letzte Zug nach Ostende", genre: "Krimi", zeile: "Ein Abteil. Sechs Fahrg\xE4ste. Ein fehlender Koffer.", motiv: "zug", farben: ["#3b1f1f", "#f2c14e"] },
+      { titel: "Rost und Regen", genre: "Liebesfilm", zeile: "Manche Geschichten brauchen Zeit, um anzusetzen.", motiv: "regen", farben: ["#33414d", "#ff8fb1"] },
+      { titel: "Der Leuchtturmw\xE4rter", genre: "Abenteuer", zeile: "Eine Nacht. Ein Sturm. Ein Licht.", motiv: "leuchtturm", farben: ["#0f2a3a", "#ffd27a"] },
+      { titel: "Kurbelherz", genre: "Kom\xF6die", zeile: "Wer zu viel aufzieht, l\xE4uft zu lange.", motiv: "herz", farben: ["#5a1f3d", "#ffcf4a"] },
+      { titel: "Unter dem Kupfermond", genre: "Fantasy", zeile: "Einmal im Jahr leuchtet die Stadt anders.", motiv: "mond", farben: ["#1d1a33", "#e08a4a"] },
+      { titel: "Schrauben im Schnee", genre: "Familienfilm", zeile: "Der k\xE4lteste Winter. Die w\xE4rmste Werkstatt.", motiv: "schnee", farben: ["#20384a", "#e9f2f7"] },
+      { titel: "Die Uhr am Rathaus", genre: "Krimi", zeile: "Sie ging eine Minute vor. Seit 30 Jahren.", motiv: "uhr", farben: ["#2a2420", "#d6b26a"] },
+      { titel: "\xD6lwechsel", genre: "Roadmovie", zeile: "1000 Kilometer. Ein Tank. Zwei alte Freunde.", motiv: "strasse", farben: ["#3a2a18", "#ff9a3d"] },
+      { titel: "Das Gew\xE4chshaus", genre: "Drama", zeile: "Was w\xE4chst, wenn niemand hinsieht?", motiv: "pflanze", farben: ["#1f3a2a", "#9be27a"] },
+      { titel: "Antenne 7", genre: "Science-Fiction", zeile: "Sie empf\xE4ngt Dinge, die noch nicht passiert sind.", motiv: "antenne", farben: ["#1a1f2e", "#b88cff"] }
+    ];
+    var FILMS = FILMKATALOG.map((f) => f.titel);
+    function filmeJetzt() {
+      const n = FILMKATALOG.length, r = Math.floor((W.day || 1) / 3);
+      return [0, 1, 2].map((i) => FILMKATALOG[(r * 3 + i) % n]);
+    }
     var TRICKS = ["Pirouette", "R\xFCckw\xE4rtsfahren auf einem Rad", "Zeitlupen-Winken", "Kopfnicken im Takt"];
     var SOUV = [["am Meer", "eine Muschel"], ["in den Bergen", "einen Bergkristall"], ["in der gro\xDFen Stadt", "eine Fahrkarte"], ["im Wald", "einen Tannenzapfen"], ["an einem See", "einen glatten Stein"]];
     var isOpen = (k, h) => {
@@ -43812,7 +43830,7 @@ var require_sim = __commonJS({
         return;
       }
       if (k === "kino") {
-        S.me.film = rnd(FILMS);
+        S.me.film = rnd(filmeJetzt()).titel;
         say("Heute l\xE4uft \u201E" + S.me.film + "\u201C.", 3500);
       } else if (k === "bibliothek" && buecher.verfuegbar()) bibliothekAnkunft();
       else if (LINES[k] && Math.random() < 0.5) say(pickLine(LINES[k]));
@@ -47801,7 +47819,7 @@ ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
-Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()}
+Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
@@ -49057,6 +49075,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       });
       return {
         display: { takt: DISPLAY_TAKT, folien: displayFolien() },
+        kino: { filme: filmeJetzt() },
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
