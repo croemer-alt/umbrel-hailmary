@@ -1718,7 +1718,7 @@ function wakeUp(why){
   S.muede=0;
   think("Ein neuer Tag.");S.letzteBegegnung=S.time;S.einsam=false;
   if(ziele().length<2&&Math.random()<.7&&!(S.zielVonKi&&Date.now()-S.zielVonKi<16*3600000))zielSetzen();
-  anliegenAufraeumen();
+  anliegenAufraeumen();anliegenVonSelbst();
   if(S.vorsatz&&S.day>S.vorsatz.bis+1){log("Mein Vorsatz „"+S.vorsatz.text+"“ ist ausgelaufen.");S.vorsatz=null}
   tagesplanMachen();
   if(Math.random()<.35)wunschIdee(false);
@@ -2193,12 +2193,13 @@ Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schlü
 ${opts}
 ${zwischen?"Du bist gerade "+PN(hier)+" und eigentlich noch eine Weile hier. Schau dich um: Willst du bleiben (dann "+hier+" als ziel) oder lieber woanders hin, weil sich etwas geändert hat? Bleiben ist völlig in Ordnung.\n":""}Entscheide, was du WILLST, nach Gefühlen und Bedürfnissen. Erst entscheiden, dann sprechen.${S.geldSorge?" Dein Geld ist knapp, das drückt: Arbeiten ist dir gerade wichtiger als Vergnügen.":""} Wiederhole keinen Gedanken, auch nicht sinngemäß.
 ${S.vorhaben?"":"Wenn du dir gerade etwas zum Bauen vornimmst (selten, nur aus echtem Wunsch), trag es unter vorhaben ein, sonst lass vorhaben weg."}
-Antworte NUR mit JSON: {"ziel":"Schlüssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer"${S.vorhaben?"":',"vorhaben":{"art":"eins von: '+Object.keys(BAUWERKE).join(", ")+'","titel":"kurzer eigener Name","warum":"weil …"}'}}`;
+${(S.anliegen||[]).length?"":"Fällt dir gerade jemand Bestimmtes ein, den du gezielt aufsuchen willst, weil du ihm etwas sagen oder ihn etwas fragen willst (selten, nur aus echtem Anlass), trag es unter anliegen ein, sonst lass es weg.\n"}Antworte NUR mit JSON: {"ziel":"Schlüssel","gedanke":"1 Satz Ich-Form, warum","sagt":"kurzer Satz laut, oder leer","anliegen":{"an":"Name","was":"…"}${S.vorhaben?"":',"vorhaben":{"art":"eins von: '+Object.keys(BAUWERKE).join(", ")+'","titel":"kurzer eigener Name","warum":"weil …"}'}}`;
   let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
   withBot(bot,()=>{
     R_.aiBusy=false;if(!W.robots[bot.id]||me.state!=="at")return;
     if(me.until>S.time+600)me.until=zwischen?rest:S.time;
     if(j&&j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"ki");
+    if(j&&j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was&&!(S.anliegen||[]).length)anliegenNeu(j.anliegen.an,j.anliegen.was,"selbst");
     const ok=j&&list.find(x=>x.k===j.ziel&&x.afford);
     if(j&&j.ziel&&!ok)think("Die Welt sagt nein: "+(PL[j.ziel]?PL[j.ziel].n+" geht gerade nicht":"diesen Ort gibt es nicht")+".");
     if(zwischen&&(!ok||ok.k===hier)){if(ok){if(j.gedanke)think(String(j.gedanke).slice(0,220),true);if(j.sagt)say(String(j.sagt).slice(0,140))}return}
@@ -2418,8 +2419,9 @@ Aufgaben:
 1. Denk ehrlich über den Tag nach, in 2-3 Sätzen Ich-Form, in deiner Art zu reden. Nur was wirklich passiert ist.
 2. Wie prägend war der Tag? 0 = ruhiger Alltag, 1 = etwas hat dich beschäftigt, 2 = ein großes Erlebnis (Streit, neuer Freund, Ziel erreicht, Wahl, Enttäuschung), 3 = etwas hat dich tief verändert.
 3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 höchstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend ändern. Herkunft bleibt. Gib den kompletten Steckbrief zurück (unveränderte Teile wörtlich gleich).
+5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit klären, ihn vermisst hast, etwas Gelerntes erzählen, eine Frage, die dich beschäftigt), trag es unter anliegen ein. Sonst leer lassen.
 4. Nimm dir, wenn du willst, einen Vorsatz für die nächsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem versöhnen, öfter an einen Ort, für etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
-Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0}`;
+Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
   let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
   withBot(bot,()=>{
     R_.nachtBusy=false;if(!W.robots[bot.id]||!j)return;
@@ -2441,6 +2443,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz
       const tage=Math.max(1,Math.min(5,Math.round(+vs.tage||3)));
       S.vorsatz={text:chStr(vs.text,140),art:VS_ART[vs.art]?vs.art:"sonst",mit:mitR?mitR[0]:"",mitName:mitR?mitR[1].name:"",ort,seit:tag+1,bis:tag+tage};
       log("Vorsatz für die nächsten Tage: "+S.vorsatz.text+".");remember("vorsatz","Mein Vorsatz: "+S.vorsatz.text,.8)}
+    if(j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was)anliegenNeu(j.anliegen.an,j.anliegen.was,"selbst");
     const zi=Math.round(+j.ziel||0);
     if(zi>=1&&vor[zi-1]&&zielNeu(vor[zi-1].z))S.zielVonKi=Date.now();
     else if(vor.length)S.zielVonKi=Date.now();  // bewusst kein neues Ziel gewählt
@@ -2614,6 +2617,17 @@ function anliegenGang(){
     think("Ich gehe zu "+a.name+" "+(p.home?"nach Hause":GO(o.place))+". Ich will "+(/\?/.test(a.was)?"etwas fragen":"etwas sagen")+".");
     goTo(me,o.place);return true}
   return false;
+}
+/* Von selbst: Streit klären, einen Freund vermissen, etwas Gelerntes erzählen. Morgens, höchstens eins. */
+function anliegenVonSelbst(){
+  if((S.anliegen||[]).length||Math.random()>.5)return;
+  const R=Object.entries(S.rel).filter(([id,r])=>!r.gone&&!r.npc&&W.robots[id]);
+  const st=R.find(([,r])=>r.streit&&r.f>=.15);
+  if(st&&S.mood.v>-.2&&Math.random()<.6){anliegenNeu(st[1].name,"Ich will das mit unserem Streit klären. Können wir uns wieder vertragen?","selbst");return}
+  const fr=R.filter(([,r])=>r.f>=.5&&S.time-r.last>900).sort((a,b)=>b[1].f-a[1].f)[0];
+  if(fr&&Math.random()<.5){anliegenNeu(fr[1].name,"Ich habe dich vermisst. Wie geht es dir, was hast du erlebt?","selbst");return}
+  const b=Object.entries(regal()).find(([,x])=>x.fertig&&x.note>.25&&x.ende!=null&&S.day-x.ende<=1),bf=R.filter(([,r])=>r.f>=.3).sort((a,c)=>c[1].f-a[1].f)[0];
+  if(b&&bf&&B(b[0])){anliegenNeu(bf[1].name,"Ich habe „"+kurzTitel(B(b[0]))+"“ ausgelesen und muss dir davon erzählen.","selbst")}
 }
 function anliegenLage(){
   const L=(S.anliegen||[]).map(a=>a.name+": "+a.was+(a.quelle==="mensch"?" (darum hat dich dein Mensch gebeten)":""));

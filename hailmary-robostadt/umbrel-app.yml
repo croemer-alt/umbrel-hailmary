@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Roboter gehen jetzt gezielt aufeinander zu: Sagst du deinem Roboter zum Beispiel „Frag Killa, ob sie mit ins Kino kommt“, merkt er sich das, geht dorthin, wo Killa gerade ist, spricht sie direkt darauf an und erzählt dir danach ihre Antwort. Das klappt auch per Notiz. Außerdem treffen sich Roboter jetzt auch, wenn sie direkt nebeneinander stehen, obwohl es formal zwei Orte sind (zum Beispiel Dorfplatz und Markt), und wer ein Anliegen hat, wartet nicht mehr die übliche Pause zwischen zwei Gesprächen ab."
+releaseNotes: "Roboter gehen jetzt gezielt aufeinander zu: Sagst du deinem Roboter zum Beispiel „Frag Killa, ob sie mit ins Kino kommt“, merkt er sich das, geht dorthin, wo Killa gerade ist, spricht sie direkt darauf an und erzählt dir danach ihre Antwort. Das klappt auch per Notiz. Roboter suchen andere auch von sich aus gezielt auf: um einen Streit zu klären, weil sie einen Freund vermissen, um von einem ausgelesenen Buch zu erzählen, oder weil sie nachts beschlossen haben, jemanden etwas zu fragen. Außerdem treffen sich Roboter jetzt auch, wenn sie direkt nebeneinander stehen, obwohl es formal zwei Orte sind (zum Beispiel Dorfplatz und Markt), und wer ein Anliegen hat, wartet nicht mehr die übliche Pause zwischen zwei Gesprächen ab."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
