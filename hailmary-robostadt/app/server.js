@@ -43214,7 +43214,31 @@ var require_sim = __commonJS({
       werkstatt: { n: "Werkstatt", x: 560, y: 1e3, w: 200, h: 120, door: [660, 1e3], fill: {}, dur: [20, 30], open: [8, 18], cost: 2, col: "#66635c", ht: 5 },
       rathaus: { n: "Rathaus", x: 1010, y: 660, w: 250, h: 105, door: [1135, 660], fill: { gesell: 12, neugier: 6 }, dur: [15, 30], open: [7, 22], col: "#b5aa94", ht: 6.5 }
     };
-    var HOUSECOL = ["#9c8f7e", "#7f8a86", "#a08470", "#8a8f9c", "#9a9a88", "#8c7f8f", "#a39783", "#7d8a79", "#958b80", "#8f8574", "#857d76"];
+    var HOUSECOL = [
+      "#9c8f7e",
+      "#7f8a86",
+      "#a08470",
+      "#8a8f9c",
+      "#9a9a88",
+      "#8c7f8f",
+      "#a39783",
+      "#7d8a79",
+      "#958b80",
+      "#8f8574",
+      "#857d76",
+      "#8e8676",
+      "#7a8580",
+      "#9b8a78",
+      "#858a96",
+      "#94947f",
+      "#8a7d88",
+      "#a0927c",
+      "#7b8676",
+      "#91897d",
+      "#8b8372",
+      "#80888a",
+      "#998a80"
+    ];
     [100, 415, 985, 1270, 1590].forEach((dx, i) => {
       PL["h" + i] = { n: "Haus", x: dx - 65, y: 95, w: 130, h: 105, door: [dx, 200], fill: { akku: 30, ruhe: 6 }, dur: [30, 60], open: [0, 24], home: 1, col: HOUSECOL[i], ht: 3.4 };
     });
@@ -43222,8 +43246,18 @@ var require_sim = __commonJS({
       const k = "h" + (i + 5);
       PL[k] = { n: "Haus", x: dx - 65, y: 1e3, w: 130, h: 100, door: [dx, 1e3], fill: { akku: 30, ruhe: 6 }, dur: [30, 60], open: [0, 24], home: 1, col: HOUSECOL[i + 5], ht: 3.4 };
     });
+    var OSTHAEUSER = [1780, 1930, 2080, 2330, 2480, 2630];
+    OSTHAEUSER.forEach((dx, i) => {
+      const k = "h" + (11 + i);
+      PL[k] = { n: "Haus", x: dx - 65, y: 95, w: 130, h: 105, door: [dx, 200], fill: { akku: 30, ruhe: 6 }, dur: [30, 60], open: [0, 24], home: 1, col: HOUSECOL[11 + i], ht: 3.4 };
+    });
+    OSTHAEUSER.forEach((dx, i) => {
+      const k = "h" + (17 + i);
+      PL[k] = { n: "Haus", x: dx - 65, y: 1e3, w: 130, h: 100, door: [dx, 1e3], fill: { akku: 30, ruhe: 6 }, dur: [30, 60], open: [0, 24], home: 1, col: HOUSECOL[17 + i], ht: 3.4 };
+    });
+    var QUER = [760, 2200];
     var PUBLIC = ["waschanlage", "bibliothek", "bahnhof", "kino", "restaurant", "park", "platz", "atelier", "markt", "bowling", "werkstatt", "rathaus"];
-    var HOMESLOTS = ["h3", "h4", "h7", "h8", "h9", "h10", "h6", "h5"];
+    var HOMESLOTS = ["h3", "h4", "h7", "h8", "h9", "h10", "h6", "h5", "h11", "h17", "h12", "h18", "h13", "h19", "h14", "h20", "h15", "h21", "h16", "h22"];
     var DOING = { rathaus: "ist im Rathaus", home: "ruht sich zu Hause aus", bibliothek: "liest in der Bibliothek", kino: "sitzt im Kino", restaurant: "isst im Restaurant", park: "streift durch den Park", platz: "sitzt am Dorfplatz", atelier: "arbeitet im Atelier", markt: "bummelt \xFCber den Markt", bowling: "spielt Bowling", bahnhof: "steht am Bahnhof", waschanlage: "ist in der Waschanlage", werkstatt: "ist in der Werkstatt" };
     var ACTN = { rathaus: "Ins Rathaus", home: "Ausruhen", bibliothek: "Lesen", kino: "Kinogehen", restaurant: "Essengehen", park: "Spazieren im Park", platz: "Leutetreffen", atelier: "Arbeiten im Atelier", markt: "Verkaufen", bowling: "Bowling", bahnhof: "Ausfl\xFCge", waschanlage: "Waschen", werkstatt: "Reparieren" };
     var LINES = { rathaus: ["Mal sehen, was am Brett h\xE4ngt.", "Die Glocke schl\xE4gt gleich.", "Ordnung muss sein."], home: ["Ruhe tut gut.", "Ich sortiere meine Gedanken."], bibliothek: ["Ein Buch \xFCber alte Br\xFCcken.", "Hier ist es still.", "Ich lese \xFCber Z\xFCge."], restaurant: ["Die Suppe ist heute gut.", "Noch ein Glas \xD6l, bitte."], park: ["Die Ente ist wieder da.", "Das Laub raschelt.", "Eine Runde um den Teich."], platz: ["Der Brunnen klingt beruhigend.", "Mal sehen, wer heute vorbeikommt."], atelier: ["Das Licht ist gut heute.", "Noch ein Strich, dann ist es fertig.", "Ich probiere etwas Neues."], markt: ["Viel los heute.", "Was die wohl verkaufen?"], bowling: ["Die Kugel ist schwer.", "Konzentration."], bahnhof: ["Wohin der Zug wohl f\xE4hrt?"], werkstatt: ["Riecht nach \xD6l hier."] };
@@ -43258,7 +43292,10 @@ var require_sim = __commonJS({
     function route(from, to) {
       const a = PL[from].door, b = PL[to].door, ya = ROWY(a[1]), yb = ROWY(b[1]);
       const pts = [[a[0], a[1]], [a[0], ya]];
-      if (ya !== yb) pts.push([760, ya], [760, yb]);
+      if (ya !== yb) {
+        const q = QUER.reduce((m, c) => Math.abs(a[0] - c) + Math.abs(b[0] - c) < Math.abs(a[0] - m) + Math.abs(b[0] - m) ? c : m);
+        pts.push([q, ya], [q, yb]);
+      }
       pts.push([b[0], yb], [b[0], b[1]], standPoint(to));
       return pts;
     }
@@ -45211,7 +45248,15 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       { id: "C", x: 385, y: 1005, w: 150, h: 100, door: [460, 1005] },
       { id: "D", x: 500, y: 95, w: 200, h: 105, door: [600, 200] },
       { id: "E", x: 1360, y: 95, w: 150, h: 105, door: [1435, 200] },
-      { id: "F", x: 185, y: 95, w: 150, h: 105, door: [260, 200] }
+      { id: "F", x: 185, y: 95, w: 150, h: 105, door: [260, 200] },
+      // Ostviertel
+      { id: "G", x: 1720, y: 660, w: 180, h: 115, door: [1810, 660], stand: [1745, 632, 1875, 652] },
+      { id: "H", x: 1950, y: 660, w: 200, h: 115, door: [2050, 660], stand: [1975, 632, 2125, 652] },
+      { id: "I", x: 2250, y: 660, w: 200, h: 115, door: [2350, 660], stand: [2275, 632, 2425, 652] },
+      { id: "J", x: 1720, y: 790, w: 180, h: 115, door: [1810, 905] },
+      { id: "K", x: 2250, y: 790, w: 200, h: 115, door: [2350, 905] },
+      { id: "N", x: 1950, y: 790, w: 200, h: 115, door: [2050, 905] },
+      { id: "L", x: 2115, y: 300, w: 170, h: 160, door: [2200, 460] }
     ];
     var SWQUELLE = { mangel: "Etwas fehlt", voll: "Zu voll", zu: "Schon geschlossen", buch: "Aus einem Buch", rechner: "Vom Rechner", erlebnis: "Gemeinsames Erlebnis", start: "Erster Eindruck", idee: "Eigene Idee", erzaehlt: "Von anderen geh\xF6rt" };
     var KEINBAU = { n: "Feste und gute Nachbarschaft", akk: "mehr Feste und gute Nachbarschaft" };
@@ -45238,7 +45283,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     function platzFrei(art) {
       const st = stadt(), used = new Set(st.gebaeude.map((g) => g.slot));
       if (st.bau) used.add(st.bau.slot);
-      const ord = STADTBAU[art].typ === "frei" ? ["A", "C", "F", "D", "E"] : ["A", "D", "E", "F", "C"];
+      const ord = STADTBAU[art].typ === "frei" ? ["A", "C", "F", "D", "E", "J", "N", "K", "G", "H", "I", "L"] : ["A", "D", "E", "F", "C", "L", "G", "H", "I", "J", "K", "N"];
       return ord.map((id) => BAUPLAETZE.find((p) => p.id === id)).find((p) => !used.has(p.id)) || null;
     }
     function ortFuer(slot, art, bau) {
@@ -48163,7 +48208,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"geste":"eine erlaubte 
         freiePlaetze: BAUPLAETZE.length - st.gebaeude.length - (b ? 1 : 0)
       };
     }
-    module2.exports = { worldMinute, catchUp, newWorld, setWorld, getWorld, syncClock, worldSecond, createRobot, rebuildRobot, deleteRobot, publicView, privateView, publicWorks, action, talkTo, localMinute, PL, PUBLIC };
+    module2.exports = { HOMESLOTS, worldMinute, catchUp, newWorld, setWorld, getWorld, syncClock, worldSecond, createRobot, rebuildRobot, deleteRobot, publicView, privateView, publicWorks, action, talkTo, localMinute, PL, PUBLIC };
   }
 });
 
@@ -48303,7 +48348,7 @@ async function api(req, res, p) {
   const me = botByKey(req);
   if (req.method === "GET" && p === "/api/state") {
     if (me) me.ownerSeen = Date.now();
-    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < 8 });
+    return send(res, 200, { world: sim.publicView(me ? me.id : null), me: me ? sim.privateView(me) : null, setup: { admin: config.hasAdmin(), ai: !!config.get().apiKey }, free: Object.keys(W.robots).length < sim.HOMESLOTS.length });
   }
   if (req.method === "GET" && p.startsWith("/api/works/")) {
     const b = W.robots[p.slice(11)];
@@ -48321,7 +48366,7 @@ async function api(req, res, p) {
     if (me) return send(res, 400, { error: "Du hast schon einen Roboter." });
     const key = crypto.randomBytes(24).toString("base64url");
     const b = sim.createRobot(body.cfg, body.name, sha(key));
-    if (!b) return send(res, 409, { error: "Die Stadt ist voll (8 H\xE4user belegt)." });
+    if (!b) return send(res, 409, { error: "Die Stadt ist voll (alle " + sim.HOMESLOTS.length + " H\xE4user belegt)." });
     saveWorld();
     return send(res, 200, { key, id: b.id });
   }
