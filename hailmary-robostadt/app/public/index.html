@@ -141,8 +141,10 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:6px;background:#d4af37;color:#1b1408}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 /* Reden direkt in der Welt */
+#card{z-index:7}#card:not([hidden])~#chat{display:none}
 #chat{position:absolute;left:12px;bottom:12px;width:min(480px,calc(100% - 230px));z-index:6;display:flex;flex-direction:column;gap:6px}
 #chatLog{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:hidden;justify-content:flex-end;mask-image:linear-gradient(to bottom,transparent,#000 30px)}
+#chatLog{transition:opacity .8s}#chatLog.weg{opacity:0;pointer-events:none}
 #chatLog p{margin:0;padding:5px 10px;border-radius:12px;font-size:14px;line-height:1.35;max-width:90%;background:rgba(20,22,26,.82);backdrop-filter:blur(4px)}
 #chatLog p.du{align-self:flex-end;background:rgba(227,164,90,.9);color:#1b1408}
 #chatLog p b{font-weight:700;margin-right:4px}
@@ -1567,8 +1569,11 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 
 /* ---------- Gesprächsverlauf in der Welt ---------- */
 let chatLog=null;
-function chatInit(){if(chatLog||!S)return;chatLog=[];const heute=(S.mitMensch||[]).filter(g=>g.tag===S.day).slice(0,3).reverse();for(const g of heute){chatLog.push({w:"du",t:g.du},{w:"er",t:g.ich})}chatZeigen()}
-function chatPush(w,t){if(!chatLog)chatLog=[];chatLog.push({w,t});chatLog=chatLog.slice(-6);chatZeigen()}
+function chatInit(){if(chatLog||!S)return;chatLog=[];$("chatLog").classList.add("weg");const heute=(S.mitMensch||[]).filter(g=>g.tag===S.day).slice(0,3).reverse();for(const g of heute){chatLog.push({w:"du",t:g.du},{w:"er",t:g.ich})}chatZeigen()}
+function chatPush(w,t){if(!chatLog)chatLog=[];chatLog.push({w,t});chatLog=chatLog.slice(-6);chatZeigen();chatWach()}
+for(const ev of ["focus","input"])$("msg").addEventListener(ev,()=>{if(chatLog&&chatLog.length)chatWach()});
+let chatT=0;
+function chatWach(){const l=$("chatLog");l.classList.remove("weg");clearTimeout(chatT);chatT=setTimeout(()=>{if(!talking)l.classList.add("weg");else chatWach()},10000)}
 function chatZeigen(){$("chatLog").innerHTML=(chatLog||[]).map(x=>`<p class="${x.w}">${x.w==="er"?`<b>${esc(S?S.name:"")}</b>`:""}${esc(x.t)}</p>`).join("");$("msg").placeholder=S?"Sag etwas zu "+S.name+" …":"Sag etwas …"}
 
 /* ---------- Reiter ---------- */
