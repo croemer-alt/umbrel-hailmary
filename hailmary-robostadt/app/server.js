@@ -48504,8 +48504,8 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       return W;
     }
     function newDayWeather() {
-      const r = Math.random();
-      W.weather = { day: W.day, type: r < 0.55 ? "klar" : r < 0.8 ? "bew\xF6lkt" : "Regen", rain: false };
+      const r = Math.random(), winter = [11, 0, 1].includes((/* @__PURE__ */ new Date()).getMonth());
+      W.weather = { day: W.day, type: r < 0.55 ? "klar" : r < 0.8 ? "bew\xF6lkt" : winter ? "Schnee" : "Regen", rain: false, snow: false };
     }
     function worldMinute() {
       W.time++;
@@ -48516,6 +48516,8 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       const h = whour();
       if (W.weather.type === "Regen" && W.time % 30 === 0) W.weather.rain = Math.random() < 0.6;
       else if (W.weather.type !== "Regen") W.weather.rain = false;
+      if (W.weather.type === "Schnee" && W.time % 30 === 0) W.weather.snow = Math.random() < 0.65;
+      else if (W.weather.type !== "Schnee") W.weather.snow = false;
       for (const nb of W.npcs) {
         if (nb.state === "sleep") {
           if (h >= 7 && h < 21 && Math.random() < 0.05) {
@@ -48748,7 +48750,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       }
       const npcs = W.npcs.map((n) => ({ name: n.name, x: Math.round(n.x), y: Math.round(n.y), state: n.state, hidden: !!n.hidden, place: n.state === "walk" ? n.target : n.place, moving: n.state === "walk" || !!n.micro, pose: n.pose || null, talk: Date.now() < (n.talkUntil || 0), bub: bubbleFor(n.name, viewerId) }));
       const gs = gaeste().map((g) => ({ id: g.id, name: g.name, von: g.von, cfg: g.cfg, x: Math.round(g.x), y: Math.round(g.y), state: g.state, hidden: !!g.hidden, place: g.state === "walk" ? g.target : g.place, moving: g.state === "walk", bub: bubbleFor(g.id, viewerId) }));
-      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView() };
+      return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain, snow: !!W.weather.snow }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView() };
     }
     function privateView(b) {
       return withBot(b, () => {

@@ -841,7 +841,7 @@ function buildSky(){
 }
 /* Vorschau: ?zeit=18.5&wetter=schnee|regen|bewoelkt|klar */
 const SKYOV=(()=>{const q=new URLSearchParams(location.search);const z=q.get("zeit"),w=q.get("wetter");return{h:z!=null?+z:null,w}})();
-function skyWeather(){const w=SKYOV.w;if(w)return{type:w==="regen"?"Regen":w==="bewoelkt"?"bewölkt":w==="schnee"?"Schnee":"klar",rain:w==="regen",snow:w==="schnee"};const W_=WD.weather;return{type:W_.type,rain:!!W_.rain,snow:!!W_.snow||W_.type==="Schnee"}}
+function skyWeather(){const w=SKYOV.w;if(w)return{type:w==="regen"?"Regen":w==="bewoelkt"?"bewölkt":w==="schnee"?"Schnee":"klar",rain:w==="regen",snow:w==="schnee"};const W_=WD.weather;return{type:W_.type,rain:!!W_.rain,snow:!!W_.snow}}
 function updSky(h,dt,T){
   if(!SKY)return skyColors(h);const wx=skyWeather();
   const grey=wx.rain?.85:wx.snow?.7:wx.type==="Regen"?.6:wx.type==="bewölkt"?.45:wx.type==="Schnee"?.55:0;
@@ -969,7 +969,7 @@ function renderUI(){
   if(!S){
     $("title").textContent="Robo-Stadt";$("hName").textContent="Du schaust zu";$("hMood").textContent="";
     $("hDoing").textContent=others?others+(others>1?" Roboter leben":" Roboter lebt")+" hier, dazu die Nachbarn Kiko, Bolzen und Summ.":"Noch lebt hier nur die Nachbarschaft: Kiko, Bolzen und Summ.";
-    $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
+    $("hCoins").parentElement.hidden=true;$("hClean").parentElement.hidden=true;$("hRust").parentElement.hidden=true;$("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.snow?"Schneefall":WD.weather.type;
     $("quote").hidden=true;
     renderRathaus();
     $("guestNote").innerHTML=stageFree?"Du siehst die gemeinsame Stadt. Erschaffe deinen eigenen Roboter, dann lebt er hier rund um die Uhr mit den anderen.":"Die Stadt ist voll: alle "+HOMESLOTS.length+" Häuser sind bewohnt. Du kannst trotzdem zuschauen.";
@@ -979,7 +979,7 @@ function renderUI(){
   $("hCoins").parentElement.hidden=false;$("hClean").parentElement.hidden=false;$("hRust").parentElement.hidden=false;$("quote").hidden=false;
   $("title").textContent=S.name;$("hName").textContent=S.name;
   const ml=S.moodLabel;$("hMood").textContent=ml;$("moodName").textContent=ml;$("hCoins").textContent=S.coins;$("hClean").textContent=Math.round(100-S.dirt);$("hRust").textContent=Math.round(S.rust);
-  $("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.type;
+  $("hWeather").textContent=WD.weather.rain?"Regen":WD.weather.snow?"Schneefall":WD.weather.type;
   $("hDoing").textContent=S.doing;renderPlay();
   $("quote").textContent=S.thoughts[0]?"„"+S.thoughts[0].text+"“":"";
   $("needs").innerHTML=Object.entries(NEEDS).map(([k,[n,c]])=>{const v=Math.round(S.needs[k]);return`<div class="row"><span>${n}</span><div class="bar"><i style="width:${v}%;background:${v<20?"var(--bad)":c}"></i></div><b>${v}</b></div>`}).join("");
@@ -1306,7 +1306,6 @@ function init3D(){
   cv.addEventListener("wheel",()=>{camFly=null;if(followOn)setFollow(false)},{passive:true});
 }
 if(T3){init3D();requestAnimationFrame(frame)}
-if(SKYOV.h!=null)window.__SKY=()=>({SKY,SKYOV,scene,camera,renderer,controls});if(SKYOV.h!=null)window.__cam=(a,b)=>{overview=false;setFollow(false);camFly=null;controls.target.set(...a);camera.position.set(...b)};
 poll();setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 }

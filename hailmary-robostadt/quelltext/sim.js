@@ -2678,11 +2678,12 @@ function setWorld(w){
     if(!b.v171){b.v171=true;withBot(b,()=>{for(const x of S.stadtWuensche||[])if(STADTBAU[x.art]&&x.warum===STADTBAU[x.art].warum)x.warum=grundFuer(x.art)})}}
 }
 function getWorld(){return W}
-function newDayWeather(){const r=Math.random();W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":"Regen",rain:false}}
+function newDayWeather(){const r=Math.random(),winter=[11,0,1].includes(new Date().getMonth());W.weather={day:W.day,type:r<.55?"klar":r<.8?"bewölkt":winter?"Schnee":"Regen",rain:false,snow:false}}
 function worldMinute(){
   W.time++;if(W.time%1440===0){W.day++;newDayWeather()}
   const h=whour();
   if(W.weather.type==="Regen"&&W.time%30===0)W.weather.rain=Math.random()<.6;else if(W.weather.type!=="Regen")W.weather.rain=false;
+  if(W.weather.type==="Schnee"&&W.time%30===0)W.weather.snow=Math.random()<.65;else if(W.weather.type!=="Schnee")W.weather.snow=false;
   for(const nb of W.npcs){
     if(nb.state==="sleep"){if(h>=7&&h<21&&Math.random()<.05){nb.state="at";nb.hidden=false;nb.until=W.time+15}}
     else if(nb.state==="at"){if(W.time>=nb.until&&Date.now()>(nb.playUntil||0))npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Date.now()>(nb.playUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
@@ -2751,7 +2752,7 @@ function publicView(viewerId){
       amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
   const gs=gaeste().map(g=>({id:g.id,name:g.name,von:g.von,cfg:g.cfg,x:Math.round(g.x),y:Math.round(g.y),state:g.state,hidden:!!g.hidden,place:g.state==="walk"?g.target:g.place,moving:g.state==="walk",bub:bubbleFor(g.id,viewerId)}));
-  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
+  return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView()};
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
   if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);chrono();o.schlaf={typ:schlafTyp(),bett:bettZeit(),auf:6+S.chrono*.9,muede:S.muede||0};o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
