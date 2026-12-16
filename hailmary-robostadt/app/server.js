@@ -43309,14 +43309,33 @@ var require_sim = __commonJS({
       if (p.door[1] > 800) return [p.door[0] + rr2(-50, 50), p.door[1] + rr2(8, 26)];
       return [p.door[0] + rr2(-70, 70), p.door[1] + rr2(28, 90)];
     }
+    function zurStrasse(k) {
+      const d = PL[k].door, ry = ROWY(d[1]), y0 = Math.min(d[1], ry) + 1, y1 = Math.max(d[1], ry) - 1;
+      const frei = (x) => !Object.keys(PL).some((o) => {
+        if (o === k) return false;
+        const p = PL[o];
+        const [a, b, w, h] = p.area || [p.x, p.y, p.w, p.h];
+        return x + 12 > a && x - 12 < a + w && y1 > b && y0 < b + h;
+      });
+      if (frei(d[0])) return [[d[0], ry]];
+      const my = d[1] < ry ? d[1] + 48 : d[1] - 48;
+      const fr = (x) => !Object.keys(PL).some((o) => {
+        if (o === k) return false;
+        const p = PL[o];
+        const [a, b, w, h] = p.area || [p.x, p.y, p.w, p.h];
+        return x + 12 > a && x - 12 < a + w && Math.max(my, ry) > b && Math.min(my, ry) < b + h;
+      });
+      for (let i = 5; i < 500; i += 5) for (const x of [d[0] - i, d[0] + i]) if (fr(x)) return [[d[0], my], [x, my], [x, ry]];
+      return [[d[0], ry]];
+    }
     function route(from, to) {
       const a = PL[from].door, b = PL[to].door, ya = ROWY(a[1]), yb = ROWY(b[1]);
-      const pts = [[a[0], a[1]], [a[0], ya]];
+      const pts = [[a[0], a[1]], ...zurStrasse(from)];
       if (ya !== yb) {
         const q = QUER.reduce((m, c) => Math.abs(a[0] - c) + Math.abs(b[0] - c) < Math.abs(a[0] - m) + Math.abs(b[0] - m) ? c : m);
         pts.push([q, ya], [q, yb]);
       }
-      pts.push([b[0], yb], [b[0], b[1]], standPoint(to));
+      pts.push(...zurStrasse(to).reverse(), [b[0], b[1]], standPoint(to));
       return pts;
     }
     var NPCDEF = [
@@ -45284,10 +45303,11 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       leuchtturm: { n: "Leuchtturm", akk: "einen Leuchtturm", typ: "haus", fill: { neugier: 20, ruhe: 12 }, open: [8, 22], dur: [20, 40], col: "#d8d2c4", ht: 12, muenzen: 28, arbeit: 600, warum: "weil man von oben die ganze Stadt sehen k\xF6nnte", doing: "schaut vom Leuchtturm \xFCber die Stadt", at: "auf dem Leuchtturm", go: "zum Leuchtturm", tat: "Ausschau halten", info: "Von oben sieht man die ganze Stadt." }
     };
     var BAUPLAETZE = [
-      // A liegt rechts neben dem Fußweg zum Bahnhof (x 800–830), nicht darauf.
-      { id: "A", x: 842, y: 310, w: 158, h: 150, door: [921, 460] },
+      // Bauplätze dürfen auf keinem Weg liegen und nicht an anderen Gebäuden kleben (geprüft 16.12.).
+      // A: rechts neben dem Restaurant, zwischen den Fußwegen der Häuser (x 1605 und 1765), Tür unten zur Straße.
+      { id: "A", x: 1620, y: 300, w: 130, h: 160, door: [1685, 460] },
       { id: "C", x: 385, y: 1005, w: 150, h: 100, door: [460, 1005] },
-      { id: "D", x: 500, y: 95, w: 175, h: 105, door: [588, 200] },
+      { id: "D", x: 500, y: 95, w: 160, h: 105, door: [580, 200] },
       { id: "E", x: 1360, y: 95, w: 150, h: 105, door: [1435, 200] },
       { id: "F", x: 185, y: 95, w: 150, h: 105, door: [260, 200] },
       // Ostviertel
