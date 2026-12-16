@@ -1326,18 +1326,27 @@ function init3D(){
   buildWorld();
   controls=new T3.OrbitControls(camera,cv);controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=1.42;controls.minDistance=3;controls.maxDistance=140;controls.target.set(0,1,0);
   const rs=()=>{const r=cv.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()};new ResizeObserver(rs).observe(cv);rs();
-  let downXY=null,downT=0,ptrs=0,multi=false;
-  cv.addEventListener("pointerdown",e=>{ptrs++;if(ptrs>1)multi=true;downXY=[e.clientX,e.clientY];downT=performance.now();camFly=null});
-  const ptrEnd=()=>{ptrs=Math.max(0,ptrs-1);if(!ptrs)setTimeout(()=>{if(!ptrs)multi=false},0)};
-  cv.addEventListener("pointercancel",()=>{ptrEnd();downXY=null});
-  cv.addEventListener("pointermove",e=>{if(downXY&&Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>6&&followOn&&e.buttons){setFollow(false)}});
-  cv.addEventListener("pointerup",e=>{ptrEnd();if(!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>6||multi||performance.now()-downT>700||!WD)return;if(tapPlay(e))return;
+  /* Tippen erkennen. Zweiter Finger (isPrimary=false) macht die Geste zum Zoomen/Drehen, nie zum Tippen.
+     Kein Zähler: ein Loslassen außerhalb der Stadt (über Karte oder Knöpfen) darf das Tippen nicht dauerhaft sperren. */
+  let downXY=null,downT=0,multi=false;
+  cv.addEventListener("pointerdown",e=>{if(!e.isPrimary){multi=true;return}multi=false;downXY=[e.clientX,e.clientY];downT=performance.now();camFly=null});
+  cv.addEventListener("pointercancel",e=>{if(e.isPrimary)downXY=null});
+  cv.addEventListener("pointermove",e=>{if(e.isPrimary&&downXY&&Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>6&&followOn&&e.buttons){setFollow(false)}});
+  cv.addEventListener("pointerup",e=>{if(!e.isPrimary||!downXY)return;const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]);downXY=null;if(moved>8||multi||performance.now()-downT>800||!WD)return;if(tapPlay(e))return;
     const r=cv.getBoundingClientRect();const m=new T3.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(m,camera);
     const hit=ray.intersectObjects(pickables,true)[0];let o=hit&&hit.object;while(o&&!o.userData.rid&&!o.userData.place)o=o.parent;
+    // Roboter sind klein und laufen: knapp daneben getippt (bis ~30 Pixel) zählt auch, wenn er vor dem Getroffenen steht.
+    if(!(o&&o.userData.rid)){const near=robotNear(e.clientX-r.left,e.clientY-r.top,r,hit);if(near)o=near}
     if(!o){const g=groundAt(e);if(!g)return;overview=false;setFollow(false);mark(g.X,g.Z);flyTo(g.X,g.Z);return}
     overview=false;
-    if(o.userData.rid){const id=o.userData.rid;if(id===MYID){setFollow(true);camFly=null}else{setFollow(false);flyTo(hit.point.x,hit.point.z,16)}openRobotCard(id);return}
+    if(o.userData.rid){const id=o.userData.rid;if(id===MYID){setFollow(true);camFly=null}else{setFollow(false);const w=new T3.Vector3();o.getWorldPosition(w);flyTo(w.x,w.z,16)}openRobotCard(id);return}
     const k=o.userData.place,pl=PL[k];setFollow(false);if(pl&&pl.door){const[X,Z]=P3(pl.door[0],pl.door[1]);flyTo(X,Z,22)}else flyTo(hit.point.x,hit.point.z,22);openCard(k)});
+  const rv=new T3.Vector3();
+  function robotNear(px,py,r,hit){let best=null,bd=30;const hitD=hit?hit.distance:Infinity;
+    const cand=[];for(const o of ROB.values())if(o.obj)cand.push(o.obj.g);for(const k in NPCOBJ)cand.push(NPCOBJ[k].g);
+    for(const g of cand){if(!g.visible||!g.userData.rid)continue;g.getWorldPosition(rv);rv.y+=.45;const dist=rv.distanceTo(camera.position);if(dist>hitD+6)continue;
+      rv.project(camera);if(rv.z>1)continue;const d=Math.hypot((rv.x+1)/2*r.width-px,(1-rv.y)/2*r.height-py);if(d<bd){bd=d;best=g}}
+    return best}
   cv.addEventListener("wheel",()=>{camFly=null;if(followOn)setFollow(false)},{passive:true});
 }
 if(T3){init3D();requestAnimationFrame(frame)}
