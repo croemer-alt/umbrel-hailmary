@@ -46134,6 +46134,14 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           g.geld -= 3;
           withBot(v, () => {
             S.bilder--;
+            {
+              const x = (S.skizzen || []).filter((z) => !z.verkauft).pop();
+              if (x) {
+                x.verkauft = true;
+                x.verkauftTag = S.day;
+                S.workRev = (S.workRev || 0) + 1;
+              }
+            }
             buchen(3, "Skizze an " + g.name + " aus " + g.von + " verkauft");
             say("Danke! " + g.name + " aus " + g.von + " nimmt eine Skizze mit.", 4500);
             remember("gast-" + g.name, g.name + " aus " + g.von + " hat eine Skizze gekauft", 0.6);
@@ -46602,7 +46610,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       } else if (knapp) {
         if (!add("restaurant", 11.5, 14, "im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true }) && !add("bibliothek", 9, 12, "in der Bibliothek B\xFCcher einsortieren, weil ich M\xFCnzen brauche", { job: true })) add("restaurant", 18, 21, "abends im Restaurant kellnern, weil ich M\xFCnzen brauche", { job: true });
       }
-      if (S.bilder > 0) add("markt", 9, 12, "meine Skizzen auf dem Markt verkaufen");
+      if (S.bilder > 0) add("markt", 9, 12, "meine Skizzen auf dem Markt verkaufen", { zweck: "skizzen" });
       if (S.vorhaben && (S.vorhaben.bezahlt || S.coins >= S.vorhaben.mat + RESERVE)) add("werkstatt", 9, 12.5, "an \u201E" + S.vorhaben.titel + "\u201C weiterbauen", { zweck: "vorhaben" }) || add("werkstatt", 14, 17, "an \u201E" + S.vorhaben.titel + "\u201C weiterbauen", { zweck: "vorhaben" });
       if (st.bau && t.gesellig + Math.random() * 0.6 > 0.6) add("bau", 10, 13, "auf der Baustelle helfen") || add("bau", 14, 17, "auf der Baustelle helfen");
       if (S.lesen && B(S.lesen.buch)) add("bibliothek", 14, 17.5, "in \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C weiterlesen") || add("bibliothek", 9.5, 12, "in \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C weiterlesen");
@@ -46654,7 +46662,18 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       think("Mein Plan f\xFCr heute: " + satz + ".");
       log("Plan f\xFCr heute: " + P.map((x) => TAGESZEIT(x.von) + " " + x.text).join("; ") + ".");
     }
+    function planPruefen() {
+      const P = planHeute();
+      if (!P) return;
+      for (const x of P.punkte) if (!x.done && x.zweck === "skizzen" && S.bilder <= 0) {
+        x.done = true;
+        x.anders = true;
+        x.um = hh(S.time);
+        x.text = "meine Skizzen verkaufen (waren schon vorher verkauft)";
+      }
+    }
     function planPunkt(k, h) {
+      planPruefen();
       const P = planHeute();
       if (!P) return null;
       return P.punkte.find((x) => !x.done && x.k === k && h >= x.von - 0.5 && h < x.bis) || null;
@@ -46717,6 +46736,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       return x;
     }
     function planLage() {
+      planPruefen();
       const P = planHeute();
       if (!P) return S.planGestern && S.day - S.planGestern.tag === 1 ? "Gestern: " + S.planGestern.satz : "";
       return "Dein Plan f\xFCr heute (selbst vorgenommen, halte dich meist daran): " + P.punkte.map((x) => TAGESZEIT(x.von) + " " + x.text + (x.done ? " (erledigt)" : "")).join("; ") + ".";
@@ -47580,6 +47600,7 @@ Antworte NUR mit JSON: {"ziel":"Schl\xFCssel","gedanke":"1 Satz Ich-Form, warum"
         return { a: "nachdenken", g: S.geldSorge || S.einsam ? "trauer" : "ruhe", s: 0.3, t: "Ich bin " + moodLabel() + "." + (S.geldSorge ? " Das Geld ist knapp, das besch\xE4ftigt mich." : S.einsam ? " Ich war heute lange allein." : stolzAktiv() ? " Ich bin ein bisschen stolz: " + S.stolz.was + "." : lo[1] < 40 ? " " + { akku: "Mein Akku ist schwach.", ruhe: "Ich bin m\xFCde.", neugier: "Mir ist langweilig.", gesell: "Mir fehlt Gesellschaft.", kreativ: "Ich w\xFCrde gern etwas erschaffen.", bewegung: "Ich muss mich bewegen." }[lo[0]] : "") };
       }
       if (/plan|vorhast|heute noch|was hast du vor/.test(l)) {
+        planPruefen();
         const P = planHeute();
         if (P) {
           const o = P.punkte.filter((x) => !x.done);
