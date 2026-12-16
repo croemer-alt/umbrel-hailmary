@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Robo-Stadt (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.19.0"
+version: "1.19.1"
 tagline: Eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in einer
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Roboter gehen jetzt gezielt aufeinander zu: Sagst du deinem Roboter zum Beispiel „Frag Killa, ob sie mit ins Kino kommt“, merkt er sich das, geht dorthin, wo Killa gerade ist, spricht sie direkt darauf an und erzählt dir danach ihre Antwort. Das klappt auch per Notiz. Roboter suchen andere auch von sich aus gezielt auf: um einen Streit zu klären, weil sie einen Freund vermissen, um von einem ausgelesenen Buch zu erzählen, oder weil sie nachts beschlossen haben, jemanden etwas zu fragen. Außerdem treffen sich Roboter jetzt auch, wenn sie direkt nebeneinander stehen, obwohl es formal zwei Orte sind (zum Beispiel Dorfplatz und Markt), und wer ein Anliegen hat, wartet nicht mehr die übliche Pause zwischen zwei Gesprächen ab. Außerdem ein neuer Himmel: Er verändert sich über den Tag von zartem Morgenrot über klares Blau bis zum warmen Abendrot, weiche Wolken ziehen langsam vorbei, nachts funkeln Sterne, der Mond scheint und ab und zu fliegt eine Sternschnuppe. Bei Regen wird der Himmel grau und dicht. Im Winter schneit es statt zu regnen, dann werden Dächer und Wiesen weiß."
+releaseNotes: "Wahl: Was ein Roboter über seine Wahl sagt, stimmt jetzt mit seiner Stimme im Rathaus überein. Er kennt im Gespräch seine tatsächliche Wahl-Neigung samt Gründen, schwankt nicht mehr bei jeder Kleinigkeit hin und her, und am Wahltag wählt er genau den, den er zuletzt genannt hat. Überzeugst du ihn im Gespräch wirklich von jemand anderem, zählt das auch für seine Stimme."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

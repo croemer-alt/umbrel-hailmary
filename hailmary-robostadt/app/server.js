@@ -45704,7 +45704,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function wahlPunkte(b, k, w) {
       const R = b.rel[k.id], v = versprechenWert(b, k), wuensch = k.versprechen && (b.stadtWuensche || []).some((x) => x.art === k.versprechen), d = VB(k.versprechen), g = [];
-      const teile = { v, f: R ? R.f * 1.1 : 0, streit: R && (R.rival || R.streit) ? -0.4 : 0, rede: ((w.gehoert || {})[b.id] || []).includes(k.id) ? 0.35 : 0, tipp: b.wahlTipp === k.id ? 0.8 : 0, meinung: (((w.meinung || {})[b.id] || {})[k.id] || 0) * 0.6 };
+      const teile = { v, f: R ? R.f * 1.1 : 0, streit: R && (R.rival || R.streit) ? -0.4 : 0, rede: ((w.gehoert || {})[b.id] || []).includes(k.id) ? 0.35 : 0, tipp: b.wahlTipp === k.id ? 0.8 : 0, entschluss: b.wahlEntschluss && b.wahlEntschluss.id === k.id ? 1.2 : 0, meinung: (((w.meinung || {})[b.id] || {})[k.id] || 0) * 0.6 };
       if (wuensch) g.push(d.akk + " w\xFCnscht er sich selbst");
       else if (v >= 0.6) g.push(d.akk + " w\xFCrde ihm guttun");
       else if (v < 0.25) g.push(d.akk + " braucht er eigentlich nicht");
@@ -45713,6 +45713,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       else if (teile.streit) g.push("er hat Streit mit " + k.name);
       else if (!R || R.f < 0.05) g.push("er kennt " + k.name + " kaum");
       else if (R.f > 0.15) g.push("er versteht sich ganz gut mit " + k.name);
+      if (teile.entschluss) g.push("er hat sich fest f\xFCr " + k.name + " entschieden");
       if (teile.tipp) g.push("du hast " + k.name + " empfohlen");
       if (teile.rede) g.push("er hat die Rede geh\xF6rt");
       if (teile.meinung > 0.15) g.push("das Gespr\xE4ch \xFCber die Wahl hat ihn \xFCberzeugt");
@@ -45725,8 +45726,24 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (w.kandidaten.some((k) => k.id === b.id)) return { selbst: true, name: b.name };
       const L = w.kandidaten.filter((k) => W.robots[k.id]).map((k) => ({ k, ...wahlPunkte(b, k, w) })).sort((x, y) => y.s - x.s);
       if (!L.length) return null;
+      {
+        const alt = b.wahlStand && b.wahlStand.nr === w.nr ? L.find((x) => x.k.id === b.wahlStand.id) : null;
+        if (alt && alt !== L[0] && L[0].s - alt.s < 0.35) {
+          L.splice(L.indexOf(alt), 1);
+          L.unshift(alt);
+        }
+        b.wahlStand = { nr: w.nr, id: L[0].k.id };
+      }
       const a = L[0], sicher = L.length < 2 ? "ziemlich sicher" : a.s - L[1].s > 1 ? "ziemlich sicher" : a.s - L[1].s > 0.4 ? "eher" : "knapp, noch offen";
       return { name: a.k.name, versprechen: VB(a.k.versprechen).n, sicher, gruende: a.gruende.slice(0, 3), andere: L.slice(1).map((x) => ({ name: x.k.name, gruende: x.gruende.slice(0, 2) })) };
+    }
+    var DUFORM = [[/du hast/g, "dein Mensch hat"], [/wünscht er sich selbst/g, "w\xFCnschst du dir selbst"], [/würde ihm/g, "w\xFCrde dir"], [/braucht er/g, "brauchst du"], [/fände er/g, "f\xE4ndest du"], [/\ber mag\b/g, "du magst"], [/\ber hat\b/g, "du hast"], [/\ber kennt\b/g, "du kennst"], [/\ber versteht sich\b/g, "du verstehst dich"], [/hat ihn überzeugt/g, "hat dich \xFCberzeugt"], [/war er\b/g, "warst du"], [/\ber sich fest\b/g, "du dich fest"]];
+    var duForm = (t) => DUFORM.reduce((a, [r, x]) => a.replace(r, x), t);
+    function wahlLage() {
+      const n = wahlNeigung(S);
+      if (!n) return "";
+      if (n.selbst) return "Bei der Wahl stimmst du f\xFCr dich selbst.";
+      return "Deine Wahl im Moment: Du w\xFCrdest " + n.name + " w\xE4hlen (" + n.sicher + "), weil " + n.gruende.map(duForm).join(", ") + "." + (n.andere.length ? " Die anderen: " + n.andere.map((x) => x.name).join(", ") + "." : "") + " Wenn dich jemand fragt, wen du w\xE4hlst, sag ehrlich genau das (bei \u201Eknapp, noch offen\u201C darfst du sagen, dass du noch schwankst). Nenne keinen anderen Namen als deine Wahl. \xC4ndert ein Gespr\xE4ch wirklich deine Meinung, trag den neuen Namen unter wahl ein.";
     }
     function versprechenWert(b, k) {
       const art = k.versprechen, d = VB(art);
@@ -45861,7 +45878,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         for (const k of w.kandidaten) {
           let s;
           if (k.id === id) s = 1.6 + b.traits.mut;
-          else s = wahlPunkte(b, k, w).s + Math.random() * 0.4;
+          else {
+            const n = wahlNeigung(b);
+            s = n && !n.selbst ? n.name === k.name ? 1e6 : 0 : wahlPunkte(b, k, w).s;
+          }
           if (s > bs) {
             bs = s;
             best = k;
@@ -45870,6 +45890,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         stimmen[best.id]++;
         wer[id] = best;
         b.wahlTipp = null;
+        b.wahlEntschluss = null;
+        b.wahlStand = null;
       }
       for (const n of W.npcs) {
         let best = w.kandidaten[0], bs = -1e9;
@@ -47648,7 +47670,7 @@ ${buchLage()}
 ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
-Stadt: ${stadtLage() || "noch nichts Besonderes"}
+Stadt: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
 Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
 ${gedaechtnisLage()}
@@ -47781,7 +47803,7 @@ ${(S.anliegen || []).length ? "" : "F\xE4llt dir gerade jemand Bestimmtes ein, d
       }
       if (/bürgermeister|wahl|kandid|wählen/.test(l)) {
         const st = stadt();
-        return { a: "nachdenken", g: "neugier", s: 0.4, t: st.wahl ? "Wir w\xE4hlen am " + st.wahl.datum + " um 18 Uhr. " + (st.wahl.kandidaten.length ? "Es kandidieren: " + st.wahl.kandidaten.map((k) => k.name).join(", ") + "." : "Noch kandidiert niemand.") : st.amt ? st.amt.id === S.id ? "Ich bin B\xFCrgermeister, bis " + st.amt.bisDatum + "." : st.amt.name + " ist unser B\xFCrgermeister." : "Bald w\xE4hlen wir einen B\xFCrgermeister." };
+        return { a: "nachdenken", g: "neugier", s: 0.4, t: st.wahl ? "Wir w\xE4hlen am " + st.wahl.datum + " um 18 Uhr. " + (st.wahl.kandidaten.length ? "Es kandidieren: " + st.wahl.kandidaten.map((k) => k.name).join(", ") + "." + ((n) => !n ? "" : n.selbst ? " Ich w\xE4hle mich selbst." : " Ich w\xE4hle " + (n.sicher === "knapp, noch offen" ? "wahrscheinlich " : "") + n.name + ".")(wahlNeigung(S)) : "Noch kandidiert niemand.") : st.amt ? st.amt.id === S.id ? "Ich bin B\xFCrgermeister, bis " + st.amt.bisDatum + "." : st.amt.name + " ist unser B\xFCrgermeister." : "Bald w\xE4hlen wir einen B\xFCrgermeister." };
       }
       if (/ziel|vorhaben|vorgenommen/.test(l) && ziele().length) return { a: "nicken", g: "freude", s: 0.4, t: "Ich habe mir vorgenommen: " + ziele().map((z) => z.titel).join(" und ") + "." };
       if (/wunsch|wünsch/.test(l) && wuensche().length) return { a: "nachdenken", g: "freude", s: 0.4, t: "Ich w\xFCnsche mir " + wuensche()[0].titel.replace(/^Einen /, "einen ").replace(/^Eine /, "eine ").replace(/^Ein /, "ein ").replace(/^Einmal /, "einmal ") + ", " + wuensche()[0].warum + "." };
@@ -47796,7 +47818,7 @@ WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildsc
 Dein Mensch sagt \xFCber das Handy zu dir: "${txt.replace(/"/g, "'")}"
 Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du tr\xE4gst es unter vorhaben ein (art = Schl\xFCssel). Hast du schon ein Vorhaben, f\xE4ngst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map((o) => o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du h\xE4ttest schon gefragt.
-Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil \u2026"}}`;
+Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stadt().wahl.kandidaten.some((k) => k.id === S.id) ? '"wahl":"nur wenn du dich in diesem Gespr\xE4ch wirklich umentscheidest: Name des Kandidaten, sonst leer",' : ""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"h\xF6chstens 2 kurze S\xE4tze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil \u2026"}}`;
       const j = await ask(p, "gespraech", bot);
       if (!j || !j.antwort) throw new Error("leer");
       return withBot(bot, () => {
@@ -47806,6 +47828,17 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"anliegen":{"an":"Name 
         }
         if (j.vorhaben && typeof j.vorhaben === "object" && j.vorhaben.art) vorhabenStart(j.vorhaben.art, j.vorhaben.titel, j.vorhaben.warum, "gespraech");
         if (j.anliegen && typeof j.anliegen === "object" && j.anliegen.an && j.anliegen.was) anliegenNeu(j.anliegen.an, j.anliegen.was, "mensch");
+        {
+          const w = stadt().wahl, k = w && j.wahl && w.kandidaten.find((x) => x.name.toLowerCase() === String(j.wahl).toLowerCase().trim());
+          if (k && k.id !== S.id) {
+            const n = wahlNeigung(S);
+            if (!n || n.name !== k.name) {
+              S.wahlEntschluss = { id: k.id, tag: S.day };
+              log("Ich habe mich umentschieden: Bei der Wahl stimme ich f\xFCr " + k.name + ".");
+              remember("wahl-entschluss", "Ich w\xE4hle " + k.name, 0.8);
+            }
+          }
+        }
         if (j.merken && String(j.merken).length < 120 && !BODILY.test(String(j.merken))) remember("chat-" + String(j.merken).toLowerCase().slice(0, 30), String(j.merken), 0.55);
         return { a: j.geste, g: j.gefuehl, s: clamp(+j.staerke || 0.4, 0, 1), t: kurz(j.antwort, 450) };
       });
@@ -48141,6 +48174,10 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         const v = vorsatzAktiv();
         if (v) lager.push("Vorsatz: " + v.text);
         if (ziele().length) lager.push("Ziele: " + ziele().map((z) => z.titel).join("; "));
+        {
+          const n = wahlNeigung(S);
+          if (n) lager.push(n.selbst ? "kandidiert selbst bei der Wahl" : "w\xFCrde bei der Wahl " + n.name + " w\xE4hlen (" + n.sicher + ")");
+        }
         if (wuensche().length) lager.push("w\xFCnscht sich " + wuensche()[0].titel.toLowerCase());
         const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
         const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";

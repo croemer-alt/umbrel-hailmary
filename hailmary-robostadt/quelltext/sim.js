@@ -1260,9 +1260,10 @@ function wkNotiz(w,text){w.gespraeche=w.gespraeche||[];w.gespraeche.unshift({zei
    Liefert auch die Gründe, damit der Besitzer sehen kann, wohin sein Roboter neigt. */
 function wahlPunkte(b,k,w){
   const R=b.rel[k.id],v=versprechenWert(b,k),wuensch=k.versprechen&&(b.stadtWuensche||[]).some(x=>x.art===k.versprechen),d=VB(k.versprechen),g=[];
-  const teile={v,f:R?R.f*1.1:0,streit:R&&(R.rival||R.streit)?-.4:0,rede:(((w.gehoert||{})[b.id])||[]).includes(k.id)?.35:0,tipp:b.wahlTipp===k.id?.8:0,meinung:(((w.meinung||{})[b.id]||{})[k.id]||0)*.6};
+  const teile={v,f:R?R.f*1.1:0,streit:R&&(R.rival||R.streit)?-.4:0,rede:(((w.gehoert||{})[b.id])||[]).includes(k.id)?.35:0,tipp:b.wahlTipp===k.id?.8:0,entschluss:b.wahlEntschluss&&b.wahlEntschluss.id===k.id?1.2:0,meinung:(((w.meinung||{})[b.id]||{})[k.id]||0)*.6};
   if(wuensch)g.push(d.akk+" wünscht er sich selbst");else if(v>=.6)g.push(d.akk+" würde ihm guttun");else if(v<.25)g.push(d.akk+" braucht er eigentlich nicht");else g.push(d.akk+" fände er ganz nett");
   if(R&&R.f>.35)g.push("er mag "+k.name);else if(teile.streit)g.push("er hat Streit mit "+k.name);else if(!R||R.f<.05)g.push("er kennt "+k.name+" kaum");else if(R.f>.15)g.push("er versteht sich ganz gut mit "+k.name);
+  if(teile.entschluss)g.push("er hat sich fest für "+k.name+" entschieden");
   if(teile.tipp)g.push("du hast "+k.name+" empfohlen");if(teile.rede)g.push("er hat die Rede gehört");
   if(teile.meinung>.15)g.push("das Gespräch über die Wahl hat ihn überzeugt");else if(teile.meinung<-.15)g.push("im Gespräch war er skeptisch");
   return{s:Object.values(teile).reduce((a,x)=>a+x,0),gruende:g}}
@@ -1270,8 +1271,19 @@ function wahlNeigung(b){
   const w=W.stadt&&W.stadt.wahl;if(!w||!w.kandidaten.length)return null;
   if(w.kandidaten.some(k=>k.id===b.id))return{selbst:true,name:b.name};
   const L=w.kandidaten.filter(k=>W.robots[k.id]).map(k=>({k,...wahlPunkte(b,k,w)})).sort((x,y)=>y.s-x.s);if(!L.length)return null;
+  // Nicht bei jeder Kleinigkeit umschwenken: die bisherige Wahl bleibt, bis ein anderer deutlich vorne liegt.
+  {const alt=b.wahlStand&&b.wahlStand.nr===w.nr?L.find(x=>x.k.id===b.wahlStand.id):null;if(alt&&alt!==L[0]&&L[0].s-alt.s<.35){L.splice(L.indexOf(alt),1);L.unshift(alt)}
+   b.wahlStand={nr:w.nr,id:L[0].k.id}}
   const a=L[0],sicher=L.length<2?"ziemlich sicher":a.s-L[1].s>1?"ziemlich sicher":a.s-L[1].s>.4?"eher":"knapp, noch offen";
   return{name:a.k.name,versprechen:VB(a.k.versprechen).n,sicher,gruende:a.gruende.slice(0,3),andere:L.slice(1).map(x=>({name:x.k.name,gruende:x.gruende.slice(0,2)}))}}
+/* Für die KI: wen er gerade wählen würde, genau so, wie die Auszählung rechnet (sonst erzählt er etwas anderes, als er wählt). */
+const DUFORM=[[/du hast/g,"dein Mensch hat"],[/wünscht er sich selbst/g,"wünschst du dir selbst"],[/würde ihm/g,"würde dir"],[/braucht er/g,"brauchst du"],[/fände er/g,"fändest du"],[/\ber mag\b/g,"du magst"],[/\ber hat\b/g,"du hast"],[/\ber kennt\b/g,"du kennst"],[/\ber versteht sich\b/g,"du verstehst dich"],[/hat ihn überzeugt/g,"hat dich überzeugt"],[/war er\b/g,"warst du"],[/\ber sich fest\b/g,"du dich fest"]];
+const duForm=t=>DUFORM.reduce((a,[r,x])=>a.replace(r,x),t);
+function wahlLage(){
+  const n=wahlNeigung(S);if(!n)return"";
+  if(n.selbst)return"Bei der Wahl stimmst du für dich selbst.";
+  return"Deine Wahl im Moment: Du würdest "+n.name+" wählen ("+n.sicher+"), weil "+n.gruende.map(duForm).join(", ")+"."+(n.andere.length?" Die anderen: "+n.andere.map(x=>x.name).join(", ")+".":"")+" Wenn dich jemand fragt, wen du wählst, sag ehrlich genau das (bei „knapp, noch offen“ darfst du sagen, dass du noch schwankst). Nenne keinen anderen Namen als deine Wahl. Ändert ein Gespräch wirklich deine Meinung, trag den neuen Namen unter wahl ein.";
+}
 /* Wie gut das Versprechen zu den eigenen Wünschen und Bedürfnissen passt (0 bis etwa 3). Zählt bei der Wahl am stärksten. */
 function versprechenWert(b,k){
   const art=k.versprechen,d=VB(art);let s=0;
@@ -1358,9 +1370,9 @@ function wahlAuszaehlen(){
   for(const id in W.robots){const b=W.robots[id];let best=w.kandidaten[0],bs=-1e9;
     for(const k of w.kandidaten){let s;
       if(k.id===id)s=1.6+b.traits.mut;
-      else s=wahlPunkte(b,k,w).s+Math.random()*.4;
+      else{const n=wahlNeigung(b);s=n&&!n.selbst?(n.name===k.name?1e6:0):wahlPunkte(b,k,w).s}
       if(s>bs){bs=s;best=k}}
-    stimmen[best.id]++;wer[id]=best;b.wahlTipp=null}
+    stimmen[best.id]++;wer[id]=best;b.wahlTipp=null;b.wahlEntschluss=null;b.wahlStand=null}
   for(const n of W.npcs){let best=w.kandidaten[0],bs=-1e9;for(const k of w.kandidaten){const c=W.robots[k.id],R=c&&c.rel[n.name];const s=(((w.meinung||{})[n.name]||{})[k.id]||0)*2+(R?R.f*1.1:0)+((w.gehoert[n.name]||[]).includes(k.id)?.35:0)+Math.random()*.5;if(s>bs){bs=s;best=k}}stimmen[best.id]++}
   const rang=w.kandidaten.slice().sort((a,c)=>stimmen[c.id]-stimmen[a.id]||Math.random()-.5),sieger=rang[0],gesamt=Object.values(stimmen).reduce((a,x)=>a+x,0);
   const festTag=W.day+2+Math.floor(Math.random()*4);
@@ -2156,7 +2168,7 @@ ${buchLage()}
 ${bauLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
-Stadt: ${stadtLage()||"noch nichts Besonderes"}
+Stadt: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
 Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
 ${gedaechtnisLage()}
@@ -2224,7 +2236,7 @@ function ruleReply(txt){
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
   if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
-  if(/bürgermeister|wahl|kandid|wählen/.test(l)){const st=stadt();return{a:"nachdenken",g:"neugier",s:.4,t:st.wahl?"Wir wählen am "+st.wahl.datum+" um 18 Uhr. "+(st.wahl.kandidaten.length?"Es kandidieren: "+st.wahl.kandidaten.map(k=>k.name).join(", ")+".":"Noch kandidiert niemand."):st.amt?(st.amt.id===S.id?"Ich bin Bürgermeister, bis "+st.amt.bisDatum+".":st.amt.name+" ist unser Bürgermeister."):"Bald wählen wir einen Bürgermeister."}}
+  if(/bürgermeister|wahl|kandid|wählen/.test(l)){const st=stadt();return{a:"nachdenken",g:"neugier",s:.4,t:st.wahl?"Wir wählen am "+st.wahl.datum+" um 18 Uhr. "+(st.wahl.kandidaten.length?"Es kandidieren: "+st.wahl.kandidaten.map(k=>k.name).join(", ")+"."+(n=>!n?"":n.selbst?" Ich wähle mich selbst.":" Ich wähle "+(n.sicher==="knapp, noch offen"?"wahrscheinlich ":"")+n.name+".")(wahlNeigung(S)):"Noch kandidiert niemand."):st.amt?(st.amt.id===S.id?"Ich bin Bürgermeister, bis "+st.amt.bisDatum+".":st.amt.name+" ist unser Bürgermeister."):"Bald wählen wir einen Bürgermeister."}}
   if(/ziel|vorhaben|vorgenommen/.test(l)&&ziele().length)return{a:"nicken",g:"freude",s:.4,t:"Ich habe mir vorgenommen: "+ziele().map(z=>z.titel).join(" und ")+"."};
   if(/wunsch|wünsch/.test(l)&&wuensche().length)return{a:"nachdenken",g:"freude",s:.4,t:"Ich wünsche mir "+wuensche()[0].titel.replace(/^Einen /,"einen ").replace(/^Eine /,"eine ").replace(/^Ein /,"ein ").replace(/^Einmal /,"einmal ")+", "+wuensche()[0].warum+"."};
   if(/weißt du noch|erinnerst/.test(l))return S.long.length?{a:"nicken",g:"freude",s:.4,t:"Ja. "+rnd(S.long).text+"."}:{a:"nachdenken",g:"ruhe",s:.2,t:"Noch nicht. Erst muss ich eine Nacht darüber schlafen."};
@@ -2238,12 +2250,13 @@ WICHTIG: Dein Mensch ist nicht in der Stadt. Er sieht dich nur auf seinem Bildsc
 Dein Mensch sagt über das Handy zu dir: "${txt.replace(/"/g,"'")}"
 Bauen: Sagst du in deiner Antwort zu, etwas zu bauen, dann muss es eins von dieser Liste sein und du trägst es unter vorhaben ein (art = Schlüssel). Hast du schon ein Vorhaben, fängst du kein neues an. Willst du nichts bauen, lass vorhaben leer.
 Andere in der Stadt: ${allOthers().map(o=>o.name).join(", ")}. Willst du (z. B. weil dein Mensch dich bittet) jemandem etwas sagen oder ihn etwas fragen, trag es unter anliegen ein: du gehst dann zu ihm hin und sprichst ihn darauf an. Sag dann nicht, du hättest schon gefragt.
-Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
+Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl&&!stadt().wahl.kandidaten.some(k=>k.id===S.id)?'"wahl":"nur wenn du dich in diesem Gespräch wirklich umentscheidest: Name des Kandidaten, sonst leer",':""}"anliegen":{"an":"Name oder leer","was":"was du ihn fragen oder ihm sagen willst, in deinen Worten"},"geste":"eine erlaubte Geste","gefuehl":"freude|trauer|angst|aerger|neugier|ruhe","staerke":0.0-1.0,"antwort":"höchstens 2 kurze Sätze","merken":"kurze Notiz in Du-Form oder leer","besitzer_name":"Vorname, falls gerade genannt, sonst leer","vorhaben":{"art":"${Object.keys(BAUWERKE).join("|")} oder leer","titel":"kurzer eigener Name","warum":"weil …"}}`;
   const j=await ask(p,"gespraech",bot);if(!j||!j.antwort)throw new Error("leer");
   return withBot(bot,()=>{
     if(j.besitzer_name&&/^[\p{L}-]{2,20}$/u.test(j.besitzer_name)&&j.besitzer_name!==S.owner){S.owner=j.besitzer_name;remember("name","Du heißt "+S.owner,.9)}
     if(j.vorhaben&&typeof j.vorhaben==="object"&&j.vorhaben.art)vorhabenStart(j.vorhaben.art,j.vorhaben.titel,j.vorhaben.warum,"gespraech");
     if(j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was)anliegenNeu(j.anliegen.an,j.anliegen.was,"mensch");
+    {const w=stadt().wahl,k=w&&j.wahl&&w.kandidaten.find(x=>x.name.toLowerCase()===String(j.wahl).toLowerCase().trim());if(k&&k.id!==S.id){const n=wahlNeigung(S);if(!n||n.name!==k.name){S.wahlEntschluss={id:k.id,tag:S.day};log("Ich habe mich umentschieden: Bei der Wahl stimme ich für "+k.name+".");remember("wahl-entschluss","Ich wähle "+k.name,.8)}}}
     if(j.merken&&String(j.merken).length<120&&!BODILY.test(String(j.merken)))remember("chat-"+String(j.merken).toLowerCase().slice(0,30),String(j.merken),.55);
     return{a:j.geste,g:j.gefuehl,s:clamp(+j.staerke||.4,0,1),t:kurz(j.antwort,450)};
   });
@@ -2471,6 +2484,7 @@ function gespraechSeite(b,o){
     if(S.geldSorge)lager.push("macht sich Sorgen ums Geld");if(S.einsam)lager.push("war lange allein");if(stolzAktiv())lager.push("ist stolz: "+S.stolz.was);
     const v=vorsatzAktiv();if(v)lager.push("Vorsatz: "+v.text);
     if(ziele().length)lager.push("Ziele: "+ziele().map(z=>z.titel).join("; "));
+    {const n=wahlNeigung(S);if(n)lager.push(n.selbst?"kandidiert selbst bei der Wahl":"würde bei der Wahl "+n.name+" wählen ("+n.sicher+")")}
     if(wuensche().length)lager.push("wünscht sich "+wuensche()[0].titel.toLowerCase());
     const klatsch=Object.entries(S.rel).filter(([id,r])=>id!==o.id&&!r.gone&&(r.streit||r.rival||r.f>=.5||r.gehoert)).slice(0,4).map(([,r])=>r.name+": "+(r.streit?"Streit gehabt":r.rival?"Rivale":r.f>=.5?"Freund":"bekannt")+(r.gehoert&&S.day-r.gehoert.tag<=2?", hat erzählt: „"+kurz(r.gehoert.text,80)+"“":""));
     const letzt=R&&R.letzt?"Letztes Gespräch mit "+o.name+" ("+tageHer(R.letzt.tag)+"): „"+R.letzt.thema+"“"+(R.letzt.satz?", "+kurz(R.letzt.satz,90):""):"";
