@@ -1478,7 +1478,7 @@ function gastZahlt(g){
   let n=Math.min(g.geld,p.cost||(k==="restaurant"?3:k==="park"||k==="platz"?0:1));
   // Auf dem Markt kauft ein Besucher gern eine Skizze direkt von einem Roboter, der dort verkauft.
   if(k==="markt"&&g.geld>=3){const v=Object.values(W.robots).find(b=>b.me.place==="markt"&&b.me.state==="at"&&b.bilder>0);
-    if(v){g.geld-=3;withBot(v,()=>{S.bilder--;buchen(3,"Skizze an "+g.name+" aus "+g.von+" verkauft");say("Danke! "+g.name+" aus "+g.von+" nimmt eine Skizze mit.",4500);remember("gast-"+g.name,g.name+" aus "+g.von+" hat eine Skizze gekauft",.6)});n=0}}
+    if(v){g.geld-=3;withBot(v,()=>{S.bilder--;{const x=(S.skizzen||[]).filter(z=>!z.verkauft).pop();if(x){x.verkauft=true;x.verkauftTag=S.day;S.workRev=(S.workRev||0)+1}}buchen(3,"Skizze an "+g.name+" aus "+g.von+" verkauft");say("Danke! "+g.name+" aus "+g.von+" nimmt eine Skizze mit.",4500);remember("gast-"+g.name,g.name+" aus "+g.von+" hat eine Skizze gekauft",.6)});n=0}}
   if(n>0){g.geld-=n;stadtKasse(n,g.name+" aus "+g.von+": "+(KASSE[k]||p.n));stadt().gaesteEinnahmen=(stadt().gaesteEinnahmen||0)+n;
     // Wer gerade dort arbeitet, bekommt Trinkgeld
     const kellner=Object.values(W.robots).find(b=>b.job&&b.job.k===k&&b.me.place===k);if(kellner)withBot(kellner,()=>{S.job.trinkgeld=(S.job.trinkgeld||0)+1})}
@@ -1721,7 +1721,7 @@ function tagesplanMachen(){
     add("bibliothek",9,11.5,w+"gleich morgens in der Bibliothek Bücher einsortieren, weil ich Münzen brauche",{job:true})||add("restaurant",8,10.5,w+"gleich morgens im Restaurant kellnern, weil ich Münzen brauche",{job:true});
     add("restaurant",11.5,14,"im Restaurant kellnern, damit wieder etwas auf der Seite ist",{job:true})||add("restaurant",18,21,"abends im Restaurant kellnern, weil ich Münzen brauche",{job:true})}
   else if(knapp){if(!add("restaurant",11.5,14,"im Restaurant kellnern, weil ich Münzen brauche",{job:true})&&!add("bibliothek",9,12,"in der Bibliothek Bücher einsortieren, weil ich Münzen brauche",{job:true}))add("restaurant",18,21,"abends im Restaurant kellnern, weil ich Münzen brauche",{job:true})}
-  if(S.bilder>0)add("markt",9,12,"meine Skizzen auf dem Markt verkaufen");
+  if(S.bilder>0)add("markt",9,12,"meine Skizzen auf dem Markt verkaufen",{zweck:"skizzen"});
   if(S.vorhaben&&(S.vorhaben.bezahlt||S.coins>=S.vorhaben.mat+RESERVE))add("werkstatt",9,12.5,"an „"+S.vorhaben.titel+"“ weiterbauen",{zweck:"vorhaben"})||add("werkstatt",14,17,"an „"+S.vorhaben.titel+"“ weiterbauen",{zweck:"vorhaben"});
   if(st.bau&&t.gesellig+Math.random()*.6>.6)add("bau",10,13,"auf der Baustelle helfen")||add("bau",14,17,"auf der Baustelle helfen");
   if(S.lesen&&B(S.lesen.buch))add("bibliothek",14,17.5,"in „"+kurzTitel(B(S.lesen.buch))+"“ weiterlesen")||add("bibliothek",9.5,12,"in „"+kurzTitel(B(S.lesen.buch))+"“ weiterlesen");
@@ -1749,7 +1749,9 @@ function tagesplanMachen(){
   const satz=P.map((x,i)=>(i===0?"erst ":i===P.length-1?"und "+TAGESZEIT(x.von)+" ":TAGESZEIT(x.von)+" ")+x.text).join(", ");
   think("Mein Plan für heute: "+satz+".");log("Plan für heute: "+P.map(x=>TAGESZEIT(x.von)+" "+x.text).join("; ")+".");
 }
-function planPunkt(k,h){const P=planHeute();if(!P)return null;return P.punkte.find(x=>!x.done&&x.k===k&&h>=x.von-.5&&h<x.bis)||null}
+/* Plan-Punkte, die sich erledigt haben, bevor er hinkam (z. B. Skizzen schon an Besucher verkauft), streichen. */
+function planPruefen(){const P=planHeute();if(!P)return;for(const x of P.punkte)if(!x.done&&x.zweck==="skizzen"&&S.bilder<=0){x.done=true;x.anders=true;x.um=hh(S.time);x.text="meine Skizzen verkaufen (waren schon vorher verkauft)"}}
+function planPunkt(k,h){planPruefen();const P=planHeute();if(!P)return null;return P.punkte.find(x=>!x.done&&x.k===k&&h>=x.von-.5&&h<x.bis)||null}
 function planBonus(k){const x=planPunkt(k,hour());if(!x)return 0;if(x.geld&&S.coins<x.geld+1)return 0;return 38}
 function planErledigt(k){
   const P=planHeute();if(!P)return;const h=hour(),x=P.punkte.find(p=>!p.done&&p.k===k&&(p.freund||p.job||p.geld||p.k==="rathaus"?h>=p.von-.75:true)&&h<p.bis+.5);if(!x)return;
@@ -1778,7 +1780,7 @@ function schlafLage(){const t=schlafTyp(),h=hour();let x=t==="nachteule"?"Du bis
   if(h>=bettZeit()||h<1)x+=(x?" ":"")+(menschWach()?"Eigentlich ist schon Schlafenszeit, aber du bleibst noch auf, weil dein Mensch gerade mit dir redet oder spielt. Du bist schon etwas müde.":"Es ist Schlafenszeit.");
   return x}
 function planLage(){
-  const P=planHeute();if(!P)return S.planGestern&&S.day-S.planGestern.tag===1?"Gestern: "+S.planGestern.satz:"";
+  planPruefen();const P=planHeute();if(!P)return S.planGestern&&S.day-S.planGestern.tag===1?"Gestern: "+S.planGestern.satz:"";
   return"Dein Plan für heute (selbst vorgenommen, halte dich meist daran): "+P.punkte.map(x=>TAGESZEIT(x.von)+" "+x.text+(x.done?" (erledigt)":"")).join("; ")+"."}
 
 /* --- Gedächtnis --- */
@@ -2158,7 +2160,7 @@ function ruleReply(txt){
   if(/dumm|blöd|schlecht|nervig/.test(l))return{a:"traurig_sein",g:"trauer",s:.6,t:"Oh. Das trifft mich."};
   if(/was machst|wo bist/.test(l))return{a:"nicken",g:"ruhe",s:.3,t:S.me.state==="walk"?"Ich bin unterwegs "+GO(S.me.target)+".":S.me.state==="trip"?"Ich bin auf einem Ausflug.":"Ich bin gerade "+AT(S.me.place)+"."};
   if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:S.geldSorge||S.einsam?"trauer":"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(S.geldSorge?" Das Geld ist knapp, das beschäftigt mich.":S.einsam?" Ich war heute lange allein.":stolzAktiv()?" Ich bin ein bisschen stolz: "+S.stolz.was+".":lo[1]<40?" "+({akku:"Mein Akku ist schwach.",ruhe:"Ich bin müde.",neugier:"Mir ist langweilig.",gesell:"Mir fehlt Gesellschaft.",kreativ:"Ich würde gern etwas erschaffen.",bewegung:"Ich muss mich bewegen."})[lo[0]]:"")}}
-  if(/plan|vorhast|heute noch|was hast du vor/.test(l)){const P=planHeute();if(P){const o=P.punkte.filter(x=>!x.done);return{a:"nicken",g:"ruhe",s:.3,t:o.length?"Ich habe noch vor: "+o.map(x=>TAGESZEIT(x.von)+" "+x.text).join(", ")+".":"Was ich mir für heute vorgenommen hatte, ist geschafft."}}}
+  if(/plan|vorhast|heute noch|was hast du vor/.test(l)){planPruefen();const P=planHeute();if(P){const o=P.punkte.filter(x=>!x.done);return{a:"nicken",g:"ruhe",s:.3,t:o.length?"Ich habe noch vor: "+o.map(x=>TAGESZEIT(x.von)+" "+x.text).join(", ")+".":"Was ich mir für heute vorgenommen hatte, ist geschafft."}}}
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
   if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
