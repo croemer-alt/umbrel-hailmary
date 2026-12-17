@@ -752,7 +752,10 @@ const ITEMUSE=[
   {item:"Ball",places:["park","platz"],pose:"ball",lines:["Ich kicke den Ball ein bisschen herum.","Mal sehen, wie hoch der Ball springt.","Ball spielen tut gut."],eff:()=>need("bewegung",6)},
   {item:"Buch",places:["park","platz"],pose:"read",bench:true,lines:["Noch ein Kapitel.","Ich lese ein bisschen in meinem Buch.","Spannend, dieses Buch."],eff:()=>{need("neugier",6);if(S.lesen&&Math.random()<.3)lesen({still:true,kurz:true})}},
   {item:"Pinsel",places:["park","platz","markt"],pose:"paint",lines:["Ich male ein bisschen mit dem Pinsel.","Das Licht hier will ich festhalten.","Ein paar Striche, nur für mich."],eff:()=>need("kreativ",6)}];
+/* Seit 1.30.9: Wer gerade bei Probe, Konzert oder Vereinsabend ist, macht nichts anderes nebenbei (kein Ball, kein Buch, keine Spiele). */
+function imVereinsTermin(){const me=S.me;if(chorPos(S.id))return SPORT.chor;if(me.state!=="at")return null;for(const art in SPORT)if(me.place===SPORT[art].ort&&vereinsTermin(art,S.id))return SPORT[art];return null}
 function useItem(me){
+  if(imVereinsTermin())return false;
   if(!S.items||!S.items.length||Math.random()>.45)return false;
   const opts=ITEMUSE.filter(u=>S.items.includes(u.item)&&u.places.includes(me.place));if(!opts.length)return false;
   const u=rnd(opts);
@@ -1989,7 +1992,11 @@ function chorAufstellen(){CHORPOS=new Map();const t=termin("chor"),v=verein("cho
   const reihe=Math.ceil(saenger.length/2);
   saenger.forEach((m,i)=>{const r=i<reihe?0:1,j=r?i-reihe:i,n=r?saenger.length-reihe:reihe;CHORPOS.set(m.id,{x:r?968:946,y:Math.round(765+(j-(n-1)/2)*Math.min(22,120/Math.max(1,n))),rolle:"saenger"})})}
 /* Jede Sekunde: Chormitglieder stehen auf ihrem Platz (Begegnungen und Bummeln würden sie sonst wegziehen). */
-function chorHalten(){if(!CHORPOS.size)return;for(const[id,p]of CHORPOS){const m={id,npc:!W.robots[id]},a=agentVon(m);if(!a||a.state!=="at"||a.place!=="platz")continue;
+function chorHalten(){if(!CHORPOS.size)return;
+  // seit 1.30.9: laufende Spiele (Ball, Verstecken …) enden, sobald jemand auf der Bühne steht – auch beim Spielpartner
+  for(const id in W.robots){const b=W.robots[id],g=b.game;if(g&&(CHORPOS.has(id)||(g.with&&CHORPOS.has(g.with))||(g.host&&CHORPOS.has(g.host))))b.game=null}
+  for(const n of W.npcs)if(CHORPOS.has(n.name)&&n.playUntil)n.playUntil=0;
+  for(const[id,p]of CHORPOS){const m={id,npc:!W.robots[id]},a=agentVon(m);if(!a||a.state!=="at"||a.place!=="platz")continue;
   if(Math.hypot(a.x-p.x,a.y-p.y)>3){if(!a.micro||Math.hypot(a.micro[0]-p.x,a.micro[1]-p.y)>3)a.micro=[p.x,p.y]}a.pose=null}}
 /* Ein ganzes Bowlingspiel (10 Durchgänge) nach den echten Regeln: Strike zählt die nächsten zwei Würfe dazu, Spare den nächsten. */
 function bowlingSpiel(staerke){
@@ -2453,7 +2460,7 @@ function minute(){
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
       if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"&&!(me.place==="werkstatt"&&S.vorhaben)){if(brainOk(S)&&Date.now()-S.lastAI>AI_GAP_MS){me.mitte=-1;aiZwischen()}else{think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}}
-      if(me.state==="at"&&!S.game&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
+      if(me.state==="at"&&!S.game&&!imVereinsTermin()&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Blume")&&Math.random()<1/300){need("gesell",3);think(rnd(["Die Blume am Fenster steht noch gut.","Ich habe der Blume Wasser gegeben."]))}
@@ -2493,6 +2500,7 @@ function lust(kind,invited){
   if(me.state==="sleep")return{ok:false,why:"Zzz …"};
   if(me.state==="trip")return{ok:false,why:"Ich bin gerade auf Reise."};
   if(me.state==="walk")return{ok:false,why:"Ich bin gerade unterwegs. Gleich."};
+  {const v=imVereinsTermin();if(v)return{ok:false,why:v===SPORT.chor?"Ich bin gerade bei "+(stadt().sportLive&&stadt().sportLive.art==="chor"?"unserem Konzert":"der Chorprobe")+". Danach gern!":"Ich bin gerade bei "+v.dat+". Danach gern!"}}
   const outdoor=!me.hidden&&!PL[me.place].inside&&!PL[me.place].home&&me.place!=="waschanlage";
   if((kind==="ball"||kind==="stock"||kind==="versteck")&&!outdoor)return{ok:false,why:"Hier drinnen geht das nicht. Draußen gern."};
   if(kind==="ball"&&!S.items.includes("Ball"))return{ok:false,why:"Ich habe keinen Ball."};
@@ -2584,10 +2592,10 @@ function partnerLust(o){
     ok=Math.random()<clamp(.3+S.mood.v*.3+ff*.45+(S.traits.gesellig-.5)*.3-(n.akku<25?.4:0)-(n.ruhe<25?.4:0),.05,.95)});
   return ok;
 }
-function agBusy(o){const a=agOf(o);if(!a||a.state!=="at"||a.micro||a.hidden)return true;if(o.npc)return Date.now()<(a.talkUntil||0)||Date.now()<(a.playUntil||0);return !!o.bot.game||Date.now()<(o.bot.fx.talkUntil||0)}
+function agBusy(o){if(chorPos(o.id))return true;const a=agOf(o);if(!a||a.state!=="at"||a.micro||a.hidden)return true;if(o.npc)return Date.now()<(a.talkUntil||0)||Date.now()<(a.playUntil||0);return !!o.bot.game||Date.now()<(o.bot.fx.talkUntil||0)}
 function maybePass(){
   const me=S.me;
-  if(offline||S.game||!S.items.includes("Ball")||!PASSPLACES.includes(me.place)||me.state!=="at"||me.hidden||me.micro)return;
+  if(offline||S.game||imVereinsTermin()||!S.items.includes("Ball")||!PASSPLACES.includes(me.place)||me.state!=="at"||me.hidden||me.micro)return;
   if(S.time-(S.lastPass||-999)<40||S.mood.v<-.2||S.needs.akku<30||S.needs.ruhe<30||Date.now()<(S.fx.talkUntil||0)||Math.random()>1/3)return;
   const cand=allOthers().filter(o=>o.place===me.place&&o.state==="at"&&!o.hidden&&!agBusy(o));if(!cand.length)return;
   cand.sort((a,b)=>((S.rel[b.id]||{}).f||0)-((S.rel[a.id]||{}).f||0)+Math.random()*.3-.15);
@@ -2634,6 +2642,7 @@ function maybeInvite(){
   const me=S.me,n=S.needs;
   if(offline||S.game||me.state!=="at"||me.hidden||Date.now()-(S.ownerSeen||0)>20000)return;
   if(S.invite&&Date.now()<S.invite.until)return;
+  if(imVereinsTermin())return;
   if(Date.now()-(S.lastInvite||0)<25*60000||S.mood.v<-.25||n.akku<30||n.ruhe<30)return;
   if(!(n.gesell<50||n.bewegung<45||n.neugier<40)||Math.random()>1/6)return;
   const outdoor=!PL[me.place].inside&&!PL[me.place].home&&me.place!=="waschanlage";
@@ -3270,7 +3279,7 @@ function worldMinute(){
   if(W.weather.type==="Schnee"&&W.time%30===0)W.weather.snow=Math.random()<.65;else if(W.weather.type!=="Schnee")W.weather.snow=false;
   for(const nb of W.npcs){
     if(nb.state==="sleep"){if(h>=7&&h<21&&Math.random()<.05){nb.state="at";nb.hidden=false;nb.until=W.time+15}}
-    else if(nb.state==="at"){if(W.time>=nb.until&&Date.now()>(nb.playUntil||0))npcDecide(nb);else if(!offline&&!nb.hidden&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Date.now()>(nb.playUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
+    else if(nb.state==="at"){if(W.time>=nb.until&&Date.now()>(nb.playUntil||0))npcDecide(nb);else if(!offline&&!nb.hidden&&!chorPos(nb.name)&&!PL[nb.place].home&&Date.now()>(nb.talkUntil||0)&&Date.now()>(nb.playUntil||0)&&Math.random()<actChance(nb.place))doActivity(nb)}
   }
   try{stadtMinute()}catch(e){console.error("Stadt:",e)}
   for(const id in W.robots){const b=W.robots[id];if(b)withBot(b,minute)}
