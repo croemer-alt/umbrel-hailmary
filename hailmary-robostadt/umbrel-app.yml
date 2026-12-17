@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.28.0"
+version: "1.28.1"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Bitsbury hat einen Chor. Jeder Roboter kann jetzt singen lernen (Stufen von Anfänger bis Legende), wer Lust hat, tritt dem Chor bei. Proben montags und donnerstags um 11 Uhr, Konzert samstags um 19 Uhr: Die Sänger stehen in zwei Reihen mit roter Fliege auf der Bühne am Dorfplatz, der beste Sänger dirigiert, die anderen Roboter hören zu. Zwei echte Lieder sind im Browser hörbar, wenn der Ton an ist (im Dezember „Stille Nacht“ und „Freude, schöner Götterfunken“, sonst „Bruder Jakob“ als Kanon). Der Rathaus-Bildschirm zeigt das Konzert live mit mitlaufendem Liedtext und danach den Applaus. Die Tafel „Sport“ und die Karte des Dorfplatzes zeigen den Chor."
+releaseNotes: "Der Chor singt jetzt mit Stimmen statt wie Instrumente: Jede Silbe wird auf ihrem Vokal gesungen, Sopran, Alt und Bass klingen unterschiedlich, mit ruhigem Vibrato und weichem Gleiten zwischen den Tönen. Anfänger singen weiterhin etwas schief, aber ohne das Rauschen der ersten Fassung. Zu hören beim Konzert samstags um 19 Uhr, wenn der Ton an ist."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

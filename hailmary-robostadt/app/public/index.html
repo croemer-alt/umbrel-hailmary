@@ -739,28 +739,77 @@ function liedPlan(key){const L=LIEDER[key];if(L.plan)return L.plan;const mel=[];
 /* Ablauf des Konzerts (Sekunden ab Beginn): Begrüßung, Lied 1, Pause mit Applaus, Lied 2, danach Applaus. */
 function konzertAblauf(x){const out=[];let t=12;for(const k of x.lieder||[]){const p=liedPlan(k);out.push({k,von:t,bis:t+p.dauer});t+=p.dauer+10}return out}
 function konzertJetzt(x,t){const A=konzertAblauf(x);for(let i=0;i<A.length;i++){const a=A[i];if(t>=a.von&&t<a.bis)return{i,k:a.k,t:t-a.von,a}}return{i:-1,vor:t<(A[0]?A[0].von:0),nach:A.length&&t>=A[A.length-1].bis,A}}
-/* Klang: Sägezahn durch zwei Formantfilter („ah“), Vibrato, je Sänger leicht verstimmt (Anfänger mehr). */
 let chorMaster=null,chorGeplant="",chorQuellen=[];
 function chorStop(){for(const o of chorQuellen){try{o.stop()}catch(e){}}chorQuellen=[];if(chorMaster){try{chorMaster.disconnect()}catch(e){}chorMaster=null}chorGeplant=""}
+const CHOR_KONSONANTEN=false,CHOR_HALL=false;
+/* Gesang (1.28.1): Stimmen statt Instrumente (Nutzer: „nur Stimmen“ klingt am besten, daher ohne Zischlaute und ohne Hall; beides lässt sich hier wieder einschalten). Stimmlippen-Schwingung (obertonreich, weich abfallend) durch fünf Formantfilter,
+   die je Silbe auf den gesungenen Vokal gestellt werden; Konsonanten als Rauschen/Verschluss, dazu Atem, Vibrato, Hall. */
+const VOKALE={a:[730,1150,2500],e:[420,2050,2650],i:[290,2250,2950],o:[440,780,2600],u:[320,700,2450],"ä":[600,1800,2600],"ö":[400,1500,2350],"ü":[290,1650,2250],"@":[500,1450,2500],
+  n:[260,1600,2600],m:[260,1100,2400],l:[350,1300,2700],r:[480,1300,2400]};
+const DIPHT={ei:["a","i"],ai:["a","i"],au:["a","u"],eu:["o","ü"],"äu":["o","ü"],ie:["i","i"],aa:["a","a"],ee:["e","e"],oo:["o","o"],y:["ü","ü"]};
+function silbeZerlegen(s){s=(s||"").toLowerCase().replace(/[^a-zäöüß_]/g,"");if(s==="_")return{weiter:true};
+  const m=s.match(/(ei|ai|au|eu|äu|ie|aa|ee|oo|[aeiouäöüy])/);if(!m)return{v1:"@",v2:"@",on:s,co:""};
+  let v1=m[1],v2=m[1];if(DIPHT[v1])[v1,v2]=DIPHT[v1];
+  /* unbetontes -e am Silbenende (le, ge, de) klingt wie „ö/ə“ */
+  const on=s.slice(0,m.index),co=s.slice(m.index+m[1].length);if(m[1]==="e"&&!co&&on&&s.length<=3&&!/^(we|de|me|se|je)$/.test(s)){v1=v2="@"}
+  return{v1,v2,on,co}}
+function lautArt(c){if(!c)return null;if(/^(sch|sp|st)/.test(c))return"sch";if(/^(s|z|ß)/.test(c))return"s";if(/^(f|v|pf)/.test(c))return"f";if(/^ch/.test(c))return"ch";if(/^h/.test(c))return"h";
+  if(/^(b|d|g)/.test(c))return"weich";if(/^(p|t|k)/.test(c))return"hart";if(/^[mnlrjw]/.test(c))return c[0]==="j"?"j":c[0]==="w"?"f":c[0];return null}
+function endArt(c){if(!c)return null;if(/(cht|ch)$/.test(c))return"ch";if(/(s|ss|ß|z|tz|st)$/.test(c))return"s";if(/(t|d|k|g|ck|p|b)$/.test(c))return"hart";if(/(ng|n)$/.test(c))return"n";if(/m$/.test(c))return"m";if(/l$/.test(c))return"l";if(/r$/.test(c))return"r";if(/f$/.test(c))return"f";return null}
+const RAUSCH={s:[6000,1.2,.45],sch:[2600,1.4,.5],f:[3500,.6,.18],ch:[3800,1.5,.32],h:[1500,.7,.12],hart:[2800,.8,.35],weich:[1800,.8,.18]};
+let glottisWelle=null,hallBuf=null,rauschBuf=null;
+function chorZutaten(ctx){if(glottisWelle&&glottisWelle.ctx===ctx)return;
+  const N=40,re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++){im[n]=Math.pow(n,-1.5)*(n===1?.8:1)}glottisWelle=ctx.createPeriodicWave(re,im);glottisWelle.ctx=ctx;
+  const sr=ctx.sampleRate,len=Math.floor(sr*2.2);hallBuf=ctx.createBuffer(2,len,sr);for(let c=0;c<2;c++){const d=hallBuf.getChannelData(c);for(let i=0;i<len;i++){const t=i/sr;d[i]=(Math.random()*2-1)*Math.exp(-t*3.2)*(t<.012?t/.012:1)}let y=0;for(let i=0;i<len;i++){y+=(d[i]-y)*.18;d[i]=y}}
+  rauschBuf=ctx.createBuffer(1,sr*2,sr);const r=rauschBuf.getChannelData(0);for(let i=0;i<r.length;i++)r[i]=Math.random()*2-1}
+/* Stimmlagen: Formant-Faktor (Sopran höher), Grundlautstärke. */
+const LAGE=[{fs:1.17,g:1},{fs:1.1,g:1},{fs:.98,g:1.15}];
 function chorSpielen(x,akt,tLied){if(!AC||!soundOn){if(chorGeplant)chorStop();return}
   const key=x.startMs+"|"+akt.k;if(chorGeplant===key)return;chorStop();chorGeplant=key;if(AC.state==="suspended")AC.resume();
+  chorZutaten(AC);
   const L=LIEDER[akt.k],P=liedPlan(akt.k),t0=AC.currentTime-tLied,now=AC.currentTime;
-  chorMaster=AC.createGain();chorMaster.gain.value=.5;const comp=AC.createDynamicsCompressor();chorMaster.connect(comp);comp.connect(AC.destination);
+  chorMaster=AC.createGain();chorMaster.gain.value=1.6;const comp=AC.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=3;comp.knee.value=6;const tp=AC.createBiquadFilter();tp.type="lowpass";tp.frequency.value=6500;tp.Q.value=.5;
+  chorMaster.connect(comp);if(CHOR_HALL){const hall=AC.createConvolver();hall.buffer=hallBuf;const hg=AC.createGain();hg.gain.value=.12;chorMaster.connect(hall);hall.connect(hg);hg.connect(comp)}comp.connect(tp);tp.connect(AC.destination);
   const s=(x.saenger||[]).slice(0,7);if(!s.length)return;
-  const stimmeBus=s.map((p,i)=>{const g=AC.createGain();g.gain.value=.16/Math.sqrt(s.length);const f1=AC.createBiquadFilter();f1.type="bandpass";f1.frequency.value=[750,620,520][p.stimme||0]+i*15;f1.Q.value=5;
-    const f2=AC.createBiquadFilter();f2.type="bandpass";f2.frequency.value=1150+i*30;f2.Q.value=6;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=2400;
-    f1.connect(g);f2.connect(g);g.connect(lp);lp.connect(chorMaster);
-    const lfo=AC.createOscillator();lfo.frequency.value=5+((i*.37)%1.2);const lg=AC.createGain();lg.gain.value=14;lfo.connect(lg);lfo.start();chorQuellen.push(lfo);
-    return{in:[f1,f2],lg,schief:Math.max(0,1-(p.k||0)/70),p}});
-  const ton=(bus,m,t,d,laut)=>{const a=t0+t,e=a+d;if(e<now)return;const st=Math.max(a,now);const o=AC.createOscillator();o.type="sawtooth";
-    o.frequency.value=hzVon(m);o.detune.value=(Math.random()-.5)*2*(8+bus.schief*55);bus.lg.connect(o.detune);
-    const g=AC.createGain();g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(laut,Math.min(e,st+.06));g.gain.setValueAtTime(laut,Math.max(st+.06,e-.07));g.gain.linearRampToValueAtTime(0,e);
-    o.connect(g);bus.in.forEach(f=>g.connect(f));o.start(st);o.stop(e+.02);chorQuellen.push(o)};
-  if(L.kanon){s.forEach((p,i)=>{const grp=i%L.kanon,b=stimmeBus[i],off=grp*L.einsatz*L.achtel,wack=(Math.random()-.5)*.08*b.schief;
-      for(let w=0;w<(L.wdh||1);w++)for(const n of P.mel)ton(b,n.m+(p.stimme===2?-12:0),off+w*P.len+n.t+wack,n.d*.95,.9)})}
-  else s.forEach((p,i)=>{const b=stimmeBus[i],v=p.stimme||0,wack=(Math.random()-.5)*.08*b.schief;
-    if(v===2)for(const n of P.bass)ton(b,n.m,n.t+wack,n.d*.97,.8);
-    else for(const n of P.mel)ton(b,v===1?terzDrunter(n.m):n.m,n.t+wack,n.d*.95,.9)})}
+  const stimmen=s.map((p,i)=>{const lage=LAGE[p.stimme||0],fs=lage.fs*(1+((i*.029)%.06)-.03);
+    const aus=AC.createGain();aus.gain.value=.5*lage.g/Math.sqrt(s.length);const pan=AC.createStereoPanner?AC.createStereoPanner():null;if(pan){pan.pan.value=(i/(Math.max(1,s.length-1))-.5)*.7;aus.connect(pan);pan.connect(chorMaster)}else aus.connect(chorMaster);
+    const ein=AC.createGain();const fil=[0,1,2,3,4].map(j=>{const f=AC.createBiquadFilter();f.type="bandpass";const bw=[90,110,150,200,250][j];f.frequency.value=[500,1500,2500,3400*fs,3900*fs][j];f.Q.value=f.frequency.value/bw;
+      const g=AC.createGain();g.gain.value=[1,-.7,.32,-.16,.08][j]*[1,1.5,2,2,1.8][j];ein.connect(f);f.connect(g);g.connect(aus);return f});
+    const lfo=AC.createOscillator();lfo.frequency.value=5.2+((i*.37)%1);const lg=AC.createGain();lg.gain.value=0;lfo.connect(lg);lfo.start(now);chorQuellen.push(lfo);
+    const rs=AC.createBufferSource();rs.buffer=rauschBuf;rs.loop=true;rs.loopStart=(i*.29)%1.5;
+    const atem=AC.createGain();atem.gain.value=0;rs.connect(atem);atem.connect(ein);
+    const kf=AC.createBiquadFilter();kf.type="bandpass";kf.frequency.value=4000;kf.Q.value=1;const kg=AC.createGain();kg.gain.value=0;rs.connect(kf);kf.connect(kg);kg.connect(aus);rs.start(now);chorQuellen.push(rs);
+    return{p,fs,ein,fil,lg,atem,kf,kg,schief:Math.max(0,1-(p.k||0)/70),letzt:null,vok:"@"}});
+  const formant=(st,v,t,tau)=>{const F=VOKALE[v]||VOKALE["@"];for(let j=0;j<3;j++)st.fil[j].frequency.setTargetAtTime(F[j]*st.fs,t,tau);for(let j=0;j<3;j++)st.fil[j].Q.setTargetAtTime(F[j]*st.fs/[90,110,150][j],t,tau)};
+  const rausch=(st,art,a,e,laut)=>{const R=RAUSCH[art];if(!R||!CHOR_KONSONANTEN)return;st.kf.frequency.setValueAtTime(R[0],Math.max(now,a-.005));st.kf.Q.setValueAtTime(R[1],Math.max(now,a-.005));
+    const l=R[2]*.45*(laut||1);st.kg.gain.setValueAtTime(0,a);st.kg.gain.linearRampToValueAtTime(l,a+Math.min(.03,(e-a)/2));st.kg.gain.setValueAtTime(l,Math.max(a+.03,e-.02));st.kg.gain.linearRampToValueAtTime(0,e)};
+  /* eine gesungene Silbe: m Tonhöhe, t Start, d Länge, sil Text */
+  const singe=(st,m,t,d,sil,laut)=>{let a=t0+t,e=a+d;if(e<now)return;const z=silbeZerlegen(sil);
+    const hz=440*Math.pow(2,(m-69)/12)*Math.pow(2,((Math.random()-.5)*2*(2+st.schief*12))/1200);
+    const on=z.weiter?null:lautArt(z.on),co=z.weiter?null:endArt(z.co);
+    let va=a;  // Beginn des Stimmtons
+    if(on==="s"||on==="sch"||on==="f"||on==="ch"||on==="h"){rausch(st,on,a-(on==="h"?.05:.09),a+.015);}
+    else if(on==="hart"){rausch(st,"hart",a+.005,a+.035);va=a+.035}
+    else if(on==="weich"){rausch(st,"weich",a,a+.018,.7);va=a+.012}
+    const v1=z.weiter?st.vok:z.v1,v2=z.weiter?st.vok:z.v2;
+    if(!z.weiter){if(on&&VOKALE[on]){formant(st,on,a-.01,.008);formant(st,v1,a+.05,.02)}else formant(st,v1,va-.02,.015);if(v2!==v1)formant(st,v2,a+d*.6,d*.12)}
+    st.vok=v2;
+    let ve=e;const cq=co&&VOKALE[co]?co:null;if(cq)formant(st,cq,e-Math.min(.12,d*.3),.02);
+    if(co==="s"||co==="ch"||co==="f"){ve=e-Math.min(.1,d*.3);rausch(st,co,ve-.01,e+.02,.8)}else if(co==="hart"){ve=e-Math.min(.07,d*.25);rausch(st,"hart",ve+.03,ve+.05,.6)}
+    const sa=Math.max(va,now);if(ve<=sa+.02)return;
+    const o=AC.createOscillator();o.setPeriodicWave(glottisWelle);
+    const vonHz=st.letzt&&!on?st.letzt:hz;o.frequency.setValueAtTime(vonHz,sa);if(vonHz!==hz)o.frequency.exponentialRampToValueAtTime(hz,sa+.07);st.letzt=hz;
+    st.lg.connect(o.detune);st.lg.gain.cancelScheduledValues(sa);st.lg.gain.setValueAtTime(0,sa);st.lg.gain.linearRampToValueAtTime(d>.5?16:6,sa+Math.min(.35,d*.6));
+    const g=AC.createGain(),la=(laut||.9)*(.85+Math.random()*.15),an=on&&!VOKALE[on]?.025:.05;
+    g.gain.setValueAtTime(0,sa);g.gain.linearRampToValueAtTime(la,sa+an);g.gain.setValueAtTime(la,Math.max(sa+an,ve-.05));g.gain.linearRampToValueAtTime(cq?la*.35:0,ve);if(cq)g.gain.linearRampToValueAtTime(0,ve+.02);
+    o.connect(g);g.connect(st.ein);o.start(sa);o.stop(ve+.05);chorQuellen.push(o);
+    };
+  if(L.kanon){stimmen.forEach((st,i)=>{const grp=i%L.kanon,off=grp*L.einsatz*L.achtel,wack=(Math.random()-.5)*.06*st.schief;
+      for(let w=0;w<(L.wdh||1);w++)for(const n of P.mel)singe(st,n.m+(st.p.stimme===2?-12:0),off+w*P.len+n.t+wack,n.d*.97,n.sil,.9)})}
+  else stimmen.forEach((st,i)=>{const v=st.p.stimme||0,wack=(Math.random()-.5)*.06*st.schief;
+    if(v===2){/* Bass singt die Silben der Melodie auf seinem Akkordton mit */
+      for(const n of P.mel){const b=P.bass.find(q=>n.t>=q.t-1e-6&&n.t<q.t+q.d-1e-6)||P.bass[0];singe(st,b.m,n.t+wack,n.d*.97,n.sil,.8)}}
+    else for(const n of P.mel)singe(st,v===1?terzDrunter(n.m):n.m,n.t+wack,n.d*.97,n.sil,.9)})}
 /* Live-Bild vom Dorfplatz: die Hauptszene, gefilmt von einer Kamera vor der Bühne (alle 120 ms neu). */
 let chorRT=null,chorCam=null,chorBuf=null,chorImg=null,chorCv=null,chorZuletzt=0;
 const CHOR_W=576,CHOR_H=400;
