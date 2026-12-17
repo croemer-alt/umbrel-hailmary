@@ -1012,9 +1012,9 @@ function buildWorld(){
 let buehneLichter=[];
 function buehneBau(){
   const[cx,cz]=P3(957.5,765),W_=45/20,L=130/20,holz=mat("#6b4e36",{roughness:.8}),dunkel=mat("#2b2d30",{metalness:.4,roughness:.5});
-  box(W_,.5,L,holz,cx,.25,cz);                                   // Podest
+  {const pod=box(W_,.5,L,holz,cx,.25,cz);pod.userData.place="platz";pickables.push(pod)}   // Podest (antippbar: Dorfplatz-Karte mit Chor)
   box(.5,.25,1.8,holz,cx-W_/2-.25,.125,cz);                         // Stufe vorn
-  box(.12,3.2,L,mat("#7a2f2a",{roughness:.9}),cx+W_/2-.06,2.1,cz);      // Rückwand (Vorhang)
+  {const vh=box(.12,3.2,L,mat("#7a2f2a",{roughness:.9}),cx+W_/2-.06,2.1,cz);vh.userData.place="platz";pickables.push(vh)}      // Rückwand (Vorhang)
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>cyl(.07,.07,3.4,dunkel,cx+sx*(W_/2-.1),2.2,cz+sz*(L/2-.1),8));
   box(W_+.2,.12,L+.2,mat("#e8e1d4",{roughness:.9}),cx,3.9,cz);      // Sonnensegel
   for(let i=0;i<6;i++){const m=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});const l=new T3.Mesh(new T3.SphereGeometry(.12,10,8),m);l.position.set(cx-W_/2+.15,3.75,cz-L/2+.6+i*(L-1.2)/5);scene.add(l);lampMats.push(m);buehneLichter.push(m)}
@@ -1961,7 +1961,11 @@ function init3D(){
     const hit=ray.intersectObjects(pickables,true)[0];let o=hit&&hit.object;while(o&&!o.userData.rid&&!o.userData.place)o=o.parent;
     // Roboter sind klein und laufen: knapp daneben getippt (bis ~30 Pixel) zählt auch, wenn er vor dem Getroffenen steht.
     if(!(o&&o.userData.rid)){const near=robotNear(e.clientX-r.left,e.clientY-r.top,r,hit);if(near)o=near}
-    if(!o){const g=groundAt(e);if(!g)return;overview=false;setFollow(false);mark(g.X,g.Z);flyTo(g.X,g.Z);return}
+    if(!o){const g=groundAt(e);if(!g)return;overview=false;setFollow(false);
+      // Flache Orte (Dorfplatz, Park) haben kein Gebäude: Tippen in ihre Fläche öffnet ihre Karte.
+      const wx=g.X*20+850,wy=g.Z*20+575,flach=["platz","park"].find(k=>{const a=PL[k]&&PL[k].area;return a&&wx>=a[0]&&wx<=a[0]+a[2]&&wy>=a[1]&&wy<=a[1]+a[3]});
+      if(flach){flyTo(g.X,g.Z,22);openCard(flach);return}
+      mark(g.X,g.Z);flyTo(g.X,g.Z);return}
     overview=false;
     if(o.userData.rid){const id=o.userData.rid;if(id===MYID){setFollow(true);camFly=null}else{setFollow(false);const w=new T3.Vector3();o.getWorldPosition(w);flyTo(w.x,w.z,16)}openRobotCard(id);return}
     if(o.userData.display){setFollow(false);openDisplay();return}

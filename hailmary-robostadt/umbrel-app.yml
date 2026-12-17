@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.2"
+version: "1.30.3"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Die Rathausglocke ist jetzt zu hören (bei „Ton an“): zur vollen Stunde zwischen 7 und 22 Uhr schlägt sie so oft, wie die Uhr zeigt, und nach der Wahl gibt es ein Festgeläut. Je näher die Kamera am Rathaus ist, desto lauter. Nachts bleibt sie still."
+releaseNotes: "Dorfplatz und Park lassen sich jetzt antippen: Ein Tipp auf die Fläche (oder auf die Bühne) öffnet ihre Karte. Beim Dorfplatz steht dort der Chor mit allen Sängern unter „Mehr zum Verein“."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
