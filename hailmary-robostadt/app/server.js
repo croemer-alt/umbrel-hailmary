@@ -49367,7 +49367,10 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         if (wuensche().length) lager.push("w\xFCnscht sich " + wuensche()[0].titel.toLowerCase());
         const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
         const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";
-        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + ((S.gespr || []).some((g) => S.day - g.tag <= 3) ? "\nDar\xFCber hat " + S.name + " in den letzten Tagen schon geredet, also NICHT wieder zum Thema machen: " + [...new Set((S.gespr || []).filter((g) => S.day - g.tag <= 3).map((g) => "\u201E" + g.thema + "\u201C"))].slice(0, 8).join(", ") + "." : "") + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
+        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + (() => {
+          const mit = (S.gespr || []).filter((g) => g.mit === o.name && S.day - g.tag <= 3);
+          return mit.length ? "\nMit " + o.name + " hat " + S.name + " in den letzten Tagen schon dar\xFCber geredet: " + [...new Set(mit.map((g) => "\u201E" + g.thema + "\u201C"))].slice(0, 6).join(", ") + ". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt." : "";
+        })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
       });
     }
     function npcSeite(o) {
@@ -49377,11 +49380,11 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
     function aiGespraech(o, themaA, anl) {
       const me_ = S, R_ = rt(), ag = agOf(o);
       if (!ag) return false;
+      if (!S.kiGespr || S.kiGespr.tag !== S.day) S.kiGespr = { tag: S.day, n: 0 };
       R_.gesprBusy = true;
       S.kiGespr.n++;
       const R = S.rel[o.id];
       if (R) R.kiLast = S.time;
-      if (!S.kiGespr || S.kiGespr.tag !== S.day) S.kiGespr = { tag: S.day, n: 0 };
       if (o.bot) withBot(o.bot, () => {
         const Q = S.rel[me_.id];
         if (Q) Q.kiLast = S.time;
@@ -49402,7 +49405,7 @@ Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain ? "Regen" : 
 ${anl ? "WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: \u201E" + anl.was + "\u201C" + (anl.quelle === "mensch" ? " (A's Mensch hat A darum gebeten, das darf A auch sagen)" : "") + ". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespr\xE4ch weitergehen." : themaA ? "A m\xF6chte vielleicht erz\xE4hlen: " + themaA : ""}
 Regeln:
 - 4 bis 6 S\xE4tze im Wechsel, A beginnt. Die Begr\xFC\xDFung ist schon vorbei, also gleich mitten hinein.
-- Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Themen, \xFCber die einer von beiden in den letzten Tagen schon geredet hat (steht oben), sind tabu; such ein anderes.
+- Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Wor\xFCber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen d\xFCrfen sie dar\xFCber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.

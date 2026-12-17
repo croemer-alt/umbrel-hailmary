@@ -3046,7 +3046,7 @@ function gespraechSeite(b,o){
     return S.name+(S.owner?" (Roboter von "+S.owner+")":"")+". "+charakterText(S.charakter,S.name)+
       "\nStimmung: "+moodLabel()+". Heute erlebt: "+(S.short.slice(0,6).map(m=>m.text).join("; ")||"noch nicht viel")+"."+
       (lager.length?"\nBeschäftigt ihn: "+lager.join("; ")+".":"")+
-      ((S.gespr||[]).some(g=>S.day-g.tag<=3)?"\nDarüber hat "+S.name+" in den letzten Tagen schon geredet, also NICHT wieder zum Thema machen: "+[...new Set((S.gespr||[]).filter(g=>S.day-g.tag<=3).map(g=>"„"+g.thema+"“"))].slice(0,8).join(", ")+".":"")+
+      (()=>{const mit=(S.gespr||[]).filter(g=>g.mit===o.name&&S.day-g.tag<=3);return mit.length?"\nMit "+o.name+" hat "+S.name+" in den letzten Tagen schon darüber geredet: "+[...new Set(mit.map(g=>"„"+g.thema+"“"))].slice(0,6).join(", ")+". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt.":""})()+
       "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt?" "+letzt+".":"")+
       (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"");
   });
@@ -3054,9 +3054,10 @@ function gespraechSeite(b,o){
 function npcSeite(o){const c=NPCCHAR[o.name];return o.name+" (Nachbar, wohnt schon immer hier). "+charakterText(c,o.name)}
 function aiGespraech(o,themaA,anl){
   const me_=S,R_=rt(),ag=agOf(o);if(!ag)return false;
+  // Zähler zuerst anlegen (vorher: Absturz beim allerersten KI-Gespräch, gesprBusy blieb hängen und er redete bis zum Neustart nie wieder per KI).
+  if(!S.kiGespr||S.kiGespr.tag!==S.day)S.kiGespr={tag:S.day,n:0};
   R_.gesprBusy=true;S.kiGespr.n++;
   const R=S.rel[o.id];if(R)R.kiLast=S.time;
-  if(!S.kiGespr||S.kiGespr.tag!==S.day)S.kiGespr={tag:S.day,n:0};
   if(o.bot)withBot(o.bot,()=>{const Q=S.rel[me_.id];if(Q)Q.kiLast=S.time});
   const halte=Date.now()+45000;S.fx.talkUntil=halte;if(o.npc)ag.talkUntil=halte;else o.bot.fx.talkUntil=halte;
   S.me.until=Math.max(S.me.until,S.time+4);ag.until=Math.max(ag.until,W.time+4);
@@ -3070,7 +3071,7 @@ Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain?"Regen":W.we
 ${anl?"WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: „"+anl.was+"“"+(anl.quelle==="mensch"?" (A's Mensch hat A darum gebeten, das darf A auch sagen)":"")+". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespräch weitergehen.":themaA?"A möchte vielleicht erzählen: "+themaA:""}
 Regeln:
 - 4 bis 6 Sätze im Wechsel, A beginnt. Die Begrüßung ist schon vorbei, also gleich mitten hinein.
-- Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Themen, über die einer von beiden in den letzten Tagen schon geredet hat (steht oben), sind tabu; such ein anderes.
+- Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Worüber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen dürfen sie darüber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie dürfen anderer Meinung sein, sich necken, klatschen (nur über das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit kühl oder versöhnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen über Akku oder Bedürfnisse. Jeder Satz höchstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
