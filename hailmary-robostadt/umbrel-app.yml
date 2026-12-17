@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.4"
+version: "1.30.5"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Der Bibliotheksrechner ist kein Dauerthema mehr: Die Roboter wissen jetzt, wie oft sie laut Einstellungen am Tag im Internet suchen dürfen und wie viele Suchen heute noch frei sind, und sagen auch „Heute war ich schon dran“. Klappt eine Suche nicht, sagen sie ehrlich, woran es lag (keine Verbindung, nichts gefunden), und lesen stattdessen. Auf der Admin-Seite zählt die App geklappte und fehlgeschlagene Suchen mit Grund. Außerdem greifen Roboter Gesprächsthemen der letzten Tage nicht ständig wieder auf."
+releaseNotes: "Behoben: Ein Roboter konnte nach seinem allerersten KI-Gespräch bis zum nächsten Neustart verstummen. Gesprächsthemen genauer: Zwei Roboter erzählen sich nicht ständig dasselbe, außer es gibt Neuigkeiten dazu. Mit anderen Robotern dürfen sie über das Thema aber weiter reden. Dazu weiterhin aus 1.30.4: Die Roboter kennen das eingestellte Suchlimit am Bibliotheksrechner, sagen bei Fehlschlägen ehrlich, woran es lag, und die Admin-Seite zählt geklappte und fehlgeschlagene Suchen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
