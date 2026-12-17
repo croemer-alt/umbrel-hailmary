@@ -49380,11 +49380,11 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
     function aiGespraech(o, themaA, anl) {
       const me_ = S, R_ = rt(), ag = agOf(o);
       if (!ag) return false;
+      if (!S.kiGespr || S.kiGespr.tag !== S.day) S.kiGespr = { tag: S.day, n: 0 };
       R_.gesprBusy = true;
       S.kiGespr.n++;
       const R = S.rel[o.id];
       if (R) R.kiLast = S.time;
-      if (!S.kiGespr || S.kiGespr.tag !== S.day) S.kiGespr = { tag: S.day, n: 0 };
       if (o.bot) withBot(o.bot, () => {
         const Q = S.rel[me_.id];
         if (Q) Q.kiLast = S.time;

@@ -3054,9 +3054,10 @@ function gespraechSeite(b,o){
 function npcSeite(o){const c=NPCCHAR[o.name];return o.name+" (Nachbar, wohnt schon immer hier). "+charakterText(c,o.name)}
 function aiGespraech(o,themaA,anl){
   const me_=S,R_=rt(),ag=agOf(o);if(!ag)return false;
+  // Zähler zuerst anlegen (vorher: Absturz beim allerersten KI-Gespräch, gesprBusy blieb hängen und er redete bis zum Neustart nie wieder per KI).
+  if(!S.kiGespr||S.kiGespr.tag!==S.day)S.kiGespr={tag:S.day,n:0};
   R_.gesprBusy=true;S.kiGespr.n++;
   const R=S.rel[o.id];if(R)R.kiLast=S.time;
-  if(!S.kiGespr||S.kiGespr.tag!==S.day)S.kiGespr={tag:S.day,n:0};
   if(o.bot)withBot(o.bot,()=>{const Q=S.rel[me_.id];if(Q)Q.kiLast=S.time});
   const halte=Date.now()+45000;S.fx.talkUntil=halte;if(o.npc)ag.talkUntil=halte;else o.bot.fx.talkUntil=halte;
   S.me.until=Math.max(S.me.until,S.time+4);ag.until=Math.max(ag.until,W.time+4);

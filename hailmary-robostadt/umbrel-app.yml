@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Gesprächsthemen genauer: Zwei Roboter erzählen sich nicht ständig dasselbe, außer es gibt Neuigkeiten dazu. Mit anderen Robotern dürfen sie über das Thema aber weiter reden. Dazu weiterhin aus 1.30.4: Die Roboter kennen das eingestellte Suchlimit am Bibliotheksrechner, sagen bei Fehlschlägen ehrlich, woran es lag, und die Admin-Seite zählt geklappte und fehlgeschlagene Suchen."
+releaseNotes: "Behoben: Ein Roboter konnte nach seinem allerersten KI-Gespräch bis zum nächsten Neustart verstummen. Gesprächsthemen genauer: Zwei Roboter erzählen sich nicht ständig dasselbe, außer es gibt Neuigkeiten dazu. Mit anderen Robotern dürfen sie über das Thema aber weiter reden. Dazu weiterhin aus 1.30.4: Die Roboter kennen das eingestellte Suchlimit am Bibliotheksrechner, sagen bei Fehlschlägen ehrlich, woran es lag, und die Admin-Seite zählt geklappte und fehlgeschlagene Suchen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
