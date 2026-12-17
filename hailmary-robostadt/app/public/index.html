@@ -281,7 +281,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
 </div>
 <div class="tp mine" id="tpBesitz" role="tabpanel" aria-label="Besitz">
 <section class="card mine"><h2>Besitz</h2><ul class="l" id="stuff"></ul><h3>Kassenbuch</h3><ul class="l" id="kasse"></ul></section>
-<section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div><h3>Wiederherstellungs-PIN</h3><p class="note" id="pinNote" style="margin-top:0"></p><form id="pinF" class="inrow"><input id="pinIn" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="20" placeholder="4 bis 20 Zeichen" aria-label="Wiederherstellungs-PIN"><button class="pri">PIN speichern</button></form></section>
+<section class="card mine"><h2>Dein Zugang</h2><p class="note" style="margin-top:0">Dieser Link macht dich auf jedem Gerät zum Erschaffer deines Roboters, zum Beispiel auf dem Handy. Gib ihn nicht weiter.</p><div class="inrow"><input id="keyLink" readonly aria-label="Dein persönlicher Link"><button id="copyKey">Kopieren</button></div><h3>Wiederherstellungs-PIN</h3><p class="note" id="pinNote" style="margin-top:0"></p><form id="pinF" class="inrow"><input id="pinIn" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" minlength="4" maxlength="20" placeholder="4 bis 20 Zeichen" aria-label="Wiederherstellungs-PIN"><button class="pri">PIN speichern</button></form></section>
 </div>
 <footer><span id="netState"></span><span style="margin-right:auto"></span><button id="admBtn">Einstellungen</button></footer>
 </div>
@@ -310,7 +310,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
 <div id="recover" hidden><section class="card">
   <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;margin-right:auto">Zugang wiederherstellen</h2><button id="recClose" type="button">Schließen</button></div>
   <p class="note">Hast du deinen Roboter auf diesem Gerät oder in diesem Browser verloren? Wähle ihn aus und gib die PIN ein, die du dir bei „Dein Zugang“ festgelegt hast.</p>
-  <form id="recF"><div class="inrow"><select id="recBot" aria-label="Dein Roboter"></select></div><div class="inrow" style="margin-top:8px"><input id="recPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><button class="pri">Wiederherstellen</button></div></form>
+  <form id="recF"><div class="inrow"><select id="recBot" aria-label="Dein Roboter"></select></div><div class="inrow" style="margin-top:8px"><input id="recPin" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password" placeholder="PIN oder Passwort" aria-label="PIN"><button class="pri">Wiederherstellen</button></div></form>
   <p class="note" id="recMsg" style="color:var(--acc)"></p>
   <p class="note">Noch keine PIN festgelegt? Dann kann der Betreiber der Stadt dir unter „Einstellungen“ mit „Neuer Link“ einen neuen Zugangslink geben.</p>
 </section></div>
