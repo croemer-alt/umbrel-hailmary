@@ -1297,7 +1297,7 @@ function updHaus(){
   for(const[k,e]of HAUS3D)if(!seen.has(k)){dropHaus(e);HAUS3D.delete(k);const b=HOMEB[k];b.roof.position.y=b.h+1;b.gm[1].set("#4a4440")}
 }
 function dropHaus(e){scene.remove(e.g);e.g.traverse(m=>{let i=pickables.indexOf(m);if(i>=0)pickables.splice(i,1);for(const mt of [].concat(m.material||[])){let j=lampMats.indexOf(mt);if(j>=0)lampMats.splice(j,1);j=nightMats.indexOf(mt);if(j>=0)nightMats.splice(j,1);if(mt.map)mt.map.dispose();if(mt.emissiveMap)mt.emissiveMap.dispose();mt.dispose()}if(m.geometry)m.geometry.dispose()})}
-/* Pub-Front für das Abendcafé (Entwurf): dunkelgrüne Holzfront, goldene Schrift, Sprossenfenster mit warmem Licht, Wirtshausschild, Fässer */
+/* Pub-Front für das Abendcafé „The Rusty Cog“ (1.30.x): dunkelgrüne Holzfront, goldene Schrift, Sprossenfenster mit warmem Licht, Wirtshausschild, Fässer */
 function pubFront(g,w,d,front,name){
   const s=new T3.Group();if(front<0)s.rotation.y=Math.PI;g.add(s);const F=d/2;
   const gruen=mat("#1e3a2c",{roughness:.6}),holz=mat("#3b2418",{roughness:.7}),gold=mat("#c9a23a",{metalness:.7,roughness:.3}),eisen=mat("#1b1c1e",{metalness:.5,roughness:.5});
@@ -1316,7 +1316,7 @@ function pubFront(g,w,d,front,name){
   // Wirtshausschild am Ausleger
   const ax=w/2-.35;B(.06,.06,1.1,eisen,ax,3.05,F+.6);B(.04,.5,.04,eisen,ax,2.85,F+.15).rotation.x=-.9;
   const st=canvasTex(256,256,(c)=>{c.fillStyle="#1e3a2c";c.fillRect(0,0,256,256);c.strokeStyle="#c9a23a";c.lineWidth=10;c.strokeRect(8,8,240,240);
-    c.fillStyle="#e7c766";c.fillRect(78,80,84,110);c.fillStyle="#f4efe4";c.beginPath();c.ellipse(120,82,48,20,0,0,7);c.fill();c.strokeStyle="#e7c766";c.lineWidth=14;c.beginPath();c.arc(168,135,26,-1.3,1.3);c.stroke();c.fillStyle="#e7c766";c.font="700 30px Georgia,serif";c.textAlign="center";c.fillText("SEIT "+(new Date().getFullYear()),128,232)});
+    c.fillStyle="#e7c766";c.fillRect(78,80,84,110);c.fillStyle="#f4efe4";c.beginPath();c.ellipse(120,82,48,20,0,0,7);c.fill();c.strokeStyle="#e7c766";c.lineWidth=14;c.beginPath();c.arc(168,135,26,-1.3,1.3);c.stroke();c.fillStyle="#e7c766";c.font="700 30px Georgia,serif";c.textAlign="center";c.fillText("ABENDCAFÉ",128,232)});
   const sg=new T3.Mesh(new T3.BoxGeometry(.05,.75,.75),[holz,holz,holz,holz,new T3.MeshStandardMaterial({map:st}),new T3.MeshStandardMaterial({map:st})]);sg.rotation.y=Math.PI/2;sg.position.set(ax,2.55,F+.95);sg.castShadow=true;s.add(sg);
   [[-.15,2.95],[.15,2.95]].forEach(([dz])=>B(.02,.25,.02,eisen,ax,2.97,F+.95+dz*2));
   // Fässer: zwei an der Tür, eins als Stehtisch

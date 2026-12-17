@@ -1134,7 +1134,7 @@ const TAGFMT=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long",day:"nu
 const datumIn=d=>TAGFMT.format(new Date(Date.now()+d*86400000));
 const STADTBAU={
   lesesaal:{n:"Lesesaal",akk:"einen Lesesaal",typ:"haus",fill:{neugier:30,ruhe:10},open:[8,22],dur:[30,60],col:"#a89c86",ht:5.5,muenzen:20,arbeit:480,warum:"weil die Bibliothek abends schon zu hat",doing:"liest im Lesesaal",at:"im Lesesaal",go:"in den Lesesaal",tat:"Lesen im Lesesaal",info:"Länger offen als die Bibliothek, bis 22 Uhr."},
-  abendcafe:{n:"Abendcafé",akk:"ein Abendcafé",typ:"haus",fill:{gesell:24,akku:20},open:[16,22],dur:[25,45],cost:1,col:"#7a5a48",ht:4.5,muenzen:22,arbeit:420,warum:"weil man abends kaum jemanden trifft",doing:"sitzt im Abendcafé",at:"im Abendcafé",go:"ins Abendcafé",tat:"Abends ins Café",info:"Treffpunkt am Abend, 16 bis 22 Uhr."},
+  abendcafe:{n:"Abendcafé",name:"The Rusty Cog",akk:"ein Abendcafé",typ:"haus",fill:{gesell:24,akku:20},open:[16,22],dur:[25,45],cost:1,col:"#7a5a48",ht:4.5,muenzen:22,arbeit:420,warum:"weil man abends kaum jemanden trifft",doing:"sitzt im Abendcafé The Rusty Cog",at:"im Abendcafé „The Rusty Cog“",go:"ins Abendcafé",tat:"Abends ins Café",info:"Das Abendcafé der Stadt, ein Pub namens „The Rusty Cog“: Treffpunkt am Abend, 16 bis 22 Uhr."},
   sternwarte:{n:"Sternwarte",akk:"eine Sternwarte",typ:"haus",fill:{neugier:30,ruhe:12},open:[17,22],dur:[30,50],col:"#8c94a0",ht:6.5,muenzen:26,arbeit:540,warum:"weil man die Sterne abends nicht richtig sehen kann",doing:"schaut durchs Fernrohr der Sternwarte",at:"in der Sternwarte",go:"zur Sternwarte",tat:"Sterne ansehen",info:"Abends von 17 bis 22 Uhr den Himmel ansehen."},
   spielplatz:{n:"Spielplatz",akk:"einen Spielplatz",typ:"frei",fill:{bewegung:38,gesell:10},open:[7,21],dur:[25,45],col:"#7d8a5a",ht:0,muenzen:18,arbeit:420,warum:"weil es im Park nichts zum Toben gibt",doing:"tobt auf dem Spielplatz",at:"auf dem Spielplatz",go:"zum Spielplatz",tat:"Toben",info:"Schaukel, Rutsche und Sandkasten."},
   buehne:{n:"Bühne",akk:"eine Bühne",typ:"frei",fill:{gesell:20,kreativ:24},open:[10,22],dur:[25,45],col:"#6b5340",ht:0,muenzen:22,arbeit:480,warum:"damit man zeigen kann, was man gemacht hat",doing:"steht auf der Bühne",at:"auf der Bühne",go:"zur Bühne",tat:"Auftreten",info:"Hier tragen Roboter vor, was sie gemacht haben."},
@@ -1180,7 +1180,7 @@ function platzWahl(art){const st=stadt(),used=new Set(st.gebaeude.map(g=>g.slot)
 function platzFrei(art){const w=platzWahl(art);return w?w.slot:null}
 /* Gebaute Orte und die Baustelle als echte Orte der Stadt (PL/PUBLIC), damit alle hingehen können. */
 function ortFuer(slot,art,bau){
-  const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:b.n,x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
+  const b=STADTBAU[art],p={n:bau?"Baustelle: "+b.n:(b.name||b.n),x:slot.x,y:slot.y,w:slot.w,h:slot.h,door:slot.door.slice(),col:b.col,ht:b.ht,stadt:art,slot:slot.id};if(b.form)p.form=b.form;
   if(bau){Object.assign(p,{fill:{},dur:[40,70],open:[8,18],bau:true})}
   else{Object.assign(p,{fill:b.fill,dur:b.dur,open:b.open});if(b.cost)p.cost=b.cost;if(b.typ==="frei"){p.area=[slot.x,slot.y,slot.w,slot.h];p.frei=true}}
   if(bau||b.typ==="frei")p.stand=[slot.x+22,slot.y+18,slot.x+slot.w-22,slot.y+slot.h-18];else if(slot.stand)p.stand=slot.stand;
@@ -1608,7 +1608,7 @@ function bauFertig(){
   const k="s_"+b.art;
   const um=ag=>{if(ag.place==="bau")ag.place=k;if(ag.target==="bau")ag.target=k};
   for(const id in W.robots){um(W.robots[id].me);if(W.robots[id].pending==="bau")W.robots[id].pending=k}for(const n of W.npcs)um(n);
-  chronik("Eröffnet: "+B_.n+"! Gebaut mit "+helfer.slice(0,6).map(([,h])=>h.name).join(", ")+".");
+  chronik("Eröffnet: "+B_.n+(B_.name?" „"+B_.name+"“":"")+"! Gebaut mit "+helfer.slice(0,6).map(([,h])=>h.name).join(", ")+".");
   for(const id in W.robots)withBot(W.robots[id],()=>{
     const H=b.helfer[id];log("Die Stadt hat jetzt "+B_.akk+"."+(H?" Ich habe "+Math.round(H.min)+" Minuten mitgebaut"+(H.muenzen?" und "+H.muenzen+" Münzen gespendet":"")+".":""));
     remember("stadtbau-"+b.art,(H?"Zusammen "+B_.akk+" gebaut":"Die Stadt hat jetzt "+B_.akk),H?1:.6);feel(H?.25:.1,.15);
@@ -1780,7 +1780,8 @@ function stadtMinute(){
   const st=stadt(),h=whour();if(!Object.keys(W.robots).length)return;
   if(st.kasse==null)stadtKasse(20,"Startgeld der Stadt");
   gaesteMinute();reparaturNotfall();
-  if(st.wahlfeier&&W.time>=st.wahlfeier.bis)st.wahlfeier=null;   // Feier vorbei: Display zeigt wieder den Bürgermeister
+  if(st.wahlfeier&&W.time>=st.wahlfeier.bis)st.wahlfeier=null;
+  if(!st.pubName){st.pubName=W.day;if((st.gebaeude||[]).some(g=>g.art==="abendcafe"))chronik("Das Abendcafé hat jetzt einen Namen: „"+STADTBAU.abendcafe.name+"“, ein Pub mit grüner Holzfront.")}   // Feier vorbei: Display zeigt wieder den Bürgermeister
   try{sportMinute()}catch(e){console.error("Sport:",e)}
   // Die Stadt gibt aus ihrer Kasse Material für den gemeinsamen Bau dazu (einmal am Tag, höchstens, was fehlt).
   if(st.bau&&h>=10&&st.bauZuschussTag!==W.day){st.bauZuschussTag=W.day;const b=st.bau,n=Math.min(Math.floor((st.kasse||0)-15),b.muenzZiel-b.muenzen);

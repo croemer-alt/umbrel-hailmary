@@ -45558,7 +45558,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     var datumIn = (d) => TAGFMT.format(new Date(Date.now() + d * 864e5));
     var STADTBAU = {
       lesesaal: { n: "Lesesaal", akk: "einen Lesesaal", typ: "haus", fill: { neugier: 30, ruhe: 10 }, open: [8, 22], dur: [30, 60], col: "#a89c86", ht: 5.5, muenzen: 20, arbeit: 480, warum: "weil die Bibliothek abends schon zu hat", doing: "liest im Lesesaal", at: "im Lesesaal", go: "in den Lesesaal", tat: "Lesen im Lesesaal", info: "L\xE4nger offen als die Bibliothek, bis 22 Uhr." },
-      abendcafe: { n: "Abendcaf\xE9", akk: "ein Abendcaf\xE9", typ: "haus", fill: { gesell: 24, akku: 20 }, open: [16, 22], dur: [25, 45], cost: 1, col: "#7a5a48", ht: 4.5, muenzen: 22, arbeit: 420, warum: "weil man abends kaum jemanden trifft", doing: "sitzt im Abendcaf\xE9", at: "im Abendcaf\xE9", go: "ins Abendcaf\xE9", tat: "Abends ins Caf\xE9", info: "Treffpunkt am Abend, 16 bis 22 Uhr." },
+      abendcafe: { n: "Abendcaf\xE9", name: "The Rusty Cog", akk: "ein Abendcaf\xE9", typ: "haus", fill: { gesell: 24, akku: 20 }, open: [16, 22], dur: [25, 45], cost: 1, col: "#7a5a48", ht: 4.5, muenzen: 22, arbeit: 420, warum: "weil man abends kaum jemanden trifft", doing: "sitzt im Abendcaf\xE9 The Rusty Cog", at: "im Abendcaf\xE9 \u201EThe Rusty Cog\u201C", go: "ins Abendcaf\xE9", tat: "Abends ins Caf\xE9", info: "Das Abendcaf\xE9 der Stadt, ein Pub namens \u201EThe Rusty Cog\u201C: Treffpunkt am Abend, 16 bis 22 Uhr." },
       sternwarte: { n: "Sternwarte", akk: "eine Sternwarte", typ: "haus", fill: { neugier: 30, ruhe: 12 }, open: [17, 22], dur: [30, 50], col: "#8c94a0", ht: 6.5, muenzen: 26, arbeit: 540, warum: "weil man die Sterne abends nicht richtig sehen kann", doing: "schaut durchs Fernrohr der Sternwarte", at: "in der Sternwarte", go: "zur Sternwarte", tat: "Sterne ansehen", info: "Abends von 17 bis 22 Uhr den Himmel ansehen." },
       spielplatz: { n: "Spielplatz", akk: "einen Spielplatz", typ: "frei", fill: { bewegung: 38, gesell: 10 }, open: [7, 21], dur: [25, 45], col: "#7d8a5a", ht: 0, muenzen: 18, arbeit: 420, warum: "weil es im Park nichts zum Toben gibt", doing: "tobt auf dem Spielplatz", at: "auf dem Spielplatz", go: "zum Spielplatz", tat: "Toben", info: "Schaukel, Rutsche und Sandkasten." },
       buehne: { n: "B\xFChne", akk: "eine B\xFChne", typ: "frei", fill: { gesell: 20, kreativ: 24 }, open: [10, 22], dur: [25, 45], col: "#6b5340", ht: 0, muenzen: 22, arbeit: 480, warum: "damit man zeigen kann, was man gemacht hat", doing: "steht auf der B\xFChne", at: "auf der B\xFChne", go: "zur B\xFChne", tat: "Auftreten", info: "Hier tragen Roboter vor, was sie gemacht haben." },
@@ -45630,7 +45630,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       return w ? w.slot : null;
     }
     function ortFuer(slot, art, bau) {
-      const b = STADTBAU[art], p = { n: bau ? "Baustelle: " + b.n : b.n, x: slot.x, y: slot.y, w: slot.w, h: slot.h, door: slot.door.slice(), col: b.col, ht: b.ht, stadt: art, slot: slot.id };
+      const b = STADTBAU[art], p = { n: bau ? "Baustelle: " + b.n : b.name || b.n, x: slot.x, y: slot.y, w: slot.w, h: slot.h, door: slot.door.slice(), col: b.col, ht: b.ht, stadt: art, slot: slot.id };
       if (b.form) p.form = b.form;
       if (bau) {
         Object.assign(p, { fill: {}, dur: [40, 70], open: [8, 18], bau: true });
@@ -46418,7 +46418,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         if (W.robots[id].pending === "bau") W.robots[id].pending = k;
       }
       for (const n of W.npcs) um(n);
-      chronik("Er\xF6ffnet: " + B_.n + "! Gebaut mit " + helfer.slice(0, 6).map(([, h]) => h.name).join(", ") + ".");
+      chronik("Er\xF6ffnet: " + B_.n + (B_.name ? " \u201E" + B_.name + "\u201C" : "") + "! Gebaut mit " + helfer.slice(0, 6).map(([, h]) => h.name).join(", ") + ".");
       for (const id in W.robots) withBot(W.robots[id], () => {
         const H = b.helfer[id];
         log("Die Stadt hat jetzt " + B_.akk + "." + (H ? " Ich habe " + Math.round(H.min) + " Minuten mitgebaut" + (H.muenzen ? " und " + H.muenzen + " M\xFCnzen gespendet" : "") + "." : ""));
@@ -46796,6 +46796,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       gaesteMinute();
       reparaturNotfall();
       if (st.wahlfeier && W.time >= st.wahlfeier.bis) st.wahlfeier = null;
+      if (!st.pubName) {
+        st.pubName = W.day;
+        if ((st.gebaeude || []).some((g) => g.art === "abendcafe")) chronik("Das Abendcaf\xE9 hat jetzt einen Namen: \u201E" + STADTBAU.abendcafe.name + "\u201C, ein Pub mit gr\xFCner Holzfront.");
+      }
       try {
         sportMinute();
       } catch (e) {
