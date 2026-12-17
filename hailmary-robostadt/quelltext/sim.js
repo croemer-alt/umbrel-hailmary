@@ -262,7 +262,10 @@ function scorePlaces(){
     if(k==="kino")s*=.7+t.neugier*.6;
     if(k==="bibliothek")s*=.6+t.neugier*.8;
     if(k==="bowling")s*=.35+sportVon("bowling").lust*1.3;
-    for(const art in SPORT)if(k===SPORT[art].ort&&vereinsTermin(art,S.id))s+=95;
+    for(const art in SPORT)if(k===SPORT[art].ort&&vereinsTermin(art,S.id)){
+      // Eine Probe lässt geplante Arbeit nicht platzen, wenn das Geld knapp ist; Auftritte bleiben wichtig.
+      const job=(planHeute()||{punkte:[]}).punkte.some(x=>!x.done&&x.job&&h>=x.von-.25&&h<x.bis);
+      s+=termin(art).typ==="probe"&&(job||(S.geldSorge&&S.job))?20:95}
     if(k==="platz"&&verein("chor")&&abendFenster("chor")&&!auftrittVorbei("chor"))s+=35;   // zum Chorkonzert zuhören
     if(k==="platz"||k==="markt")s*=.6+t.gesellig*.8;
     if(k==="park")s*=.6+t.ruhig*.5+t.verspielt*.3;
@@ -779,7 +782,7 @@ function meet(o){
   let gain=.1*(.5+t.gesellig);
   if(S.me.place==="bowling"){
     const ich=sportVon("bowling"),er=o.npc?npcSport(o.ag,"bowling"):o.bot?withBot(o.bot,()=>sportVon("bowling")):{k:10};
-    const win=Math.random()<clamp(.5+(ich.k+sportForm()-er.k)/90+(t.mut-.5)*.1,.1,.9);sportUeben("bowling",.8);sportLust("bowling",(win?.04:-.025)+(R.f>=.5?.02:0));if(o.bot)withBot(o.bot,()=>sportUeben("bowling",.8));
+    const win=Math.random()<clamp(.5+(ich.k+sportForm()-er.k)/140+(t.mut-.5)*.1,.15,.85);sportUeben("bowling",.8);sportLust("bowling",(win?.04:-.025)+(R.f>=.5?.02:0));if(o.bot)withBot(o.bot,()=>sportUeben("bowling",.8));
     if(win){R.wins++;feel(.15,.25);b+=" Ich habe gewonnen.";setEx("excited")}else{R.losses++;feel(-.03,.15);b+=" Ich habe verloren.";setEx("sad");gain*=.4}
     if(R.losses>=3&&R.losses>R.wins+1&&!R.rival){R.rival=true;remember("rivale-"+o.id,o.name+" ist mein Rivale beim Bowling",.8);log(o.name+" ist jetzt mein Rivale.")}
   }else{feel(.08*(.5+t.gesellig),.1);if(!S.fx.ex||Date.now()>S.fx.exUntil)setEx("happy")}
@@ -1683,6 +1686,7 @@ function stadtMinute(){
   const st=stadt(),h=whour();if(!Object.keys(W.robots).length)return;
   if(st.kasse==null)stadtKasse(20,"Startgeld der Stadt");
   gaesteMinute();reparaturNotfall();
+  if(st.wahlfeier&&W.time>=st.wahlfeier.bis)st.wahlfeier=null;   // Feier vorbei: Display zeigt wieder den Bürgermeister
   try{sportMinute()}catch(e){console.error("Sport:",e)}
   // Die Stadt gibt aus ihrer Kasse Material für den gemeinsamen Bau dazu (einmal am Tag, höchstens, was fehlt).
   if(st.bau&&h>=10&&st.bauZuschussTag!==W.day){st.bauZuschussTag=W.day;const b=st.bau,n=Math.min(Math.floor((st.kasse||0)-15),b.muenzZiel-b.muenzen);
@@ -1725,7 +1729,8 @@ const SPORT={
     talent:t=>.6+t.gesellig*.4+t.ruhig*.4,lust:t=>.15+t.gesellig*.45+t.ruhig*.25,startK:()=>rr2(0,6),minK:0}};
 const STUFEN=[[0,"Anfänger"],[15,"Geübt"],[35,"Könner"],[60,"Meister"],[85,"Legende"]];
 const stufeVon=k=>{let i=0;for(let j=0;j<STUFEN.length;j++)if(k>=STUFEN[j][0])i=j;return i};
-const NPCSPORT={bowling:{Kiko:{k:24,lust:.7},Bolzen:{k:42,lust:.8},Summ:{k:10,lust:.25}},chor:{Kiko:{k:16,lust:.7},Bolzen:{k:6,lust:.2},Summ:{k:32,lust:.85}}};
+// Nachbarn starten nur etwas besser als Neue (1.28.2: Bolzen hatte 42 und gewann fast immer).
+const NPCSPORT={bowling:{Kiko:{k:12,lust:.7},Bolzen:{k:18,lust:.8},Summ:{k:6,lust:.25}},chor:{Kiko:{k:16,lust:.7},Bolzen:{k:6,lust:.2},Summ:{k:32,lust:.85}}};
 const WOTAG=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long"});
 const wochentag=()=>WOTAG.format(new Date());
 const LIEDTITEL={stille:"Stille Nacht",freude:"Freude, schöner Götterfunken",jakob:"Bruder Jakob (Kanon)"};
@@ -1734,7 +1739,11 @@ function sportVon(art){S.sport=S.sport||{};let x=S.sport[art];
   if(!x){const s=SPORT[art],v=(S.visits&&S.visits[s.ort])||0;
     x=S.sport[art]={k:s.startK(v),lust:clamp(s.lust(S.traits)+(art==="bowling"?Math.min(.2,v*.02):0)+rr2(-.1,.1),.05,.95),zuletzt:art==="bowling"&&v?S.day:-99,spiele:0,siege:0,serie:0};x.stufe=stufeVon(x.k)}
   return x}
-function npcSport(n,art){n.sport=n.sport||{};return n.sport[art]||(n.sport[art]={...((NPCSPORT[art]||{})[n.name]||{k:15,lust:.5}),spiele:0,siege:0})}
+const NPCSPORT_ALT={bowling:{Kiko:24,Bolzen:42,Summ:10}};
+function npcSport(n,art){n.sport=n.sport||{};
+  // Gespeicherte Werte von vor 1.28.2: alten Startwert abziehen, Turnier-Fortschritt behalten.
+  const y=n.sport[art];if(y&&!y.v2){y.v2=true;const alt=(NPCSPORT_ALT[art]||{})[n.name],neu=((NPCSPORT[art]||{})[n.name]||{}).k;if(alt!=null&&neu!=null)y.k=clamp(neu+Math.max(0,y.k-alt),0,100)}
+  return n.sport[art]||(n.sport[art]={...((NPCSPORT[art]||{})[n.name]||{k:15,lust:.5}),spiele:0,siege:0})}
 const agentVon=m=>m.npc?W.npcs.find(n=>n.name===m.id):W.robots[m.id]&&W.robots[m.id].me;
 function koennenVon(m,art){if(m.npc){const n=W.npcs.find(x=>x.name===m.id);return n?npcSport(n,art):{k:15,siege:0}}const b=W.robots[m.id];return b?withBot(b,()=>sportVon(art)):{k:0,siege:0}}
 /* Tagesform: Laune, Akku und Müdigkeit spielen mit, dazu etwas Glück. */
@@ -1775,10 +1784,16 @@ function vereinPruefen(art,sofort){
       log("Ich habe "+s.akk+" gegründet. "+terminText(art)+".");remember("verein-"+art,s.verein+" gegründet",1)}
     else{chronik(S.name+" ist "+s.dat+" beigetreten.");log("Ich bin "+s.dat+" beigetreten. "+terminText(art)+".");remember("verein-"+art,"Mitglied "+s.gen+" geworden",.8)}
     verein(art).mitglieder.push({id:S.id,name:S.name,seit:W.day});
+    vereinsTerminEinplanen(art);
     // Nachbarn mit Lust machen mit, sobald es den Verein gibt.
     for(const n of W.npcs)if(npcSport(n,art).lust>=.5&&!istMitglied(art,n.name))verein(art).mitglieder.push({id:n.name,name:n.name,npc:true,seit:W.day});
     if(!offline)say(rnd(["Ich bin jetzt bei "+s.dat+"!",s.auftritt+" ist "+s.tag+". Ich freu mich."]),4500);return}
   if(drin&&x.lust<.25){v.mitglieder=v.mitglieder.filter(m=>m.id!==S.id);chronik(S.name+" ist aus "+s.dat+" ausgetreten.");log("Aus "+s.dat+" ausgetreten. Mir fehlt die Lust.");remember("verein-aus-"+art,"Aus "+s.dat+" ausgetreten",.6)}}
+/* Wer heute neu beitritt, trägt den heutigen Termin noch in seinen Tagesplan ein (wenn dort Platz ist). */
+function vereinsTerminEinplanen(art){const P=planHeute(),sp=SPORT[art],wt=wochentag(),h=hour();if(!P)return;
+  const L=[];if(wt===sp.tag)L.push([sp.start-.6,sp.start+Math.max(.3,sp.dauer/60),art==="chor"?"zum Chorkonzert auf die Bühne am Dorfplatz, um "+sp.start+" Uhr singen wir":"zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier"]);
+  for(const[t,h0]of sp.proben||[])if(wt===t)L.push([h0-.25,h0+sp.probeDauer/60+.2,"zur Chorprobe auf der Bühne am Dorfplatz"]);
+  for(const[von,bis,text]of L){if(bis<=h||P.punkte.some(x=>!x.done&&von<x.bis&&bis>x.von))continue;P.punkte.push({k:sp.ort,von:Math.max(von,h),bis,text,done:false});P.punkte.sort((a,b)=>a.von-b.von);log("Neu in meinem Plan: "+TAGESZEIT(von)+" "+text+".")}}
 /* Termine: Auftritt (Turnier/Konzert) und Proben. Das Fenster beginnt etwas vorher, damit alle rechtzeitig da sind. */
 function termin(art){const s=SPORT[art],h=whour(),wt=wochentag(),L=[];
   if(wt===s.tag)L.push({typ:"auftritt",start:s.start,dauer:s.dauer,vor:.75});
@@ -1915,8 +1930,9 @@ function sportLage(){const out=[],L=stadt().sportLive;
   for(const art in SPORT){const s=SPORT[art],v=verein(art),x=sportVon(art);
     out.push(s.n+": du bist „"+STUFEN[stufeVon(x.k)][1]+"“ (wird durch Üben besser, lässt ohne Üben nach), Lust darauf: "+(x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig")+".");
     if(v){const sp=v.spiele[0];out.push("Es gibt "+s.akk+" ("+terminText(art)+", "+s.wo+"). "+(istMitglied(art,S.id)?"Du bist Mitglied.":"Du bist kein Mitglied, du entscheidest selbst, ob du Lust hast.")+(sp?(sp.sieger?" Letztes Turnier gewann "+sp.sieger+".":" Beim letzten Konzert war der Applaus "+sp.wort+"."):""))}}
+  if(verein("chor")){const sp=verein("chor").spiele[0];out.push("Beim nächsten Chorkonzert stehen „"+liederJetzt().map(l=>LIEDTITEL[l]).join("“ und „")+"“ auf dem Programm (nur diese Lieder)."+(sp&&sp.lieder?" Beim letzten Konzert sang der Chor „"+sp.lieder.join("“ und „")+"“.":""))}
   const c=chorPos(S.id);if(c)out.push(c.rolle==="dirigent"?"Du dirigierst gerade den Chor auf der Bühne.":"Du stehst gerade mit dem Chor auf der Bühne und singst.");
-  if(L&&L.phase==="live")out.push(L.art==="chor"?"Gerade ist Chorkonzert auf dem Dorfplatz.":"Gerade läuft das Bowling-Turnier ("+L.spieler.map(p=>p.name).join(", ")+").");
+  if(L&&L.phase==="live")out.push(L.art==="chor"?"Gerade ist Chorkonzert auf dem Dorfplatz.":L.spieler.some(p=>p.id===S.id)?"Gerade läuft das Bowling-Turnier und du spielst selbst mit, gegen "+L.spieler.filter(p=>p.id!==S.id).map(p=>p.name).join(", ")+".":"Gerade läuft das Bowling-Turnier ("+L.spieler.map(p=>p.name).join(", ")+").");
   return out.join(" ")}
 /* Bildschirm: Tafel „Sport“ je Verein und die Live-Übertragungen */
 function displaySport(art){const v=verein(art),s=SPORT[art];if(!v)return null;
@@ -1938,7 +1954,7 @@ function displayWerk(){let best=null,bid=null;
   if(!best)return null;const b=W.robots[bid];
   return{art:"werk",kopf:best.day===W.day?"Werk des Tages":"Neuestes Werk",titel:best.titel,von:b.name,rid:bid,typ:best.type,text:best.type==="text"?String(best.text||"").replace(/\s+/g," ").slice(0,260):"",ort:best.ort||""}}
 function displayNachrichten(){const st=stadt(),z=[];
-  if(st.wahlfeier)z.push("Wahlfeier im Rathaus: "+st.wahlfeier+" ist neuer Bürgermeister!");
+  if(st.wahlfeier)z.push("Wahlfeier im Rathaus: "+(st.wahlfeier.name||"Der Sieger")+" ist neuer Bürgermeister!");
   if(st.wahl&&!st.wahlfeier)z.push("Bürgermeisterwahl "+(W.day===st.wahl.wahlTag?"heute":"am "+st.wahl.datum)+" um 18 Uhr"+(st.wahl.kandidaten.length?": "+st.wahl.kandidaten.map(k=>k.name).join(", "):""));
   if(st.amt&&!st.wahlfeier)z.push("Bürgermeister: "+st.amt.name+(st.amt.festDatum?", Stadtfest am "+st.amt.festDatum:""));
   if(st.fest)z.push("Heute Stadtfest auf dem Dorfplatz!");
@@ -2509,7 +2525,7 @@ Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakte
 ${charakterLage()}
 Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
 WICHTIG: Du bist ein Wesen, kein Messgerät. Nenne nie Zahlen oder Prozentwerte deiner Bedürfnisse, sprich in Gefühlen.
-Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here}. Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
+Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here} (gerade: ${doingText()}). Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
 Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 ${buchLage()}
@@ -2591,12 +2607,14 @@ function ruleReply(txt){
   if(nm)return{a:"nicken",g:"freude",s:.5,t:"Hallo "+nm+". Den Namen merke ich mir."};
   if(/gut gemacht|toll|super|klasse|schön|danke/.test(l))return{a:"freuen",g:"freude",s:.6,t:"Danke. Das freut mich."};
   if(/dumm|blöd|schlecht|nervig/.test(l))return{a:"traurig_sein",g:"trauer",s:.6,t:"Oh. Das trifft mich."};
+  if(/was machst|wo bist/.test(l)&&S.me.state==="at"&&/Turnier|Chor|Baustelle/.test(doingText()))return{a:"nicken",g:"freude",s:.4,t:"Ich "+doingText().replace(/^(\S+)/,w=>({spielt:"spiele",dirigiert:"dirigiere",singt:"singe",hilft:"helfe"})[w]||w)+"."};
   if(/was machst|wo bist/.test(l))return{a:"nicken",g:"ruhe",s:.3,t:S.me.state==="walk"?"Ich bin unterwegs "+GO(S.me.target)+".":S.me.state==="trip"?"Ich bin auf einem Ausflug.":"Ich bin gerade "+AT(S.me.place)+"."};
   if(/wie geht/.test(l)){const lo=Object.entries(S.needs).sort((a,b)=>a[1]-b[1])[0];return{a:"nachdenken",g:S.geldSorge||S.einsam?"trauer":"ruhe",s:.3,t:"Ich bin "+moodLabel()+"."+(S.geldSorge?" Das Geld ist knapp, das beschäftigt mich.":S.einsam?" Ich war heute lange allein.":stolzAktiv()?" Ich bin ein bisschen stolz: "+S.stolz.was+".":lo[1]<40?" "+({akku:"Mein Akku ist schwach.",ruhe:"Ich bin müde.",neugier:"Mir ist langweilig.",gesell:"Mir fehlt Gesellschaft.",kreativ:"Ich würde gern etwas erschaffen.",bewegung:"Ich muss mich bewegen."})[lo[0]]:"")}}
   if(/plan|vorhast|heute noch|was hast du vor/.test(l)){planPruefen();const P=planHeute();if(P){const o=P.punkte.filter(x=>!x.done);return{a:"nicken",g:"ruhe",s:.3,t:o.length?"Ich habe noch vor: "+o.map(x=>TAGESZEIT(x.von)+" "+x.text).join(", ")+".":"Was ich mir für heute vorgenommen hatte, ist geschafft."}}}
   if(/buch|bücher|liest|lesen|regal|bibliothek/.test(l)){const t=buchSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Ich habe noch kein Buch angefangen. Das Regal in der Bibliothek wartet."}}
   if(/recherch|rechner|internet|nachgelesen|herausgefunden|gegoogelt/.test(l)){const x=(S.recherchen||[])[0];return{a:"nachdenken",g:"neugier",s:.4,t:x?"Zuletzt wollte ich wissen: "+x.frage+" "+x.gelernt.split(/(?<=[.!?])\s/)[0]:"Am Rechner war ich noch nicht."}}
-  if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz();return{a:"nicken",g:"freude",s:.4,t:t||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein."}}
+  if(/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)){const t=bauSatz(),b=stadt().bau,hier=b&&S.me.state==="at"&&S.me.place==="bau",stadtSatz=b?(hier?"Gerade helfe ich auf der Baustelle mit, wir bauen „"+b.titel+"“.":"Die Stadt baut gerade „"+b.titel+"“, da kann jeder mithelfen."):"";
+    return{a:"nicken",g:"freude",s:.4,t:hier?stadtSatz+(t?" "+t:""):(t?t+(stadtSatz?" "+stadtSatz:""):stadtSatz||"Gerade baue ich nichts. Vielleicht fällt mir bald etwas ein.")}}
   if(/bürgermeister|wahl|kandid|wählen/.test(l)){const st=stadt();return{a:"nachdenken",g:"neugier",s:.4,t:st.wahl?"Wir wählen am "+st.wahl.datum+" um 18 Uhr. "+(st.wahl.kandidaten.length?"Es kandidieren: "+st.wahl.kandidaten.map(k=>k.name).join(", ")+"."+(n=>!n?"":n.selbst?" Ich wähle mich selbst.":" Ich wähle "+(n.sicher==="knapp, noch offen"?"wahrscheinlich ":"")+n.name+".")(wahlNeigung(S)):"Noch kandidiert niemand."):st.amt?(st.amt.id===S.id?"Ich bin Bürgermeister, bis "+st.amt.bisDatum+".":st.amt.name+" ist unser Bürgermeister."):"Bald wählen wir einen Bürgermeister."}}
   if(/ziel|vorhaben|vorgenommen/.test(l)&&ziele().length)return{a:"nicken",g:"freude",s:.4,t:"Ich habe mir vorgenommen: "+ziele().map(z=>z.titel).join(" und ")+"."};
   if(/wunsch|wünsch/.test(l)&&wuensche().length)return{a:"nachdenken",g:"freude",s:.4,t:"Ich wünsche mir "+wuensche()[0].titel.replace(/^Einen /,"einen ").replace(/^Eine /,"eine ").replace(/^Ein /,"ein ").replace(/^Einmal /,"einmal ")+", "+wuensche()[0].warum+"."};
@@ -3118,7 +3136,11 @@ function rebuildRobot(b,cfg,name,owner){withBot(b,()=>{
   S.cfg=cfg;S.name=cleanName(name,S.name);remember("umbau","Du hast mich umgebaut",1);log("Ich wurde umgebaut.");feel(.02,.3);setEx("curious",3500);say("Ich fühle mich anders. Ungewohnt.");
 })}
 function deleteRobot(id){const st=W.stadt;if(st&&st.wahl)st.wahl.kandidaten=st.wahl.kandidaten.filter(k=>k.id!==id);delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
-function doingText(){const me=S.me;return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":S.job&&me.place===S.job.k?JOBS[S.job.k].tat:S.auftrag&&S.auftrag.arbeit&&me.place===S.auftrag.k?"repariert: "+PN(me.place):(me.place===S.home?"ist zu Hause":me.place==="werkstatt"&&S.vorhaben?"baut in der Werkstatt an „"+S.vorhaben.titel+"“ ("+vorhabenP()+" %)":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
+function doingText(){const me=S.me,L=stadt().sportLive,c=me.state==="at"?chorPos(S.id):null;
+  if(me.state==="at"&&L&&L.phase==="live"&&L.art==="bowling"&&me.place==="bowling"&&L.spieler.some(p=>p.id===S.id))return"spielt beim Bowling-Turnier mit";
+  if(c)return c.rolle==="dirigent"?"dirigiert den Chor auf der Bühne":"singt mit dem Chor auf der Bühne";
+  if(me.state==="at"&&me.place==="bau"&&stadt().bau)return"hilft auf der Baustelle („"+stadt().bau.titel+"“)";
+  return me.state==="walk"?"unterwegs: "+PN(me.target):me.state==="sleep"?(me.place===S.home?"schläft zu Hause":"ist unterwegs eingeschlafen"):me.state==="trip"?"ist mit dem Zug unterwegs":S.job&&me.place===S.job.k?JOBS[S.job.k].tat:S.auftrag&&S.auftrag.arbeit&&me.place===S.auftrag.k?"repariert: "+PN(me.place):(me.place===S.home?"ist zu Hause":me.place==="werkstatt"&&S.vorhaben?"baut in der Werkstatt an „"+S.vorhaben.titel+"“ ("+vorhabenP()+" %)":me.place==="bibliothek"&&rt().researching?"sitzt am Rechner der Bibliothek":me.place==="bibliothek"&&S.lesen&&B(S.lesen.buch)?"liest „"+kurzTitel(B(S.lesen.buch))+"“ in der Bibliothek":DOING[me.place]||"ist bei einem Nachbarn")}
 function bubbleFor(id,viewer){const b=BUB.get(id);if(!b||b.until<Date.now())return null;if(b.priv&&b.priv!==viewer)return null;return{text:b.text,ms:b.until-Date.now()}}
 /* Was alle sehen dürfen. Gedanken, Tagebuch, Gedächtnis, Gespräche bleiben privat. */
 function publicView(viewerId){

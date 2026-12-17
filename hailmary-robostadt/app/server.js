@@ -43653,7 +43653,10 @@ var require_sim = __commonJS({
         if (k === "kino") s *= 0.7 + t.neugier * 0.6;
         if (k === "bibliothek") s *= 0.6 + t.neugier * 0.8;
         if (k === "bowling") s *= 0.35 + sportVon("bowling").lust * 1.3;
-        for (const art in SPORT) if (k === SPORT[art].ort && vereinsTermin(art, S.id)) s += 95;
+        for (const art in SPORT) if (k === SPORT[art].ort && vereinsTermin(art, S.id)) {
+          const job = (planHeute() || { punkte: [] }).punkte.some((x) => !x.done && x.job && h >= x.von - 0.25 && h < x.bis);
+          s += termin(art).typ === "probe" && (job || S.geldSorge && S.job) ? 20 : 95;
+        }
         if (k === "platz" && verein("chor") && abendFenster("chor") && !auftrittVorbei("chor")) s += 35;
         if (k === "platz" || k === "markt") s *= 0.6 + t.gesellig * 0.8;
         if (k === "park") s *= 0.6 + t.ruhig * 0.5 + t.verspielt * 0.3;
@@ -44825,7 +44828,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       let gain = 0.1 * (0.5 + t.gesellig);
       if (S.me.place === "bowling") {
         const ich = sportVon("bowling"), er = o.npc ? npcSport(o.ag, "bowling") : o.bot ? withBot(o.bot, () => sportVon("bowling")) : { k: 10 };
-        const win = Math.random() < clamp(0.5 + (ich.k + sportForm() - er.k) / 90 + (t.mut - 0.5) * 0.1, 0.1, 0.9);
+        const win = Math.random() < clamp(0.5 + (ich.k + sportForm() - er.k) / 140 + (t.mut - 0.5) * 0.1, 0.15, 0.85);
         sportUeben("bowling", 0.8);
         sportLust("bowling", (win ? 0.04 : -0.025) + (R.f >= 0.5 ? 0.02 : 0));
         if (o.bot) withBot(o.bot, () => sportUeben("bowling", 0.8));
@@ -46561,6 +46564,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (st.kasse == null) stadtKasse(20, "Startgeld der Stadt");
       gaesteMinute();
       reparaturNotfall();
+      if (st.wahlfeier && W.time >= st.wahlfeier.bis) st.wahlfeier = null;
       try {
         sportMinute();
       } catch (e) {
@@ -46678,7 +46682,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       for (let j = 0; j < STUFEN.length; j++) if (k >= STUFEN[j][0]) i = j;
       return i;
     };
-    var NPCSPORT = { bowling: { Kiko: { k: 24, lust: 0.7 }, Bolzen: { k: 42, lust: 0.8 }, Summ: { k: 10, lust: 0.25 } }, chor: { Kiko: { k: 16, lust: 0.7 }, Bolzen: { k: 6, lust: 0.2 }, Summ: { k: 32, lust: 0.85 } } };
+    var NPCSPORT = { bowling: { Kiko: { k: 12, lust: 0.7 }, Bolzen: { k: 18, lust: 0.8 }, Summ: { k: 6, lust: 0.25 } }, chor: { Kiko: { k: 16, lust: 0.7 }, Bolzen: { k: 6, lust: 0.2 }, Summ: { k: 32, lust: 0.85 } } };
     var WOTAG = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long" });
     var wochentag = () => WOTAG.format(/* @__PURE__ */ new Date());
     var LIEDTITEL = { stille: "Stille Nacht", freude: "Freude, sch\xF6ner G\xF6tterfunken", jakob: "Bruder Jakob (Kanon)" };
@@ -46693,8 +46697,15 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
       return x;
     }
+    var NPCSPORT_ALT = { bowling: { Kiko: 24, Bolzen: 42, Summ: 10 } };
     function npcSport(n, art) {
       n.sport = n.sport || {};
+      const y = n.sport[art];
+      if (y && !y.v2) {
+        y.v2 = true;
+        const alt = (NPCSPORT_ALT[art] || {})[n.name], neu = ((NPCSPORT[art] || {})[n.name] || {}).k;
+        if (alt != null && neu != null) y.k = clamp(neu + Math.max(0, y.k - alt), 0, 100);
+      }
       return n.sport[art] || (n.sport[art] = { ...(NPCSPORT[art] || {})[n.name] || { k: 15, lust: 0.5 }, spiele: 0, siege: 0 });
     }
     var agentVon = (m) => m.npc ? W.npcs.find((n) => n.name === m.id) : W.robots[m.id] && W.robots[m.id].me;
@@ -46787,6 +46798,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           remember("verein-" + art, "Mitglied " + s.gen + " geworden", 0.8);
         }
         verein(art).mitglieder.push({ id: S.id, name: S.name, seit: W.day });
+        vereinsTerminEinplanen(art);
         for (const n of W.npcs) if (npcSport(n, art).lust >= 0.5 && !istMitglied(art, n.name)) verein(art).mitglieder.push({ id: n.name, name: n.name, npc: true, seit: W.day });
         if (!offline) say(rnd(["Ich bin jetzt bei " + s.dat + "!", s.auftritt + " ist " + s.tag + ". Ich freu mich."]), 4500);
         return;
@@ -46796,6 +46808,19 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         chronik(S.name + " ist aus " + s.dat + " ausgetreten.");
         log("Aus " + s.dat + " ausgetreten. Mir fehlt die Lust.");
         remember("verein-aus-" + art, "Aus " + s.dat + " ausgetreten", 0.6);
+      }
+    }
+    function vereinsTerminEinplanen(art) {
+      const P = planHeute(), sp = SPORT[art], wt = wochentag(), h = hour();
+      if (!P) return;
+      const L = [];
+      if (wt === sp.tag) L.push([sp.start - 0.6, sp.start + Math.max(0.3, sp.dauer / 60), art === "chor" ? "zum Chorkonzert auf die B\xFChne am Dorfplatz, um " + sp.start + " Uhr singen wir" : "zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier"]);
+      for (const [t, h0] of sp.proben || []) if (wt === t) L.push([h0 - 0.25, h0 + sp.probeDauer / 60 + 0.2, "zur Chorprobe auf der B\xFChne am Dorfplatz"]);
+      for (const [von, bis, text] of L) {
+        if (bis <= h || P.punkte.some((x) => !x.done && von < x.bis && bis > x.von)) continue;
+        P.punkte.push({ k: sp.ort, von: Math.max(von, h), bis, text, done: false });
+        P.punkte.sort((a, b) => a.von - b.von);
+        log("Neu in meinem Plan: " + TAGESZEIT(von) + " " + text + ".");
       }
     }
     function termin(art) {
@@ -47125,9 +47150,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           out.push("Es gibt " + s.akk + " (" + terminText(art) + ", " + s.wo + "). " + (istMitglied(art, S.id) ? "Du bist Mitglied." : "Du bist kein Mitglied, du entscheidest selbst, ob du Lust hast.") + (sp ? sp.sieger ? " Letztes Turnier gewann " + sp.sieger + "." : " Beim letzten Konzert war der Applaus " + sp.wort + "." : ""));
         }
       }
+      if (verein("chor")) {
+        const sp = verein("chor").spiele[0];
+        out.push("Beim n\xE4chsten Chorkonzert stehen \u201E" + liederJetzt().map((l) => LIEDTITEL[l]).join("\u201C und \u201E") + "\u201C auf dem Programm (nur diese Lieder)." + (sp && sp.lieder ? " Beim letzten Konzert sang der Chor \u201E" + sp.lieder.join("\u201C und \u201E") + "\u201C." : ""));
+      }
       const c = chorPos(S.id);
       if (c) out.push(c.rolle === "dirigent" ? "Du dirigierst gerade den Chor auf der B\xFChne." : "Du stehst gerade mit dem Chor auf der B\xFChne und singst.");
-      if (L && L.phase === "live") out.push(L.art === "chor" ? "Gerade ist Chorkonzert auf dem Dorfplatz." : "Gerade l\xE4uft das Bowling-Turnier (" + L.spieler.map((p) => p.name).join(", ") + ").");
+      if (L && L.phase === "live") out.push(L.art === "chor" ? "Gerade ist Chorkonzert auf dem Dorfplatz." : L.spieler.some((p) => p.id === S.id) ? "Gerade l\xE4uft das Bowling-Turnier und du spielst selbst mit, gegen " + L.spieler.filter((p) => p.id !== S.id).map((p) => p.name).join(", ") + "." : "Gerade l\xE4uft das Bowling-Turnier (" + L.spieler.map((p) => p.name).join(", ") + ").");
       return out.join(" ");
     }
     function displaySport(art) {
@@ -47173,7 +47202,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function displayNachrichten() {
       const st = stadt(), z = [];
-      if (st.wahlfeier) z.push("Wahlfeier im Rathaus: " + st.wahlfeier + " ist neuer B\xFCrgermeister!");
+      if (st.wahlfeier) z.push("Wahlfeier im Rathaus: " + (st.wahlfeier.name || "Der Sieger") + " ist neuer B\xFCrgermeister!");
       if (st.wahl && !st.wahlfeier) z.push("B\xFCrgermeisterwahl " + (W.day === st.wahl.wahlTag ? "heute" : "am " + st.wahl.datum) + " um 18 Uhr" + (st.wahl.kandidaten.length ? ": " + st.wahl.kandidaten.map((k) => k.name).join(", ") : ""));
       if (st.amt && !st.wahlfeier) z.push("B\xFCrgermeister: " + st.amt.name + (st.amt.festDatum ? ", Stadtfest am " + st.amt.festDatum : ""));
       if (st.fest) z.push("Heute Stadtfest auf dem Dorfplatz!");
@@ -48423,7 +48452,7 @@ K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. C
 ${charakterLage()}
 Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
 WICHTIG: Du bist ein Wesen, kein Messger\xE4t. Nenne nie Zahlen oder Prozentwerte deiner Bed\xFCrfnisse, sprich in Gef\xFChlen.
-Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here}. M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
+Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here} (gerade: ${doingText()}). M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
 Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
 ${buchLage()}
@@ -48542,6 +48571,7 @@ ${(S.anliegen || []).length ? "" : "F\xE4llt dir gerade jemand Bestimmtes ein, d
       if (nm) return { a: "nicken", g: "freude", s: 0.5, t: "Hallo " + nm + ". Den Namen merke ich mir." };
       if (/gut gemacht|toll|super|klasse|schön|danke/.test(l)) return { a: "freuen", g: "freude", s: 0.6, t: "Danke. Das freut mich." };
       if (/dumm|blöd|schlecht|nervig/.test(l)) return { a: "traurig_sein", g: "trauer", s: 0.6, t: "Oh. Das trifft mich." };
+      if (/was machst|wo bist/.test(l) && S.me.state === "at" && /Turnier|Chor|Baustelle/.test(doingText())) return { a: "nicken", g: "freude", s: 0.4, t: "Ich " + doingText().replace(/^(\S+)/, (w) => ({ spielt: "spiele", dirigiert: "dirigiere", singt: "singe", hilft: "helfe" })[w] || w) + "." };
       if (/was machst|wo bist/.test(l)) return { a: "nicken", g: "ruhe", s: 0.3, t: S.me.state === "walk" ? "Ich bin unterwegs " + GO(S.me.target) + "." : S.me.state === "trip" ? "Ich bin auf einem Ausflug." : "Ich bin gerade " + AT(S.me.place) + "." };
       if (/wie geht/.test(l)) {
         const lo = Object.entries(S.needs).sort((a, b) => a[1] - b[1])[0];
@@ -48564,8 +48594,8 @@ ${(S.anliegen || []).length ? "" : "F\xE4llt dir gerade jemand Bestimmtes ein, d
         return { a: "nachdenken", g: "neugier", s: 0.4, t: x ? "Zuletzt wollte ich wissen: " + x.frage + " " + x.gelernt.split(/(?<=[.!?])\s/)[0] : "Am Rechner war ich noch nicht." };
       }
       if (/bau|vorhaben|werkstatt|windspiel|vogelhaus|laterne|basteln/.test(l)) {
-        const t = bauSatz();
-        return { a: "nicken", g: "freude", s: 0.4, t: t || "Gerade baue ich nichts. Vielleicht f\xE4llt mir bald etwas ein." };
+        const t = bauSatz(), b = stadt().bau, hier = b && S.me.state === "at" && S.me.place === "bau", stadtSatz = b ? hier ? "Gerade helfe ich auf der Baustelle mit, wir bauen \u201E" + b.titel + "\u201C." : "Die Stadt baut gerade \u201E" + b.titel + "\u201C, da kann jeder mithelfen." : "";
+        return { a: "nicken", g: "freude", s: 0.4, t: hier ? stadtSatz + (t ? " " + t : "") : t ? t + (stadtSatz ? " " + stadtSatz : "") : stadtSatz || "Gerade baue ich nichts. Vielleicht f\xE4llt mir bald etwas ein." };
       }
       if (/bürgermeister|wahl|kandid|wählen/.test(l)) {
         const st = stadt();
@@ -49508,7 +49538,10 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       }
     }
     function doingText() {
-      const me = S.me;
+      const me = S.me, L = stadt().sportLive, c = me.state === "at" ? chorPos(S.id) : null;
+      if (me.state === "at" && L && L.phase === "live" && L.art === "bowling" && me.place === "bowling" && L.spieler.some((p) => p.id === S.id)) return "spielt beim Bowling-Turnier mit";
+      if (c) return c.rolle === "dirigent" ? "dirigiert den Chor auf der B\xFChne" : "singt mit dem Chor auf der B\xFChne";
+      if (me.state === "at" && me.place === "bau" && stadt().bau) return "hilft auf der Baustelle (\u201E" + stadt().bau.titel + "\u201C)";
       return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : S.job && me.place === S.job.k ? JOBS[S.job.k].tat : S.auftrag && S.auftrag.arbeit && me.place === S.auftrag.k ? "repariert: " + PN(me.place) : me.place === S.home ? "ist zu Hause" : me.place === "werkstatt" && S.vorhaben ? "baut in der Werkstatt an \u201E" + S.vorhaben.titel + "\u201C (" + vorhabenP() + " %)" : me.place === "bibliothek" && rt().researching ? "sitzt am Rechner der Bibliothek" : me.place === "bibliothek" && S.lesen && B(S.lesen.buch) ? "liest \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C in der Bibliothek" : DOING[me.place] || "ist bei einem Nachbarn";
     }
     function bubbleFor(id, viewer) {
