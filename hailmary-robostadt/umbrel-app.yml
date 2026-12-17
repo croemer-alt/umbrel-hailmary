@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.11"
+version: "1.30.12"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Wirtshausschild am Rusty Cog korrigiert: Bild und „Abendcafé“ stehen jetzt auf der großen Fläche, und statt eines Bierkrugs ist eine Ölkanne zu sehen."
+releaseNotes: "Roboter können jetzt alles auf dem großen Bildschirm lesen: Sport- und Kulturtafel mit Rangliste, nächstem Termin und letztem Sieger, die Live-Bilder vom Turnier und Konzert sowie Uhrzeit und Wetter. Sie kommentieren das auch, z.B. „Ich stehe auf Platz 3 in der Sport-Rangliste“. Außerdem kennen sie die Reparaturaufträge im Rathaus, die Stadtkasse und den Namen auf dem Pub-Schild."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
