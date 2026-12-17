@@ -46890,9 +46890,9 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         start: 19,
         dauer: 4,
         auftritt: "Konzert",
-        proben: [["Montag", 11], ["Donnerstag", 11]],
+        proben: [["Montag", 11.5], ["Donnerstag", 11.5]],
         probeDauer: 30,
-        training: "Proben montags und donnerstags um 11 Uhr, je eine halbe Stunde",
+        training: "Proben montags und donnerstags um 11:30 Uhr, je eine halbe Stunde",
         talent: (t) => 0.6 + t.gesellig * 0.4 + t.ruhig * 0.4,
         lust: (t) => 0.15 + t.gesellig * 0.45 + t.ruhig * 0.25,
         startK: () => rr2(0, 6),
@@ -46987,9 +46987,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       return !!(v && v.mitglieder.some((m) => m.id === id));
     };
     var vereinsZahl = (id) => Object.values(stadt().vereine || {}).filter((v) => v.mitglieder.some((m) => m.id === id)).length;
+    var uhrText = (h) => Number.isInteger(h) ? String(h) : Math.floor(h) + ":" + String(Math.round(h % 1 * 60)).padStart(2, "0");
     function terminText(art) {
       const s = SPORT[art];
-      return s.auftritt + " " + s.tag.toLowerCase() + "s um " + s.start + " Uhr" + (s.proben ? ", Proben " + s.proben.map((p) => p[0].toLowerCase() + "s").join(" und ") + " um " + s.proben[0][1] + " Uhr" : "");
+      return s.auftritt + " " + s.tag.toLowerCase() + "s um " + s.start + " Uhr" + (s.proben ? ", Proben " + s.proben.map((p) => p[0].toLowerCase() + "s").join(" und ") + " um " + uhrText(s.proben[0][1]) + " Uhr" : "");
     }
     var BEITRITT1 = 0.6;
     var BEITRITT2 = 0.75;
@@ -47567,7 +47568,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }).sort((a, b) => b.k - a.k).slice(0, 5);
       const heute = wochentag() === s.tag && whour() < s.start + s.dauer / 60, sp = v.spiele[0];
       const letztes = sp ? sp.sieger ? { kopf: "Letztes Turnier", titel: "\u{1F3C6} " + sp.sieger, zeilen: sp.liste.slice(0, 4).map((p) => p.name + ": " + p.total) } : { kopf: "Letztes Konzert", titel: "Applaus: " + sp.wort, zeilen: sp.lieder.map((l) => "\u266A " + l).concat(["Dirigent: " + sp.dirigent]) } : null;
-      return { art: "sport", kopf: art === "chor" ? "Kultur" : "Sport", verein: v.name, naechstes: (heute ? "Heute" : s.tag) + ", " + s.start + " Uhr: " + (art === "chor" ? "Chorkonzert" : "Bowling-Abend"), proben: s.proben ? "Proben: " + s.proben.map((p) => p[0]).join(" und ") + ", " + s.proben[0][1] + " Uhr" : "", letztes, leer: art === "chor" ? "Noch kein Konzert. Der Chor probt montags und donnerstags." : "Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.", rangliste: rl };
+      return { art: "sport", kopf: art === "chor" ? "Kultur" : "Sport", verein: v.name, naechstes: (heute ? "Heute" : s.tag) + ", " + s.start + " Uhr: " + (art === "chor" ? "Chorkonzert" : "Bowling-Abend"), proben: s.proben ? "Proben: " + s.proben.map((p) => p[0]).join(" und ") + ", " + uhrText(s.proben[0][1]) + " Uhr" : "", letztes, leer: art === "chor" ? "Noch kein Konzert. Der Chor probt montags und donnerstags." : "Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.", rangliste: rl };
     }
     function displayLive(L) {
       if (L.art === "chor") return { art: "chorlive", kopf: L.phase === "ende" ? "Applaus!" : "Live: Chorkonzert", phase: L.phase, startMs: L.startMs, dauer: L.dauer, datum: L.datum, lieder: L.lieder, applaus: L.applaus, wort: applausWort(L.applaus), dirigent: L.dirigent, saenger: L.saenger.map((p) => ({ id: p.id, name: p.name, npc: p.npc, k: p.k, stimme: p.stimme })) };

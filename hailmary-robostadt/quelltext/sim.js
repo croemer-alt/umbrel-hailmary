@@ -1809,14 +1809,14 @@ function stadtLage(){
    auf eine Aktivität hat, entscheidet er selbst: Charakter plus Erlebnisse. Wer genug Lust hat, tritt
    dem Verein bei (der Erste gründet ihn). Vereinskleidung beim Training, bei Proben und Auftritten.
    Bowlingmannschaft: Training jederzeit auf der Bahn, Turnier donnerstags 19 Uhr (10 Min., live am Rathaus).
-   Chor: Proben montags und donnerstags 11 Uhr auf der Bühne am Dorfplatz, Konzert samstags 19 Uhr
+   Chor: Proben montags und donnerstags 11:30 Uhr auf der Bühne am Dorfplatz, Konzert samstags 19 Uhr
    mit zwei echten Liedern (im Browser hörbar), live am Rathaus, danach Applaus. */
 const SPORT={
   bowling:{n:"Bowling",ort:"bowling",wo:"auf der Bowlingbahn",verein:"Bowlingmannschaft",akk:"die Bowlingmannschaft",dat:"der Bowlingmannschaft",gen:"der Bowlingmannschaft",
     typ:"turnier",tag:"Donnerstag",start:19,dauer:10,auftritt:"Turnier",training:"täglich während der Öffnungszeit, im Vereinsshirt",
     talent:t=>.6+t.verspielt*.6+t.mut*.2,lust:t=>.2+t.verspielt*.5+t.gesellig*.15,startK:v=>Math.min(30,rr2(0,5)+v*1.2),minK:3},
   chor:{n:"Singen",ort:"platz",wo:"auf der Bühne am Dorfplatz",verein:"Chor",akk:"den Chor",dat:"dem Chor",gen:"des Chors",
-    typ:"konzert",tag:"Samstag",start:19,dauer:4,auftritt:"Konzert",proben:[["Montag",11],["Donnerstag",11]],probeDauer:30,training:"Proben montags und donnerstags um 11 Uhr, je eine halbe Stunde",
+    typ:"konzert",tag:"Samstag",start:19,dauer:4,auftritt:"Konzert",proben:[["Montag",11.5],["Donnerstag",11.5]],probeDauer:30,training:"Proben montags und donnerstags um 11:30 Uhr, je eine halbe Stunde",
     talent:t=>.6+t.gesellig*.4+t.ruhig*.4,lust:t=>.15+t.gesellig*.45+t.ruhig*.25,startK:()=>rr2(0,6),minK:0}};
 const STUFEN=[[0,"Anfänger"],[15,"Geübt"],[35,"Könner"],[60,"Meister"],[85,"Legende"]];
 const stufeVon=k=>{let i=0;for(let j=0;j<STUFEN.length;j++)if(k>=STUFEN[j][0])i=j;return i};
@@ -1855,7 +1855,8 @@ function sportNacht(){if(S.sportNachtTag===S.day)return;S.sportNachtTag=S.day;
 function verein(art){const st=stadt();return(st.vereine||{})[art]||null}
 const istMitglied=(art,id)=>{const v=verein(art);return!!(v&&v.mitglieder.some(m=>m.id===id))};
 const vereinsZahl=id=>Object.values(stadt().vereine||{}).filter(v=>v.mitglieder.some(m=>m.id===id)).length;
-function terminText(art){const s=SPORT[art];return s.auftritt+" "+s.tag.toLowerCase()+"s um "+s.start+" Uhr"+(s.proben?", Proben "+s.proben.map(p=>p[0].toLowerCase()+"s").join(" und ")+" um "+s.proben[0][1]+" Uhr":"")}
+const uhrText=h=>Number.isInteger(h)?String(h):Math.floor(h)+":"+String(Math.round(h%1*60)).padStart(2,"0");
+function terminText(art){const s=SPORT[art];return s.auftritt+" "+s.tag.toLowerCase()+"s um "+s.start+" Uhr"+(s.proben?", Proben "+s.proben.map(p=>p[0].toLowerCase()+"s").join(" und ")+" um "+uhrText(s.proben[0][1])+" Uhr":"")}
 /* Beitritt (seit 1.28.2 wählerischer, damit nicht alle überall sind und beim Konzert noch jemand zuschaut):
    erster Verein ab Lust .6, ein zweiter nur bei großer Lust (.75). Entschieden wird nicht sofort, sondern
    nach und nach (je Prüfung ca. 1 zu 3), damit Vereine langsam wachsen. */
@@ -2117,7 +2118,7 @@ function displaySport(art){const v=verein(art),s=SPORT[art];if(!v)return null;
   const rl=v.mitglieder.map(m=>{const x=koennenVon(m,art);return{name:m.name,k:Math.round(x.k),stufe:STUFEN[stufeVon(x.k)][1],siege:x.siege||0}}).sort((a,b)=>b.k-a.k).slice(0,5);
   const heute=wochentag()===s.tag&&whour()<s.start+s.dauer/60,sp=v.spiele[0];
   const letztes=sp?(sp.sieger?{kopf:"Letztes Turnier",titel:"🏆 "+sp.sieger,zeilen:sp.liste.slice(0,4).map(p=>p.name+": "+p.total)}:{kopf:"Letztes Konzert",titel:"Applaus: "+sp.wort,zeilen:sp.lieder.map(l=>"♪ "+l).concat(["Dirigent: "+sp.dirigent])}):null;
-  return{art:"sport",kopf:art==="chor"?"Kultur":"Sport",verein:v.name,naechstes:(heute?"Heute":s.tag)+", "+s.start+" Uhr: "+(art==="chor"?"Chorkonzert":"Bowling-Abend"),proben:s.proben?"Proben: "+s.proben.map(p=>p[0]).join(" und ")+", "+s.proben[0][1]+" Uhr":"",letztes,leer:art==="chor"?"Noch kein Konzert. Der Chor probt montags und donnerstags.":"Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.",rangliste:rl}}
+  return{art:"sport",kopf:art==="chor"?"Kultur":"Sport",verein:v.name,naechstes:(heute?"Heute":s.tag)+", "+s.start+" Uhr: "+(art==="chor"?"Chorkonzert":"Bowling-Abend"),proben:s.proben?"Proben: "+s.proben.map(p=>p[0]).join(" und ")+", "+uhrText(s.proben[0][1])+" Uhr":"",letztes,leer:art==="chor"?"Noch kein Konzert. Der Chor probt montags und donnerstags.":"Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.",rangliste:rl}}
 function displayLive(L){
   if(L.art==="chor")return{art:"chorlive",kopf:L.phase==="ende"?"Applaus!":"Live: Chorkonzert",phase:L.phase,startMs:L.startMs,dauer:L.dauer,datum:L.datum,lieder:L.lieder,applaus:L.applaus,wort:applausWort(L.applaus),dirigent:L.dirigent,saenger:L.saenger.map(p=>({id:p.id,name:p.name,npc:p.npc,k:p.k,stimme:p.stimme}))};
   return{art:"sportlive",kopf:L.phase==="ende"?"Turniersieger":"Live: Bowling-Abend",phase:L.phase,startMs:L.startMs,dauer:L.dauer,datum:L.datum,sieger:L.sieger||null,
