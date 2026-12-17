@@ -906,9 +906,15 @@ function dispPortrait(x,ohneKette,trikot){const r=WD&&WD.robots.find(v=>v.id===x
     const d=hgt*2.25;portC.position.set(0,cy+hgt*.62,d);portC.lookAt(0,cy+hgt*.5,0);
     portR.render(portS,portC);const c=document.createElement("canvas");c.width=420;c.height=460;c.getContext("2d").drawImage(portR.domElement,0,0);portS.remove(g);portBild.set(key,c);return c}catch(e){portBild.set(key,null);return null}}
 function dispAktuell(){const d=WD&&WD.stadt&&WD.stadt.display;if(!d||!d.folien||!d.folien.length)return null;return d.folien[Math.floor(Date.now()/d.takt)%d.folien.length]}
-function dispUpdate(){if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
+/* Chorprobe (seit 1.30.7): Wer auf der Bühne steht, singt die Lieder der Woche nacheinander, mit kurzer Pause, immer wieder. */
+let probeLaeuft=false;
+function probeTon(){const p=WD&&WD.stadt&&WD.stadt.probe;probeLaeuft=false;if(!p||!p.saenger||!p.saenger.length||!(p.lieder||[]).length)return;
+  const L=p.lieder.map(k=>({k,d:liedPlan(k).dauer})),runde=L.reduce((a,x)=>a+x.d+15,0);let t=(liveUhr()-p.startMs)/1000-5;if(t<0)return;
+  const z=Math.floor(t/runde);t-=z*runde;probeLaeuft=true;
+  for(const x of L){if(t<x.d){chorSpielen({startMs:p.startMs+"#"+z,saenger:p.saenger},{k:x.k},t);return}t-=x.d;if(t<15)return;t-=15}}
+function dispUpdate(){probeTon();if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
   if(x&&(x.art==="sportlive"||x.art==="chorlive")){const n=performance.now();if(n-liveZuletzt<(x.art==="chorlive"?110:66))return;liveZuletzt=n;dispNow=x;dispKey="";dispZeichnen(x);return}
-  if(chorGeplant)chorStop();
+  if(chorGeplant&&!probeLaeuft)chorStop();
   const hr=SKYOV.h!=null?SKYOV.h:wHour();const key=JSON.stringify(x)+(x&&x.art==="uhr"?Math.floor(hr*60)+skyWeather().type:"");if(key===dispKey)return;dispKey=key;dispNow=x;dispZeichnen(x)}
 function openDisplay(){const ov=$("dispOv");if(!ov)return;dispUpdate();$("dispImg").src=dispCv.toDataURL("image/jpeg",.9);const x=dispNow;
   $("dispTxt").innerHTML=!x||x.art==="werbung"?'Werbung: <a href="https://pixxelbeast.de" target="_blank" rel="noopener">pixxelbeast.de</a>':x.art==="werk"?"Werk von "+esc(x.von):"";ov.hidden=false}
