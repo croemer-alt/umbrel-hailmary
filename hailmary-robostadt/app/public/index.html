@@ -129,7 +129,7 @@ footer button{min-height:36px;padding:4px 12px}
 #helpBtn{min-width:44px;padding:8px 0;font-size:18px;font-weight:800}
 #recover{position:fixed;inset:0;z-index:26;background:rgba(10,11,13,.78);overflow:auto;padding:20px 12px}#recover[hidden]{display:none}#recover .card{max-width:520px;margin:0 auto}#recover select,#recover input,#pinIn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:inherit;padding:8px 12px;font-size:16px;flex:1 1 200px}
 #help{position:fixed;inset:0;z-index:26;background:rgba(10,11,13,.78);overflow:auto;padding:20px 12px}#help[hidden]{display:none}#help .card{max-width:720px;margin:0 auto}#help h3{color:var(--acc);font-size:16px;margin:16px 0 6px}#help p,#help li{font-size:15px;color:#d8d3ca;margin:4px 0}#help ul{padding-left:20px;margin:4px 0}
-#einstiegC[hidden]{display:none}.gruss{background:var(--panel2);border-left:3px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-style:italic;color:#e3ded5}.gruss p{margin:3px 0}
+#einstiegC[hidden]{display:none}#ratC[hidden]{display:none}#ratC{border:1px solid var(--acc2)}#ratC .gruss{font-size:16px}#tabs button.ping::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}.gruss{background:var(--panel2);border-left:3px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-style:italic;color:#e3ded5}.gruss p{margin:3px 0}
 ol.schritte{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
 ol.schritte li{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 38px;position:relative;font-size:14px}ol.schritte li b{display:block;font-size:15px}ol.schritte li small{color:var(--soft)}
 ol.schritte li::before{content:"";position:absolute;left:10px;top:11px;width:18px;height:18px;border-radius:50%;border:2px solid var(--soft)}ol.schritte li.ok{opacity:.6}ol.schritte li.ok::before{background:var(--acc2);border-color:var(--acc2)}ol.schritte li.ok b{text-decoration:line-through}
@@ -234,6 +234,15 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
 <section class="card guestonly"><h2>Willkommen in Bitsbury</h2><p id="guestNote" style="margin:0 0 10px"></p><button class="pri" id="guestBtn">Roboter erschaffen</button> <button id="recBtn">Ich habe schon einen Roboter</button></section>
 
 <div class="tp mine" id="tpReden" role="tabpanel" aria-label="Reden und Spielen">
+<section class="card mine" id="ratC" hidden>
+  <h2 id="ratKopf">Er fragt dich um Rat</h2>
+  <div class="gruss" id="ratTxt"></div>
+  <div id="ratFrage">
+    <div class="inrow"><button class="pri" data-rat="ja">Mach es!</button><button data-rat="nein">Lieber nicht</button><button data-rat="egal">Weiß nicht</button></div>
+    <form class="inrow" id="ratF"><input id="ratIn" autocomplete="off" maxlength="200" placeholder="Oder antworte mit eigenen Worten"><button>Antworten</button></form>
+    <p class="note" id="ratNote">Dein Rat zählt, aber er entscheidet selbst. Antwortest du bis morgen nicht, entscheidet er allein.</p>
+  </div>
+</section>
 <section class="card mine" id="einstiegC" hidden>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
   <div class="gruss" id="eGruss" hidden></div>
@@ -2028,7 +2037,17 @@ function begruessung(){
 $("wbGo").onclick=()=>{$("wb").hidden=true;if(MYID)camToMe()};
 $("wbTb").onclick=()=>{$("wb").hidden=true;zeigeReiter("tpLeben");$("diary").scrollIntoView({behavior:"smooth",block:"start"})};
 $("wb").addEventListener("click",e=>{if(e.target.id==="wb")$("wb").hidden=true});
-const _renderUI=renderUI;renderUI=function(){_renderUI();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
+/* Rat-Frage des Roboters: Karte oben bei „Reden“, Punkt am Reiter, danach kurz seine Entscheidung. */
+function renderRat(){const c=$("ratC");if(!c)return;const r=S&&S.rat,f=r&&r.offen,l=r&&r.log&&r.log[0];
+  const neu=!f&&l&&l.antwort!=="keine"&&Date.now()-(l.ms||0)<6*3600e3?l:null;
+  c.hidden=!f&&!neu;const tab=document.querySelector('#tabs [data-tab="tpReden"]');if(tab)tab.classList.toggle("ping",!!f);
+  const sig=JSON.stringify([f&&f.id,neu&&neu.ms]);if(sig===renderRat.sig)return;renderRat.sig=sig;
+  $("ratFrage").hidden=!f;
+  if(f){$("ratKopf").textContent=S.name+" fragt dich um Rat";$("ratTxt").innerHTML=`<p>„${esc(f.text)}“</p>`}
+  else if(neu){$("ratKopf").textContent="Danke für deinen Rat";$("ratTxt").innerHTML=`<p>Du hattest gesagt: ${neu.antwort==="ja"?"„Mach es!“":neu.antwort==="nein"?"„Lieber nicht.“":"„Weiß nicht.“"}${neu.freitext?" („"+esc(neu.freitext)+"“)":""}</p><p>Er hat entschieden: ${esc(neu.entschieden)}.</p>`}}
+document.querySelectorAll("[data-rat]").forEach(b=>b.onclick=()=>doAction({type:"rat",antwort:b.dataset.rat,text:$("ratIn").value.trim()}).then(()=>{$("ratIn").value=""}));
+$("ratF").onsubmit=e=>{e.preventDefault();const v=$("ratIn").value.trim();if(!v)return;$("ratIn").value="";doAction({type:"rat",text:v})};
+const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>

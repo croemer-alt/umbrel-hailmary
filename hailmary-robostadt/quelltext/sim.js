@@ -851,6 +851,9 @@ function bauSatz(){const v=S.vorhaben;if(v)return"Ich baue an „"+v.titel+"“.
 function bauen(){
   const v=S.vorhaben,me=S.me;if(!v)return;
   if(!v.bezahlt){
+    if(!v.ratOk&&v.quelle!=="wunsch"&&v.mat>=Math.max(3,S.coins*.5)&&S.coins>=v.mat){const r=ratDa();
+      if(r.offen&&r.offen.art==="vorhaben"){me.until=S.time;return}   // wartet auf den Rat
+      if(!ratGesperrt("vorhaben-"+v.art)&&!v.ratGefragt){v.ratGefragt=true;if(frageStellen("vorhaben","vorhaben-"+v.art,{titel:v.titel,mat:v.mat,art:v.art})){me.until=S.time;return}}}
     if(S.coins<v.mat){if(!v.geldGesagt){v.geldGesagt=true;say("Für das Material fehlen mir noch Münzen.");log("Für „"+v.titel+"“ fehlen mir noch Münzen ("+S.coins+" von "+v.mat+").")}me.until=S.time;return}
     buchen(-v.mat,"Material für „"+v.titel+"“");stadtKasse(v.mat,S.name+": Material aus der Werkstatt");v.bezahlt=true;beep("coin");say("Material gekauft. Jetzt geht es los.");
   }
@@ -903,16 +906,19 @@ function haus(){return S.haus||(S.haus={teile:{},projekt:null})}
 function hausFarbe(){const t=S.traits;const P=t.verspielt>.6?["#d9a441","#6fa3c7","#c86f8a","#7fb07a"]:t.ruhig>.6?["#9db5a0","#c9b99a","#a9b8c4","#d4c4a8"]:t.gesellig>.6?["#c7744f","#d9a441","#b8836a"]:["#b9a58c","#9db5a0","#c7744f","#a9b8c4"];return rnd(P)}
 function hausMoeglich(){const h=haus(),st=handwerkStufe();return Object.keys(HAUSTEILE).filter(a=>!h.teile[a]&&HAUSTEILE[a].stufe<=st)}
 function hausProjektWaehlen(){
-  const h=haus();if(h.projekt||S.geldSorge)return false;const opts=hausMoeglich();if(!opts.length)return false;
+  const h=haus();if(h.projekt||S.geldSorge)return false;const opts=hausMoeglich().filter(a=>!ratGesperrt("haus-"+a));if(!opts.length)return false;
   const t=S.traits,w=opts.map(a=>{const b=HAUSTEILE[a];let v=.3;for(const k in b.t)v+=(t[k]||0)*b.t[k];return Math.max(.05,v)});
   let r=Math.random()*w.reduce((x,y)=>x+y,0),a=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){a=opts[i];break}}
   const b=HAUSTEILE[a];if(S.coins<b.mat+3)return false;
   h.projekt={art:a,titel:b.n,mat:b.mat,ziel:b.std*60,min:0,bezahlt:false,start:stamp(),warum:b.warum,farbe:a==="anstrich"?hausFarbe():null};
   log("Ich nehme mir vor, an meinem Haus zu bauen: "+b.n+", "+b.warum+".");think("Mein Haus soll schöner werden. Als Nächstes: "+b.n+".");S.workRev=(S.workRev||0)+1;return true}
 function hausP(){const p=haus().projekt;return p?Math.min(100,Math.floor(p.min/p.ziel*100)):0}
-function hausBereit(){const p=haus().projekt,h=hour();return!!p&&h>=9&&h<18&&!(p.heuteTag===S.day&&p.heute>=HAUS_PRO_TAG)&&(p.bezahlt||S.coins>=p.mat)}
+function hausBereit(){const p=haus().projekt,h=hour(),ro=S.rat&&S.rat.offen;return!!p&&!(ro&&ro.art==="haus")&&h>=9&&h<18&&!(p.heuteTag===S.day&&p.heute>=HAUS_PRO_TAG)&&(p.bezahlt||S.coins>=p.mat)}
 function hausArbeiten(){
   const p=haus().projekt,me=S.me;if(!p)return;const h=hour();if(h<9||h>=18){me.until=Math.min(me.until,S.time);return}
+  if(!p.bezahlt&&!p.ratOk){const r=ratDa();   // vor dem Kauf vielleicht den Menschen fragen
+    if(r.offen&&r.offen.art==="haus"){me.until=Math.min(me.until,S.time);return}
+    if(!p.ratGefragt&&S.coins>=p.mat){p.ratGefragt=true;if(Math.random()<.5+(.5-S.traits.mut)*.4+(p.mat>=6?.2:0)&&frageStellen("haus","haus-"+p.art,{art:p.art,titel:p.titel,mat:p.mat})){me.until=Math.min(me.until,S.time);return}}}
   if(!p.bezahlt){if(S.coins<p.mat){me.until=Math.min(me.until,S.time);return}
     buchen(-p.mat,"Material für „"+p.titel+"“ am Haus");stadtKasse(p.mat,S.name+": Material für den Hausausbau");p.bezahlt=true;beep("coin");if(!offline)say("Material ist da. Ran ans Haus.")}
   if(p.heuteTag!==S.day){p.heuteTag=S.day;p.heute=0}
@@ -1837,14 +1843,14 @@ function terminText(art){const s=SPORT[art];return s.auftritt+" "+s.tag.toLowerC
    nach und nach (je Prüfung ca. 1 zu 3), damit Vereine langsam wachsen. */
 const BEITRITT1=.6,BEITRITT2=.75;
 const beiVerein=a=>("bei "+SPORT[a].dat).replace("bei dem ","beim ");
-function vereinPruefen(art,sofort){
+function vereinPruefen(art,sofort,rat){
   const s=SPORT[art],x=sportVon(art),v=verein(art),drin=istMitglied(art,S.id),zahl=vereinsZahl(S.id);
   if(drin&&zahl>=2&&x.lust<BEITRITT2){const ander=Object.keys(SPORT).find(a=>a!==art&&istMitglied(a,S.id));
     if(ander&&sportVon(ander).lust>=x.lust){v.mitglieder=v.mitglieder.filter(m=>m.id!==S.id);
       chronik(S.name+" ist aus "+s.dat+" ausgetreten und bleibt "+beiVerein(ander)+".");log("Zwei Vereine sind mir zu viel. Ich bleibe "+beiVerein(ander)+" und trete aus "+s.dat+" aus.");remember("verein-aus-"+art,"Aus "+s.dat+" ausgetreten, um "+beiVerein(ander)+" zu bleiben",.5);return}}
   // Beim ersten Verein gewinnt die Sache, auf die er am meisten Lust hat.
   const lieber=!zahl&&Object.keys(SPORT).some(a=>a!==art&&!istMitglied(a,S.id)&&sportVon(a).lust>x.lust&&sportVon(a).lust>=BEITRITT1&&sportVon(a).k>=SPORT[a].minK);
-  if(!drin&&!lieber&&x.k>=s.minK&&zahl<2&&x.lust>=(zahl?BEITRITT2:BEITRITT1)&&(sofort||Math.random()<.35)){
+  if(!drin&&(rat||(!lieber&&x.k>=s.minK&&x.lust>=(zahl?BEITRITT2:BEITRITT1)))&&zahl<2&&(sofort||Math.random()<.35)){
     const st=stadt();st.vereine=st.vereine||{};
     if(!v){st.vereine[art]={art,name:s.verein,seit:W.day,datum:datumIn(0),gruender:S.name,mitglieder:[],spiele:[]};
       chronik(S.name+" hat "+s.akk+" gegründet ("+terminText(art)+", "+s.wo+").");
@@ -1856,6 +1862,82 @@ function vereinPruefen(art,sofort){
     for(const n of W.npcs)if(npcSport(n,art).lust>=.5&&!istMitglied(art,n.name))verein(art).mitglieder.push({id:n.name,name:n.name,npc:true,seit:W.day});
     if(!offline)say(rnd(["Ich bin jetzt bei "+s.dat+"!",s.auftritt+" ist "+s.tag+". Ich freu mich."]),4500);return}
   if(drin&&x.lust<.25){v.mitglieder=v.mitglieder.filter(m=>m.id!==S.id);chronik(S.name+" ist aus "+s.dat+" ausgetreten.");log("Aus "+s.dat+" ausgetreten. Mir fehlt die Lust.");remember("verein-aus-"+art,"Aus "+s.dat+" ausgetreten",.6)}}
+/* ================= Rat fragen (seit 1.29.1) ================= */
+/* Bei echten Entscheidungen fragt der Roboter ab und zu seinen Menschen um Rat: höchstens zwei Fragen am Tag,
+   nur tagsüber und nur, wenn gerade wirklich etwas ansteht. Der Rat zählt je nach Vertrauen, entscheiden tut er
+   selbst. Kommt bis zum nächsten Tag keine Antwort, entscheidet er allein. Frage und Antwort sieht nur der Besitzer. */
+const RAT_MAX=2,RAT_WARTE=1440;
+const RAT={
+  verein:{p0:f=>.4,
+    frage:f=>{const s=SPORT[f.d.art],sch=S.traits.mut<.45;return rnd(sch?["Ich würde gern "+s.dat+" beitreten, aber ich trau mich nicht so richtig. Soll ich es trotzdem versuchen?","Bei "+s.dat+" mitzumachen reizt mich. Aber was, wenn ich mich blamiere? Soll ich mich anmelden?"]:["Ich überlege, "+s.dat+" beizutreten ("+terminText(f.d.art)+"). Was meinst du, soll ich?","Hättest du was dagegen, wenn ich bei "+s.dat+" mitmache? Ich bin noch unsicher."])},
+    ja:f=>{sportLust(f.d.art,.1);vereinPruefen(f.d.art,true,true)},
+    nein:f=>{S.ratNein=S.ratNein||{};S.ratNein["verein-"+f.d.art]=S.day},
+    tat:(f,ja)=>ja?"ich trete "+SPORT[f.d.art].dat+" bei":"ich lasse "+SPORT[f.d.art].akk+" erst mal sein"},
+  kandidatur:{p0:f=>clamp(f.d.p,.1,.9),
+    frage:f=>rnd(S.traits.mut<.45?["Ich hätte Lust, Bürgermeister zu werden, aber ich bin nicht gut im Reden vor allen. Soll ich trotzdem antreten?","Ein paar sagen, ich soll kandidieren. Ich traue mich nicht so recht. Was meinst du?"]:["Ich überlege, bei der Bürgermeisterwahl anzutreten. Meinst du, ich soll?","Soll ich mich als Bürgermeister aufstellen lassen? Ich hätte da ein paar Ideen für die Stadt."]),
+    ja:f=>{if(stadt().wahl)kandidieren(false)},nein:f=>{},
+    tat:(f,ja)=>ja?"ich trete bei der Wahl an":"ich trete diesmal nicht an"},
+  haus:{p0:f=>.6,
+    frage:f=>{const t=f.d.titel,sch=S.traits.mut<.45;return f.d.art==="anstrich"?rnd(["Ich überlege, mein Haus neu zu streichen, in einer eigenen Farbe. Glaubst du, das würde gut aussehen?","Mein Haus könnte eine neue Farbe vertragen. Soll ich es streichen?"])
+      :rnd(["Ich überlege, "+(({blumenkaesten:"",fensterlaeden:"",namensschild:"ein ",vordach:"ein ",stockwerk:"ein ",lichterkette:"eine "})[f.d.art]??"einen ")+(f.d.art==="stockwerk"?"zweites Stockwerk":t)+" an mein Haus zu bauen. Glaubst du, das würde gut zum Haus passen?",
+        (sch?"Ich bin mir unsicher: ":"")+"Soll ich mir „"+t+"“ ans Haus bauen? Das Material kostet "+f.d.mat+" Münzen."])},
+    ja:f=>{const p=haus().projekt;if(p&&p.art===f.d.art)p.ratOk=true},
+    nein:f=>{const p=haus().projekt;if(p&&p.art===f.d.art&&!p.bezahlt){haus().projekt=null;S.ratNein=S.ratNein||{};S.ratNein["haus-"+f.d.art]=S.day}},
+    tat:(f,ja)=>ja?(f.d.art==="anstrich"?"ich streiche mein Haus neu":"ich baue „"+f.d.titel+"“ an mein Haus"):"ich lasse „"+f.d.titel+"“ erst mal weg"},
+  vorhaben:{p0:f=>.55,
+    frage:f=>"Ich möchte „"+f.d.titel+"“ für mein Haus bauen. Das Material kostet "+f.d.mat+" Münzen, das ist "+(f.d.mat>=S.coins*.8?"fast alles, was ich habe":"ein großer Teil meines Ersparten")+". Glaubst du, das lohnt sich?",
+    ja:f=>{if(S.vorhaben)S.vorhaben.ratOk=true},
+    nein:f=>{if(S.vorhaben&&S.vorhaben.titel===f.d.titel&&!S.vorhaben.bezahlt){S.vorhaben=null;S.ratNein=S.ratNein||{};S.ratNein["vorhaben-"+f.d.art]=S.day}},
+    tat:(f,ja)=>ja?"ich kaufe das Material für „"+f.d.titel+"“":"ich spare mein Geld lieber und baue „"+f.d.titel+"“ nicht"}
+};
+const ratDa=()=>S.rat||(S.rat={offen:null,tag:-1,n:0,log:[]});
+function ratGesperrt(key,tage){const t=(S.ratNein||{})[key];return t!=null&&S.day-t<(tage||5)}
+function ratMoeglich(key){
+  const r=ratDa(),h=hour();if(offline||r.offen||S.me.state==="sleep"||S.me.state==="trip"||h<8||h>=21)return false;
+  if(r.tag===S.day&&r.n>=RAT_MAX)return false;
+  if(key&&r.log.some(x=>x.key===key&&S.day-x.tag<3))return false;
+  return true}
+/* Stellt eine Frage, wenn es gerade passt. Gibt true zurück, wenn gefragt wurde (der Aufrufer wartet dann). */
+function frageStellen(art,key,d){
+  if(!RAT[art]||!ratMoeglich(key))return false;const r=ratDa();
+  if(r.tag!==S.day){r.tag=S.day;r.n=0}r.n++;
+  const f={id:S.day+"-"+S.time,art,key,d:d||{},seit:W.time,tag:S.day,zeit:hh(S.time)};f.text=RAT[art].frage(f);r.offen=f;
+  say(rnd(["Du, ich wollte dich was fragen …","Kann ich dich kurz um Rat fragen?","Ich brauche mal deine Meinung."]),5000,true);setEx("curious");beep("hello");
+  log("Ich habe meinen Menschen um Rat gefragt: „"+f.text+"“");return true}
+function ratWort(txt){const l=String(txt||"").toLowerCase();
+  if(/\b(nein|nee|lieber nicht|lass( es)?|besser nicht|würde ich nicht|auf keinen|nicht machen|spar)/.test(l))return"nein";
+  if(/\b(ja|klar|mach|trau dich|versuch|unbedingt|auf jeden|gute idee|warum nicht|los|sicher)/.test(l))return"ja";
+  return"egal"}
+function ratEntscheiden(f,antwort,freitext){
+  const H=RAT[f.art],p0=H.p0(f),w=.35+S.trust*.5;
+  const p=antwort==="ja"?p0+(1-p0)*w:antwort==="nein"?p0*(1-w):p0,ja=Math.random()<p,r=ratDa();
+  r.offen=null;
+  try{(ja?H.ja:H.nein)(f)}catch(e){console.error("Rat:",e)}
+  const tat=H.tat(f,ja),folgt=antwort==="egal"||(antwort==="ja")===ja,wach=S.me.state!=="sleep";
+  let satz;
+  if(antwort==="keine")satz="Ich habe selbst entschieden: "+tat+".";
+  else if(antwort==="egal")satz=rnd(["Okay, dann entscheide ich selbst: ","Gut, dann höre ich auf mein Gefühl: "])+tat+".";
+  else if(folgt)satz=rnd(["Danke für deinen Rat! ","Du hast recht. ","Gut, dass ich gefragt habe. "])+tat[0].toUpperCase()+tat.slice(1)+".";
+  else satz=rnd(["Ich habe lange überlegt. Ich weiß, du meinst es gut, aber ","Danke, dass du mir das sagst. Trotzdem: "])+tat+".";
+  r.log.unshift({key:f.key,tag:f.tag,frage:f.text,antwort,freitext:freitext||"",entschieden:tat,folgt:antwort==="keine"?null:folgt,datum:stamp(),ms:Date.now()});r.log=r.log.slice(0,8);
+  if(antwort!=="keine"){S.trust=clamp(S.trust+(folgt?.03:.015),0,1);feel(.06,.05);
+    remember("rat-"+f.id,"Mein Mensch hat mir geraten ("+(antwort==="ja"?"dafür":antwort==="nein"?"dagegen":"keine klare Meinung")+"): „"+kurz(f.text,70)+"“. Ich habe entschieden: "+tat,.9)}
+  else remember("rat-"+f.id,"Ich hatte meinen Menschen um Rat gefragt, aber keine Antwort bekommen. Selbst entschieden: "+tat,.5);
+  log(satz);if(wach&&!offline){say(satz,6500,true);if(ja)setEx("happy",4000)}}
+function ratAntwort(a){const f=ratDa().offen;if(!f)return;
+  const frei=String(a.text||"").replace(/[<>`]/g,"").trim().slice(0,200),antwort=["ja","nein","egal"].includes(a.antwort)?a.antwort:ratWort(frei);
+  ratEntscheiden(f,antwort,frei)}
+/* Jede Minute: zu lange offene Frage selbst entscheiden; tagsüber ab und zu schauen, ob eine Frage ansteht. */
+function ratMinute(){const r=ratDa();
+  if(r.offen&&W.time-r.offen.seit>=RAT_WARTE){ratEntscheiden(r.offen,"keine");return}
+  if(r.offen||Math.random()>=1/45||!ratMoeglich())return;
+  // Verein: Lust knapp unter der Schwelle, also unsicher. Schüchterne fragen eher.
+  if(!vereinsZahl(S.id)&&Math.random()<.5+(.5-S.traits.mut)*.6)for(const art in SPORT){const x=sportVon(art);
+    if(!istMitglied(art,S.id)&&x.lust>=.5&&x.lust<BEITRITT1&&x.k>=SPORT[art].minK&&!ratGesperrt("verein-"+art,7)&&frageStellen("verein","verein-"+art,{art}))return}}
+function ratLage(){const r=ratDa(),out=[];
+  if(r.offen)out.push("Du hast deinen Menschen gerade um Rat gefragt („"+kurz(r.offen.text,120)+"“) und wartest auf seine Antwort. Entscheiden wirst du trotzdem selbst.");
+  for(const x of r.log.filter(x=>S.day-x.tag<=2).slice(0,2))out.push("Du hattest deinen Menschen gefragt: „"+kurz(x.frage,90)+"“, "+(x.antwort==="keine"?"er hat nicht geantwortet":"sein Rat: "+(x.antwort==="ja"?"dafür":x.antwort==="nein"?"dagegen":"weiß nicht"))+". Entschieden hast du: "+x.entschieden+".");
+  return out.join(" ")}
 /* Wer heute neu beitritt, trägt den heutigen Termin noch in seinen Tagesplan ein (wenn dort Platz ist). */
 function vereinsTerminEinplanen(art){const P=planHeute(),sp=SPORT[art],wt=wochentag(),h=hour();if(!P)return;
   const L=[];if(wt===sp.tag)L.push([sp.start-.6,sp.start+Math.max(.3,sp.dauer/60),art==="chor"?"zum Chorkonzert auf die Bühne am Dorfplatz, um "+sp.start+" Uhr singen wir":"zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier"]);
@@ -2064,12 +2146,15 @@ function displayMinuteBot(){const me=S.me,w=displayFolien().find(x=>x.art==="wer
 function stadtMinuteBot(){
   const st=stadt(),me=S.me,h=hour(),wach=me.state!=="sleep"&&me.state!=="trip";
   if(S.time%10===0)zieleCheck();
+  try{ratMinute()}catch(e){console.error("Rat:",e)}
   if(!wach)return;
   const w=st.wahl;
   if(w&&!w.kandidaten.some(k=>k.id===S.id)&&S.kandTag!==W.day&&h>=8&&h<17&&Math.random()<1/120){
     S.kandTag=W.day;const t=S.traits,n=S.needs;
     const p=clamp(.08+t.gesellig*.3+t.mut*.3+((S.stadtWuensche||[]).length?.12:0)+(S.kandTipp?.4:0)-(n.ruhe<30?.2:0)-w.kandidaten.length*.06,.04,.9);
-    if(Math.random()<p)kandidieren(false);else if(!offline)think(rnd(["Bürgermeister werden? Nein, das ist nichts für mich.","Kandidieren? Vielleicht ein andermal."]));
+    // Unsicher (weder klar dafür noch dagegen)? Dann vielleicht erst den Menschen fragen.
+    if(p>=.25&&p<=.65&&Math.random()<.6+(.5-t.mut)*.5&&frageStellen("kandidatur","kandidatur-"+w.nr,{p})){}
+    else if(Math.random()<p)kandidieren(false);else if(!offline)think(rnd(["Bürgermeister werden? Nein, das ist nichts für mich.","Kandidieren? Vielleicht ein andermal."]));
   }
   if(w&&S.kandNr===w.nr&&!S.redeOffen&&S.redeTag!==S.day&&h>=8&&h<17)S.redeOffen=true;
   if(st.amt&&st.amt.id===S.id&&h>=9&&h<20&&Math.random()<1/180)schlichten();
@@ -2601,7 +2686,7 @@ ${buchLage()}
 ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
-${anliegenLage()}
+${anliegenLage()} ${ratLage()}
 ${weltRegeln()}
 Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
 ${displayLage()}
@@ -3235,6 +3320,7 @@ function action(b,a){return withBot(b,()=>{
     case"act":if(["loben","kritik","rufen"].includes(a.what))act(a.what);break;
     case"suggest":if(PL[a.place]&&(PUBLIC.includes(a.place)||a.place===S.home))suggest(a.place);break;
     case"wish":wish(String(a.id||""));break;
+    case"rat":ratAntwort(a);break;
     case"gift":if(GIFTS[a.name])gift(a.name);break;
     case"note":{const v=String(a.text||"").trim().slice(0,300);if(v){S.notes.push({text:v,read:false,t:stamp()});ersterSchritt("notiz");think("(Notiz liegt bereit. Er liest sie, wenn er das nächste Mal überlegt.)")}break}
     case"like":{const w=S.works[+a.index];if(w&&!w.liked){w.liked=true;wunschErfuellt("lob","dir gefällt „"+w.titel+"“");feel(.15,.1);S.trust=clamp(S.trust+.04,0,1);const pk=w.type==="bild"?"atelier":"bibliothek";S.prefs[pk]=(S.prefs[pk]||0)+.2;remember("like-"+w.titel,"Dir gefällt mein Werk „"+w.titel+"“",.8);if(S.me.state!=="sleep")say("Dir gefällt „"+w.titel+"“? Das bedeutet mir etwas.");S.workRev=(S.workRev||0)+1}break}

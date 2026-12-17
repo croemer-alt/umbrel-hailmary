@@ -44982,6 +44982,20 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const v = S.vorhaben, me = S.me;
       if (!v) return;
       if (!v.bezahlt) {
+        if (!v.ratOk && v.quelle !== "wunsch" && v.mat >= Math.max(3, S.coins * 0.5) && S.coins >= v.mat) {
+          const r = ratDa();
+          if (r.offen && r.offen.art === "vorhaben") {
+            me.until = S.time;
+            return;
+          }
+          if (!ratGesperrt("vorhaben-" + v.art) && !v.ratGefragt) {
+            v.ratGefragt = true;
+            if (frageStellen("vorhaben", "vorhaben-" + v.art, { titel: v.titel, mat: v.mat, art: v.art })) {
+              me.until = S.time;
+              return;
+            }
+          }
+        }
         if (S.coins < v.mat) {
           if (!v.geldGesagt) {
             v.geldGesagt = true;
@@ -45097,7 +45111,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     function hausProjektWaehlen() {
       const h = haus();
       if (h.projekt || S.geldSorge) return false;
-      const opts = hausMoeglich();
+      const opts = hausMoeglich().filter((a2) => !ratGesperrt("haus-" + a2));
       if (!opts.length) return false;
       const t = S.traits, w = opts.map((a2) => {
         const b2 = HAUSTEILE[a2];
@@ -45126,8 +45140,8 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       return p ? Math.min(100, Math.floor(p.min / p.ziel * 100)) : 0;
     }
     function hausBereit() {
-      const p = haus().projekt, h = hour();
-      return !!p && h >= 9 && h < 18 && !(p.heuteTag === S.day && p.heute >= HAUS_PRO_TAG) && (p.bezahlt || S.coins >= p.mat);
+      const p = haus().projekt, h = hour(), ro = S.rat && S.rat.offen;
+      return !!p && !(ro && ro.art === "haus") && h >= 9 && h < 18 && !(p.heuteTag === S.day && p.heute >= HAUS_PRO_TAG) && (p.bezahlt || S.coins >= p.mat);
     }
     function hausArbeiten() {
       const p = haus().projekt, me = S.me;
@@ -45136,6 +45150,20 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       if (h < 9 || h >= 18) {
         me.until = Math.min(me.until, S.time);
         return;
+      }
+      if (!p.bezahlt && !p.ratOk) {
+        const r = ratDa();
+        if (r.offen && r.offen.art === "haus") {
+          me.until = Math.min(me.until, S.time);
+          return;
+        }
+        if (!p.ratGefragt && S.coins >= p.mat) {
+          p.ratGefragt = true;
+          if (Math.random() < 0.5 + (0.5 - S.traits.mut) * 0.4 + (p.mat >= 6 ? 0.2 : 0) && frageStellen("haus", "haus-" + p.art, { art: p.art, titel: p.titel, mat: p.mat })) {
+            me.until = Math.min(me.until, S.time);
+            return;
+          }
+        }
       }
       if (!p.bezahlt) {
         if (S.coins < p.mat) {
@@ -46922,7 +46950,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     var BEITRITT1 = 0.6;
     var BEITRITT2 = 0.75;
     var beiVerein = (a) => ("bei " + SPORT[a].dat).replace("bei dem ", "beim ");
-    function vereinPruefen(art, sofort) {
+    function vereinPruefen(art, sofort, rat) {
       const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id), zahl = vereinsZahl(S.id);
       if (drin && zahl >= 2 && x.lust < BEITRITT2) {
         const ander = Object.keys(SPORT).find((a) => a !== art && istMitglied(a, S.id));
@@ -46935,7 +46963,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         }
       }
       const lieber = !zahl && Object.keys(SPORT).some((a) => a !== art && !istMitglied(a, S.id) && sportVon(a).lust > x.lust && sportVon(a).lust >= BEITRITT1 && sportVon(a).k >= SPORT[a].minK);
-      if (!drin && !lieber && x.k >= s.minK && zahl < 2 && x.lust >= (zahl ? BEITRITT2 : BEITRITT1) && (sofort || Math.random() < 0.35)) {
+      if (!drin && (rat || !lieber && x.k >= s.minK && x.lust >= (zahl ? BEITRITT2 : BEITRITT1)) && zahl < 2 && (sofort || Math.random() < 0.35)) {
         const st = stadt();
         st.vereine = st.vereine || {};
         if (!v) {
@@ -46960,6 +46988,161 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         log("Aus " + s.dat + " ausgetreten. Mir fehlt die Lust.");
         remember("verein-aus-" + art, "Aus " + s.dat + " ausgetreten", 0.6);
       }
+    }
+    var RAT_MAX = 2;
+    var RAT_WARTE = 1440;
+    var RAT = {
+      verein: {
+        p0: (f) => 0.4,
+        frage: (f) => {
+          const s = SPORT[f.d.art], sch = S.traits.mut < 0.45;
+          return rnd(sch ? ["Ich w\xFCrde gern " + s.dat + " beitreten, aber ich trau mich nicht so richtig. Soll ich es trotzdem versuchen?", "Bei " + s.dat + " mitzumachen reizt mich. Aber was, wenn ich mich blamiere? Soll ich mich anmelden?"] : ["Ich \xFCberlege, " + s.dat + " beizutreten (" + terminText(f.d.art) + "). Was meinst du, soll ich?", "H\xE4ttest du was dagegen, wenn ich bei " + s.dat + " mitmache? Ich bin noch unsicher."]);
+        },
+        ja: (f) => {
+          sportLust(f.d.art, 0.1);
+          vereinPruefen(f.d.art, true, true);
+        },
+        nein: (f) => {
+          S.ratNein = S.ratNein || {};
+          S.ratNein["verein-" + f.d.art] = S.day;
+        },
+        tat: (f, ja) => ja ? "ich trete " + SPORT[f.d.art].dat + " bei" : "ich lasse " + SPORT[f.d.art].akk + " erst mal sein"
+      },
+      kandidatur: {
+        p0: (f) => clamp(f.d.p, 0.1, 0.9),
+        frage: (f) => rnd(S.traits.mut < 0.45 ? ["Ich h\xE4tte Lust, B\xFCrgermeister zu werden, aber ich bin nicht gut im Reden vor allen. Soll ich trotzdem antreten?", "Ein paar sagen, ich soll kandidieren. Ich traue mich nicht so recht. Was meinst du?"] : ["Ich \xFCberlege, bei der B\xFCrgermeisterwahl anzutreten. Meinst du, ich soll?", "Soll ich mich als B\xFCrgermeister aufstellen lassen? Ich h\xE4tte da ein paar Ideen f\xFCr die Stadt."]),
+        ja: (f) => {
+          if (stadt().wahl) kandidieren(false);
+        },
+        nein: (f) => {
+        },
+        tat: (f, ja) => ja ? "ich trete bei der Wahl an" : "ich trete diesmal nicht an"
+      },
+      haus: {
+        p0: (f) => 0.6,
+        frage: (f) => {
+          const t = f.d.titel, sch = S.traits.mut < 0.45;
+          return f.d.art === "anstrich" ? rnd(["Ich \xFCberlege, mein Haus neu zu streichen, in einer eigenen Farbe. Glaubst du, das w\xFCrde gut aussehen?", "Mein Haus k\xF6nnte eine neue Farbe vertragen. Soll ich es streichen?"]) : rnd([
+            "Ich \xFCberlege, " + ({ blumenkaesten: "", fensterlaeden: "", namensschild: "ein ", vordach: "ein ", stockwerk: "ein ", lichterkette: "eine " }[f.d.art] ?? "einen ") + (f.d.art === "stockwerk" ? "zweites Stockwerk" : t) + " an mein Haus zu bauen. Glaubst du, das w\xFCrde gut zum Haus passen?",
+            (sch ? "Ich bin mir unsicher: " : "") + "Soll ich mir \u201E" + t + "\u201C ans Haus bauen? Das Material kostet " + f.d.mat + " M\xFCnzen."
+          ]);
+        },
+        ja: (f) => {
+          const p = haus().projekt;
+          if (p && p.art === f.d.art) p.ratOk = true;
+        },
+        nein: (f) => {
+          const p = haus().projekt;
+          if (p && p.art === f.d.art && !p.bezahlt) {
+            haus().projekt = null;
+            S.ratNein = S.ratNein || {};
+            S.ratNein["haus-" + f.d.art] = S.day;
+          }
+        },
+        tat: (f, ja) => ja ? f.d.art === "anstrich" ? "ich streiche mein Haus neu" : "ich baue \u201E" + f.d.titel + "\u201C an mein Haus" : "ich lasse \u201E" + f.d.titel + "\u201C erst mal weg"
+      },
+      vorhaben: {
+        p0: (f) => 0.55,
+        frage: (f) => "Ich m\xF6chte \u201E" + f.d.titel + "\u201C f\xFCr mein Haus bauen. Das Material kostet " + f.d.mat + " M\xFCnzen, das ist " + (f.d.mat >= S.coins * 0.8 ? "fast alles, was ich habe" : "ein gro\xDFer Teil meines Ersparten") + ". Glaubst du, das lohnt sich?",
+        ja: (f) => {
+          if (S.vorhaben) S.vorhaben.ratOk = true;
+        },
+        nein: (f) => {
+          if (S.vorhaben && S.vorhaben.titel === f.d.titel && !S.vorhaben.bezahlt) {
+            S.vorhaben = null;
+            S.ratNein = S.ratNein || {};
+            S.ratNein["vorhaben-" + f.d.art] = S.day;
+          }
+        },
+        tat: (f, ja) => ja ? "ich kaufe das Material f\xFCr \u201E" + f.d.titel + "\u201C" : "ich spare mein Geld lieber und baue \u201E" + f.d.titel + "\u201C nicht"
+      }
+    };
+    var ratDa = () => S.rat || (S.rat = { offen: null, tag: -1, n: 0, log: [] });
+    function ratGesperrt(key, tage) {
+      const t = (S.ratNein || {})[key];
+      return t != null && S.day - t < (tage || 5);
+    }
+    function ratMoeglich(key) {
+      const r = ratDa(), h = hour();
+      if (offline || r.offen || S.me.state === "sleep" || S.me.state === "trip" || h < 8 || h >= 21) return false;
+      if (r.tag === S.day && r.n >= RAT_MAX) return false;
+      if (key && r.log.some((x) => x.key === key && S.day - x.tag < 3)) return false;
+      return true;
+    }
+    function frageStellen(art, key, d) {
+      if (!RAT[art] || !ratMoeglich(key)) return false;
+      const r = ratDa();
+      if (r.tag !== S.day) {
+        r.tag = S.day;
+        r.n = 0;
+      }
+      r.n++;
+      const f = { id: S.day + "-" + S.time, art, key, d: d || {}, seit: W.time, tag: S.day, zeit: hh(S.time) };
+      f.text = RAT[art].frage(f);
+      r.offen = f;
+      say(rnd(["Du, ich wollte dich was fragen \u2026", "Kann ich dich kurz um Rat fragen?", "Ich brauche mal deine Meinung."]), 5e3, true);
+      setEx("curious");
+      beep("hello");
+      log("Ich habe meinen Menschen um Rat gefragt: \u201E" + f.text + "\u201C");
+      return true;
+    }
+    function ratWort(txt) {
+      const l = String(txt || "").toLowerCase();
+      if (/\b(nein|nee|lieber nicht|lass( es)?|besser nicht|würde ich nicht|auf keinen|nicht machen|spar)/.test(l)) return "nein";
+      if (/\b(ja|klar|mach|trau dich|versuch|unbedingt|auf jeden|gute idee|warum nicht|los|sicher)/.test(l)) return "ja";
+      return "egal";
+    }
+    function ratEntscheiden(f, antwort, freitext) {
+      const H = RAT[f.art], p0 = H.p0(f), w = 0.35 + S.trust * 0.5;
+      const p = antwort === "ja" ? p0 + (1 - p0) * w : antwort === "nein" ? p0 * (1 - w) : p0, ja = Math.random() < p, r = ratDa();
+      r.offen = null;
+      try {
+        (ja ? H.ja : H.nein)(f);
+      } catch (e) {
+        console.error("Rat:", e);
+      }
+      const tat = H.tat(f, ja), folgt = antwort === "egal" || antwort === "ja" === ja, wach = S.me.state !== "sleep";
+      let satz;
+      if (antwort === "keine") satz = "Ich habe selbst entschieden: " + tat + ".";
+      else if (antwort === "egal") satz = rnd(["Okay, dann entscheide ich selbst: ", "Gut, dann h\xF6re ich auf mein Gef\xFChl: "]) + tat + ".";
+      else if (folgt) satz = rnd(["Danke f\xFCr deinen Rat! ", "Du hast recht. ", "Gut, dass ich gefragt habe. "]) + tat[0].toUpperCase() + tat.slice(1) + ".";
+      else satz = rnd(["Ich habe lange \xFCberlegt. Ich wei\xDF, du meinst es gut, aber ", "Danke, dass du mir das sagst. Trotzdem: "]) + tat + ".";
+      r.log.unshift({ key: f.key, tag: f.tag, frage: f.text, antwort, freitext: freitext || "", entschieden: tat, folgt: antwort === "keine" ? null : folgt, datum: stamp(), ms: Date.now() });
+      r.log = r.log.slice(0, 8);
+      if (antwort !== "keine") {
+        S.trust = clamp(S.trust + (folgt ? 0.03 : 0.015), 0, 1);
+        feel(0.06, 0.05);
+        remember("rat-" + f.id, "Mein Mensch hat mir geraten (" + (antwort === "ja" ? "daf\xFCr" : antwort === "nein" ? "dagegen" : "keine klare Meinung") + "): \u201E" + kurz(f.text, 70) + "\u201C. Ich habe entschieden: " + tat, 0.9);
+      } else remember("rat-" + f.id, "Ich hatte meinen Menschen um Rat gefragt, aber keine Antwort bekommen. Selbst entschieden: " + tat, 0.5);
+      log(satz);
+      if (wach && !offline) {
+        say(satz, 6500, true);
+        if (ja) setEx("happy", 4e3);
+      }
+    }
+    function ratAntwort(a) {
+      const f = ratDa().offen;
+      if (!f) return;
+      const frei = String(a.text || "").replace(/[<>`]/g, "").trim().slice(0, 200), antwort = ["ja", "nein", "egal"].includes(a.antwort) ? a.antwort : ratWort(frei);
+      ratEntscheiden(f, antwort, frei);
+    }
+    function ratMinute() {
+      const r = ratDa();
+      if (r.offen && W.time - r.offen.seit >= RAT_WARTE) {
+        ratEntscheiden(r.offen, "keine");
+        return;
+      }
+      if (r.offen || Math.random() >= 1 / 45 || !ratMoeglich()) return;
+      if (!vereinsZahl(S.id) && Math.random() < 0.5 + (0.5 - S.traits.mut) * 0.6) for (const art in SPORT) {
+        const x = sportVon(art);
+        if (!istMitglied(art, S.id) && x.lust >= 0.5 && x.lust < BEITRITT1 && x.k >= SPORT[art].minK && !ratGesperrt("verein-" + art, 7) && frageStellen("verein", "verein-" + art, { art })) return;
+      }
+    }
+    function ratLage() {
+      const r = ratDa(), out = [];
+      if (r.offen) out.push("Du hast deinen Menschen gerade um Rat gefragt (\u201E" + kurz(r.offen.text, 120) + "\u201C) und wartest auf seine Antwort. Entscheiden wirst du trotzdem selbst.");
+      for (const x of r.log.filter((x2) => S.day - x2.tag <= 2).slice(0, 2)) out.push("Du hattest deinen Menschen gefragt: \u201E" + kurz(x.frage, 90) + "\u201C, " + (x.antwort === "keine" ? "er hat nicht geantwortet" : "sein Rat: " + (x.antwort === "ja" ? "daf\xFCr" : x.antwort === "nein" ? "dagegen" : "wei\xDF nicht")) + ". Entschieden hast du: " + x.entschieden + ".");
+      return out.join(" ");
     }
     function vereinsTerminEinplanen(art) {
       const P = planHeute(), sp = SPORT[art], wt = wochentag(), h = hour();
@@ -47434,13 +47617,19 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     function stadtMinuteBot() {
       const st = stadt(), me = S.me, h = hour(), wach = me.state !== "sleep" && me.state !== "trip";
       if (S.time % 10 === 0) zieleCheck();
+      try {
+        ratMinute();
+      } catch (e) {
+        console.error("Rat:", e);
+      }
       if (!wach) return;
       const w = st.wahl;
       if (w && !w.kandidaten.some((k) => k.id === S.id) && S.kandTag !== W.day && h >= 8 && h < 17 && Math.random() < 1 / 120) {
         S.kandTag = W.day;
         const t = S.traits, n = S.needs;
         const p = clamp(0.08 + t.gesellig * 0.3 + t.mut * 0.3 + ((S.stadtWuensche || []).length ? 0.12 : 0) + (S.kandTipp ? 0.4 : 0) - (n.ruhe < 30 ? 0.2 : 0) - w.kandidaten.length * 0.06, 0.04, 0.9);
-        if (Math.random() < p) kandidieren(false);
+        if (p >= 0.25 && p <= 0.65 && Math.random() < 0.6 + (0.5 - t.mut) * 0.5 && frageStellen("kandidatur", "kandidatur-" + w.nr, { p })) {
+        } else if (Math.random() < p) kandidieren(false);
         else if (!offline) think(rnd(["B\xFCrgermeister werden? Nein, das ist nichts f\xFCr mich.", "Kandidieren? Vielleicht ein andermal."]));
       }
       if (w && S.kandNr === w.nr && !S.redeOffen && S.redeTag !== S.day && h >= 8 && h < 17) S.redeOffen = true;
@@ -48612,7 +48801,7 @@ ${buchLage()}
 ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
-${anliegenLage()}
+${anliegenLage()} ${ratLage()}
 ${weltRegeln()}
 Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
 ${displayLage()}
@@ -49817,6 +50006,9 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             break;
           case "wish":
             wish(String(a.id || ""));
+            break;
+          case "rat":
+            ratAntwort(a);
             break;
           case "gift":
             if (GIFTS[a.name]) gift(a.name);

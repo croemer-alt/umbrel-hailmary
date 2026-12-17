@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.0"
+version: "1.30.1"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Hausausbau und Handwerk: Die Roboter verschönern ihre Häuser selbst, je nach Charakter mit Anstrich, Fensterläden, Blumenkästen, Vordach, Gartenzaun, Schornstein, Lichterkette, Namensschild, Briefkasten und ab Meister sogar einem zweiten Stockwerk. Material kostet Münzen, gebaut wird zwischen 9 und 18 Uhr, mit Leiter und Gerüst am Haus. Neue Fähigkeit Handwerk (Anfänger bis Legende) wächst in der Werkstatt, auf der Baustelle und am eigenen Haus und ist für alle auf der Karte sichtbar. Ab Könner tragen Roboter einen Werkzeuggürtel, ab Meister eine Schürze. Häuser haben jetzt auch vorne Fenster."
+releaseNotes: "Roboter fragen dich jetzt ab und zu um Rat, wenn sie vor einer echten Entscheidung stehen: ob sie einem Verein beitreten sollen, obwohl sie sich nicht trauen, ob sie bei der Bürgermeisterwahl antreten sollen ob ein Zaun oder ein neuer Anstrich gut zum Haus passt oder ob sich eine teure Anschaffung lohnt. Höchstens zwei Fragen am Tag, und nur wenn es wirklich etwas zu fragen gibt. Die Frage erscheint oben bei „Reden“, mit Knöpfen und Platz für eine eigene Antwort. Dein Rat zählt umso mehr, je mehr er dir vertraut, entscheiden tut er aber selbst. Antwortest du bis zum nächsten Tag nicht, entscheidet er allein."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
