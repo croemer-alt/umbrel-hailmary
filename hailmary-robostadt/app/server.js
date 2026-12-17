@@ -49447,7 +49447,10 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
-        vereine: Object.values(st.vereine || {}).map((v) => ({ art: v.art, name: v.name, seit: v.datum, gruender: v.gruender, mitglieder: v.mitglieder.map((m) => m.name), spiele: v.spiele.slice(0, 3) })),
+        vereine: Object.values(st.vereine || {}).map((v) => ({ art: v.art, name: v.name, seit: v.datum, gruender: v.gruender, tag: SPORT[v.art].tag, start: SPORT[v.art].start, dauer: SPORT[v.art].dauer, ort: SPORT[v.art].ort, mitglieder: v.mitglieder.map((m) => {
+          const x = koennenVon(m, v.art);
+          return { name: m.name, npc: !!m.npc, stufe: STUFEN[stufeVon(x.k)][1], k: Math.round(x.k), siege: x.siege || 0 };
+        }).sort((a2, b2) => b2.k - a2.k), spiele: v.spiele.slice(0, 3) })),
         bau: b ? { art: b.art, titel: b.titel, platzGrund: b.platzGrund || "", p: Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)), muenzen: b.muenzen, muenzZiel: b.muenzZiel, std: Math.round(b.arbeit / 6) / 10, zielStd: Math.round(b.arbeitZiel / 60), von: b.von, datum: b.datum, gruende: b.gruende || [], helfer: Object.values(b.helfer).map((h) => ({ name: h.name, min: Math.round(h.min), muenzen: h.muenzen, npc: !!h.npc })).sort((x, y) => y.min - x.min) } : null,
         gebaeude: st.gebaeude.map((g) => ({ art: g.art, titel: g.titel, datum: g.datum, von: g.von, helfer: g.helfer })),
         wuensche: rangliste().slice(0, 6).map((r) => ({ art: r.art, n: r.n, von: r.von, gruende: r.gruende, idee: r.idee || null })),

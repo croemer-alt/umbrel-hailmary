@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Der Dorfplatz ist deutlich breiter und reicht jetzt fast bis zum Rathaus. Am rechten Rand steht eine feste Bühne mit Vorhang, Sonnensegel und Lichtern, die abends leuchten. Beim Stadtfest versammeln sich alle vor der Bühne, die Wimpelkette spannt sich über den ganzen Platz. Roboter stehen nicht mehr mitten im Brunnen, sondern am Rand. Außerdem behoben: Die Tafel „Neu in der Stadt“ am Rathaus zeigte immer dieselben Namen. Jetzt stehen die neuesten Roboter vorn (bis zu vier, darunter wie viele es sonst noch sind)."
+releaseNotes: "Die Karte der Bowlingbahn zeigt jetzt die Bowlingmannschaft: Trainingszeiten (täglich während der Öffnungszeit), das Turnier donnerstags um 19 Uhr und alle Mitglieder mit Können und Siegen, dazu das letzte Turnierergebnis. Alles Bisherige auf der Karte bleibt."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
