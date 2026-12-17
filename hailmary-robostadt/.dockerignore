@@ -4,3 +4,4 @@ data
 docker-compose.yml
 umbrel-app.yml
 icon.svg
+app/data
