@@ -203,7 +203,7 @@ function adminApi(req, res, p, body) {
   }
   if (!isAdmin(req)) return send(res, 401, { error: "Falsches Passwort." });
   if (p === "/api/admin/info") {
-    const robots = Object.values(W.robots).map(b => ({ id: b.id, name: b.name, owner: b.owner || "", spiel: spielzeitInfo(b), since: b.createdAt, day: b.day, todayUsd: +((W.budget && W.budget.perBot && W.budget.perBot[b.id]) || 0).toFixed(4) }));
+    const robots = Object.values(W.robots).map(b => ({ id: b.id, name: b.name, owner: b.owner || "", pin: !!b.pin, spiel: spielzeitInfo(b), since: b.createdAt, day: b.day, todayUsd: +((W.budget && W.budget.perBot && W.budget.perBot[b.id]) || 0).toFixed(4) }));
     return send(res, 200, { budget: brain.summary(W), robots, keyFromEnv: config.get().keyFromEnv, keySet: !!config.get().apiKey });
   }
   if (p === "/api/admin/config") { config.update(body); return send(res, 200, { ok: true, budget: brain.summary(W) }); }
