@@ -1004,7 +1004,8 @@ function buildWorld(){
   const sl=new T3.InstancedMesh(new T3.BoxGeometry(.3,.08,1.6),mat("#4d3d2c"),300);const dm=new T3.Object3D();for(let i=0;i<300;i++){dm.position.set(-84+i*.7,.04,rz);dm.updateMatrix();sl.setMatrixAt(i,dm.matrix)}sl.receiveShadow=true;scene.add(sl);
   trainG=new T3.Group();[["#6e2e2a",0],["#3a4a5a",-4.4],["#3a4a5a",-8.8]].forEach(([c,o])=>{box(4.2,1.9,1.8,mat(c,{metalness:.3,roughness:.5}),o,1.25,0,trainG);const wm=new T3.MeshStandardMaterial({color:"#2c3640",emissive:"#ffd9a0",emissiveIntensity:0});nightMats.push(wm);box(3.6,.5,1.82,wm,o,1.6,0,trainG)});trainG.position.set(-200,0,rz);scene.add(trainG);
   // Bäume, Laternen
-  const occupied=(x,y)=>{for(const[a,b,w,h]of BAUPLAETZE){if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;/* Zugang zur Straße frei lassen */{const bl=BAUABZWEIG(a,b,w,h);if(bl&&y>bl[2]-30&&y<bl[2]+30&&x>Math.min(bl[0],bl[3])-30&&x<Math.max(bl[0],bl[3])+30)return true}const ry=ROWY(b+h/2),oben=b+h<ry?b+h:ry,unten=b+h<ry?ry:b;if(Math.abs(x-(a+w/2))<45&&y>oben-10&&y<unten+10)return true}for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
+  const occupied=(x,y)=>{if(y>975&&SUED.wege.some(g=>Math.abs(x-g)<40))return true;if(y>SUED.y0-15)return true;for(const[a,b,w,h]of BAUPLAETZE){if(x>a-30&&x<a+w+30&&y>b-30&&y<b+h+30)return true;/* Zugang zur Straße frei lassen */{const bl=BAUABZWEIG(a,b,w,h);if(bl&&y>bl[2]-30&&y<bl[2]+30&&x>Math.min(bl[0],bl[3])-30&&x<Math.max(bl[0],bl[3])+30)return true}const ry=ROWY(b+h/2),oben=b+h<ry?b+h:ry,unten=b+h<ry?ry:b;if(Math.abs(x-(a+w/2))<45&&y>oben-10&&y<unten+10)return true}for(const k in PL){const p=PL[k];const[a,b,w,h]=p.area||[p.x,p.y,p.w,p.h];if(x>a-40&&x<a+w+40&&y>b-40&&y<b+h+80)return true}if((y>560&&y<640)||(y>920&&y<1000))return true;if(QUER.some(q=>x>q-40&&x<q+40&&y>580&&y<980))return true;if(y<90)return true;for(const k in PL){const d=PL[k].door;if(Math.abs(x-d[0])<40&&y>Math.min(d[1],ROWY(d[1]))-10&&y<Math.max(d[1],ROWY(d[1]))+10)return true}return false};
+  suedviertelBau();
   let placed=0;for(let i=0;i<1400&&placed<110;i++){const x=rr2(20,2760),y=rr2(90,1150);if(occupied(x,y))continue;const p=P3(x,y);tree(p[0],p[1],rr2(.8,1.25));placed++}
   const lp=[[120,570],[455,570],[710,570],[990,570],[1290,570],[1600,570],[520,930],[980,930],[1300,930],[1600,930],[200,990],[820,990],[1880,570],[2170,570],[2560,570],[1880,930],[2170,930],[2560,930],[2230,780]];
   lp.forEach(([x,y],i)=>{const p=P3(x,y);lamp(p[0],p[1]);plakatPos.push([p[0],p[1],x===2230?-Math.PI/2:y>960?Math.PI:0]);if(i%2===0){const L=new T3.PointLight("#ffcf88",0,16,2);L.position.set(p[0],3.1,p[1]);scene.add(L);lampLights.push(L)}});
@@ -1297,6 +1298,42 @@ function updHaus(){
   for(const[k,e]of HAUS3D)if(!seen.has(k)){dropHaus(e);HAUS3D.delete(k);const b=HOMEB[k];b.roof.position.y=b.h+1;b.gm[1].set("#4a4440")}
 }
 function dropHaus(e){scene.remove(e.g);e.g.traverse(m=>{let i=pickables.indexOf(m);if(i>=0)pickables.splice(i,1);for(const mt of [].concat(m.material||[])){let j=lampMats.indexOf(mt);if(j>=0)lampMats.splice(j,1);j=nightMats.indexOf(mt);if(j>=0)nightMats.splice(j,1);if(mt.map)mt.map.dispose();if(mt.emissiveMap)mt.emissiveMap.dispose();mt.dispose()}if(m.geometry)m.geometry.dispose()})}
+/* Südviertel als abgestecktes Baugebiet (1.30.x): nur Andeutung, niemand darf hinein.
+   Geplant: Südstraße bei y≈1300, drei Stichwege durch die Lücken der unteren Häuserreihe. */
+const SUED={x0:80,x1:2700,y0:1175,y1:1480,strasse:1300,wege:[797,1640,2205]};
+function suedviertelBau(){
+  const erde=mat("#8d7d62",{roughness:1}),kies=mat("#a89c86",{roughness:1}),beton=mat("#9a968e"),holz=mat("#9a7a52"),rot=mat("#c0392b"),weiss=mat("#efe9df"),gelb=mat("#e3b23c"),dunkel=mat("#2b2d30");
+  const flaeche=(x,y,w,h,m,yy)=>{const[cx,cz]=P3(x+w/2,y+h/2);const pl=new T3.Mesh(new T3.PlaneGeometry(w/20,h/20),m);pl.rotation.x=-Math.PI/2;pl.position.set(cx,yy,cz);pl.receiveShadow=true;scene.add(pl);groundMats.push([pl.material,pl.material.color.clone()]);return pl};
+  flaeche(SUED.x0,SUED.y0,SUED.x1-SUED.x0,SUED.y1-SUED.y0,erde,.02);
+  flaeche(SUED.x0+20,SUED.strasse-22,SUED.x1-SUED.x0-40,44,kies,.035);
+  SUED.wege.forEach(x=>flaeche(x-15,990,30,SUED.strasse-990,kies,.036));
+  // Bauzaun: Gitterfelder auf Betonfüßen rund um die Fläche, Tore an den Stichwegen
+  const gitter=canvasTex(128,64,(c)=>{c.clearRect(0,0,128,64);c.strokeStyle="#c9cdd2";c.lineWidth=2;c.strokeRect(1,1,126,62);for(let i=8;i<128;i+=8){c.beginPath();c.moveTo(i,0);c.lineTo(i,64);c.stroke()}for(let j=8;j<64;j+=8){c.beginPath();c.moveTo(0,j);c.lineTo(128,j);c.stroke()}});
+  const gm=new T3.MeshStandardMaterial({map:gitter,transparent:true,alphaTest:.3,side:T3.DoubleSide,metalness:.5,roughness:.5});
+  const feld=(x,z,ry)=>{const f=new T3.Mesh(new T3.PlaneGeometry(3.4,1.9),gm);f.position.set(x,1.1,z);f.rotation.y=ry;scene.add(f);box(.5,.16,.25,beton,x+Math.cos(ry)*1.7,.08,z-Math.sin(ry)*1.7)};
+  const linie=(ax,ay,bx,by,luecken)=>{const[x0,z0]=P3(ax,ay),[x1,z1]=P3(bx,by),L=Math.hypot(x1-x0,z1-z0),n=Math.round(L/3.5),ry=-Math.atan2(z1-z0,x1-x0);
+    for(let i=0;i<n;i++){const t=(i+.5)/n,px=ax+(bx-ax)*t,py=ay+(by-ay)*t;if(luecken&&luecken.some(g=>Math.abs(px-g)<35))continue;feld(x0+(x1-x0)*t,z0+(z1-z0)*t,ry)}};
+  linie(SUED.x0,SUED.y0,SUED.x1,SUED.y0,SUED.wege);linie(SUED.x0,SUED.y1,SUED.x1,SUED.y1);linie(SUED.x0,SUED.y0,SUED.x0,SUED.y1);linie(SUED.x1,SUED.y0,SUED.x1,SUED.y1);
+  const schild=(x,y,ry,zeilen,bw,bh,farbe)=>{const[X,Z]=P3(x,y);const g=new T3.Group();g.position.set(X,0,Z);g.rotation.y=ry;scene.add(g);
+    const tx=canvasTex(512,Math.round(512*bh/bw),(c,w,h)=>{c.fillStyle=farbe||"#f4efe4";c.fillRect(0,0,w,h);c.strokeStyle="#c0392b";c.lineWidth=14;c.strokeRect(7,7,w-14,h-14);c.textAlign="center";c.textBaseline="middle";
+      zeilen.forEach(([t,gr,col],i)=>{c.fillStyle=col||"#1b1c1e";c.font=`800 ${gr}px Manrope,Inter,sans-serif`;c.fillText(t,w/2,h*(i+1)/(zeilen.length+1))})});
+    [-1,1].forEach(sd=>box(.08,bh+.9,.08,dunkel,sd*(bw/2-.15),(bh+.9)/2,0,g));const b=new T3.Mesh(new T3.PlaneGeometry(bw,bh),new T3.MeshStandardMaterial({map:tx,side:T3.DoubleSide}));b.position.y=.9+bh/2;b.castShadow=true;g.add(b);return g};
+  // Absperrung + Verbotsschild am Anfang jedes Stichwegs
+  SUED.wege.forEach(x=>{const[X,Z]=P3(x,1000);for(const h of[.45,.95]){const bk=canvasTex(128,16,(c)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?"#efe9df":"#c0392b";c.fillRect(i*16,0,16,16)}});box(1.6,.16,.05,mat("#fff",{map:bk}),X,h,Z)}[-.75,.75].forEach(o=>box(.06,1.1,.3,dunkel,X+o,.55,Z));
+    const lm=new T3.MeshStandardMaterial({color:"#ffb347",emissive:"#ff9a2a",emissiveIntensity:0});lampMats.push(lm);const bl=new T3.Mesh(new T3.SphereGeometry(.09,8,6),lm);bl.position.set(X+.75,1.18,Z);scene.add(bl);
+    schild(x,1032,Math.PI,[["BAUSTELLE",60,"#c0392b"],["Betreten verboten",38]],1.5,1)});
+  // Großes Bauschild in der mittleren Lücke
+  schild(1640,1215,Math.PI,[["Hier entsteht",42],["DAS SÜDVIERTEL",52,"#1e3a2c"],["von Bitsbury",38],["Grundstücke · Südstraße · Festwiese",24,"#6b5a40"]],4.2,2.4,"#f4efe4");
+  // Grundstücke: Holzpflöcke mit Schnur
+  const schnur=mat("#e8d8a0");
+  for(const [yA,yB] of [[SUED.y0+20,SUED.strasse-35],[SUED.strasse+35,SUED.y1-20]])for(let x=SUED.x0+40;x+150<SUED.x1-20;x+=190){if(SUED.wege.some(g=>g>x-20&&g<x+170))continue;
+    const ec=[[x,yA],[x+150,yA],[x+150,yB],[x,yB]].map(([a,b])=>P3(a,b));ec.forEach(([X,Z])=>{box(.1,.6,.1,holz,X,.3,Z);box(.11,.08,.11,rot,X,.58,Z)});
+    for(let i=0;i<4;i++){const[a1,b1]=ec[i],[a2,b2]=ec[(i+1)%4];const L=Math.hypot(a2-a1,b2-b1);const sm=box(L,.02,.02,schnur,(a1+a2)/2,.45,(b1+b2)/2);sm.castShadow=false;sm.rotation.y=-Math.atan2(b2-b1,a2-a1)}}
+  // Bauwagen, Kieshaufen, Rohre
+  {const[X,Z]=P3(1000,1225);box(4,1.9,1.9,mat("#3f6f8a"),X,1.25,Z);box(4.1,.12,2,mat("#e8e1d4"),X,2.25,Z);[-1.3,1.3].forEach(o=>{const r=cyl(.3,.3,.15,dunkel,X+o,.3,Z+1,12);r.rotation.x=Math.PI/2});const fm=new T3.MeshStandardMaterial({color:"#2c3640",emissive:"#ffd9a0",emissiveIntensity:0});nightMats.push(fm);box(.8,.6,.02,fm,X+1,1.5,Z-.96)}
+  [[1200,1230],[2350,1400],[500,1400]].forEach(([x,y])=>{const[X,Z]=P3(x,y);const k=new T3.Mesh(new T3.ConeGeometry(1.8,1.2,10),kies);k.position.set(X,.6,Z);k.castShadow=true;k.receiveShadow=true;scene.add(k)});
+  {const[X,Z]=P3(1900,1235);for(let i=0;i<5;i++){const r=cyl(.32,.32,3.5,beton,X+(i%3)*.66-(i>2?-.33:0),.32+(i>2?.55:0),Z,14);r.rotation.z=Math.PI/2}}
+}
 /* Pub-Front für das Abendcafé „The Rusty Cog“ (1.30.x): dunkelgrüne Holzfront, goldene Schrift, Sprossenfenster mit warmem Licht, Wirtshausschild, Fässer */
 function pubFront(g,w,d,front,name){
   const s=new T3.Group();if(front<0)s.rotation.y=Math.PI;g.add(s);const F=d/2;

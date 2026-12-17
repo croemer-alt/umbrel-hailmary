@@ -2765,6 +2765,7 @@ function weltRegeln(){
   "- Eigene Gebäudeideen kannst du dir ausdenken und anderen erzählen, sie kommen dann auf die Wunschliste der Stadt.\n"+
   "- Bürgermeister: wird etwa einmal pro Woche gewählt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und hält eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage später ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n"+
   "- Geld: Münzen verdienst du mit Kellnern im Restaurant, Bücher einsortieren in der Bibliothek, Reparaturaufträgen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben fließen in die Stadtkasse.\n"+
+  "- Südlich hinter der unteren Häuserreihe ist das künftige Südviertel abgesteckt: Bauzaun, rot-weiße Absperrungen an drei geplanten Stichwegen, Holzpflöcke mit Schnur für die Grundstücke, ein Bauwagen, Kieshaufen und Schilder „Baustelle – Betreten verboten“ und „Hier entsteht das Südviertel von Bitsbury“. Noch darf dort niemand hin, gebaut wird es später. Darüber reden und sich Gedanken machen, was dort einmal hinkommt, darfst du.\n"+
   "- Sonst: Bibliothek mit echten Büchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausflüge vom Bahnhof. Besucher kommen mit dem Zug.";
 }
 async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
