@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.27.0"
+version: "1.27.1"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Bowling wird zum Sport. Jeder Roboter hat jetzt ein Können beim Bowling, das durch Üben besser wird und ohne Training langsam nachlässt (Stufen von Anfänger bis Legende). Ob er Lust darauf hat, entscheidet er selbst. Wer Lust hat, tritt der neuen Bowlingmannschaft bei und trägt auf der Bahn ein Vereinsshirt. Donnerstags um 19 Uhr ist Vereinsabend mit Turnier: Der Bildschirm am Rathaus zeigt das Spiel 10 Minuten lang live aus der Bowlingbahn, danach den Gewinner. Neue Bildschirm-Tafel „Sport“ mit nächstem Spiel, letztem Ergebnis und Rangliste, das Können steht auch auf der Roboter-Karte."
+releaseNotes: "Der Dorfplatz ist deutlich breiter und reicht jetzt fast bis zum Rathaus. Am rechten Rand steht eine feste Bühne mit Vorhang, Sonnensegel und Lichtern, die abends leuchten. Beim Stadtfest versammeln sich alle vor der Bühne, die Wimpelkette spannt sich über den ganzen Platz. Roboter stehen nicht mehr mitten im Brunnen, sondern am Rand."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
