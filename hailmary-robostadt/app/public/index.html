@@ -142,6 +142,9 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:6px;background:#d4af37;color:#1b1408}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 /* Reden direkt in der Welt */
+.pinTag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}.pinTag.ok{background:rgba(127,182,201,.18);color:var(--acc2)}.pinTag.no{background:rgba(217,112,95,.18);color:var(--bad)}
+#pinTipp{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;width:min(440px,calc(100% - 24px));background:rgba(27,30,35,.97);border:1px solid var(--acc);border-radius:14px;padding:12px 14px;box-shadow:0 12px 36px rgba(0,0,0,.4);animation:wbIn .35s ease-out}
+#pinTipp[hidden]{display:none}#pinTipp p{margin:0 0 8px;font-size:14.5px}#pinTipp .inrow{margin:0}
 #card{z-index:7}#card:not([hidden])~#chat{display:none}
 #chat{position:absolute;left:12px;bottom:12px;width:min(480px,calc(100% - 230px));z-index:6;display:flex;flex-direction:column;gap:6px}
 #chatLog{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:hidden;justify-content:flex-end;mask-image:linear-gradient(to bottom,transparent,#000 30px)}
@@ -199,6 +202,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
   <div id="cam"><button id="bFollow" class="on">Folgen</button><button id="bAll">Übersicht</button></div>
   <div id="card" hidden><button class="x" id="cardX" aria-label="Schließen">×</button><h3 id="cTitle"></h3><div id="cBody"></div><button class="go pri" id="cGo">Vorschlagen</button></div>
   <div id="chat" class="mine"><div id="chatLog" aria-live="polite"></div><form id="talk"><input id="msg" autocomplete="off" placeholder="Sag etwas …" enterkeyhint="send"><button class="pri">Sagen</button></form></div>
+  <div id="pinTipp" hidden role="status"><p id="pinTippT"></p><div class="inrow"><button class="pri" id="pinTippJa">PIN festlegen</button><button id="pinTippSpaeter">Später</button></div></div>
   <div id="wb" hidden role="dialog" aria-labelledby="wbT"><div class="k"><h2 id="wbT"></h2><p class="sub" id="wbSub"></p><ul id="wbL"></ul><div class="jetzt" id="wbJ"></div><div class="inrow"><button class="pri" id="wbGo"></button><button id="wbTb">Ganzes Tagebuch</button></div></div></div>
 </section>
 
@@ -331,7 +335,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
       <div class="inrow"><button class="pri">Speichern</button></div>
     </form>
     <h3>Wer war wie lange im Spiel?</h3><p class="note" style="margin-top:0">Gezählt wird, solange die Stadt mit dem eigenen Roboter offen und sichtbar ist. Erfasst ab Version 1.16.0.</p><div id="admPlay" style="overflow-x:auto"></div>
-    <h3>Roboter in der Stadt</h3><ul class="l" id="admRobots"></ul>
+    <h3>Roboter in der Stadt</h3><p class="note" id="admPins" style="margin-top:0"></p><ul class="l" id="admRobots"></ul>
     <div class="inrow" style="margin-top:12px"><button id="admBackup">Sicherung herunterladen</button></div>
   </div>
   <p class="note" id="admMsg" style="color:var(--acc)"></p>
@@ -1822,7 +1826,8 @@ async function loadAdmin(){
   $("admKeyNote").textContent=j.keyFromEnv?"Der Schlüssel ist fest im Server hinterlegt (Umgebungsvariable) und kann hier nicht geändert werden.":j.keySet?"Ein Schlüssel ist gespeichert. Neu eintragen ersetzt ihn, leer lassen behält ihn.":"Noch kein Schlüssel gespeichert.";
   $("admMonthly").value=b.monthlyUsd;$("admModel").value=b.model;$("admWeb").checked=!!b.webSearch;$("admSearches").value=b.searchesPerDay;
   $("admPlay").innerHTML=j.robots.length?`<table class="playtab"><tr><th>Mensch</th><th>Roboter</th><th>Heute</th><th>7 Tage</th><th>Gesamt</th><th>Zuletzt da</th></tr>`+j.robots.slice().sort((a,b)=>(b.spiel.wocheMin-a.spiel.wocheMin)||((b.spiel.zuletzt||0)-(a.spiel.zuletzt||0))).map(r=>{const s=r.spiel;return`<tr><td>${esc(r.owner||"unbekannt")}</td><td>${esc(r.name)}</td><td>${dauer(s.heuteMin)}</td><td>${dauer(s.wocheMin)}</td><td>${dauer(s.gesamtMin)}</td><td>${s.online?"<b>gerade da</b>":s.zuletzt?zuletzt(s.zuletzt):"–"}</td></tr>`}).join("")+`</table>`:`<p class="note">Noch keine Roboter.</p>`;
-  $("admRobots").innerHTML=j.robots.length?j.robots.map(r=>`<li><span>${esc(r.name)}</span><em>seit ${new Date(r.since).toLocaleDateString("de-DE")}, heute ${r.todayUsd.toFixed(3)} $</em><button data-nk="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Neuer Link</button><button data-rm="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Entfernen</button></li>`).join(""):`<li class="empty">Noch keine Roboter.</li>`;
+  {const mit=j.robots.filter(r=>r.pin).length;$("admPins").textContent=j.robots.length?(mit===j.robots.length?"Alle "+mit+" Roboter haben eine Wiederherstellungs-PIN.":mit+" von "+j.robots.length+" Robotern haben eine Wiederherstellungs-PIN. Wer keine hat und den Zugang verliert, braucht von dir einen neuen Link."):""}
+  $("admRobots").innerHTML=j.robots.length?j.robots.map(r=>`<li><span>${esc(r.name)} <small class="pinTag ${r.pin?"ok":"no"}">${r.pin?"PIN ✓":"keine PIN"}</small></span><em>seit ${new Date(r.since).toLocaleDateString("de-DE")}, heute ${r.todayUsd.toFixed(3)} $</em><button data-nk="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Neuer Link</button><button data-rm="${esc(r.id)}" style="min-height:34px;padding:2px 10px">Entfernen</button></li>`).join(""):`<li class="empty">Noch keine Roboter.</li>`;
 }
 $("admCfgF").onsubmit=async e=>{e.preventDefault();const o={monthlyUsd:$("admMonthly").value,model:$("admModel").value,webSearch:$("admWeb").checked,searchesPerDay:$("admSearches").value};const k=$("admKey").value.trim();if(k)o.apiKey=k;try{await adminApi("/api/admin/config",o);$("admKey").value="";admMsg("Gespeichert.");loadAdmin()}catch(err){admMsg(err.message)}};
 let rmArm=null;
@@ -1880,6 +1885,16 @@ let chatT=0;
 function chatWach(){const l=$("chatLog");l.classList.remove("weg");clearTimeout(chatT);chatT=setTimeout(()=>{if(!talking)l.classList.add("weg");else chatWach()},10000)}
 function chatZeigen(){$("chatLog").innerHTML=(chatLog||[]).map(x=>`<p class="${x.w}">${x.w==="er"?`<b>${esc(S?S.name:"")}</b>`:""}${esc(x.t)}</p>`).join("");$("msg").placeholder=S?"Sag etwas zu "+S.name+" …":"Sag etwas …"}
 
+/* ---------- Erinnerung: Wiederherstellungs-PIN ---------- */
+const PINTIPP="robostadt-pin-erinnerung",seitLaden=Date.now();
+function pinTippZeigen(){const el=$("pinTipp");if(!S||S.pinSet){el.hidden=true;return}if(!el.hidden)return;
+  if(!$("wb").hidden||Date.now()-seitLaden<90000)return;   // nicht gleich beim Öffnen und nicht über der Begrüßung
+  let m={};try{m=JSON.parse(localStorage.getItem(PINTIPP)||"{}")}catch(e){}const k=S.id||S.name;if(m[k]&&Date.now()<m[k])return;
+  $("pinTippT").textContent="Kleiner Tipp: Leg dir eine PIN fest. Damit holst du "+S.name+" auf jedes neue Handy oder in jeden Browser zurück, auch wenn dieser hier den Zugang einmal vergisst.";el.hidden=false;
+  m[k]=Date.now()+3*86400000;try{localStorage.setItem(PINTIPP,JSON.stringify(m))}catch(e){}}
+$("pinTippSpaeter").onclick=()=>{$("pinTipp").hidden=true};
+$("pinTippJa").onclick=()=>{$("pinTipp").hidden=true;zeigeReiter("tpBesitz");$("pinIn").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>$("pinIn").focus(),400)};
+
 /* ---------- Reiter ---------- */
 const TABKEY="robostadt-reiter";
 function zeigeReiter(id){if(!$(id))id="tpReden";document.querySelectorAll(".tp").forEach(e=>e.classList.toggle("aus",e.id!==id));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.tab===id;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});try{localStorage.setItem(TABKEY,id)}catch(e){}}
@@ -1918,7 +1933,7 @@ function begruessung(){
 $("wbGo").onclick=()=>{$("wb").hidden=true;if(MYID)camToMe()};
 $("wbTb").onclick=()=>{$("wb").hidden=true;zeigeReiter("tpLeben");$("diary").scrollIntoView({behavior:"smooth",block:"start"})};
 $("wb").addEventListener("click",e=>{if(e.target.id==="wb")$("wb").hidden=true});
-const _renderUI=renderUI;renderUI=function(){_renderUI();if(S){chatInit();begruessung();seenMerken()}};
+const _renderUI=renderUI;renderUI=function(){_renderUI();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
