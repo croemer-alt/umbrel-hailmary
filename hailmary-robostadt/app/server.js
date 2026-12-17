@@ -46996,7 +46996,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     var beiVerein = (a) => ("bei " + SPORT[a].dat).replace("bei dem ", "beim ");
     function vereinPruefen(art, sofort, rat) {
       const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id), zahl = vereinsZahl(S.id);
-      if (drin && zahl >= 2 && x.lust < BEITRITT2) {
+      if (drin && zahl >= 2 && x.lust < BEITRITT2 && v.mitglieder.filter((m) => !m.npc).length > 3) {
         const ander = Object.keys(SPORT).find((a) => a !== art && istMitglied(a, S.id));
         if (ander && sportVon(ander).lust >= x.lust) {
           v.mitglieder = v.mitglieder.filter((m) => m.id !== S.id);
@@ -47006,8 +47006,9 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           return;
         }
       }
-      const lieber = !zahl && Object.keys(SPORT).some((a) => a !== art && !istMitglied(a, S.id) && sportVon(a).lust > x.lust && sportVon(a).lust >= BEITRITT1 && sportVon(a).k >= SPORT[a].minK);
-      if (!drin && (rat || !lieber && x.k >= s.minK && x.lust >= (zahl ? BEITRITT2 : BEITRITT1)) && zahl < 2 && (sofort || Math.random() < 0.35)) {
+      const klein = !!v && v.mitglieder.filter((m) => !m.npc).length < 3, grenze = klein ? zahl ? 0.6 : 0.5 : zahl ? BEITRITT2 : BEITRITT1;
+      const lieber = !zahl && !klein && Object.keys(SPORT).some((a) => a !== art && !istMitglied(a, S.id) && sportVon(a).lust > x.lust && sportVon(a).lust >= BEITRITT1 && sportVon(a).k >= SPORT[a].minK);
+      if (!drin && (rat || !lieber && x.k >= s.minK && x.lust >= grenze) && zahl < 2 && (sofort || Math.random() < 0.35)) {
         const st = stadt();
         st.vereine = st.vereine || {};
         if (!v) {
@@ -47459,10 +47460,22 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!v) return;
       const P = st.probe;
       if (t && t.typ === "probe" && whour() >= t.start && whour() < t.start + t.dauer / 60) {
-        const p = P && P.tag === W.day && P.start === t.start ? P : st.probe = { tag: W.day, start: t.start, dabei: [] };
+        const p = P && P.tag === W.day && P.start === t.start ? P : st.probe = { tag: W.day, start: t.start, dabei: [], startMs: Date.now(), lieder: liederJetzt() };
         for (const [id] of CHORPOS) if (!p.dabei.includes(id)) p.dabei.push(id);
+        if (!p.startMs) {
+          p.startMs = Date.now();
+          p.lieder = liederJetzt();
+        }
+        const wer = (id) => W.robots[id] ? { id } : { id, npc: true };
+        p.saenger = [...CHORPOS].filter(([, c]) => c.rolle === "saenger").map(([id], i) => ({ id, k: Math.round(koennenVon(wer(id), "chor").k), stimme: i % 3 }));
+        if (!p.saenger.length && CHORPOS.size) {
+          const id = [...CHORPOS.keys()][0];
+          p.saenger = [{ id, k: Math.round(koennenVon(wer(id), "chor").k), stimme: 0 }];
+        }
+        p.aktiv = true;
         return;
       }
+      if (P && P.aktiv) P.aktiv = false;
       if (P && !P.fertig && (W.day !== P.tag || whour() >= P.start + SPORT.chor.probeDauer / 60)) {
         P.fertig = true;
         const namen = P.dabei.map((id) => W.robots[id] ? W.robots[id].name : id);
@@ -47491,6 +47504,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       st.sportStart = st.sportStart || {};
       if (typeof st.sportStart !== "object") st.sportStart = { bowling: st.sportStart };
       for (const art in SPORT) if (!st.sportStart[art]) st.sportStart[art] = W.day;
+      if (!st.vereinRegel3 && st.vereinRegel2) {
+        st.vereinRegel3 = W.day;
+        for (const art in SPORT) {
+          const v = verein(art);
+          if (v && v.mitglieder.filter((m) => !m.npc).length < 3) for (const id in W.robots) withBot(W.robots[id], () => vereinPruefen(art, true));
+        }
+      }
       if (!st.vereinRegel2) {
         st.vereinRegel2 = W.day;
         for (const id in W.robots) withBot(W.robots[id], () => {
@@ -47505,6 +47525,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         if (t && !(t.typ === "auftritt" && auftrittVorbei(art))) for (const m of v.mitglieder) {
           const a = agentVon(m);
           if (a && a.state === "at" && a.place === s.ort && a.until < ende + 2) a.until = ende + 2;
+          if (m.npc && a && a.state === "at" && a.place !== s.ort && a.until > W.time + 1) a.until = W.time + 1;
         }
         st.sportTage = st.sportTage || {};
         if (art === "bowling" && st.sportTag === W.day) st.sportTage.bowling = W.day;
@@ -50125,6 +50146,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
       });
       return {
         display: { takt: DISPLAY_TAKT, folien: displayFolien() },
+        probe: st.probe && st.probe.aktiv && st.probe.saenger && st.probe.saenger.length ? { startMs: st.probe.startMs, lieder: st.probe.lieder, saenger: st.probe.saenger } : null,
         kino: { filme: filmeJetzt() },
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,

@@ -1863,12 +1863,13 @@ const BEITRITT1=.6,BEITRITT2=.75;
 const beiVerein=a=>("bei "+SPORT[a].dat).replace("bei dem ","beim ");
 function vereinPruefen(art,sofort,rat){
   const s=SPORT[art],x=sportVon(art),v=verein(art),drin=istMitglied(art,S.id),zahl=vereinsZahl(S.id);
-  if(drin&&zahl>=2&&x.lust<BEITRITT2){const ander=Object.keys(SPORT).find(a=>a!==art&&istMitglied(a,S.id));
+  if(drin&&zahl>=2&&x.lust<BEITRITT2&&v.mitglieder.filter(m=>!m.npc).length>3){const ander=Object.keys(SPORT).find(a=>a!==art&&istMitglied(a,S.id));
     if(ander&&sportVon(ander).lust>=x.lust){v.mitglieder=v.mitglieder.filter(m=>m.id!==S.id);
       chronik(S.name+" ist aus "+s.dat+" ausgetreten und bleibt "+beiVerein(ander)+".");log("Zwei Vereine sind mir zu viel. Ich bleibe "+beiVerein(ander)+" und trete aus "+s.dat+" aus.");remember("verein-aus-"+art,"Aus "+s.dat+" ausgetreten, um "+beiVerein(ander)+" zu bleiben",.5);return}}
   // Beim ersten Verein gewinnt die Sache, auf die er am meisten Lust hat.
-  const lieber=!zahl&&Object.keys(SPORT).some(a=>a!==art&&!istMitglied(a,S.id)&&sportVon(a).lust>x.lust&&sportVon(a).lust>=BEITRITT1&&sportVon(a).k>=SPORT[a].minK);
-  if(!drin&&(rat||(!lieber&&x.k>=s.minK&&x.lust>=(zahl?BEITRITT2:BEITRITT1)))&&zahl<2&&(sofort||Math.random()<.35)){
+  const klein=!!v&&v.mitglieder.filter(m=>!m.npc).length<3,grenze=klein?(zahl?.6:.5):(zahl?BEITRITT2:BEITRITT1);   // seit 1.30.7: ein kleiner Verein wirbt, dann reicht weniger Lust
+  const lieber=!zahl&&!klein&&Object.keys(SPORT).some(a=>a!==art&&!istMitglied(a,S.id)&&sportVon(a).lust>x.lust&&sportVon(a).lust>=BEITRITT1&&sportVon(a).k>=SPORT[a].minK);
+  if(!drin&&(rat||(!lieber&&x.k>=s.minK&&x.lust>=grenze))&&zahl<2&&(sofort||Math.random()<.35)){
     const st=stadt();st.vereine=st.vereine||{};
     if(!v){st.vereine[art]={art,name:s.verein,seit:W.day,datum:datumIn(0),gruender:S.name,mitglieder:[],spiele:[]};
       chronik(S.name+" hat "+s.akk+" gegründet ("+terminText(art)+", "+s.wo+").");
@@ -2068,8 +2069,15 @@ function konzertEnde(L){
 /* Probe: wer da ist, steht mit auf der Bühne und wird besser. */
 function probeMinute(){const t=termin("chor"),v=verein("chor"),st=stadt();if(!v)return;
   const P=st.probe;
-  if(t&&t.typ==="probe"&&whour()>=t.start&&whour()<t.start+t.dauer/60){const p=P&&P.tag===W.day&&P.start===t.start?P:(st.probe={tag:W.day,start:t.start,dabei:[]});
-    for(const[id]of CHORPOS)if(!p.dabei.includes(id))p.dabei.push(id);return}
+  if(t&&t.typ==="probe"&&whour()>=t.start&&whour()<t.start+t.dauer/60){const p=P&&P.tag===W.day&&P.start===t.start?P:(st.probe={tag:W.day,start:t.start,dabei:[],startMs:Date.now(),lieder:liederJetzt()});
+    for(const[id]of CHORPOS)if(!p.dabei.includes(id))p.dabei.push(id);
+    // seit 1.30.7: die Probe ist im Browser zu hören (wer gerade auf der Bühne steht, singt mit)
+    if(!p.startMs){p.startMs=Date.now();p.lieder=liederJetzt()}
+    const wer=id=>W.robots[id]?{id}:{id,npc:true};
+    p.saenger=[...CHORPOS].filter(([,c])=>c.rolle==="saenger").map(([id],i)=>({id,k:Math.round(koennenVon(wer(id),"chor").k),stimme:i%3}));
+    if(!p.saenger.length&&CHORPOS.size){const id=[...CHORPOS.keys()][0];p.saenger=[{id,k:Math.round(koennenVon(wer(id),"chor").k),stimme:0}]}
+    p.aktiv=true;return}
+  if(P&&P.aktiv)P.aktiv=false;
   if(P&&!P.fertig&&(W.day!==P.tag||whour()>=P.start+SPORT.chor.probeDauer/60)){P.fertig=true;
     const namen=P.dabei.map(id=>W.robots[id]?W.robots[id].name:id);
     if(P.dabei.length)chronik("Chorprobe auf der Bühne am Dorfplatz mit "+namen.join(", ")+".");
@@ -2082,12 +2090,15 @@ function sportMinute(){
   st.sportStart=st.sportStart||{};if(typeof st.sportStart!=="object")st.sportStart={bowling:st.sportStart};
   for(const art in SPORT)if(!st.sportStart[art])st.sportStart[art]=W.day;
   // 1.28.2: Wer nach den alten, großzügigen Regeln in zwei Vereinen ist, überlegt es sich einmal neu.
+  // 1.30.7: Ist ein Verein nach der Umstellung zu klein geworden, wirbt er einmal gleich um Mitglieder.
+  if(!st.vereinRegel3&&st.vereinRegel2){st.vereinRegel3=W.day;for(const art in SPORT){const v=verein(art);if(v&&v.mitglieder.filter(m=>!m.npc).length<3)for(const id in W.robots)withBot(W.robots[id],()=>vereinPruefen(art,true))}}
   if(!st.vereinRegel2){st.vereinRegel2=W.day;for(const id in W.robots)withBot(W.robots[id],()=>{for(const art in SPORT)if(istMitglied(art,S.id))vereinPruefen(art)})}
   for(const art in SPORT){const s=SPORT[art],v=verein(art);if(!v)continue;
     v.mitglieder=v.mitglieder.filter(m=>m.npc||W.robots[m.id]);
     const h=whour(),L=st.sportLive,t=termin(art),ende=W.time-(W.time%1440)+Math.round((t?t.start:0)*60+(t?t.dauer:0));
     // Wer zum Termin da ist, bleibt, bis er vorbei ist.
-    if(t&&!(t.typ==="auftritt"&&auftrittVorbei(art)))for(const m of v.mitglieder){const a=agentVon(m);if(a&&a.state==="at"&&a.place===s.ort&&a.until<ende+2)a.until=ende+2}
+    if(t&&!(t.typ==="auftritt"&&auftrittVorbei(art)))for(const m of v.mitglieder){const a=agentVon(m);if(a&&a.state==="at"&&a.place===s.ort&&a.until<ende+2)a.until=ende+2;
+      if(m.npc&&a&&a.state==="at"&&a.place!==s.ort&&a.until>W.time+1)a.until=W.time+1}   // Nachbarn im Verein entscheiden gleich neu und gehen hin
     st.sportTage=st.sportTage||{};if(art==="bowling"&&st.sportTag===W.day)st.sportTage.bowling=W.day;   // Turnier vor dem Update schon gespielt
     if(!L&&t&&t.typ==="auftritt"&&h>=s.start&&st.sportTage[art]!==W.day){st.sportTage[art]=W.day;auftrittStart(art)}
     if(L&&L.art===art&&L.phase==="live"&&W.time>=L.startMin+L.dauer)(art==="chor"?konzertEnde:turnierEnde)(L);
@@ -3358,6 +3369,7 @@ function stadtView(){
   const orte=Object.keys(PL).filter(k=>k==="bau"||k.startsWith("s_")).map(k=>{const p=PL[k];return{k,n:p.n,x:p.x,y:p.y,w:p.w,h:p.h,door:p.door,open:p.open,fill:p.fill,cost:p.cost||0,col:p.col,ht:p.ht,art:p.stadt,slot:p.slot,bau:!!p.bau,frei:!!p.frei,area:p.area||null,form:p.form||null,doing:DOING[k],info:STADTBAU[p.stadt].info,p:p.bau&&b?Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)):100}});
   return{
     display:{takt:DISPLAY_TAKT,folien:displayFolien()},
+    probe:st.probe&&st.probe.aktiv&&st.probe.saenger&&st.probe.saenger.length?{startMs:st.probe.startMs,lieder:st.probe.lieder,saenger:st.probe.saenger}:null,
     kino:{filme:filmeJetzt()},
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
