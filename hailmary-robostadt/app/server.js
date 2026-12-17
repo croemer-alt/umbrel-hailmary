@@ -46873,6 +46873,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         const b2 = STADTBAU[g.art] || {};
         return g.titel + (b2.name ? " \u201E" + b2.name + "\u201C" : "") + (b2.aussehen ? " (" + b2.aussehen + ")" : "");
       }).join(", ") + ".");
+      {
+        const of = Object.values(st.kaputt || {});
+        if (of.length) out.push("Aushang im Rathaus, Reparaturauftr\xE4ge: " + of.map((a2) => a2.n + " (" + a2.was + ", " + a2.lohn + " M\xFCnzen" + (a2.von ? ", " + (a2.von === S.name ? "du reparierst es" : a2.von + " repariert es") : ", noch frei") + ")").join("; ") + ".");
+      }
+      if (typeof st.kasse === "number") out.push("In der Stadtkasse sind " + Math.round(st.kasse) + " M\xFCnzen.");
       const sw = (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n + " (" + x.warum + ")");
       if (sw.length) out.push("Deine W\xFCnsche f\xFCr die Stadt: " + sw.join("; ") + ".");
       if (st.fest) out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
@@ -47668,14 +47673,24 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const f = displayFolien();
       return f[Math.floor(Date.now() / DISPLAY_TAKT) % f.length];
     }
+    function displaySportText(x) {
+      const r = x.rangliste.map((p, i) => i + 1 + ". " + p.name + " (" + p.stufe + (p.siege ? ", " + p.siege + (p.siege === 1 ? " Sieg" : " Siege") : "") + ")").join(", ");
+      return "Tafel \u201E" + x.kopf + "\u201C (" + x.verein + "): " + x.naechstes + (x.proben ? "; " + x.proben : "") + "; " + (x.letztes ? x.letztes.kopf + ": " + x.letztes.titel.replace(/^🏆 /, "Sieger ") + (x.letztes.zeilen.length ? " (" + x.letztes.zeilen.join(", ").replace(/♪ /g, "") + ")" : "") : x.leer) + (r ? "; Rangliste: " + r : "");
+    }
+    function displayLiveText(x) {
+      const sn = x.sieger && (x.sieger.name || x.sieger), lt = (x.lieder || []).map((l) => LIEDTITEL[l] || l).join(", ");
+      if (x.art === "chorlive") return x.phase === "ende" ? "Live vom Chorkonzert: vorbei, Applaus " + x.wort + " (Lieder: " + lt + ", Dirigent " + (x.dirigent && x.dirigent.name || x.dirigent || "?") + ")" : "Live-Bild vom Chorkonzert auf dem Dorfplatz (Lieder: " + lt + "; es singen " + x.saenger.map((p) => p.name).join(", ") + ")";
+      const sp = x.spieler.slice().sort((a, b) => (b.total || 0) - (a.total || 0)).map((p) => p.name + " " + (p.total || 0)).join(", ");
+      return x.phase === "ende" ? "Turniersieger beim Bowling-Abend: " + (sn || "?") + " (Endstand: " + sp + ")" : "Live-Bild von der Bowlingbahn, das Turnier l\xE4uft (Zwischenstand: " + sp + ")";
+    }
     function displayText(x) {
       if (!x) return "";
-      return x.art === "werbung" ? PIXXEL : x.art === "uhr" ? "Uhrzeit und Wetter" : x.art === "nachrichten" ? "Stadtnachrichten: " + x.zeilen.join("; ") : x.art === "werk" ? x.kopf + ": \u201E" + x.titel + "\u201C von " + x.von : x.art === "buergermeister" ? x.kopf + " " + x.name + ", mit Bild und Amtskette" : x.art === "willkommen" ? "Willkommen" + (x.neu.length ? " in der Stadt, " + x.neu.join(", ") : "") + (x.gaeste.length ? (x.neu.length ? "; " : ", ") + "Besuch: " + x.gaeste.join(", ") : "") : "";
+      return x.art === "werbung" ? PIXXEL : x.art === "uhr" ? "Uhrzeit " + hh(W.time) + " und Wetter (" + (W.weather.rain ? "Regen" : W.weather.type) + ")" : x.art === "nachrichten" ? "Stadtnachrichten: " + x.zeilen.join("; ") : x.art === "sport" ? displaySportText(x) : x.art === "sportlive" || x.art === "chorlive" ? displayLiveText(x) : x.art === "werk" ? x.kopf + ": \u201E" + x.titel + "\u201C von " + x.von + (x.text ? " (Anfang: \u201E" + x.text.slice(0, 120) + (x.text.length > 120 ? " \u2026" : "") + "\u201C)" : "") : x.art === "buergermeister" ? x.kopf + " " + x.name + ", mit Bild und Amtskette" : x.art === "willkommen" ? "Willkommen" + (x.neu.length ? " in der Stadt, " + x.neu.join(", ") : "") + (x.gaeste.length ? (x.neu.length ? "; " : ", ") + "Besuch: " + x.gaeste.join(", ") : "") : "";
     }
     function displayLage() {
       const f = displayFolien(), w = f.find((x) => x.art === "werk");
       const wl = stadt().wahl, pl = wl && wl.kandidaten.length && !stadt().wahlfeier ? " Im Wahlkampf h\xE4ngen an den Laternen Wahlplakate aller Kandidaten mit Bild, Name und Versprechen" + (wl.kandidaten.some((k) => k.id === S.id) ? ", auch deins" : "") + "." : "";
-      return "Hinten am Rathaus (Richtung Markt) h\xE4ngt ein gro\xDFer leuchtender Bildschirm. Darauf laufen im Wechsel: " + f.filter((x, i) => !(x.art === "werbung" && i > 0)).map(displayText).join(" | ") + "." + (w && w.rid === S.id ? " Dein eigenes Werk l\xE4uft dort gerade, alle k\xF6nnen es sehen." : "") + pl;
+      return "Hinten am Rathaus (Richtung Markt) h\xE4ngt ein gro\xDFer leuchtender Bildschirm. Darauf laufen im Wechsel: " + [...new Set(f.map(displayText).filter(Boolean))].join(" | ") + "." + (w && w.rid === S.id ? " Dein eigenes Werk l\xE4uft dort gerade, alle k\xF6nnen es sehen." : "") + pl;
     }
     function displaySpruch() {
       const x = displayJetzt();
@@ -47683,7 +47698,20 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (x.art === "werbung") return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.", "Liebe auf den ersten Blick? Mit einem Bildschirm?", "Werbezeit buchen \u2026 was ich wohl zeigen w\xFCrde?", "Das pinke Monster leuchtet ganz sch\xF6n."]);
       if (x.art === "werk") return x.rid === S.id ? pickLine(["Da oben auf dem Bildschirm, das ist meins!", "Mein Werk auf dem gro\xDFen Bildschirm. Ein komisches, sch\xF6nes Gef\xFChl."]) : pickLine(["\u201E" + x.titel + "\u201C von " + x.von + " l\xE4uft auf dem Bildschirm. Gef\xE4llt mir.", "Auf dem Bildschirm: \u201E" + x.titel + "\u201C. Typisch " + x.von + "."]);
       if (x.art === "buergermeister") return x.id === S.id ? pickLine(["Das bin ja ich, da oben mit der Amtskette!", "Mein Bild auf dem gro\xDFen Bildschirm. Jetzt muss ich mein Versprechen halten."]) : pickLine(["Da ist " + x.name + " mit der Amtskette auf dem Bildschirm.", x.name + " sieht auf dem Bildschirm richtig nach B\xFCrgermeister aus."]);
-      if (x.art === "nachrichten") return "Auf dem Bildschirm steht: " + x.zeilen[0] + ".";
+      if (x.art === "nachrichten") return "Auf dem Bildschirm steht: " + rnd(x.zeilen) + ".";
+      if (x.art === "sport") {
+        const i = x.rangliste.findIndex((p) => p.name === S.name), l = x.letztes, sieger = l && l.titel.startsWith("\u{1F3C6}") ? l.titel.slice(3) : "", L = [];
+        if (i >= 0) L.push(i === 0 ? "Platz 1 in der " + x.kopf + "-Rangliste. Das bin ich!" : "Ich stehe auf Platz " + (i + 1) + " in der " + x.kopf + "-Rangliste" + (i <= 2 ? ", nicht schlecht." : ". Da geht noch was."));
+        if (sieger) L.push(sieger === S.name ? "Da steht es: Ich habe das letzte Turnier gewonnen." : "Auf dem Bildschirm: " + sieger + " hat das letzte Turnier gewonnen." + (i >= 0 ? " N\xE4chstes Mal bin ich dran." : ""));
+        else if (l) L.push("Der Applaus beim letzten Konzert war " + l.titel.replace("Applaus: ", "") + ", steht auf dem Bildschirm.");
+        L.push("\u201E" + x.naechstes + "\u201C steht auf dem Bildschirm.");
+        return pickLine(L);
+      }
+      if (x.art === "sportlive") {
+        const sn = x.sieger && (x.sieger.name || x.sieger);
+        return x.phase === "ende" ? sn === S.name ? "Mein Name als Turniersieger auf dem Bildschirm!" : "Auf dem Bildschirm: " + (sn || "jemand") + " hat das Turnier gewonnen." : pickLine(["Auf dem Bildschirm l\xE4uft das Bowling-Turnier live.", "Live von der Bowlingbahn. " + (x.spieler.slice().sort((a, b) => (b.total || 0) - (a.total || 0))[0] || { name: "Keiner" }).name + " liegt vorn."]);
+      }
+      if (x.art === "chorlive") return x.saenger.some((p) => p.id === S.id) ? null : pickLine(["Der Chor ist live auf dem Bildschirm.", "Auf dem Bildschirm singt gerade der Chor."]);
       if (x.art === "willkommen" && x.neu.length && !x.neu.includes(S.name)) return "\u201EWillkommen " + x.neu[0] + "\u201C steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
       if (x.art === "willkommen" && x.neu.includes(S.name)) return "Da steht mein Name auf dem Bildschirm!";
       return null;

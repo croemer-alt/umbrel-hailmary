@@ -1807,6 +1807,8 @@ function stadtLage(){
   if(w)out.push("Bürgermeisterwahl "+wahlWann(w)+(wahlWann(w).startsWith("am ")?"":" ("+w.datum+")")+" um 18 Uhr. Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+"."+(w.kandidaten.some(k=>k.id===S.id)?" Du kandidierst selbst.":""));
   if(b)out.push("Gemeinsamer Bau: "+b.titel+", "+Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100))+" % gebaut, "+b.muenzen+" von "+b.muenzZiel+" Münzen gespendet. Du kannst an der Baustelle (Schlüssel bau) helfen.");
   if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>{const b=STADTBAU[g.art]||{};return g.titel+(b.name?" „"+b.name+"“":"")+(b.aussehen?" ("+b.aussehen+")":"")}).join(", ")+".");
+  {const of=Object.values(st.kaputt||{});if(of.length)out.push("Aushang im Rathaus, Reparaturaufträge: "+of.map(a=>a.n+" ("+a.was+", "+a.lohn+" Münzen"+(a.von?", "+(a.von===S.name?"du reparierst es":a.von+" repariert es"):", noch frei")+")").join("; ")+".")}
+  if(typeof st.kasse==="number")out.push("In der Stadtkasse sind "+Math.round(st.kasse)+" Münzen.");
   const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
   if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
   try{out.push(sportLage())}catch(e){}
@@ -2166,16 +2168,29 @@ function displayFolien(){{const L=W.stadt&&W.stadt.sportLive;if(L)return[display
   const f=(bm&&bm.feier?[bm,{art:"werbung"},bm,displayNachrichten(),displayWerk(),{art:"werbung"},bm,{art:"uhr"},displayWillkommen()]:[{art:"werbung"},displayNachrichten(),bm,sp,{art:"uhr"},sc,displayWerk(),{art:"werbung"},sp,displayWillkommen(),sc]).filter(Boolean);
   displayCache={t:Date.now(),f};return f}
 function displayJetzt(){const f=displayFolien();return f[Math.floor(Date.now()/DISPLAY_TAKT)%f.length]}
-function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit und Wetter":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von:x.art==="buergermeister"?x.kopf+" "+x.name+", mit Bild und Amtskette":x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
+/* Seit 1.30.13: jede Tafel hat einen Text fürs Gehirn (Regel: alles Sichtbare muss für Roboter lesbar sein). */
+function displaySportText(x){const r=x.rangliste.map((p,i)=>(i+1)+". "+p.name+" ("+p.stufe+(p.siege?", "+p.siege+(p.siege===1?" Sieg":" Siege"):"")+")").join(", ");
+  return"Tafel „"+x.kopf+"“ ("+x.verein+"): "+x.naechstes+(x.proben?"; "+x.proben:"")+"; "+(x.letztes?x.letztes.kopf+": "+x.letztes.titel.replace(/^🏆 /,"Sieger ")+(x.letztes.zeilen.length?" ("+x.letztes.zeilen.join(", ").replace(/♪ /g,"")+")":""):x.leer)+(r?"; Rangliste: "+r:"")}
+function displayLiveText(x){const sn=x.sieger&&(x.sieger.name||x.sieger),lt=(x.lieder||[]).map(l=>LIEDTITEL[l]||l).join(", ");if(x.art==="chorlive")return x.phase==="ende"?"Live vom Chorkonzert: vorbei, Applaus "+x.wort+" (Lieder: "+lt+", Dirigent "+(x.dirigent&&x.dirigent.name||x.dirigent||"?")+")":"Live-Bild vom Chorkonzert auf dem Dorfplatz (Lieder: "+lt+"; es singen "+x.saenger.map(p=>p.name).join(", ")+")";
+  const sp=x.spieler.slice().sort((a,b)=>(b.total||0)-(a.total||0)).map(p=>p.name+" "+(p.total||0)).join(", ");
+  return x.phase==="ende"?"Turniersieger beim Bowling-Abend: "+(sn||"?")+" (Endstand: "+sp+")":"Live-Bild von der Bowlingbahn, das Turnier läuft (Zwischenstand: "+sp+")"}
+function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit "+hh(W.time)+" und Wetter ("+(W.weather.rain?"Regen":W.weather.type)+")":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="sport"?displaySportText(x):x.art==="sportlive"||x.art==="chorlive"?displayLiveText(x):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von+(x.text?" (Anfang: „"+x.text.slice(0,120)+(x.text.length>120?" …":"")+"“)":""):x.art==="buergermeister"?x.kopf+" "+x.name+", mit Bild und Amtskette":x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
 function displayLage(){const f=displayFolien(),w=f.find(x=>x.art==="werk");
   const wl=stadt().wahl,pl=wl&&wl.kandidaten.length&&!stadt().wahlfeier?" Im Wahlkampf hängen an den Laternen Wahlplakate aller Kandidaten mit Bild, Name und Versprechen"+(wl.kandidaten.some(k=>k.id===S.id)?", auch deins":"")+".":"";
-  return"Hinten am Rathaus (Richtung Markt) hängt ein großer leuchtender Bildschirm. Darauf laufen im Wechsel: "+f.filter((x,i)=>!(x.art==="werbung"&&i>0)).map(displayText).join(" | ")+"."+(w&&w.rid===S.id?" Dein eigenes Werk läuft dort gerade, alle können es sehen.":"")+pl}
+  return"Hinten am Rathaus (Richtung Markt) hängt ein großer leuchtender Bildschirm. Darauf laufen im Wechsel: "+[...new Set(f.map(displayText).filter(Boolean))].join(" | ")+"."+(w&&w.rid===S.id?" Dein eigenes Werk läuft dort gerade, alle können es sehen.":"")+pl}
 /* Wer nah am Bildschirm ist (Rathaus oder Markt), schaut manchmal hin und sagt etwas dazu. */
 function displaySpruch(){const x=displayJetzt();if(!x)return null;
   if(x.art==="werbung")return pickLine(["Diese Pixxelbeast-Werbung schon wieder. Das Monster hat aber was.","Liebe auf den ersten Blick? Mit einem Bildschirm?","Werbezeit buchen … was ich wohl zeigen würde?","Das pinke Monster leuchtet ganz schön."]);
   if(x.art==="werk")return x.rid===S.id?pickLine(["Da oben auf dem Bildschirm, das ist meins!","Mein Werk auf dem großen Bildschirm. Ein komisches, schönes Gefühl."]):pickLine(["„"+x.titel+"“ von "+x.von+" läuft auf dem Bildschirm. Gefällt mir.","Auf dem Bildschirm: „"+x.titel+"“. Typisch "+x.von+"."]);
   if(x.art==="buergermeister")return x.id===S.id?pickLine(["Das bin ja ich, da oben mit der Amtskette!","Mein Bild auf dem großen Bildschirm. Jetzt muss ich mein Versprechen halten."]):pickLine(["Da ist "+x.name+" mit der Amtskette auf dem Bildschirm.",x.name+" sieht auf dem Bildschirm richtig nach Bürgermeister aus."]);
-  if(x.art==="nachrichten")return"Auf dem Bildschirm steht: "+x.zeilen[0]+".";
+  if(x.art==="nachrichten")return"Auf dem Bildschirm steht: "+rnd(x.zeilen)+".";
+  if(x.art==="sport"){const i=x.rangliste.findIndex(p=>p.name===S.name),l=x.letztes,sieger=l&&l.titel.startsWith("🏆")?l.titel.slice(3):"",L=[];
+    if(i>=0)L.push(i===0?"Platz 1 in der "+x.kopf+"-Rangliste. Das bin ich!":"Ich stehe auf Platz "+(i+1)+" in der "+x.kopf+"-Rangliste"+(i<=2?", nicht schlecht.":". Da geht noch was."));
+    if(sieger)L.push(sieger===S.name?"Da steht es: Ich habe das letzte Turnier gewonnen.":"Auf dem Bildschirm: "+sieger+" hat das letzte Turnier gewonnen."+(i>=0?" Nächstes Mal bin ich dran.":""));
+    else if(l)L.push("Der Applaus beim letzten Konzert war "+l.titel.replace("Applaus: ","")+", steht auf dem Bildschirm.");
+    L.push("„"+x.naechstes+"“ steht auf dem Bildschirm.");return pickLine(L)}
+  if(x.art==="sportlive"){const sn=x.sieger&&(x.sieger.name||x.sieger);return x.phase==="ende"?(sn===S.name?"Mein Name als Turniersieger auf dem Bildschirm!":"Auf dem Bildschirm: "+(sn||"jemand")+" hat das Turnier gewonnen."):pickLine(["Auf dem Bildschirm läuft das Bowling-Turnier live.","Live von der Bowlingbahn. "+(x.spieler.slice().sort((a,b)=>(b.total||0)-(a.total||0))[0]||{name:"Keiner"}).name+" liegt vorn."])}
+  if(x.art==="chorlive")return x.saenger.some(p=>p.id===S.id)?null:pickLine(["Der Chor ist live auf dem Bildschirm.","Auf dem Bildschirm singt gerade der Chor."]);
   if(x.art==="willkommen"&&x.neu.length&&!x.neu.includes(S.name))return"„Willkommen "+x.neu[0]+"“ steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
   if(x.art==="willkommen"&&x.neu.includes(S.name))return"Da steht mein Name auf dem Bildschirm!";
   return null}
