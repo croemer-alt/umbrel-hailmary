@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.28.5"
+version: "1.29.0"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Kürzere Karten am Handy: Bei Bowlingbahn und Dorfplatz stehen Name, Mitgliederzahl und nächster Termin direkt da, alles Weitere hinter „Mehr zum Verein“. Der Chor zeigt „Sänger“ statt „Mannschaft“, kein doppeltes „Proben“ mehr, auf dem Bildschirm läuft er unter „Kultur“ statt „Sport“. Die Zahlen neben den Balken sind erklärt (Können von 0 bis 100)."
+releaseNotes: "Neues Logo und eine Startseite für Neue: Wer ohne eigenen Roboter kommt, wird mit „Herzlich willkommen!“ begrüßt, erfährt in drei Sätzen, was Bitsbury ist, und kann direkt einen Roboter erschaffen, sich mit PIN anmelden oder sich erst umschauen. Außerdem: In den Einstellungen siehst du jetzt bei jedem Roboter, ob eine Wiederherstellungs-PIN festgelegt ist, und Spieler ohne PIN bekommen eine freundliche Erinnerung."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
