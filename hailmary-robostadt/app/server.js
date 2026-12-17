@@ -45273,7 +45273,17 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     }
     function hausLage() {
       const h = haus(), fertig = Object.keys(h.teile).map((a) => HAUSTEILE[a] ? HAUSTEILE[a].n : a), p = h.projekt;
-      return "Dein Handwerk: Stufe \u201E" + STUFEN[handwerkStufe()][1] + "\u201C (Stufen: " + STUFEN.map((x) => x[1]).join(", ") + "). Es steigt mit jeder Bauarbeit: Baustelle, Reparaturen, Werkstatt, am eigenen Haus. An deinem Haus kannst du tags\xFCber (9\u201318 Uhr) selbst bauen, aber NUR diese Teile: " + HAUSNAMEN() + ". " + (fertig.length ? "Schon fertig an deinem Haus: " + fertig.join(", ") + ". " : "An deinem Haus hast du noch nichts ausgebaut. ") + (p ? "Gerade baust du am Haus: " + p.titel + ", " + hausP() + " % fertig" + (p.bezahlt ? "" : ", Material (" + p.mat + " M\xFCnzen) noch nicht gekauft") + "." : "");
+      return "Dein Handwerk: Stufe \u201E" + STUFEN[handwerkStufe()][1] + "\u201C (Stufen: " + STUFEN.map((x) => x[1]).join(", ") + "). Es steigt mit jeder Bauarbeit: Baustelle, Reparaturen, Werkstatt, am eigenen Haus. An deinem Haus kannst du tags\xFCber (9\u201318 Uhr) selbst bauen, aber NUR diese Teile: " + HAUSNAMEN() + ". " + (fertig.length ? "Schon fertig an deinem Haus: " + fertig.join(", ") + ". " : "An deinem Haus hast du noch nichts ausgebaut. ") + (p ? "Gerade baust du am Haus: " + p.titel + ", " + hausP() + " % fertig" + (p.bezahlt ? "" : ", Material (" + p.mat + " M\xFCnzen) noch nicht gekauft") + ". " : "") + andereHaeuser();
+    }
+    function andereHaeuser() {
+      const z = [];
+      for (const id in W.robots) {
+        const b = W.robots[id];
+        if (b.id === S.id) continue;
+        const t = Object.keys(b.haus && b.haus.teile || {}).map((a) => HAUSTEILE[a] ? HAUSTEILE[a].n : a), pj = b.haus && b.haus.projekt;
+        if (t.length || pj) z.push(b.name + ": " + (t.length ? t.join(", ") : "noch nichts") + (pj ? " (baut gerade: " + pj.titel + ")" : ""));
+      }
+      return z.length ? "An den H\xE4usern der anderen: " + z.slice(0, 10).join("; ") + "." : "";
     }
     var ERSTE = [["hallo", "Sag ihm Hallo", "Schreib unten in der Welt bei \u201ESag etwas\u201C, am besten deinen Vornamen."], ["loben", "Lob ihn einmal", "Knopf \u201ELoben\u201C. Er merkt sich, wof\xFCr es Lob gab, und macht das \xF6fter."], ["notiz", "Hinterlass ihm eine Notiz", "Er liest sie, wenn er das n\xE4chste Mal \xFCberlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."], ["haus", "Schau dir sein Zuhause an", "Tippe in der Stadt auf sein Haus (oder unten auf \u201ESein Zuhause zeigen\u201C)."], ["liste", "Sieh dir seine Wunschliste an", "Unter \u201ESein Leben\u201C bei \u201EZiele und W\xFCnsche\u201C."], ["geschenk", "Schenk ihm etwas", "Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
     function einstieg() {
@@ -45558,7 +45568,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     var datumIn = (d) => TAGFMT.format(new Date(Date.now() + d * 864e5));
     var STADTBAU = {
       lesesaal: { n: "Lesesaal", akk: "einen Lesesaal", typ: "haus", fill: { neugier: 30, ruhe: 10 }, open: [8, 22], dur: [30, 60], col: "#a89c86", ht: 5.5, muenzen: 20, arbeit: 480, warum: "weil die Bibliothek abends schon zu hat", doing: "liest im Lesesaal", at: "im Lesesaal", go: "in den Lesesaal", tat: "Lesen im Lesesaal", info: "L\xE4nger offen als die Bibliothek, bis 22 Uhr." },
-      abendcafe: { n: "Abendcaf\xE9", name: "The Rusty Cog", akk: "ein Abendcaf\xE9", typ: "haus", fill: { gesell: 24, akku: 20 }, open: [16, 22], dur: [25, 45], cost: 1, col: "#7a5a48", ht: 4.5, muenzen: 22, arbeit: 420, warum: "weil man abends kaum jemanden trifft", doing: "sitzt im Abendcaf\xE9 The Rusty Cog", at: "im Abendcaf\xE9 \u201EThe Rusty Cog\u201C", go: "ins Abendcaf\xE9", tat: "Abends ins Caf\xE9", info: "Das Abendcaf\xE9 der Stadt, ein Pub namens \u201EThe Rusty Cog\u201C: Treffpunkt am Abend, 16 bis 22 Uhr." },
+      abendcafe: { n: "Abendcaf\xE9", name: "The Rusty Cog", aussehen: "ein Pub: dunkelgr\xFCne Holzfront, goldene Schrift \u201EThe Rusty Cog\u201C \xFCber der T\xFCr, Wirtshausschild mit \xD6lkanne und dem Wort \u201EAbendcaf\xE9\u201C, zwei Wandlaternen, Sprossenfenster, die abends warm leuchten, F\xE4sser an der T\xFCr und als Stehtische", akk: "ein Abendcaf\xE9", typ: "haus", fill: { gesell: 24, akku: 20 }, open: [16, 22], dur: [25, 45], cost: 1, col: "#7a5a48", ht: 4.5, muenzen: 22, arbeit: 420, warum: "weil man abends kaum jemanden trifft", doing: "sitzt im Abendcaf\xE9 The Rusty Cog", at: "im Abendcaf\xE9 \u201EThe Rusty Cog\u201C", go: "ins Abendcaf\xE9", tat: "Abends ins Caf\xE9", info: "Das Abendcaf\xE9 der Stadt, ein Pub namens \u201EThe Rusty Cog\u201C: Treffpunkt am Abend, 16 bis 22 Uhr." },
       sternwarte: { n: "Sternwarte", akk: "eine Sternwarte", typ: "haus", fill: { neugier: 30, ruhe: 12 }, open: [17, 22], dur: [30, 50], col: "#8c94a0", ht: 6.5, muenzen: 26, arbeit: 540, warum: "weil man die Sterne abends nicht richtig sehen kann", doing: "schaut durchs Fernrohr der Sternwarte", at: "in der Sternwarte", go: "zur Sternwarte", tat: "Sterne ansehen", info: "Abends von 17 bis 22 Uhr den Himmel ansehen." },
       spielplatz: { n: "Spielplatz", akk: "einen Spielplatz", typ: "frei", fill: { bewegung: 38, gesell: 10 }, open: [7, 21], dur: [25, 45], col: "#7d8a5a", ht: 0, muenzen: 18, arbeit: 420, warum: "weil es im Park nichts zum Toben gibt", doing: "tobt auf dem Spielplatz", at: "auf dem Spielplatz", go: "zum Spielplatz", tat: "Toben", info: "Schaukel, Rutsche und Sandkasten." },
       buehne: { n: "B\xFChne", akk: "eine B\xFChne", typ: "frei", fill: { gesell: 20, kreativ: 24 }, open: [10, 22], dur: [25, 45], col: "#6b5340", ht: 0, muenzen: 22, arbeit: 480, warum: "damit man zeigen kann, was man gemacht hat", doing: "steht auf der B\xFChne", at: "auf der B\xFChne", go: "zur B\xFChne", tat: "Auftreten", info: "Hier tragen Roboter vor, was sie gemacht haben." },
@@ -46859,7 +46869,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (a) out.push(a.id === S.id ? "DU bist B\xFCrgermeister (bis " + a.bisDatum + "). Du kannst Streit schlichten, rufst am " + a.festDatum + " ein Stadtfest aus und hast " + VB(a.versprechen).akk + " versprochen." : "B\xFCrgermeister ist " + a.name + " (bis " + a.bisDatum + ").");
       if (w) out.push("B\xFCrgermeisterwahl " + wahlWann(w) + (wahlWann(w).startsWith("am ") ? "" : " (" + w.datum + ")") + " um 18 Uhr. Kandidaten: " + (w.kandidaten.map((k) => k.name + " (verspricht " + VB(k.versprechen).akk + ")").join(", ") || "noch niemand") + "." + (w.kandidaten.some((k) => k.id === S.id) ? " Du kandidierst selbst." : ""));
       if (b) out.push("Gemeinsamer Bau: " + b.titel + ", " + Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)) + " % gebaut, " + b.muenzen + " von " + b.muenzZiel + " M\xFCnzen gespendet. Du kannst an der Baustelle (Schl\xFCssel bau) helfen.");
-      if (st.gebaeude.length) out.push("Gemeinsam gebaut: " + st.gebaeude.map((g) => g.titel + (STADTBAU[g.art] && STADTBAU[g.art].name ? " (auf dem Schild steht \u201E" + STADTBAU[g.art].name + "\u201C)" : "")).join(", ") + ".");
+      if (st.gebaeude.length) out.push("Gemeinsam gebaut: " + st.gebaeude.map((g) => {
+        const b2 = STADTBAU[g.art] || {};
+        return g.titel + (b2.name ? " \u201E" + b2.name + "\u201C" : "") + (b2.aussehen ? " (" + b2.aussehen + ")" : "");
+      }).join(", ") + ".");
       {
         const of = Object.values(st.kaputt || {});
         if (of.length) out.push("Aushang im Rathaus, Reparaturauftr\xE4ge: " + of.map((a2) => a2.n + " (" + a2.was + ", " + a2.lohn + " M\xFCnzen" + (a2.von ? ", " + (a2.von === S.name ? "du reparierst es" : a2.von + " repariert es") : ", noch frei") + ")").join("; ") + ".");
