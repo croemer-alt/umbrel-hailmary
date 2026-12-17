@@ -46757,9 +46757,23 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const s = SPORT[art];
       return s.auftritt + " " + s.tag.toLowerCase() + "s um " + s.start + " Uhr" + (s.proben ? ", Proben " + s.proben.map((p) => p[0].toLowerCase() + "s").join(" und ") + " um " + s.proben[0][1] + " Uhr" : "");
     }
-    function vereinPruefen(art) {
-      const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id);
-      if (!drin && x.lust >= 0.55 && x.k >= s.minK && vereinsZahl(S.id) < 2) {
+    var BEITRITT1 = 0.6;
+    var BEITRITT2 = 0.75;
+    var beiVerein = (a) => ("bei " + SPORT[a].dat).replace("bei dem ", "beim ");
+    function vereinPruefen(art, sofort) {
+      const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id), zahl = vereinsZahl(S.id);
+      if (drin && zahl >= 2 && x.lust < BEITRITT2) {
+        const ander = Object.keys(SPORT).find((a) => a !== art && istMitglied(a, S.id));
+        if (ander && sportVon(ander).lust >= x.lust) {
+          v.mitglieder = v.mitglieder.filter((m) => m.id !== S.id);
+          chronik(S.name + " ist aus " + s.dat + " ausgetreten und bleibt " + beiVerein(ander) + ".");
+          log("Zwei Vereine sind mir zu viel. Ich bleibe " + beiVerein(ander) + " und trete aus " + s.dat + " aus.");
+          remember("verein-aus-" + art, "Aus " + s.dat + " ausgetreten, um " + beiVerein(ander) + " zu bleiben", 0.5);
+          return;
+        }
+      }
+      const lieber = !zahl && Object.keys(SPORT).some((a) => a !== art && !istMitglied(a, S.id) && sportVon(a).lust > x.lust && sportVon(a).lust >= BEITRITT1 && sportVon(a).k >= SPORT[a].minK);
+      if (!drin && !lieber && x.k >= s.minK && zahl < 2 && x.lust >= (zahl ? BEITRITT2 : BEITRITT1) && (sofort || Math.random() < 0.35)) {
         const st = stadt();
         st.vereine = st.vereine || {};
         if (!v) {
@@ -47073,9 +47087,12 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const st = stadt();
       st.sportStart = st.sportStart || {};
       if (typeof st.sportStart !== "object") st.sportStart = { bowling: st.sportStart };
-      for (const art in SPORT) if (!st.sportStart[art]) {
-        st.sportStart[art] = W.day;
-        for (const id in W.robots) withBot(W.robots[id], () => vereinPruefen(art));
+      for (const art in SPORT) if (!st.sportStart[art]) st.sportStart[art] = W.day;
+      if (!st.vereinRegel2) {
+        st.vereinRegel2 = W.day;
+        for (const id in W.robots) withBot(W.robots[id], () => {
+          for (const art in SPORT) if (istMitglied(art, S.id)) vereinPruefen(art);
+        });
       }
       for (const art in SPORT) {
         const s = SPORT[art], v = verein(art);
