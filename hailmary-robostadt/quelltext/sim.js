@@ -1605,7 +1605,7 @@ function bauCheck(){
   if(b.arbeit>=b.arbeitZiel&&!b.geldGesagt){b.geldGesagt=true;chronik("Die Arbeit am Bau „"+b.titel+"“ ist getan, es fehlen noch "+(b.muenzZiel-b.muenzen)+" Münzen für das Material.")}
 }
 function bauFertig(){
-  const st=stadt(),b=st.bau,B_=STADTBAU[b.art];st.bau=null;if(st.amt)st.amt.letzterBau=W.day;
+  const st=stadt(),b=st.bau,B_=STADTBAU[b.art];st.bau=null;if(st.amt){st.amt.letzterBau=W.day;st.amt.letzterBauZeit=W.time}
   const helfer=Object.entries(b.helfer).sort((x,y)=>y[1].min+y[1].muenzen*20-(x[1].min+x[1].muenzen*20));
   st.gebaeude.push({art:b.art,titel:b.titel,slot:b.slot,tag:W.day,datum:datumIn(0),von:b.von,helfer:helfer.map(([,h])=>h.name)});
   orteAktualisieren();
@@ -1795,7 +1795,7 @@ function stadtMinute(){
   else if(!st.amt||(W.day>=st.amt.bis-1&&h>=8))wahlStart();
   const a=st.amt;
   if(a&&!st.bau&&!a.bauGestartet)bauStart(a.versprechen,a.name);
-  else if(a&&!st.bau&&a.letzterBau!=null&&(a.bauten||0)<2&&W.day>a.letzterBau&&W.day<a.bis-2&&h>=9&&rangliste().some(x=>platzFrei(x.art))&&Math.random()<1/60){const r=rangliste().find(x=>platzFrei(x.art));if(bauStart(r.art,a.name))chronik("Bürgermeister "+a.name+" nimmt sich gleich das nächste vor: "+STADTBAU[r.art].akk+", weil es sich viele wünschen.")}
+  else if(a&&!st.bau&&a.letzterBau!=null&&(a.bauten||0)<2&&W.time-(a.letzterBauZeit??(W.time-60))>=60&&W.day<a.bis-1&&h>=8&&h<17&&rangliste().some(x=>platzFrei(x.art))&&Math.random()<1/30){const r=rangliste().find(x=>platzFrei(x.art));if(bauStart(r.art,a.name))chronik("Bürgermeister "+a.name+" nimmt sich gleich das nächste vor: "+STADTBAU[r.art].akk+", weil es sich viele wünschen.")}
   if(a&&a.festTag===W.day&&h>=8&&!a.festAngesagt){a.festAngesagt=true;chronik("Heute ist Stadtfest auf dem Dorfplatz, von 16 bis 19 Uhr. Ausgerufen von Bürgermeister "+a.name+".");alleLog("Heute ist Stadtfest auf dem Dorfplatz (16 bis 19 Uhr), ausgerufen von "+a.name+".")}
   const fest=!!(a&&a.festTag===W.day&&h>=16&&h<19);if(fest&&!st.fest)chronik("Das Stadtfest beginnt.");st.fest=fest;
   // die Nachbarn helfen auf der Baustelle mit und geben einmal am Tag ein, zwei Münzen
@@ -2760,7 +2760,7 @@ Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).con
 function weltRegeln(){
   const st=stadt(),frei=BAUPLAETZE.filter(p=>!st.gebaeude.some(g=>g.slot===p.id)&&!(st.bau&&st.bau.slot===p.id)).length;
   return"So funktioniert die Stadt (das weißt du sicher):\n"+
-  "- Große Gebäude für alle (z. B. Lesesaal, Abendcafé, Sternwarte, Spielplatz, Bühne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter wünschen sich ein Gebäude, Kandidaten versprechen eins bei der Bürgermeisterwahl, der gewählte Bürgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (dafür gibt es etwas Lohn aus der Stadtkasse) und spenden Münzen. Sind Arbeit und Münzen beisammen, steht das Gebäude und man kann es benutzen. Es gibt noch "+frei+" freie Bauplätze. Ja, du kannst also mithelfen, so ein Gebäude zu bauen.\n"+
+  "- Große Gebäude für alle (z. B. Lesesaal, Abendcafé, Sternwarte, Spielplatz, Bühne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter wünschen sich ein Gebäude, Kandidaten versprechen eins bei der Bürgermeisterwahl, der gewählte Bürgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (dafür gibt es etwas Lohn aus der Stadtkasse) und spenden Münzen. Sind Arbeit und Münzen beisammen, steht das Gebäude und man kann es benutzen. Ist das versprochene Gebäude fertig und die Amtszeit noch nicht fast vorbei, startet der Bürgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch "+frei+" freie Bauplätze. Ja, du kannst also mithelfen, so ein Gebäude zu bauen.\n"+
   "- Für dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: "+Object.values(BAUWERKE).map(b=>b.n).join(", ")+". Material kostet Münzen, gebaut wird etwa anderthalb Stunden am Tag.\n"+
   "- Eigene Gebäudeideen kannst du dir ausdenken und anderen erzählen, sie kommen dann auf die Wunschliste der Stadt.\n"+
   "- Bürgermeister: wird etwa einmal pro Woche gewählt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und hält eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage später ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n"+
