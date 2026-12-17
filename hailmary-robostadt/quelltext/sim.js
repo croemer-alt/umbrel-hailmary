@@ -572,10 +572,10 @@ function recherche(){
 Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). Wähle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher?"Schon recherchiert, nicht wiederholen: "+vorher+".":""}
 Suche dazu (höchstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
 Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das für dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
-  brain.research(bot,p,W).catch(()=>null).then(r=>withBot(bot,()=>{
+  brain.research(bot,p,W).catch(()=>({j:null,grund:"fehler"})).then(r=>withBot(bot,()=>{
     R_.researching=false;if(!W.robots[bot.id])return;
     const j=r&&r.j;
-    if(!j||!j.frage||!j.gelernt){say("Der Rechner will heute nicht.");think("Am Rechner hat es nicht geklappt. Vielleicht ein andermal.");log("Am Rechner gesessen, aber nichts herausgefunden.");return}
+    if(!j||!j.frage||!j.gelernt){rechnerFehlschlag((r&&r.grund)||"nichts");return}
     const x={frage:String(j.frage).slice(0,160),gelernt:String(j.gelernt).slice(0,600),gedanke:String(j.gedanke||"").slice(0,240),quellen:r.quellen||[],tag:S.day,zeit:hh(S.time)};
     S.recherchen=[x].concat(S.recherchen||[]).slice(0,12);
     remember("recherche-"+x.frage.toLowerCase().slice(0,30),"Recherchiert: "+x.frage+" – "+x.gelernt.slice(0,140),.85);
@@ -586,10 +586,27 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätz
     if(Math.random()<.6)inspiriert(x.frage+" "+x.gelernt,"rechner","seit ich am Rechner darüber gelesen habe ("+x.frage.slice(0,60)+")");
   }));
 }
+/* Ehrlich sagen, woran es lag (abwechselnd formuliert), damit kein Dauerthema „der träge Rechner“ entsteht. */
+const RECHNER_FEHL={
+  verbindung:["Der Rechner kommt gerade nicht ins Internet.","Keine Verbindung nach draußen. Dann eben ein Buch.","Das Internet ist gerade weg. Ich versuche es morgen."],
+  gesperrt:["Die Internetsuche ist gerade gesperrt. Ich lese stattdessen.","Am Rechner geht die Suche gerade nicht, das liegt nicht an mir."],
+  nichts:["Ich habe gesucht, aber nichts Brauchbares gefunden.","Dazu stand nichts Vernünftiges im Netz.","Die Suche hat diesmal nichts ergeben."],
+  fehler:["Am Rechner ist etwas schiefgegangen. Morgen nochmal.","Der Rechner hat sich verhaspelt. Halb so wild."]};
+function rechnerFehlschlag(grund){const L=RECHNER_FEHL[grund]||RECHNER_FEHL.fehler,satz=rnd(L);
+  say(satz);log("Am Rechner gesessen, aber nichts herausgefunden ("+(({verbindung:"keine Verbindung",gesperrt:"Suche gesperrt",nichts:"nichts Brauchbares gefunden"})[grund]||"Fehler")+").");
+  S.rechnerFehl={tag:S.day,grund};lesen({mitKI:false})}
+function rechnerLimit(){return config.get().searchesPerDay||0}
+function rechnerLage(){const c=config.get(),n=rechnerLimit();if(!c.webSearch||!c.apiKey||!n)return"Der Rechner in der Bibliothek ist gerade nicht mit dem Internet verbunden, dort kannst du nur lesen.";
+  const frei=Math.max(0,n-suchenHeute());const f=S.rechnerFehl&&S.rechnerFehl.tag===S.day?S.rechnerFehl:null;
+  return"Am Rechner der Bibliothek darfst du höchstens "+(n===1?"einmal":n+"-mal")+" am Tag im Internet suchen (so ist es in der Stadt eingestellt), heute "+(frei?"noch "+(frei===1?"einmal":frei+"-mal")+" frei":"schon aufgebraucht, morgen wieder")+". Die Suche dauert etwa eine Minute, das ist normal und kein Defekt."+(f?" Heute hat es einmal nicht geklappt ("+({verbindung:"keine Verbindung",gesperrt:"Suche gesperrt",nichts:"nichts gefunden"})[f.grund]+"), das ist kein großes Thema.":"")}
 /* In der Bibliothek: lesen oder an den Rechner. */
 function bibliothekAnkunft(){
   const t=S.traits;
   if(kannRecherchieren()&&Math.random()<.25+t.neugier*.35){recherche();return}
+  // Wollte an den Rechner, aber die Suchen für heute sind verbraucht oder die Suche ist gesperrt: das auch so sagen.
+  if(!offline&&config.get().webSearch&&rechnerLimit()&&Math.random()<.15+t.neugier*.2&&S.rechnerHinweis!==S.day){S.rechnerHinweis=S.day;
+    if(suchenHeute()>=rechnerLimit())think(rnd(["Am Rechner war ich heute schon. Morgen darf ich wieder suchen, jetzt lese ich.","Meine Suche für heute habe ich schon gehabt. Dann eben ein Buch."]));
+    else if(brain.sucheGesperrt())think("Die Internetsuche am Rechner ist gerade gesperrt. Dann lese ich eben.")}
   lesen({mitKI:true});
 }
 /* Für Gespräche und das Lagebild */
@@ -611,6 +628,7 @@ function buchLage(){
   if(fertig.length)out.push("Ausgelesen: "+fertig.slice(0,6).join(", ")+".");
   if(zit.length)out.push("Stellen, die du dir gemerkt hast: "+zit.slice(0,3).join("; ")+".");
   if(rech.length)out.push("Zuletzt am Rechner der Bibliothek herausgefunden: "+rech.join(" | ")+".");
+  out.push(rechnerLage());
   return out.join(" ");
 }
 /* Bei Begegnungen mit einem anderen Roboter: ein gutes Buch weiterempfehlen. Gibt den Satz zurück oder "". */
@@ -3028,6 +3046,7 @@ function gespraechSeite(b,o){
     return S.name+(S.owner?" (Roboter von "+S.owner+")":"")+". "+charakterText(S.charakter,S.name)+
       "\nStimmung: "+moodLabel()+". Heute erlebt: "+(S.short.slice(0,6).map(m=>m.text).join("; ")||"noch nicht viel")+"."+
       (lager.length?"\nBeschäftigt ihn: "+lager.join("; ")+".":"")+
+      ((S.gespr||[]).some(g=>S.day-g.tag<=3)?"\nDarüber hat "+S.name+" in den letzten Tagen schon geredet, also NICHT wieder zum Thema machen: "+[...new Set((S.gespr||[]).filter(g=>S.day-g.tag<=3).map(g=>"„"+g.thema+"“"))].slice(0,8).join(", ")+".":"")+
       "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt?" "+letzt+".":"")+
       (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"");
   });
@@ -3051,7 +3070,7 @@ Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain?"Regen":W.we
 ${anl?"WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: „"+anl.was+"“"+(anl.quelle==="mensch"?" (A's Mensch hat A darum gebeten, das darf A auch sagen)":"")+". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespräch weitergehen.":themaA?"A möchte vielleicht erzählen: "+themaA:""}
 Regeln:
 - 4 bis 6 Sätze im Wechsel, A beginnt. Die Begrüßung ist schon vorbei, also gleich mitten hinein.
-- Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Nicht wiederholen, worüber sie zuletzt geredet haben; anknüpfen ist gut.
+- Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Themen, über die einer von beiden in den letzten Tagen schon geredet hat (steht oben), sind tabu; such ein anderes.
 - Jeder redet unverwechselbar in seiner Art. Sie dürfen anderer Meinung sein, sich necken, klatschen (nur über das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit kühl oder versöhnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen über Akku oder Bedürfnisse. Jeder Satz höchstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.

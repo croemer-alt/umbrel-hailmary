@@ -31,6 +31,7 @@ function ledger(W) {
   if (b.month !== thisMonth()) { b.month = thisMonth(); b.spent = 0; b.calls = 0; b.date = ""; }
   if (b.date !== today()) { b.date = today(); b.spentBeforeToday = b.spent || 0; b.perBot = {}; b.notified = {}; }
   b.spent = b.spent || 0; b.calls = b.calls || 0; b.perBot = b.perBot || {}; b.notified = b.notified || {};
+  if (!b.rechner || b.rechner.month !== b.month) b.rechner = { month: b.month, ok: 0, fehl: 0, gruende: {}, letzte: [] };
   return b;
 }
 
@@ -75,6 +76,7 @@ function summary(W) {
     allowancePerRobotUsd: +dailyAllowance(W).toFixed(4), daysLeft: daysLeftInMonth(),
     paused: Date.now() < pauseUntil, lastError, lastErrorAt,
     webSearch: !!cfg.webSearch, searchesPerDay: cfg.searchesPerDay, searches: b.searches || 0, searchPaused: Date.now() < searchPauseUntil,
+    rechner: { ok: b.rechner.ok, fehl: b.rechner.fehl, gruende: b.rechner.gruende, letzte: b.rechner.letzte.slice(0, 5) },
   };
 }
 
@@ -160,7 +162,7 @@ async function research(bot, prompt, W) {
         tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }],
         messages,
       });
-    } catch (e) { merkeFehler(e, true); throw e; }
+    } catch (e) { merkeFehler(e, true); return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError); }
     suchen += buchen(bot, W, res);
     for (const blk of res.content || []) {
       if (blk.type !== "web_search_tool_result") continue;
@@ -172,14 +174,25 @@ async function research(bot, prompt, W) {
     messages.push({ role: "assistant", content: res.content });
   }
   if (fehler && !quellen.length) { lastError = "Websuche: " + fehler; lastErrorAt = Date.now(); }
-  if (!res || res.stop_reason === "refusal") return null;
+  if (!res || res.stop_reason === "refusal") return rechnerZaehlen(W, bot, false, "nichts", "Antwort abgelehnt");
   // Die Antwort steht im Text nach dem letzten Suchergebnis
   const blks = res.content || [];
   let last = -1; blks.forEach((x, i) => { if (x.type !== "text") last = i; });
   let text = blks.slice(last + 1).filter(x => x.type === "text").map(x => x.text).join("");
   let j = parseJson(text);
   if (!j) j = parseJson(blks.filter(x => x.type === "text").map(x => x.text).join("\n"));
-  return j ? { j, quellen: quellen.slice(0, 4), suchen } : null;
+  if (!j || !j.frage || !j.gelernt) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
+  rechnerZaehlen(W, bot, true);
+  return { j, quellen: quellen.slice(0, 4), suchen };
 }
+/* Zähler für die Admin-Seite: Erfolge und Fehlschläge am Bibliotheksrechner, mit Grund. Gibt bei Fehlschlag {j:null, grund} zurück. */
+function rechnerZaehlen(W, bot, ok, grund, text) {
+  const r = ledger(W).rechner;
+  if (ok) { r.ok++; return null; }
+  r.fehl++; r.gruende[grund] = (r.gruende[grund] || 0) + 1;
+  r.letzte.unshift({ zeit: Date.now(), name: bot && bot.name || "", grund, text: String(text || "").slice(0, 120) }); r.letzte = r.letzte.slice(0, 10);
+  return { j: null, grund };
+}
+const sucheGesperrt = () => Date.now() < searchPauseUntil;
 
-module.exports = { can, ask, status, summary, canSearch, research };
+module.exports = { can, ask, status, summary, canSearch, research, sucheGesperrt };
