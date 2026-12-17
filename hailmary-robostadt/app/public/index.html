@@ -595,6 +595,7 @@ function dispZeichnen(x){const c=dispCv.getContext("2d"),w=1024,h=576;c.save();
     if(x.fest){c.fillStyle="#d8d8e0";c.font=`700 28px ${DF}`;c.fillText("Stadtfest am "+x.fest,500,355+n*40+30)}}
   else if(x.art==="sport")dispSport(c,w,x);
   else if(x.art==="sportlive")dispLive(c,w,x);
+  else if(x.art==="chorlive")dispChor(c,w,x);
   else if(x.art==="willkommen"){dispKopf(c,w,"Willkommen",DPINK);c.textAlign="center";
     if(x.neu.length){c.font=`800 38px ${DF}`;c.fillStyle="#fff";c.fillText("Neu in der Stadt",w/2,190);c.font=`900 ${x.neu.length>2?58:x.neu.length>1?76:96}px ${DF}`;c.fillStyle=DGRUEN;const nz=dispWrap(c,x.neu.join(" · "),w/2,x.neu.length>2?280:300,940,x.neu.length>2?70:90,2);if(x.mehr){c.font=`700 30px ${DF}`;c.fillStyle="#c8c8d0";c.fillText("und "+x.mehr+" weitere",w/2,(x.neu.length>2?280:300)+nz*(x.neu.length>2?70:90)+4)}}
     if(x.gaeste.length){c.font=`800 34px ${DF}`;c.fillStyle="#fff";c.fillText("Heute zu Besuch: "+x.gaeste.join(", "),w/2,x.neu.length?500:300)}}
@@ -610,10 +611,11 @@ function trikotTex(){if(trikotTexC)return trikotTexC;trikotTexC=canvasTex(128,16
 function dispSport(c,w,x){dispKopf(c,w,x.kopf,DGRUEN);
   c.textAlign="left";c.font=`800 30px ${DF}`;c.fillStyle="#8d8d98";c.fillText(x.verein.toUpperCase(),48,150);
   c.font=`900 44px ${DF}`;c.fillStyle=DPINK;dispWrap(c,x.naechstes,48,210,500,52,2);
-  if(x.letztes){c.font=`800 28px ${DF}`;c.fillStyle="#8d8d98";c.fillText("Letztes Turnier",48,330);
-    c.font=`900 40px ${DF}`;c.fillStyle="#f2c14e";c.fillText("🏆 "+x.letztes.sieger,48,380);
-    c.font=`700 26px ${DF}`;c.fillStyle="#d8d8e0";let y=425;for(const p of x.letztes.liste.slice(0,4)){c.fillText(p.name+": "+p.total,48,y);y+=34}}
-  else{c.font=`700 30px ${DF}`;c.fillStyle="#d8d8e0";dispWrap(c,"Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.",48,340,480,40,4)}
+  if(x.proben){c.font=`700 26px ${DF}`;c.fillStyle=DGRUEN;c.fillText(x.proben,48,300)}
+  if(x.letztes){c.font=`800 28px ${DF}`;c.fillStyle="#8d8d98";c.fillText(x.letztes.kopf,48,345);
+    c.font=`900 38px ${DF}`;c.fillStyle="#f2c14e";c.fillText(x.letztes.titel,48,392);
+    c.font=`700 24px ${DF}`;c.fillStyle="#d8d8e0";let y=432;for(const z of x.letztes.zeilen.slice(0,4)){dispWrap(c,z,48,y,500,30,1);y+=32}}
+  else{c.font=`700 30px ${DF}`;c.fillStyle="#d8d8e0";dispWrap(c,x.leer||"",48,350,480,40,4)}
   c.fillStyle="#16161c";c.fillRect(580,120,400,420);c.font=`900 30px ${DF}`;c.fillStyle=DGRUEN;c.fillText("RANGLISTE",604,165);
   let y=220;x.rangliste.forEach((r,i)=>{c.fillStyle=i?"#fff":"#f2c14e";c.font=`900 32px ${DF}`;c.fillText((i+1)+". "+r.name,604,y);c.font=`700 22px ${DF}`;c.fillStyle="#8d8d98";c.fillText(r.stufe+(r.siege?" · "+r.siege+(r.siege>1?" Siege":" Sieg"):""),604,y+28);
     c.fillStyle="#2a2a33";c.fillRect(820,y-22,140,14);c.fillStyle=i?DPINK:"#f2c14e";c.fillRect(820,y-22,140*Math.min(1,r.k/100),14);y+=66})}
@@ -695,6 +697,110 @@ function dispSieger(c,w,x){const GOLD="#f2c14e";dispKopf(c,w,"Turniersieger",GOL
   c.font=`900 ${s.name.length>9?62:80}px ${DF}`;c.fillStyle="#fff";c.fillText(s.name,500,220);c.font=`800 36px ${DF}`;c.fillStyle=GOLD;c.fillText(s.total+" Punkte",500,272);
   c.font=`700 28px ${DF}`;let y=340;rang.slice(1,5).forEach((p,i)=>{c.fillStyle="#d8d8e0";c.fillText((i+2)+". "+p.name+": "+p.total,500,y);y+=40});
   c.font=`700 24px ${DF}`;c.fillStyle="#8d8d98";c.fillText(x.datum||"",500,540)}
+/* ================= Chor (1.28.0): Lieder, Stimmen, Aufstellung, Live-Bild vom Dorfplatz ================= */
+/* Lieder (gemeinfrei). Jede Zeile: Text (Silben mit „-“ getrennt, „_“ = vorige Silbe wird weitergesungen) und Noten [Ton, Länge in Achteln]. */
+const silben=txt=>{const out=[];for(const w of txt.split(" ")){if(w==="_"){out.push({s:"_",ende:false});continue}const t=w.split("-");t.forEach((x,i)=>out.push({s:x,ende:i===t.length-1}))}return out};
+const LIEDER={
+  stille:{titel:"Stille Nacht",achtel:.3,takt:6,zeilen:[
+    ["Stil-le Nacht _ hei-li-ge Nacht",[["G4",3],["A4",1],["G4",2],["E4",6],["G4",3],["A4",1],["G4",2],["E4",6]]],
+    ["Al-les schläft, ein-sam wacht",[["D5",4],["D5",2],["B4",6],["C5",4],["C5",2],["G4",6]]],
+    ["nur das trau-te hoch-hei-li-ge Paar",[["A4",4],["A4",2],["C5",3],["B4",1],["A4",2],["G4",3],["A4",1],["G4",2],["E4",6]]],
+    ["Hol-der Kna-be im lo-cki-gen Haar",[["A4",4],["A4",2],["C5",3],["B4",1],["A4",2],["G4",3],["A4",1],["G4",2],["E4",6]]],
+    ["Schlaf in himm-li-scher Ruh _",[["D5",4],["D5",2],["F5",3],["D5",1],["B4",2],["C5",6],["E5",6]]],
+    ["Schlaf in himm-li-scher Ruh _",[["C5",3],["G4",1],["E4",2],["G4",3],["F4",1],["D4",2],["C4",12]]]]},
+  freude:{titel:"Freude, schöner Götterfunken",achtel:.25,takt:8,zeilen:[
+    ["Freu-de, schö-ner Göt-ter-fun-ken,",[["E4",2],["E4",2],["F4",2],["G4",2],["G4",2],["F4",2],["E4",2],["D4",2]]],
+    ["Toch-ter aus E-ly-si-um,",[["C4",2],["C4",2],["D4",2],["E4",2],["E4",3],["D4",1],["D4",4]]],
+    ["wir be-tre-ten feu-er-trun-ken,",[["E4",2],["E4",2],["F4",2],["G4",2],["G4",2],["F4",2],["E4",2],["D4",2]]],
+    ["Himm-li-sche, dein Hei-lig-tum!",[["C4",2],["C4",2],["D4",2],["E4",2],["D4",3],["C4",1],["C4",4]]],
+    ["Dei-ne Zau-ber bin-den _ wie-der,",[["D4",2],["D4",2],["E4",2],["C4",2],["D4",2],["E4",1],["F4",1],["E4",2],["C4",2]]],
+    ["was die _ Mo-de streng ge-teilt;",[["D4",2],["E4",1],["F4",1],["E4",2],["D4",2],["C4",2],["D4",2],["G3",4]]],
+    ["al-le Men-schen wer-den Brü-der,",[["E4",2],["E4",2],["F4",2],["G4",2],["G4",2],["F4",2],["E4",2],["D4",2]]],
+    ["wo dein sanf-ter Flü-gel weilt.",[["C4",2],["C4",2],["D4",2],["E4",2],["D4",3],["C4",1],["C4",4]]]]},
+  jakob:{titel:"Bruder Jakob (Kanon)",achtel:.25,takt:8,kanon:4,einsatz:8,wdh:2,zeilen:[
+    ["Bru-der Ja-kob, Bru-der Ja-kob,",[["C4",2],["D4",2],["E4",2],["C4",2],["C4",2],["D4",2],["E4",2],["C4",2]]],
+    ["schläfst du noch? Schläfst du noch?",[["E4",2],["F4",2],["G4",4],["E4",2],["F4",2],["G4",4]]],
+    ["Hörst du nicht die Glo-cken? Hörst du nicht die Glo-cken?",[["G4",1],["A4",1],["G4",1],["F4",1],["E4",2],["C4",2],["G4",1],["A4",1],["G4",1],["F4",1],["E4",2],["C4",2]]],
+    ["Ding, dang, dong! Ding, dang, dong!",[["C4",2],["G3",2],["C4",4],["C4",2],["G3",2],["C4",4]]]]}};
+const NOTEN={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const midiVon=n=>12*(+n.slice(-1)+1)+NOTEN[n[0]];
+const hzVon=m=>440*Math.pow(2,(m-69)/12);
+const DUR=[0,2,4,5,7,9,11];
+function terzDrunter(m){const pc=((m%12)+12)%12;let i=DUR.indexOf(pc);if(i<0)return m-3;const j=(i+5)%7;let d=pc-DUR[j];if(d<=0)d+=12;return m-d}   // diatonisch eine Terz tiefer
+const AKKORDE=[[0,[0,4,7]],[5,[5,9,0]],[7,[7,11,2]],[9,[9,0,4]]];
+/* Zeitplan eines Liedes: alle Noten mit Startzeit (s), Länge, Silbe und Zeile; dazu Bass je Takt. */
+function liedPlan(key){const L=LIEDER[key];if(L.plan)return L.plan;const mel=[];let t=0;
+  L.zeilen.forEach(([txt,noten],zi)=>{const sil=silben(txt);noten.forEach(([n,d],i)=>{mel.push({t:t*L.achtel,d:d*L.achtel,m:midiVon(n),sil:(sil[i]||{}).s||"_",zi,si:i});t+=d})});
+  const len=t,bass=[];
+  if(!L.kanon)for(let b=0;b<len;b+=L.takt){const w={};for(const x of mel){const a=x.t/L.achtel,e=a+x.d/L.achtel;const ov=Math.max(0,Math.min(e,b+L.takt)-Math.max(a,b));if(ov>0)w[x.m%12]=(w[x.m%12]||0)+ov}
+    let best=AKKORDE[0],bs=-1;for(const ak of AKKORDE){const s=ak[1].reduce((q,pc)=>q+(w[pc]||0),0)+(ak[0]===0?.3:0);if(s>bs){bs=s;best=ak}}bass.push({t:b*L.achtel,d:Math.min(L.takt,len-b)*L.achtel,m:36+best[0]+(best[0]>7?-12:0)+12})}
+  const dauer=L.kanon?(len*(L.wdh||1)+(L.kanon-1)*L.einsatz)*L.achtel:len*L.achtel;
+  L.plan={mel,bass,len:len*L.achtel,dauer};return L.plan}
+/* Ablauf des Konzerts (Sekunden ab Beginn): Begrüßung, Lied 1, Pause mit Applaus, Lied 2, danach Applaus. */
+function konzertAblauf(x){const out=[];let t=12;for(const k of x.lieder||[]){const p=liedPlan(k);out.push({k,von:t,bis:t+p.dauer});t+=p.dauer+10}return out}
+function konzertJetzt(x,t){const A=konzertAblauf(x);for(let i=0;i<A.length;i++){const a=A[i];if(t>=a.von&&t<a.bis)return{i,k:a.k,t:t-a.von,a}}return{i:-1,vor:t<(A[0]?A[0].von:0),nach:A.length&&t>=A[A.length-1].bis,A}}
+/* Klang: Sägezahn durch zwei Formantfilter („ah“), Vibrato, je Sänger leicht verstimmt (Anfänger mehr). */
+let chorMaster=null,chorGeplant="",chorQuellen=[];
+function chorStop(){for(const o of chorQuellen){try{o.stop()}catch(e){}}chorQuellen=[];if(chorMaster){try{chorMaster.disconnect()}catch(e){}chorMaster=null}chorGeplant=""}
+function chorSpielen(x,akt,tLied){if(!AC||!soundOn){if(chorGeplant)chorStop();return}
+  const key=x.startMs+"|"+akt.k;if(chorGeplant===key)return;chorStop();chorGeplant=key;if(AC.state==="suspended")AC.resume();
+  const L=LIEDER[akt.k],P=liedPlan(akt.k),t0=AC.currentTime-tLied,now=AC.currentTime;
+  chorMaster=AC.createGain();chorMaster.gain.value=.5;const comp=AC.createDynamicsCompressor();chorMaster.connect(comp);comp.connect(AC.destination);
+  const s=(x.saenger||[]).slice(0,7);if(!s.length)return;
+  const stimmeBus=s.map((p,i)=>{const g=AC.createGain();g.gain.value=.16/Math.sqrt(s.length);const f1=AC.createBiquadFilter();f1.type="bandpass";f1.frequency.value=[750,620,520][p.stimme||0]+i*15;f1.Q.value=5;
+    const f2=AC.createBiquadFilter();f2.type="bandpass";f2.frequency.value=1150+i*30;f2.Q.value=6;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=2400;
+    f1.connect(g);f2.connect(g);g.connect(lp);lp.connect(chorMaster);
+    const lfo=AC.createOscillator();lfo.frequency.value=5+((i*.37)%1.2);const lg=AC.createGain();lg.gain.value=14;lfo.connect(lg);lfo.start();chorQuellen.push(lfo);
+    return{in:[f1,f2],lg,schief:Math.max(0,1-(p.k||0)/70),p}});
+  const ton=(bus,m,t,d,laut)=>{const a=t0+t,e=a+d;if(e<now)return;const st=Math.max(a,now);const o=AC.createOscillator();o.type="sawtooth";
+    o.frequency.value=hzVon(m);o.detune.value=(Math.random()-.5)*2*(8+bus.schief*55);bus.lg.connect(o.detune);
+    const g=AC.createGain();g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(laut,Math.min(e,st+.06));g.gain.setValueAtTime(laut,Math.max(st+.06,e-.07));g.gain.linearRampToValueAtTime(0,e);
+    o.connect(g);bus.in.forEach(f=>g.connect(f));o.start(st);o.stop(e+.02);chorQuellen.push(o)};
+  if(L.kanon){s.forEach((p,i)=>{const grp=i%L.kanon,b=stimmeBus[i],off=grp*L.einsatz*L.achtel,wack=(Math.random()-.5)*.08*b.schief;
+      for(let w=0;w<(L.wdh||1);w++)for(const n of P.mel)ton(b,n.m+(p.stimme===2?-12:0),off+w*P.len+n.t+wack,n.d*.95,.9)})}
+  else s.forEach((p,i)=>{const b=stimmeBus[i],v=p.stimme||0,wack=(Math.random()-.5)*.08*b.schief;
+    if(v===2)for(const n of P.bass)ton(b,n.m,n.t+wack,n.d*.97,.8);
+    else for(const n of P.mel)ton(b,v===1?terzDrunter(n.m):n.m,n.t+wack,n.d*.95,.9)})}
+/* Live-Bild vom Dorfplatz: die Hauptszene, gefilmt von einer Kamera vor der Bühne (alle 120 ms neu). */
+let chorRT=null,chorCam=null,chorBuf=null,chorImg=null,chorCv=null,chorZuletzt=0;
+const CHOR_W=576,CHOR_H=400;
+function chorBild(){if(!renderer||!scene)return null;const n=performance.now();if(chorCv&&n-chorZuletzt<120)return chorCv;chorZuletzt=n;
+  try{if(!chorRT){chorRT=new T3.WebGLRenderTarget(CHOR_W,CHOR_H);chorRT.texture.encoding=T3.sRGBEncoding;chorCam=new T3.PerspectiveCamera(40,CHOR_W/CHOR_H,.1,200);chorBuf=new Uint8Array(CHOR_W*CHOR_H*4);
+      chorCv=document.createElement("canvas");chorCv.width=CHOR_W;chorCv.height=CHOR_H;chorImg=chorCv.getContext("2d").createImageData(CHOR_W,CHOR_H)}
+    const[bx,bz]=P3(957.5,765),[cx,cz]=P3(858,768);chorCam.fov=42;chorCam.updateProjectionMatrix();chorCam.position.set(cx,3,cz);chorCam.lookAt(bx,1.1,bz);
+    const alt=renderer.getRenderTarget();renderer.setRenderTarget(chorRT);renderer.render(scene,chorCam);renderer.readRenderTargetPixels(chorRT,0,0,CHOR_W,CHOR_H,chorBuf);renderer.setRenderTarget(alt);
+    const d=chorImg.data,row=CHOR_W*4;for(let y=0;y<CHOR_H;y++)d.set(chorBuf.subarray((CHOR_H-1-y)*row,(CHOR_H-y)*row),y*row);chorCv.getContext("2d").putImageData(chorImg,0,0);return chorCv}catch(e){return null}}
+function dispChor(c,w,x){const t=(liveUhr()-x.startMs)/1000,dauer=(x.dauer||4)*60;
+  const k=konzertJetzt(x,Math.max(0,t));if(k.i>=0)chorSpielen(x,k,k.t);else if(chorGeplant)chorStop();
+  if(x.phase==="ende"||t>=dauer||k.nach){dispApplaus(c,w,x,t);return}
+  c.fillStyle="#08080a";c.fillRect(0,0,w,576);c.fillStyle="#e23b3b";c.fillRect(0,0,w,10);c.textAlign="left";c.textBaseline="alphabetic";
+  c.font=`900 44px ${DF}`;c.fillStyle="#fff";c.fillText("CHORKONZERT",96,74);c.fillStyle=Math.floor(Date.now()/600)%2?"#e23b3b":"#7a1f1f";c.beginPath();c.arc(62,60,14,0,7);c.fill();
+  c.font=`900 26px ${DF}`;c.fillStyle="#e23b3b";c.fillText("LIVE VOM DORFPLATZ",96,104);
+  const bild=chorBild();if(bild)c.drawImage(bild,24,120,CHOR_W,CHOR_H);else{c.fillStyle="#16161c";c.fillRect(24,120,CHOR_W,CHOR_H)}
+  const x0=620,bw=380;c.fillStyle="#16161c";c.fillRect(x0,120,bw,CHOR_H);
+  if(k.i>=0){const L=LIEDER[k.k],P=liedPlan(k.k),tt=L.kanon?k.t%P.len:k.t;let cur=P.mel[0];for(const n of P.mel)if(n.t<=tt)cur=n;
+    c.font=`800 22px ${DF}`;c.fillStyle="#8d8d98";c.fillText("LIED "+(k.i+1)+" VON "+x.lieder.length,x0+20,158);c.font=`900 32px ${DF}`;c.fillStyle=DGRUEN;const nt=dispWrap(c,"♪ "+L.titel,x0+20,200,bw-40,38,2);
+    // Textzeile mit der gerade gesungenen Silbe in Pink
+    const z=silben(L.zeilen[cur.zi][0]);let idx=cur.si;while(idx>0&&z[idx].s==="_")idx--;let y=200+nt*38+40,xx=x0+20;c.font=`800 30px ${DF}`;
+    let wort=[];const flush=()=>{if(!wort.length)return;const wd=c.measureText(wort.map(q=>q.s).join("")+" ").width;if(xx+wd>x0+bw-20){xx=x0+20;y+=40}for(const q of wort){c.fillStyle=q.i===idx?DPINK:"#fff";c.fillText(q.s,xx,y);xx+=c.measureText(q.s).width}xx+=c.measureText(" ").width;wort=[]};
+    z.forEach((q,i)=>{if(q.s==="_")return;wort.push({s:q.s,i});if(q.ende)flush()});flush();
+    const nz=L.zeilen[cur.zi+1];if(nz){c.font=`700 22px ${DF}`;c.fillStyle="#6b6b75";dispWrap(c,nz[0].replace(/ _/g,"").replace(/-/g,""),x0+20,y+52,bw-40,28,2)}}
+  else{c.font=`900 34px ${DF}`;c.fillStyle="#fff";c.fillText(k.vor?"Gleich geht's los":"Applaus!",x0+20,190);c.font=`700 24px ${DF}`;c.fillStyle="#8d8d98";
+    dispWrap(c,(k.vor?"Dirigent: "+x.dirigent.name+". Es singen ":"Gleich folgt: „"+((k.A.find(a=>a.von>t)||{}).k?LIEDER[(k.A.find(a=>a.von>t)).k].titel:"")+"“. Es singen ")+x.saenger.map(p=>p.name).join(", ")+".",x0+20,240,bw-40,32,7)}
+  c.font=`700 20px ${DF}`;c.fillStyle="#8d8d98";c.fillText(soundOn?"🔊 Ton an":"🔇 Ton aus: oben „Ton an“ drücken",x0+20,120+CHOR_H-20)}
+function dispApplaus(c,w,x,t){const GOLD="#f2c14e";dispKopf(c,w,"Applaus!",GOLD);
+  const rz=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v)};for(let i=0;i<50;i++){c.save();c.translate(rz(i)*w,110+rz(i+99)*460);c.rotate(rz(i+7)*3);c.fillStyle=[DPINK,DGRUEN,GOLD,"#fff"][i%4];c.fillRect(-4,-7,8,14);c.restore()}
+  c.textAlign="left";c.font=`800 30px ${DF}`;c.fillStyle="#8d8d98";c.fillText("CHOR · "+(x.datum||""),48,150);
+  c.font=`900 40px ${DF}`;c.fillStyle="#fff";let y=210;for(const k of x.lieder||[]){c.fillText("♪ "+LIEDER[k].titel,48,y);y+=54}
+  c.font=`700 26px ${DF}`;c.fillStyle="#d8d8e0";dispWrap(c,"Dirigent: "+x.dirigent.name+". Es sangen "+x.saenger.map(p=>p.name).join(", ")+".",48,y+10,900,34,3);
+  // Applaus-Meter, füllt sich in den ersten Sekunden
+  const voll=Math.min(1,Math.max(0,(t-(konzertAblauf(x).slice(-1)[0]||{bis:0}).bis)/6)),a=x.applaus*(x.phase==="ende"?1:voll);
+  c.fillStyle="#2a2a33";c.fillRect(48,470,928,46);const gr=c.createLinearGradient(48,0,976,0);gr.addColorStop(0,DGRUEN);gr.addColorStop(.6,GOLD);gr.addColorStop(1,DPINK);c.fillStyle=gr;c.fillRect(48,470,928*a/100,46);
+  c.font=`900 30px ${DF}`;c.fillStyle="#fff";c.fillText("APPLAUS: "+String(x.wort||"").toUpperCase(),48,456)}
+/* Aufstellung in der Stadt: auf der Bühne (eine halbe Einheit höher), Blick zum Platz; der Dirigent schaut zum Chor. */
+function chorPose(obj,d,T){if(!d||!d.chor||d.hidden||d.state!=="at")return;const g=obj.g,auf=d.x>=935&&d.x<=980&&d.y>=700&&d.y<=830;
+  if(auf)g.position.y+=.5;g.rotation.y=d.chor==="dirigent"?Math.PI/2:-Math.PI/2;
+  if(d.chor==="dirigent"){obj.inner.rotation.z=Math.sin(T*3.2)*.08}else{obj.setFace(Math.sin(T*3+(d.x+d.y)*.1)>-.2?"singing":"happy",null,false);obj.inner.rotation.z=Math.sin(T*1.6+(d.y*.07))*.04}}
 /* Porträt mit Amtskette für die Bürgermeister-Tafel (1.21.1): eigener kleiner Renderer, einmal je Aussehen */
 let portR=null,portS=null,portC=null;const portBild=new Map();
 function dispPortrait(x,ohneKette,trikot){const r=WD&&WD.robots.find(v=>v.id===x.id),n=NPCDEF.find(v=>v.name===x.name),cfg=(r&&r.cfg)||(n&&n.cfg);if(!cfg)return null;
@@ -714,7 +820,8 @@ function dispPortrait(x,ohneKette,trikot){const r=WD&&WD.robots.find(v=>v.id===x
     portR.render(portS,portC);const c=document.createElement("canvas");c.width=420;c.height=460;c.getContext("2d").drawImage(portR.domElement,0,0);portS.remove(g);portBild.set(key,c);return c}catch(e){portBild.set(key,null);return null}}
 function dispAktuell(){const d=WD&&WD.stadt&&WD.stadt.display;if(!d||!d.folien||!d.folien.length)return null;return d.folien[Math.floor(Date.now()/d.takt)%d.folien.length]}
 function dispUpdate(){if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
-  if(x&&x.art==="sportlive"){const n=performance.now();if(n-liveZuletzt<66)return;liveZuletzt=n;dispNow=x;dispKey="";dispZeichnen(x);return}
+  if(x&&(x.art==="sportlive"||x.art==="chorlive")){const n=performance.now();if(n-liveZuletzt<(x.art==="chorlive"?110:66))return;liveZuletzt=n;dispNow=x;dispKey="";dispZeichnen(x);return}
+  if(chorGeplant)chorStop();
   const hr=SKYOV.h!=null?SKYOV.h:wHour();const key=JSON.stringify(x)+(x&&x.art==="uhr"?Math.floor(hr*60)+skyWeather().type:"");if(key===dispKey)return;dispKey=key;dispNow=x;dispZeichnen(x)}
 function openDisplay(){const ov=$("dispOv");if(!ov)return;dispUpdate();$("dispImg").src=dispCv.toDataURL("image/jpeg",.9);const x=dispNow;
   $("dispTxt").innerHTML=!x||x.art==="werbung"?'Werbung: <a href="https://pixxelbeast.de" target="_blank" rel="noopener">pixxelbeast.de</a>':x.art==="werk"?"Werk von "+esc(x.von):"";ov.hidden=false}
@@ -857,13 +964,14 @@ function drawFace(c,ex,col,blink){
     case"angry":circ(L,Y+3,7);circ(R,Y+3,7);c.lineWidth=4;ln(L-10,Y-14,L+8,Y-7);ln(R+10,Y-14,R-8,Y-7);ln(54,M,74,M);break;
     case"scared":circ(L,Y,4);circ(R,Y,4);c.lineWidth=3;c.beginPath();for(let i=0;i<7;i++)c.lineTo(50+i*5,M+(i%2?-3:3));c.stroke();break;
     case"curious":circ(L,Y,10);circ(R,Y+1,6);circ(70,M+2,4);break;
+    case"singing":c.beginPath();c.arc(L,Y+6,10,Math.PI*1.15,Math.PI*1.85);c.stroke();c.beginPath();c.arc(R,Y+6,10,Math.PI*1.15,Math.PI*1.85);c.stroke();c.beginPath();c.ellipse(64,M,7,9,0,0,7);c.fill();break;
     case"sleepy":ln(L-9,Y+2,L+9,Y+2);ln(R-9,Y+2,R+9,Y+2);ln(58,M,70,M);break;
     case"sleeping":c.beginPath();c.arc(L,Y-4,9,Math.PI*.15,Math.PI*.85);c.stroke();c.beginPath();c.arc(R,Y-4,9,Math.PI*.15,Math.PI*.85);c.stroke();break;
     case"hungry":c.lineWidth=4;c.strokeRect(46,24,34,20);c.fillRect(80,30,5,8);c.fillStyle="#ff6a55";c.fillRect(50,28,7,12);break;
     default:circ(L,Y,8);circ(R,Y,8);ln(56,M,72,M);
   }
 }
-function stickerTex(kind){return canvasTex(64,64,(c)=>{c.fillStyle="#efe8dc";c.beginPath();c.arc(32,32,30,0,7);c.fill();c.fillStyle={stern:"#c9a23a",herz:"#a5493d",zug:"#3f6a73",pin:"#5b4a6b",ziel:"#4f7a4a",amt:"#b8902a",bau:"#c87a2a",buch:"#3f5f7a",pokal:"#c9a23a"}[kind]||"#333";c.font="700 34px Inter";c.textAlign="center";c.textBaseline="middle";c.fillText({stern:"★",herz:"♥",zug:"▬",pin:"▮",ziel:"✓",amt:"◎",bau:"▲",buch:"▤",pokal:"♛"}[kind]||"●",32,34)})}
+function stickerTex(kind){return canvasTex(64,64,(c)=>{c.fillStyle="#efe8dc";c.beginPath();c.arc(32,32,30,0,7);c.fill();c.fillStyle={stern:"#c9a23a",herz:"#a5493d",zug:"#3f6a73",pin:"#5b4a6b",ziel:"#4f7a4a",amt:"#b8902a",bau:"#c87a2a",buch:"#3f5f7a",pokal:"#c9a23a",note:"#a5304a"}[kind]||"#333";c.font="700 34px Inter";c.textAlign="center";c.textBaseline="middle";c.fillText({stern:"★",herz:"♥",zug:"▬",pin:"▮",ziel:"✓",amt:"◎",bau:"▲",buch:"▤",pokal:"♛",note:"♪"}[kind]||"●",32,34)})}
 function makeRobot(cfg,s){
   s=s||1;const g=new T3.Group(),inner=new T3.Group();g.add(inner);
   const paint=new T3.Color(cfg.paint),bodyM=new T3.MeshStandardMaterial({color:paint.clone(),metalness:.45,roughness:.45}),dark=new T3.MeshStandardMaterial({color:paint.clone().multiplyScalar(.45),metalness:.5,roughness:.5}),rubber=mat("#1d1f22",{roughness:.9});
@@ -902,6 +1010,9 @@ function makeRobot(cfg,s){
     for(let i=0;i<Math.min(6,st.scratches||0);i++){const m=new T3.Mesh(new T3.PlaneGeometry(.12,.012),new T3.MeshBasicMaterial({color:"#c8c3b8"}));const a=.6-i*.3;m.position.set(Math.sin(a)*(o.bodyFront+.006),o.by+.1-i*.04,Math.cos(a)*(o.bodyFront+.006));m.rotation.set(0,a,.4+i*.3);o.marks.add(m)}};
   /* Vereinsshirt (1.27.0): Mitglieder tragen es beim Training und beim Turnier auf der Bowlingbahn */
   o.setTrikot=(art)=>{if((o.trikotArt||null)===(art||null))return;o.trikotArt=art||null;if(o.trikot){inner.remove(o.trikot);o.trikot=null}if(!art)return;
+    if(art==="chor"){const fg=new T3.Group(),rot=new T3.MeshStandardMaterial({color:"#c0262e",roughness:.55});   // rote Fliege für den Chor
+      [-1,1].forEach(sd=>{const f=new T3.Mesh(new T3.ConeGeometry(.06,.11,4),rot);f.rotation.z=sd*Math.PI/2;f.position.x=sd*.055;fg.add(f)});fg.add(new T3.Mesh(new T3.SphereGeometry(.03,8,6),rot));
+      fg.position.set(0,by+.23,o.bodyFront-.02);inner.add(fg);o.trikot=fg;return}
     const tg=new T3.Group(),stoff=new T3.MeshStandardMaterial({color:"#1f3d6b",roughness:.8,metalness:0}),hell=new T3.MeshStandardMaterial({color:"#efe3c4",roughness:.8});let shell;
     if(cfg.body==="kugel")shell=new T3.Mesh(new T3.SphereGeometry(.348,24,16,0,Math.PI*2,Math.PI*.28,Math.PI*.46),stoff);
     else if(cfg.body==="wuerfel")shell=new T3.Mesh(new T3.BoxGeometry(.61,.4,.53),stoff);
@@ -1264,6 +1375,8 @@ function frame(t){
       o.setFace(n.state==="sleep"?"sleeping":v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(o,{x:v.x,y:v.y,state:mv||n.state==="walk"?"walk":n.state,micro:n.moving&&n.state==="at",hidden:n.hidden},dt,T);idle(v,o,n,dt,T,now)}
     for(const[id,v]of GST){if(!v.obj){v.obj=makeRobot(v.d.cfg,.82);scene.add(v.obj.g)}const g=v.d,mv=glide(v,g.x,g.y,dt);
       v.obj.setFace(v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(v.obj,{x:v.x,y:v.y,state:mv||g.state==="walk"?"walk":g.state,micro:false,hidden:g.hidden},dt,T)}
+    for(const o of ROB.values())if(o.obj&&o.d.chor)chorPose(o.obj,{...o.d,x:o.x,y:o.y},T);
+    for(const d of NPCDEF){const v=NPV[d.name];if(v&&NPCOBJ[d.name]&&v.d.chor)chorPose(NPCOBJ[d.name],{...v.d,x:v.x,y:v.y},T)}
     const mine=MYID&&ROB.get(MYID);
     if(camFly)stepFly(dt);else if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
     controls.update();{const cd=camera.position.distanceTo(controls.target);scene.fog.far=Math.min(210,cd*2.2+90);scene.fog.near=Math.min(cd+20,scene.fog.far*.55)}renderer.render(scene,camera);
@@ -1491,11 +1604,13 @@ function vereinInfo(k){const v=WD&&WD.stadt&&(WD.stadt.vereine||[]).find(x=>x.or
   if(k!=="bowling"&&!v)return"";
   const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"";
   let h=`<p><b>${esc(v?v.name:"Bowlingmannschaft")}</b>${v?" · gegründet von "+esc(v.gruender)+" am "+esc(v.seit):""}</p>`;
-  h+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
-  h+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`;
+  if(k==="bowling"){h+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
+    h+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`}
+  else{h+=`<p><b>Proben:</b> ${esc(v.training)}, auf der Bühne mit roter Fliege.</p><p><b>Konzert:</b> ${esc(v.tag+"s um "+v.start)} Uhr auf der Bühne, zwei Lieder, live auf dem Bildschirm am Rathaus und hörbar, wenn der Ton an ist.</p>`}
   if(!v)return h+`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf Bowling hat, gründet sie.</p>`;
   h+=`<p><b>Mannschaft (${v.mitglieder.length}):</b></p>`+v.mitglieder.map(m=>`<div class="row"><span style="font-size:13px">${esc(m.name)}${m.npc?" (Nachbar)":""}: ${esc(m.stufe)}${m.siege?" · "+m.siege+(m.siege>1?" Siege":" Sieg"):""}</span><div class="bar"><i style="width:${m.k}%;background:var(--acc)"></i></div><b>${m.k}</b></div>`).join("");
-  const s=v.spiele&&v.spiele[0];if(s)h+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
+  const s=v.spiele&&v.spiele[0];if(s&&s.sieger)h+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
+  else if(s&&s.lieder)h+=`<p><b>Letztes Konzert</b> (${esc(s.datum)}): ${s.lieder.map(l=>"„"+esc(l)+"“").join(" und ")}, ${esc(s.wort)}er Applaus. Dirigent: ${esc(s.dirigent)}.</p>`;
   return h}
 function openCard(k){
   const p=PL[k];cardK=k;const owner=WD.robots.find(r=>r.home===k);
