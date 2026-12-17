@@ -43638,6 +43638,7 @@ var require_sim = __commonJS({
           s += p.fill[q] / 30 * Math.pow((100 - n[q]) / 100, 2) * 100;
         }
         if (k === S.home && n.akku < 35) s += 40;
+        if (k === S.home && hausBereit()) s += 26 + t.verspielt * 10 + (100 - n.kreativ) * 0.25;
         if (k === "markt" && S.bilder > 0) s += 25 + S.bilder * 10;
         if (k === "bahnhof") s = S.day < 2 || S.day - (S.lastTrip || -9) < 2 ? -99 : (100 - n.neugier) * 0.4 * (0.4 + t.mut) + t.fernweh * 50 - 12;
         if (k === "waschanlage") s = S.dirt < 30 ? -99 : (S.dirt - 35) * (1 + t.wasch) * 1.3;
@@ -43795,6 +43796,19 @@ var require_sim = __commonJS({
       if (JOBS[k] && jobVielleicht(k)) {
         verschleiss(k, 0.5);
         return;
+      }
+      if (k === S.home) {
+        const hp = S.haus && S.haus.projekt;
+        if (hp) hp.amHaus = false;
+        if (hp && hausBereit()) {
+          hp.amHaus = true;
+          S.me.until = S.time + Math.round(rr2(40, 80));
+          const P = PL[k], dir = P.door[1] >= P.y + P.h - 1 ? 1 : -1;
+          S.me.micro = [P.door[0] + rr2(-45, 45), P.door[1] + dir * 14];
+          S.me.pose = "look";
+          if (!offline) say(hp.min ? "Weiter an meinem Haus: " + hp.titel + "." : "Heute fange ich am Haus an: " + hp.titel + ".");
+          return;
+        }
       }
       const nurBauen = k === "werkstatt" && S.vorhaben && S.rust < 15;
       S.me.rost = k === "werkstatt" && !nurBauen;
@@ -44996,6 +45010,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       v.heute++;
       need("kreativ", 24 / 60);
       need("bewegung", 4 / 60);
+      handwerkLernen(25e-4);
       const st = Math.floor(vorhabenP() / 25);
       if (st > v.schritt && st < 4) {
         v.schritt = st;
@@ -45052,6 +45067,133 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         }
       }
       return false;
+    }
+    var HAUSTEILE = {
+      briefkasten: { n: "Briefkasten", mat: 2, std: 2, stufe: 0, warum: "damit Post und Notizen einen Platz haben", t: { gesellig: 1 } },
+      namensschild: { n: "Namensschild", mat: 2, std: 2, stufe: 0, warum: "damit jeder wei\xDF, wer hier wohnt", t: { gesellig: 1, mut: 0.5 } },
+      blumenkaesten: { n: "Blumenk\xE4sten", mat: 3, std: 3, stufe: 0, warum: "weil an meinen Fenstern etwas bl\xFChen soll", t: { ruhig: 1, verspielt: 0.4 } },
+      anstrich: { n: "Neuer Anstrich", mat: 4, std: 4, stufe: 0, warum: "weil mein Haus eine eigene Farbe haben soll", t: { verspielt: 1, mut: 0.5 } },
+      fensterlaeden: { n: "Fensterl\xE4den", mat: 4, std: 4, stufe: 1, warum: "weil Fensterl\xE4den ein Haus gem\xFCtlich machen", t: { ruhig: 1 } },
+      zaun: { n: "Gartenzaun", mat: 5, std: 5, stufe: 1, warum: "damit mein Vorgarten einen Rahmen hat", t: { ruhig: 0.6, mut: 0.4 } },
+      lichterkette: { n: "Lichterkette", mat: 4, std: 3, stufe: 1, warum: "damit mein Haus abends leuchtet", t: { verspielt: 0.8, gesellig: 0.6 } },
+      vordach: { n: "Vordach", mat: 6, std: 6, stufe: 2, warum: "damit Besuch an der T\xFCr im Trockenen steht", t: { gesellig: 0.8, ruhig: 0.4 } },
+      schornstein: { n: "Schornstein", mat: 5, std: 5, stufe: 2, warum: "weil ein Haus mit Schornstein nach Zuhause aussieht", t: { ruhig: 0.8 } },
+      stockwerk: { n: "Zweites Stockwerk", mat: 25, std: 16, stufe: 3, warum: "weil ich mehr Platz f\xFCr meine Sachen und Gedanken will", t: { mut: 1, neugier: 0.6 } }
+    };
+    var HAUSNAMEN = () => Object.entries(HAUSTEILE).map(([k, b]) => b.n + " (ab \u201E" + STUFEN[b.stufe][1] + "\u201C, " + b.mat + " M\xFCnzen)").join(", ");
+    var HAUS_PRO_TAG = 120;
+    function haus() {
+      return S.haus || (S.haus = { teile: {}, projekt: null });
+    }
+    function hausFarbe() {
+      const t = S.traits;
+      const P = t.verspielt > 0.6 ? ["#d9a441", "#6fa3c7", "#c86f8a", "#7fb07a"] : t.ruhig > 0.6 ? ["#9db5a0", "#c9b99a", "#a9b8c4", "#d4c4a8"] : t.gesellig > 0.6 ? ["#c7744f", "#d9a441", "#b8836a"] : ["#b9a58c", "#9db5a0", "#c7744f", "#a9b8c4"];
+      return rnd(P);
+    }
+    function hausMoeglich() {
+      const h = haus(), st = handwerkStufe();
+      return Object.keys(HAUSTEILE).filter((a) => !h.teile[a] && HAUSTEILE[a].stufe <= st);
+    }
+    function hausProjektWaehlen() {
+      const h = haus();
+      if (h.projekt || S.geldSorge) return false;
+      const opts = hausMoeglich();
+      if (!opts.length) return false;
+      const t = S.traits, w = opts.map((a2) => {
+        const b2 = HAUSTEILE[a2];
+        let v = 0.3;
+        for (const k in b2.t) v += (t[k] || 0) * b2.t[k];
+        return Math.max(0.05, v);
+      });
+      let r = Math.random() * w.reduce((x, y) => x + y, 0), a = opts[0];
+      for (let i = 0; i < opts.length; i++) {
+        r -= w[i];
+        if (r <= 0) {
+          a = opts[i];
+          break;
+        }
+      }
+      const b = HAUSTEILE[a];
+      if (S.coins < b.mat + 3) return false;
+      h.projekt = { art: a, titel: b.n, mat: b.mat, ziel: b.std * 60, min: 0, bezahlt: false, start: stamp(), warum: b.warum, farbe: a === "anstrich" ? hausFarbe() : null };
+      log("Ich nehme mir vor, an meinem Haus zu bauen: " + b.n + ", " + b.warum + ".");
+      think("Mein Haus soll sch\xF6ner werden. Als N\xE4chstes: " + b.n + ".");
+      S.workRev = (S.workRev || 0) + 1;
+      return true;
+    }
+    function hausP() {
+      const p = haus().projekt;
+      return p ? Math.min(100, Math.floor(p.min / p.ziel * 100)) : 0;
+    }
+    function hausBereit() {
+      const p = haus().projekt, h = hour();
+      return !!p && h >= 9 && h < 18 && !(p.heuteTag === S.day && p.heute >= HAUS_PRO_TAG) && (p.bezahlt || S.coins >= p.mat);
+    }
+    function hausArbeiten() {
+      const p = haus().projekt, me = S.me;
+      if (!p) return;
+      const h = hour();
+      if (h < 9 || h >= 18) {
+        me.until = Math.min(me.until, S.time);
+        return;
+      }
+      if (!p.bezahlt) {
+        if (S.coins < p.mat) {
+          me.until = Math.min(me.until, S.time);
+          return;
+        }
+        buchen(-p.mat, "Material f\xFCr \u201E" + p.titel + "\u201C am Haus");
+        stadtKasse(p.mat, S.name + ": Material f\xFCr den Hausausbau");
+        p.bezahlt = true;
+        beep("coin");
+        if (!offline) say("Material ist da. Ran ans Haus.");
+      }
+      if (p.heuteTag !== S.day) {
+        p.heuteTag = S.day;
+        p.heute = 0;
+      }
+      if (p.heute >= HAUS_PRO_TAG) {
+        if (!offline) say("Genug am Haus f\xFCr heute.");
+        me.until = Math.min(me.until, S.time);
+        return;
+      }
+      p.min++;
+      p.heute++;
+      need("kreativ", 18 / 60);
+      need("bewegung", 6 / 60);
+      handwerkLernen(3e-3);
+      const st = Math.floor(hausP() / 25);
+      if (st > (p.schritt || 0) && st < 4) {
+        p.schritt = st;
+        log("Am Haus gebaut (\u201E" + p.titel + "\u201C): " + st * 25 + " % fertig.");
+        S.workRev = (S.workRev || 0) + 1;
+      }
+      if (p.min >= p.ziel) {
+        hausFertig();
+        return;
+      }
+      if (!offline && Math.random() < 0.05) say(pickLine(["Noch ein Nagel.", "Ist das gerade? Fast.", "Gleich sieht das sch\xF6n aus.", "Leiter festhalten \u2026", "Das wird mein Haus."]));
+    }
+    function hausFertig() {
+      const h = haus(), p = h.projekt;
+      h.projekt = null;
+      const q = Math.round(handwerk() * 100) / 100;
+      h.teile[p.art] = { q, tag: S.day, datum: stamp(), farbe: p.farbe || null };
+      S.lastHausTag = S.day;
+      stolzSetzen("am eigenen Haus \u201E" + p.titel + "\u201C gebaut", "An meinem Haus ist jetzt \u201E" + p.titel + "\u201C fertig!");
+      feel(0.25, 0.2);
+      setEx("excited", 5e3);
+      anim("spin", 1600);
+      beep("love");
+      if (!offline) say("Fertig: " + p.titel + ". Mein Haus wird immer sch\xF6ner.", 6e3);
+      log("Am Haus fertig: " + p.titel + (q < 0.15 ? ". Ein bisschen schief ist es geworden, aber es ist meins." : q >= 0.6 ? ". Das ist richtig sauber geworden." : ".") + " Angefangen: " + p.start + ".");
+      remember("haus-" + p.art, "Am eigenen Haus \u201E" + p.titel + "\u201C gebaut", 1);
+      S.workRev = (S.workRev || 0) + 1;
+      S.me.until = S.time + 3;
+    }
+    function hausLage() {
+      const h = haus(), fertig = Object.keys(h.teile).map((a) => HAUSTEILE[a] ? HAUSTEILE[a].n : a), p = h.projekt;
+      return "Dein Handwerk: Stufe \u201E" + STUFEN[handwerkStufe()][1] + "\u201C (Stufen: " + STUFEN.map((x) => x[1]).join(", ") + "). Es steigt mit jeder Bauarbeit: Baustelle, Reparaturen, Werkstatt, am eigenen Haus. An deinem Haus kannst du tags\xFCber (9\u201318 Uhr) selbst bauen, aber NUR diese Teile: " + HAUSNAMEN() + ". " + (fertig.length ? "Schon fertig an deinem Haus: " + fertig.join(", ") + ". " : "An deinem Haus hast du noch nichts ausgebaut. ") + (p ? "Gerade baust du am Haus: " + p.titel + ", " + hausP() + " % fertig" + (p.bezahlt ? "" : ", Material (" + p.mat + " M\xFCnzen) noch nicht gekauft") + "." : "");
     }
     var ERSTE = [["hallo", "Sag ihm Hallo", "Schreib unten in der Welt bei \u201ESag etwas\u201C, am besten deinen Vornamen."], ["loben", "Lob ihn einmal", "Knopf \u201ELoben\u201C. Er merkt sich, wof\xFCr es Lob gab, und macht das \xF6fter."], ["notiz", "Hinterlass ihm eine Notiz", "Er liest sie, wenn er das n\xE4chste Mal \xFCberlegt. Notizen sind auch dein Weg, ihn bei der Wahl zu beeinflussen."], ["haus", "Schau dir sein Zuhause an", "Tippe in der Stadt auf sein Haus (oder unten auf \u201ESein Zuhause zeigen\u201C)."], ["liste", "Sieh dir seine Wunschliste an", "Unter \u201ESein Leben\u201C bei \u201EZiele und W\xFCnsche\u201C."], ["geschenk", "Schenk ihm etwas", "Am besten etwas von seiner Wunschliste. Das freut ihn besonders."]];
     function einstieg() {
@@ -46226,12 +46368,21 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       return n;
     }
     var handwerk = () => S.skill && S.skill.handwerk || 0;
+    var handwerkK = () => handwerk() * 100;
+    var handwerkStufe = () => stufeVon(handwerkK());
     function handwerkLernen(x) {
       S.skill = S.skill || {};
-      const vor = Math.floor(handwerk() * 4);
-      S.skill.handwerk = clamp(handwerk() + x, 0, 1);
-      const nach = Math.floor(S.skill.handwerk * 4);
-      if (nach > vor) log(["", "Ich werde geschickter mit Werkzeug.", "Handwerklich bin ich jetzt richtig ge\xFCbt.", "Man nennt mich inzwischen einen Handwerker."][Math.min(3, nach)] || "Ich bin jetzt ein Meister im Handwerk.");
+      if (S.skill.hwStufe == null) S.skill.hwStufe = handwerkStufe();
+      S.skill.handwerk = clamp(handwerk() + x * 0.12 * (1 - handwerk() * 0.85), 0, 1);
+      const st = handwerkStufe();
+      if (st > S.skill.hwStufe) {
+        S.skill.hwStufe = st;
+        const nm = STUFEN[st][1];
+        log("Im Handwerk bin ich jetzt \u201E" + nm + "\u201C. Jede Bauarbeit hat sich gelohnt.");
+        remember("handwerk-" + st, "Handwerk: Stufe \u201E" + nm + "\u201C erreicht", 0.8);
+        if (!offline) say(rnd(["Ich werde immer geschickter.", "Das Werkzeug liegt mir jetzt gut in der Hand.", "Im Handwerk bin ich jetzt " + nm + "."]), 4e3);
+        if (st >= 2) stolzSetzen("im Handwerk die Stufe \u201E" + nm + "\u201C erreicht", "Im Handwerk bin ich jetzt " + nm + "!");
+      }
     }
     var GASTNAMEN = ["Pim", "Lova", "Taro", "Nell", "Kobi", "Ivo", "Mila", "Fenn", "Juna", "Odo", "Rika", "Bert"];
     var GASTORTE = ["Talheim", "Kupferberg", "Seewinkel", "Altm\xFChl", "Zinnstadt", "Lindau am Draht"];
@@ -47817,6 +47968,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           } else if (me.until > S.time + 15) me.until = S.time + 15;
         }
         if (me.place === "werkstatt" && S.vorhaben && S.time < me.until) bauen();
+        if (me.place === S.home && S.haus && S.haus.projekt && S.haus.projekt.amHaus && S.time < me.until) hausArbeiten();
+        if (!(S.haus && S.haus.projekt) && S.time % 60 === 17 && hour() >= 8 && hour() < 17 && Math.random() < 0.2) hausProjektWaehlen();
         if (S.time >= me.until && !S.game) {
           finish(me.place);
           if (me.state === "at") decide();
@@ -48457,6 +48610,7 @@ Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
 ${buchLage()}
 ${bauLage()}
+${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
@@ -49587,6 +49741,8 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             work: w0 ? { titel: w0.titel, type: w0.type } : null,
             vorhaben: S.vorhaben ? { titel: S.vorhaben.titel, art: S.vorhaben.art, p: vorhabenP(), material: !!S.vorhaben.bezahlt } : null,
             deko: (S.deko || []).map((d) => ({ art: d.art, titel: d.titel, tag: d.tag })),
+            handwerk: { stufe: STUFEN[handwerkStufe()][1], k: Math.round(handwerkK()), i: handwerkStufe() },
+            haus: { teile: Object.fromEntries(Object.entries((S.haus || {}).teile || {}).map(([a, x]) => [a, { q: x.q, farbe: x.farbe || null, n: (HAUSTEILE[a] || {}).n || a }])), projekt: S.haus && S.haus.projekt ? { art: S.haus.projekt.art, titel: S.haus.projekt.titel, p: hausP(), material: !!S.haus.projekt.bezahlt, dran: !!S.haus.projekt.amHaus && S.me.place === S.home && S.me.state === "at" } : null },
             ziele: ziele().map((z) => ({ titel: z.titel, typ: ZIELTYP[z.typ], p: Math.round(Math.min(1, zielP(z)) * 100) })),
             wuensche: wuensche().map((w) => ({ titel: w.titel, warum: w.warum })),
             stadtWuensche: (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n),

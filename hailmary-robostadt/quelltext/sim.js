@@ -254,6 +254,7 @@ function scorePlaces(){
     const afford=S.coins>=(p.cost||0)||(k==="bowling"&&vereinsAbendFrei("bowling",S.id))||(jobMoeglich(k)&&(S.geldSorge||!!(planPunkt(k,h)||{}).job));
     let s=0;for(const q in p.fill){s+=p.fill[q]/30*Math.pow((100-n[q])/100,2)*100}
     if(k===S.home&&n.akku<35)s+=40;
+    if(k===S.home&&hausBereit())s+=26+t.verspielt*10+(100-n.kreativ)*.25;
     if(k==="markt"&&S.bilder>0)s+=25+S.bilder*10;
     if(k==="bahnhof")s=(S.day<2||S.day-(S.lastTrip||-9)<2)?-99:(100-n.neugier)*.4*(.4+t.mut)+t.fernweh*50-12;
     if(k==="waschanlage")s=S.dirt<30?-99:(S.dirt-35)*(1+t.wasch)*1.3;
@@ -347,6 +348,9 @@ function onArrive(k){
   if(S.auftrag&&k==="werkstatt"&&!S.auftrag.material){S.auftrag.material=true;S.me.rost=false;say("Material für die Reparatur geholt.",3500);return}
   if(S.auftrag&&k===S.auftrag.k){S.auftrag.arbeit=true;const a=stadt().kaputt&&stadt().kaputt[k];say(a?"Dann wollen wir mal. "+a.was[0].toUpperCase()+a.was.slice(1)+".":"Ich repariere.",4500);anim("spin",1200);return}
   if(JOBS[k]&&jobVielleicht(k)){verschleiss(k,.5);return}
+  if(k===S.home){const hp=S.haus&&S.haus.projekt;if(hp)hp.amHaus=false;if(hp&&hausBereit()){hp.amHaus=true;S.me.until=S.time+Math.round(rr2(40,80));
+    const P=PL[k],dir=P.door[1]>=P.y+P.h-1?1:-1;S.me.micro=[P.door[0]+rr2(-45,45),P.door[1]+dir*14];S.me.pose="look";
+    if(!offline)say(hp.min?"Weiter an meinem Haus: "+hp.titel+".":"Heute fange ich am Haus an: "+hp.titel+".");return}}
   const nurBauen=k==="werkstatt"&&S.vorhaben&&S.rust<15;S.me.rost=k==="werkstatt"&&!nurBauen;
   if(k==="werkstatt"&&S.vorhaben){S.me.until=S.time+Math.round(rr2(40,70));if(nurBauen){say(S.vorhaben.min?"Weiter an „"+S.vorhaben.titel+"“.":"Jetzt baue ich „"+S.vorhaben.titel+"“.");return}}
   if(p.cost&&!(k==="bowling"&&vereinsAbendFrei("bowling",S.id))){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n);stadtKasse(p.cost,S.name+": "+(KASSE[k]||p.n))}
@@ -852,7 +856,7 @@ function bauen(){
   }
   if(v.heuteTag!==S.day){v.heuteTag=S.day;v.heute=0}
   if(v.heute>=PRO_TAG){say("Genug für heute. Morgen baue ich weiter.");me.until=S.time;return}
-  v.min++;v.heute++;need("kreativ",24/60);need("bewegung",4/60);
+  v.min++;v.heute++;need("kreativ",24/60);need("bewegung",4/60);handwerkLernen(.0025);
   const st=Math.floor(vorhabenP()/25);
   if(st>v.schritt&&st<4){v.schritt=st;log("An „"+v.titel+"“ gebaut: "+st*25+" % fertig.");S.workRev=(S.workRev||0)+1}
   if(v.min>=v.ziel){vorhabenFertig();return}
@@ -876,6 +880,61 @@ function angekuendigt(){
   for(const t of texte){if(!/\b(bau\w*|gebaut)/i.test(t||""))continue;for(const k in BAUWORT)if(BAUWORT[k].test(t)){if(vorhabenStart(k,"","das hatte ich mir schon vorgenommen","angekuendigt")){log("Ich hatte angekündigt, so etwas zu bauen. Jetzt mache ich es wirklich.");return true}}}
   return false;
 }
+
+/* ================= Hausausbau (1.29.0) =================
+   Roboter verschönern ihr eigenes Haus: ein Ausbau nach dem anderen, Material kostet Münzen (geht in die Stadtkasse),
+   gearbeitet wird tagsüber am Haus. Größere Teile erst ab einer Handwerk-Stufe. Was er baut, wählt er nach Charakter.
+   Die Qualität (q, 0–1) ist das Handwerk beim Fertigwerden: ein Anfänger-Zaun steht schief, ein Meister-Zaun gerade. */
+const HAUSTEILE={
+  briefkasten:{n:"Briefkasten",mat:2,std:2,stufe:0,warum:"damit Post und Notizen einen Platz haben",t:{gesellig:1}},
+  namensschild:{n:"Namensschild",mat:2,std:2,stufe:0,warum:"damit jeder weiß, wer hier wohnt",t:{gesellig:1,mut:.5}},
+  blumenkaesten:{n:"Blumenkästen",mat:3,std:3,stufe:0,warum:"weil an meinen Fenstern etwas blühen soll",t:{ruhig:1,verspielt:.4}},
+  anstrich:{n:"Neuer Anstrich",mat:4,std:4,stufe:0,warum:"weil mein Haus eine eigene Farbe haben soll",t:{verspielt:1,mut:.5}},
+  fensterlaeden:{n:"Fensterläden",mat:4,std:4,stufe:1,warum:"weil Fensterläden ein Haus gemütlich machen",t:{ruhig:1}},
+  zaun:{n:"Gartenzaun",mat:5,std:5,stufe:1,warum:"damit mein Vorgarten einen Rahmen hat",t:{ruhig:.6,mut:.4}},
+  lichterkette:{n:"Lichterkette",mat:4,std:3,stufe:1,warum:"damit mein Haus abends leuchtet",t:{verspielt:.8,gesellig:.6}},
+  vordach:{n:"Vordach",mat:6,std:6,stufe:2,warum:"damit Besuch an der Tür im Trockenen steht",t:{gesellig:.8,ruhig:.4}},
+  schornstein:{n:"Schornstein",mat:5,std:5,stufe:2,warum:"weil ein Haus mit Schornstein nach Zuhause aussieht",t:{ruhig:.8}},
+  stockwerk:{n:"Zweites Stockwerk",mat:25,std:16,stufe:3,warum:"weil ich mehr Platz für meine Sachen und Gedanken will",t:{mut:1,neugier:.6}}
+};
+const HAUSNAMEN=()=>Object.entries(HAUSTEILE).map(([k,b])=>b.n+" (ab „"+STUFEN[b.stufe][1]+"“, "+b.mat+" Münzen)").join(", ");
+const HAUS_PRO_TAG=120;
+function haus(){return S.haus||(S.haus={teile:{},projekt:null})}
+function hausFarbe(){const t=S.traits;const P=t.verspielt>.6?["#d9a441","#6fa3c7","#c86f8a","#7fb07a"]:t.ruhig>.6?["#9db5a0","#c9b99a","#a9b8c4","#d4c4a8"]:t.gesellig>.6?["#c7744f","#d9a441","#b8836a"]:["#b9a58c","#9db5a0","#c7744f","#a9b8c4"];return rnd(P)}
+function hausMoeglich(){const h=haus(),st=handwerkStufe();return Object.keys(HAUSTEILE).filter(a=>!h.teile[a]&&HAUSTEILE[a].stufe<=st)}
+function hausProjektWaehlen(){
+  const h=haus();if(h.projekt||S.geldSorge)return false;const opts=hausMoeglich();if(!opts.length)return false;
+  const t=S.traits,w=opts.map(a=>{const b=HAUSTEILE[a];let v=.3;for(const k in b.t)v+=(t[k]||0)*b.t[k];return Math.max(.05,v)});
+  let r=Math.random()*w.reduce((x,y)=>x+y,0),a=opts[0];for(let i=0;i<opts.length;i++){r-=w[i];if(r<=0){a=opts[i];break}}
+  const b=HAUSTEILE[a];if(S.coins<b.mat+3)return false;
+  h.projekt={art:a,titel:b.n,mat:b.mat,ziel:b.std*60,min:0,bezahlt:false,start:stamp(),warum:b.warum,farbe:a==="anstrich"?hausFarbe():null};
+  log("Ich nehme mir vor, an meinem Haus zu bauen: "+b.n+", "+b.warum+".");think("Mein Haus soll schöner werden. Als Nächstes: "+b.n+".");S.workRev=(S.workRev||0)+1;return true}
+function hausP(){const p=haus().projekt;return p?Math.min(100,Math.floor(p.min/p.ziel*100)):0}
+function hausBereit(){const p=haus().projekt,h=hour();return!!p&&h>=9&&h<18&&!(p.heuteTag===S.day&&p.heute>=HAUS_PRO_TAG)&&(p.bezahlt||S.coins>=p.mat)}
+function hausArbeiten(){
+  const p=haus().projekt,me=S.me;if(!p)return;const h=hour();if(h<9||h>=18){me.until=Math.min(me.until,S.time);return}
+  if(!p.bezahlt){if(S.coins<p.mat){me.until=Math.min(me.until,S.time);return}
+    buchen(-p.mat,"Material für „"+p.titel+"“ am Haus");stadtKasse(p.mat,S.name+": Material für den Hausausbau");p.bezahlt=true;beep("coin");if(!offline)say("Material ist da. Ran ans Haus.")}
+  if(p.heuteTag!==S.day){p.heuteTag=S.day;p.heute=0}
+  if(p.heute>=HAUS_PRO_TAG){if(!offline)say("Genug am Haus für heute.");me.until=Math.min(me.until,S.time);return}
+  p.min++;p.heute++;need("kreativ",18/60);need("bewegung",6/60);handwerkLernen(.003);
+  const st=Math.floor(hausP()/25);if(st>(p.schritt||0)&&st<4){p.schritt=st;log("Am Haus gebaut („"+p.titel+"“): "+st*25+" % fertig.");S.workRev=(S.workRev||0)+1}
+  if(p.min>=p.ziel){hausFertig();return}
+  if(!offline&&Math.random()<.05)say(pickLine(["Noch ein Nagel.","Ist das gerade? Fast.","Gleich sieht das schön aus.","Leiter festhalten …","Das wird mein Haus."]));
+}
+function hausFertig(){
+  const h=haus(),p=h.projekt;h.projekt=null;const q=Math.round(handwerk()*100)/100;
+  h.teile[p.art]={q,tag:S.day,datum:stamp(),farbe:p.farbe||null};S.lastHausTag=S.day;
+  stolzSetzen("am eigenen Haus „"+p.titel+"“ gebaut","An meinem Haus ist jetzt „"+p.titel+"“ fertig!");
+  feel(.25,.2);setEx("excited",5000);anim("spin",1600);beep("love");if(!offline)say("Fertig: "+p.titel+". Mein Haus wird immer schöner.",6000);
+  log("Am Haus fertig: "+p.titel+(q<.15?". Ein bisschen schief ist es geworden, aber es ist meins.":q>=.6?". Das ist richtig sauber geworden.":".")+" Angefangen: "+p.start+".");
+  remember("haus-"+p.art,"Am eigenen Haus „"+p.titel+"“ gebaut",1);S.workRev=(S.workRev||0)+1;S.me.until=S.time+3;
+}
+function hausLage(){const h=haus(),fertig=Object.keys(h.teile).map(a=>HAUSTEILE[a]?HAUSTEILE[a].n:a),p=h.projekt;
+  return"Dein Handwerk: Stufe „"+STUFEN[handwerkStufe()][1]+"“ (Stufen: "+STUFEN.map(x=>x[1]).join(", ")+"). Es steigt mit jeder Bauarbeit: Baustelle, Reparaturen, Werkstatt, am eigenen Haus. "+
+    "An deinem Haus kannst du tagsüber (9–18 Uhr) selbst bauen, aber NUR diese Teile: "+HAUSNAMEN()+". "+
+    (fertig.length?"Schon fertig an deinem Haus: "+fertig.join(", ")+". ":"An deinem Haus hast du noch nichts ausgebaut. ")+
+    (p?"Gerade baust du am Haus: "+p.titel+", "+hausP()+" % fertig"+(p.bezahlt?"":", Material ("+p.mat+" Münzen) noch nicht gekauft")+".":"")}
 
 /* ================= Einstieg für Neue ================= */
 /* Beim ersten Besuch stellt sich der Roboter selbst vor. Dazu ein paar erste Aufgaben, damit
@@ -1538,8 +1597,16 @@ function stadtKasse(betrag,was){const st=stadt();st.kasse=Math.max(0,Math.round(
 /* Lohn aus der Stadtkasse; zahlt höchstens, was da ist. Gibt den gezahlten Betrag zurück. */
 function lohn(betrag,was){const st=stadt(),n=Math.min(betrag,Math.floor(st.kasse||0));if(n<=0)return 0;stadtKasse(-n,"Lohn an "+S.name+": "+was);buchen(n,"Lohn: "+was);return n}
 const handwerk=()=>(S.skill&&S.skill.handwerk)||0;
-function handwerkLernen(x){S.skill=S.skill||{};const vor=Math.floor(handwerk()*4);S.skill.handwerk=clamp(handwerk()+x,0,1);const nach=Math.floor(S.skill.handwerk*4);
-  if(nach>vor)log(["","Ich werde geschickter mit Werkzeug.","Handwerklich bin ich jetzt richtig geübt.","Man nennt mich inzwischen einen Handwerker."][Math.min(3,nach)]||"Ich bin jetzt ein Meister im Handwerk.")}
+/* Handwerk (0–1, intern) in denselben Stufen wie Sport (STUFEN auf 0–100). Lernen wird mit dem Können langsamer.
+   Steigt auf der Baustelle, bei Reparaturen, durch Fachbücher, in der Werkstatt und beim Ausbau am eigenen Haus. Sinkt nicht. */
+const handwerkK=()=>handwerk()*100;
+const handwerkStufe=()=>stufeVon(handwerkK());
+function handwerkLernen(x){S.skill=S.skill||{};if(S.skill.hwStufe==null)S.skill.hwStufe=handwerkStufe();
+  S.skill.handwerk=clamp(handwerk()+x*.12*(1-handwerk()*.85),0,1);   // langsam: Legende braucht Wochen
+  const st=handwerkStufe();if(st>S.skill.hwStufe){S.skill.hwStufe=st;const nm=STUFEN[st][1];
+    log("Im Handwerk bin ich jetzt „"+nm+"“. Jede Bauarbeit hat sich gelohnt.");remember("handwerk-"+st,"Handwerk: Stufe „"+nm+"“ erreicht",.8);
+    if(!offline)say(rnd(["Ich werde immer geschickter.","Das Werkzeug liegt mir jetzt gut in der Hand.","Im Handwerk bin ich jetzt "+nm+"."]),4000);
+    if(st>=2)stolzSetzen("im Handwerk die Stufe „"+nm+"“ erreicht","Im Handwerk bin ich jetzt "+nm+"!")}}
 
 /* ---------- Besucher ---------- */
 const GASTNAMEN=["Pim","Lova","Taro","Nell","Kobi","Ivo","Mila","Fenn","Juna","Odo","Rika","Bert"],GASTORTE=["Talheim","Kupferberg","Seewinkel","Altmühl","Zinnstadt","Lindau am Draht"];
@@ -2264,6 +2331,8 @@ function minute(){
   else if(me.state==="at"){
     if(istNacht(h)&&!S.game){if(me.place!==S.home){if(S.time<me.until-1)me.until=S.time}else if(me.until>S.time+15)me.until=S.time+15}
     if(me.place==="werkstatt"&&S.vorhaben&&S.time<me.until)bauen();
+    if(me.place===S.home&&S.haus&&S.haus.projekt&&S.haus.projekt.amHaus&&S.time<me.until)hausArbeiten();
+    if(!(S.haus&&S.haus.projekt)&&S.time%60===17&&hour()>=8&&hour()<17&&Math.random()<.2)hausProjektWaehlen();
     if(S.time>=me.until&&!S.game){finish(me.place);if(me.state==="at")decide()}
     else if(zwischenFaellig()){aiZwischen()}
     else{
@@ -2530,6 +2599,7 @@ Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körp
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
 ${buchLage()}
 ${bauLage()}
+${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()}
 ${weltRegeln()}
@@ -3149,7 +3219,7 @@ function publicView(viewerId){
     robots.push({id,name:S.name,owner:S.owner||"",cfg:S.cfg,home:S.home,x:Math.round(me.x),y:Math.round(me.y),place:me.state==="walk"?me.target:me.place,state:me.state,hidden:!!me.hidden||me.state==="trip",moving:me.state==="walk"||!!me.micro,pose:me.pose||null,talk:Date.now()<(S.fx.talkUntil||0),umb:!!(W.weather.rain&&S.items.includes("Regenschirm")&&!me.hidden),toy:S.game&&S.game.kind==="zuspiel"?{k:"ball",x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.from.map(Math.round),age:Date.now()-S.game.t,carry:false}:S.game&&(S.game.kind==="ball"||S.game.kind==="stock")?{k:S.game.toy,x:Math.round(S.game.x),y:Math.round(S.game.y),from:S.game.home.map(Math.round),age:Date.now()-S.game.t,carry:!!S.game.carry}:null,
       ex:curEx(),mood:moodLabel(),doing:doingText(),dirt:Math.round(S.dirt),rust:Math.round(S.rust),stickers:S.stickers,scratches:S.scratches,traits:traitWords(S.traits),
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
-      vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),
+      vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),handwerk:{stufe:STUFEN[handwerkStufe()][1],k:Math.round(handwerkK()),i:handwerkStufe()},haus:{teile:Object.fromEntries(Object.entries((S.haus||{}).teile||{}).map(([a,x])=>[a,{q:x.q,farbe:x.farbe||null,n:(HAUSTEILE[a]||{}).n||a}])),projekt:S.haus&&S.haus.projekt?{art:S.haus.projekt.art,titel:S.haus.projekt.titel,p:hausP(),material:!!S.haus.projekt.bezahlt,dran:!!S.haus.projekt.amHaus&&S.me.place===S.home&&S.me.state==="at"}:null},
       ziele:ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100)})),wuensche:wuensche().map(w=>({titel:w.titel,warum:w.warum})),stadtWuensche:(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n),
       trikot:trikotVon(id,me),chor:(chorPos(id)||{}).rolle||null,sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),trikot:W.stadt?trikotVon(n.name,n):null,chor:(chorPos(n.name)||{}).rolle||null,bub:bubbleFor(n.name,viewerId)}));
