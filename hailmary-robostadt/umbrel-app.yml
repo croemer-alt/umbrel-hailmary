@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.16"
+version: "1.30.17"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Mehr Platz für die Stadt am Handy: Der Knopf „Umbauen“ steht jetzt im Reiter „Leben“ unter „Persönlichkeit“. Die Kopfzeile mit Name, Uhrzeit, Ton und Hilfe passt am Handy in eine Zeile, die 3D-Ansicht ist dadurch deutlich höher."
+releaseNotes: "Im Reiter „Leben“ unter „Am Körper“ überlappen lange Aufkleber-Texte nicht mehr das Wort „Aufkleber“, sie brechen jetzt sauber um."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
