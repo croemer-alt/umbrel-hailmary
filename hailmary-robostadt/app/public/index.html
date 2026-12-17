@@ -1486,6 +1486,17 @@ function zielInfo(r){let h="";if(r.sport){const b=Object.values(r.sport).filter(
 function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
   if(v)h+=`<p><b>Vorhaben:</b> „${esc(v.titel)}“ bauen</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${v.p}%;background:var(--acc2)"></i></div><b>${v.p}</b></div>`+(v.material?"":`<p class="note">Spart noch für das Material.</p>`);
   if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;return h}
+/* Verein auf der Gebäude-Karte (1.27.1): Trainings- und Turnierzeiten, Mannschaft mit Können */
+function vereinInfo(k){const v=WD&&WD.stadt&&(WD.stadt.vereine||[]).find(x=>x.ort===k);const p=PL[k];
+  if(k!=="bowling"&&!v)return"";
+  const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"";
+  let h=`<p><b>${esc(v?v.name:"Bowlingmannschaft")}</b>${v?" · gegründet von "+esc(v.gruender)+" am "+esc(v.seit):""}</p>`;
+  h+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
+  h+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`;
+  if(!v)return h+`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf Bowling hat, gründet sie.</p>`;
+  h+=`<p><b>Mannschaft (${v.mitglieder.length}):</b></p>`+v.mitglieder.map(m=>`<div class="row"><span style="font-size:13px">${esc(m.name)}${m.npc?" (Nachbar)":""}: ${esc(m.stufe)}${m.siege?" · "+m.siege+(m.siege>1?" Siege":" Sieg"):""}</span><div class="bar"><i style="width:${m.k}%;background:var(--acc)"></i></div><b>${m.k}</b></div>`).join("");
+  const s=v.spiele&&v.spiele[0];if(s)h+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
+  return h}
 function openCard(k){
   const p=PL[k];cardK=k;const owner=WD.robots.find(r=>r.home===k);
   $("cTitle").textContent=p.home?(owner?owner.name+"s Zuhause":"Wohnhaus"):p.n;
@@ -1505,7 +1516,7 @@ function openCard(k){
   if(p.bau&&WD.stadt&&WD.stadt.bau){const b=WD.stadt.bau;rows.splice(0,rows.length-1,"Hier entsteht gemeinsam: "+b.titel+". Gebaut zu "+b.p+" %, gespendet "+b.muenzen+" von "+b.muenzZiel+" Münzen.","Gestartet von Bürgermeister "+b.von+"."+(b.platzGrund?" Den Platz hat er ausgesucht: "+b.platzGrund+".":"")+" Jeder Roboter kann hier helfen (8 bis 18 Uhr) und Münzen spenden.",...(b.helfer.length?["Helfer bisher: "+b.helfer.slice(0,6).map(h=>h.name).join(", ")]:[]))}
   else if(p.stadt){rows.splice(0,rows.length-(p.cost?3:2),(p.info||"")+" Von allen gemeinsam gebaut.",...(Object.keys(p.fill||{}).length?["Gut für: "+Object.keys(p.fill).map(q=>NEEDS[q][0]).join(", ")]:[]))}
   if(k==="platz"&&WD.stadt){const st=WD.stadt;if(st.fest)rows.unshift("Gerade ist Stadtfest!");if(st.wahl)rows.push("Wahl "+(st.wahl.heute?"heute":"am "+st.wahl.datum)+" um 18 Uhr. Kandidaten: "+(st.wahl.kandidaten.map(x=>x.name).join(", ")||"noch niemand")+". Die Reden gibt es vor dem Rathaus.");else if(st.amt)rows.push("Bürgermeister: "+st.amt.name+". Stadtfest am "+st.amt.fest+".")}
-  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner)+zielInfo(owner):"");
+  $("cBody").innerHTML=rows.map(r=>`<p>${esc(r)}</p>`).join("")+(p.home&&owner?bauInfo(owner)+zielInfo(owner):"")+vereinInfo(k);
   if(S&&k===S.home&&S.einstieg&&!(S.einstieg.done||{}).haus)api("/api/action",{type:"gesehen",what:"haus"}).catch(()=>{});
   $("cGo").hidden=!S||!(PUBLIC.includes(k)||k===S.home);if(S)$("cGo").textContent=k===S.home?"Nach Hause bitten":"Vorschlagen";$("card").hidden=false;
 }
