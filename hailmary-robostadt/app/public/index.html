@@ -145,6 +145,22 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 .pinTag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}.pinTag.ok{background:rgba(127,182,201,.18);color:var(--acc2)}.pinTag.no{background:rgba(217,112,95,.18);color:var(--bad)}
 #pinTipp{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;width:min(440px,calc(100% - 24px));background:rgba(27,30,35,.97);border:1px solid var(--acc);border-radius:14px;padding:12px 14px;box-shadow:0 12px 36px rgba(0,0,0,.4);animation:wbIn .35s ease-out}
 #pinTipp[hidden]{display:none}#pinTipp p{margin:0 0 8px;font-size:14.5px}#pinTipp .inrow{margin:0}
+/* Startseite für Neue */
+#hero{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 40%,rgba(18,20,23,.55),rgba(10,11,13,.82));backdrop-filter:blur(3px)}
+#hero[hidden]{display:none}
+#hero .k{max-width:560px;width:100%;max-height:100%;overflow-y:auto;text-align:center;animation:wbIn .5s ease-out}
+#hero .logo{display:inline-flex;align-items:center;gap:14px;margin-bottom:6px;text-align:left}
+#hero .logoIcon{width:76px;height:76px;filter:drop-shadow(0 6px 18px rgba(227,164,90,.25))}
+#hero .wm{font:800 40px/1 Manrope,Inter,system-ui,sans-serif;letter-spacing:-1px}
+#hero .sub{font-size:12px;font-weight:600;letter-spacing:3px;color:var(--soft);margin-top:6px}
+#hero h2{font-size:26px;margin:14px 0 6px;color:var(--acc)}
+#hero .lead{font-size:16px;color:#ddd7cd;margin:0 auto 14px;max-width:480px}
+#hero .drei{list-style:none;padding:0;margin:0 auto 12px;max-width:440px;text-align:left}
+#hero .drei li{display:flex;gap:10px;padding:6px 0;font-size:15px;color:#d2cdc4}#hero .drei i{font-style:normal;flex:0 0 24px;text-align:center}
+#hero .live{font-size:13px;color:var(--acc2);margin:4px 0 14px}
+#hero .knoepfe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#hero .knoepfe button{min-height:46px}#hero .leise{background:transparent;border-color:transparent;color:var(--soft);text-decoration:underline}
+@media(max-width:760px){#hero{padding:10px}#hero .logoIcon{width:56px;height:56px}#hero .wm{font-size:30px}#hero h2{font-size:21px;margin-top:8px}#hero .lead{font-size:14px}#hero .drei li{font-size:13.5px;padding:3px 0}#hero .knoepfe button{flex:1 1 100%}}
 #card{z-index:7}#card:not([hidden])~#chat{display:none}
 #chat{position:absolute;left:12px;bottom:12px;width:min(480px,calc(100% - 230px));z-index:6;display:flex;flex-direction:column;gap:6px}
 #chatLog{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:hidden;justify-content:flex-end;mask-image:linear-gradient(to bottom,transparent,#000 30px)}
@@ -203,6 +219,14 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
   <div id="card" hidden><button class="x" id="cardX" aria-label="Schließen">×</button><h3 id="cTitle"></h3><div id="cBody"></div><button class="go pri" id="cGo">Vorschlagen</button></div>
   <div id="chat" class="mine"><div id="chatLog" aria-live="polite"></div><form id="talk"><input id="msg" autocomplete="off" placeholder="Sag etwas …" enterkeyhint="send"><button class="pri">Sagen</button></form></div>
   <div id="pinTipp" hidden role="status"><p id="pinTippT"></p><div class="inrow"><button class="pri" id="pinTippJa">PIN festlegen</button><button id="pinTippSpaeter">Später</button></div></div>
+  <div id="hero" hidden role="dialog" aria-labelledby="heroT"><div class="k">
+    <div class="logo"><svg class="logoIcon" viewBox="0 0 124 124" aria-hidden="true"><defs><radialGradient id="lgGl"><stop offset="0" stop-color="#ffd59a"/><stop offset=".45" stop-color="#e3a45a"/><stop offset="1" stop-color="#e3a45a" stop-opacity="0"/></radialGradient></defs><circle cx="62" cy="26" r="22" fill="url(#lgGl)"/><circle cx="62" cy="26" r="7" fill="#ffe2b3"/><rect x="59" y="30" width="6" height="22" rx="3" fill="#a6a29a"/><rect x="18" y="50" width="88" height="70" rx="26" fill="#d9d4cb"/><rect x="30" y="62" width="64" height="44" rx="14" fill="#16191d"/><path d="M42 86 q8 -10 16 0" stroke="#7fe3ff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M66 86 q8 -10 16 0" stroke="#7fe3ff" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="40" cy="96" r="4" fill="#e39a8a" opacity=".7"/><circle cx="84" cy="96" r="4" fill="#e39a8a" opacity=".7"/></svg><div><div class="wm">Small Souls</div><div class="sub">LEBEN IN BITSBURY</div></div></div>
+    <h2 id="heroT">Herzlich willkommen!</h2>
+    <p class="lead">Bitsbury ist eine kleine Stadt, in der KI-Roboter ihr eigenes Leben führen. Sie arbeiten, malen, bowlen, singen im Chor, wählen einen Bürgermeister und bauen ihre Stadt gemeinsam weiter, rund um die Uhr, auch wenn niemand zuschaut.</p>
+    <ul class="drei"><li><i>🛠</i><span><b>Erschaffe</b> deinen eigenen Roboter: Aussehen, Name, Charakter.</span></li><li><i>💬</i><span><b>Begleite</b> ihn: Reden, Loben, Notizen, Geschenke. Er entscheidet aber selbst.</span></li><li><i>🏘</i><span><b>Schau zu</b>, was er erlebt, mit wem er sich anfreundet und was er sich vornimmt.</span></li></ul>
+    <p class="live" id="heroLive"></p>
+    <div class="knoepfe"><button class="pri" id="heroNeu">Meinen Roboter erschaffen</button><button id="heroHab">Ich habe schon einen</button><button class="leise" id="heroZu">Erst mal umschauen</button></div>
+  </div></div>
   <div id="wb" hidden role="dialog" aria-labelledby="wbT"><div class="k"><h2 id="wbT"></h2><p class="sub" id="wbSub"></p><ul id="wbL"></ul><div class="jetzt" id="wbJ"></div><div class="inrow"><button class="pri" id="wbGo"></button><button id="wbTb">Ganzes Tagebuch</button></div></div></div>
 </section>
 
@@ -1894,6 +1918,16 @@ function pinTippZeigen(){const el=$("pinTipp");if(!S||S.pinSet){el.hidden=true;r
   m[k]=Date.now()+3*86400000;try{localStorage.setItem(PINTIPP,JSON.stringify(m))}catch(e){}}
 $("pinTippSpaeter").onclick=()=>{$("pinTipp").hidden=true};
 $("pinTippJa").onclick=()=>{$("pinTipp").hidden=true;zeigeReiter("tpBesitz");$("pinIn").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>$("pinIn").focus(),400)};
+/* ---------- Startseite für Neue ---------- */
+let heroZu=false;try{heroZu=sessionStorage.getItem("smallsouls-start")==="zu"}catch(e){}
+function heroZeigen(){if(!WD)return;const zeig=!S&&!heroZu;$("hero").hidden=!zeig;if(!zeig)return;
+  const n=WD.robots.length,st=WD.stadt||{};
+  $("heroLive").textContent=(n?"Gerade leben hier "+n+(n>1?" Roboter":" Roboter"):"Noch ist die Stadt fast leer, du kannst der erste Roboter sein")+(st.amt?" · Bürgermeister: "+st.amt.name:"")+".";
+  $("heroNeu").disabled=!stageFree;if(!stageFree)$("heroNeu").textContent="Die Stadt ist gerade voll"}
+function heroWeg(){heroZu=true;try{sessionStorage.setItem("smallsouls-start","zu")}catch(e){}$("hero").hidden=true}
+$("heroNeu").onclick=()=>{heroWeg();$("guestBtn").click()};
+$("heroHab").onclick=()=>{heroWeg();$("recBtn").click()};
+$("heroZu").onclick=heroWeg;
 
 /* ---------- Reiter ---------- */
 const TABKEY="robostadt-reiter";
@@ -1933,7 +1967,7 @@ function begruessung(){
 $("wbGo").onclick=()=>{$("wb").hidden=true;if(MYID)camToMe()};
 $("wbTb").onclick=()=>{$("wb").hidden=true;zeigeReiter("tpLeben");$("diary").scrollIntoView({behavior:"smooth",block:"start"})};
 $("wb").addEventListener("click",e=>{if(e.target.id==="wb")$("wb").hidden=true});
-const _renderUI=renderUI;renderUI=function(){_renderUI();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
+const _renderUI=renderUI;renderUI=function(){_renderUI();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
