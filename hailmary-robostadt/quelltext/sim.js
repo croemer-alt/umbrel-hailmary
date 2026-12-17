@@ -1849,9 +1849,11 @@ function displayNachrichten(){const st=stadt(),z=[];
   return z.length?{art:"nachrichten",kopf:"Stadtnachrichten",zeilen:z.slice(0,4)}:null}
 function displayBuergermeister(){const st=stadt(),a=st.amt;if(!a)return null;
   return{art:"buergermeister",kopf:st.wahlfeier?"Neuer Bürgermeister":"Unser Bürgermeister",feier:!!st.wahlfeier,id:a.id,name:a.name,stimmen:a.stimmen||0,von:a.von||0,versprechen:VB(a.versprechen).n,fest:a.festDatum||"",bis:a.bisDatum||""}}
-function displayWillkommen(){const neu=Object.values(W.robots).filter(b=>b.createdAt&&Date.now()-b.createdAt<3*864e5).map(b=>b.name);
+/* Neueste zuerst (seit 1.27.1): vorher stand die älteste Ankunft vorn und neue Namen fielen hinten ab. */
+function displayWillkommen(){const alle=Object.values(W.robots).filter(b=>b.createdAt&&Date.now()-b.createdAt<2*864e5).sort((a,b)=>b.createdAt-a.createdAt);
+  const neu=alle.slice(0,4).map(b=>b.name),mehr=Math.max(0,alle.length-4);
   const gs=gaeste().map(g=>g.name).slice(0,3);
-  if(!neu.length&&!gs.length)return null;return{art:"willkommen",kopf:"Willkommen",neu,gaeste:gs}}
+  if(!neu.length&&!gs.length)return null;return{art:"willkommen",kopf:"Willkommen",neu,mehr,gaeste:gs}}
 function displayFolien(){{const L=W.stadt&&W.stadt.sportLive;if(L)return[displayLive(L)]}
   if(displayCache.f&&Date.now()-displayCache.t<20000)return displayCache.f;
   const sp=displaySport();
