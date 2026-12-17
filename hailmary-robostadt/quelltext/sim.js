@@ -961,7 +961,11 @@ function hausLage(){const h=haus(),fertig=Object.keys(h.teile).map(a=>HAUSTEILE[
   return"Dein Handwerk: Stufe „"+STUFEN[handwerkStufe()][1]+"“ (Stufen: "+STUFEN.map(x=>x[1]).join(", ")+"). Es steigt mit jeder Bauarbeit: Baustelle, Reparaturen, Werkstatt, am eigenen Haus. "+
     "An deinem Haus kannst du tagsüber (9–18 Uhr) selbst bauen, aber NUR diese Teile: "+HAUSNAMEN()+". "+
     (fertig.length?"Schon fertig an deinem Haus: "+fertig.join(", ")+". ":"An deinem Haus hast du noch nichts ausgebaut. ")+
-    (p?"Gerade baust du am Haus: "+p.titel+", "+hausP()+" % fertig"+(p.bezahlt?"":", Material ("+p.mat+" Münzen) noch nicht gekauft")+".":"")}
+    (p?"Gerade baust du am Haus: "+p.titel+", "+hausP()+" % fertig"+(p.bezahlt?"":", Material ("+p.mat+" Münzen) noch nicht gekauft")+". ":"")+
+    andereHaeuser()}
+function andereHaeuser(){const z=[];for(const id in W.robots){const b=W.robots[id];if(b.id===S.id)continue;const t=Object.keys((b.haus&&b.haus.teile)||{}).map(a=>HAUSTEILE[a]?HAUSTEILE[a].n:a),pj=b.haus&&b.haus.projekt;
+    if(t.length||pj)z.push(b.name+": "+(t.length?t.join(", "):"noch nichts")+(pj?" (baut gerade: "+pj.titel+")":""))}
+  return z.length?"An den Häusern der anderen: "+z.slice(0,10).join("; ")+".":""}
 
 /* ================= Einstieg für Neue ================= */
 /* Beim ersten Besuch stellt sich der Roboter selbst vor. Dazu ein paar erste Aufgaben, damit
@@ -1134,7 +1138,7 @@ const TAGFMT=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long",day:"nu
 const datumIn=d=>TAGFMT.format(new Date(Date.now()+d*86400000));
 const STADTBAU={
   lesesaal:{n:"Lesesaal",akk:"einen Lesesaal",typ:"haus",fill:{neugier:30,ruhe:10},open:[8,22],dur:[30,60],col:"#a89c86",ht:5.5,muenzen:20,arbeit:480,warum:"weil die Bibliothek abends schon zu hat",doing:"liest im Lesesaal",at:"im Lesesaal",go:"in den Lesesaal",tat:"Lesen im Lesesaal",info:"Länger offen als die Bibliothek, bis 22 Uhr."},
-  abendcafe:{n:"Abendcafé",name:"The Rusty Cog",akk:"ein Abendcafé",typ:"haus",fill:{gesell:24,akku:20},open:[16,22],dur:[25,45],cost:1,col:"#7a5a48",ht:4.5,muenzen:22,arbeit:420,warum:"weil man abends kaum jemanden trifft",doing:"sitzt im Abendcafé The Rusty Cog",at:"im Abendcafé „The Rusty Cog“",go:"ins Abendcafé",tat:"Abends ins Café",info:"Das Abendcafé der Stadt, ein Pub namens „The Rusty Cog“: Treffpunkt am Abend, 16 bis 22 Uhr."},
+  abendcafe:{n:"Abendcafé",name:"The Rusty Cog",aussehen:"ein Pub: dunkelgrüne Holzfront, goldene Schrift „The Rusty Cog“ über der Tür, Wirtshausschild mit Ölkanne und dem Wort „Abendcafé“, zwei Wandlaternen, Sprossenfenster, die abends warm leuchten, Fässer an der Tür und als Stehtische",akk:"ein Abendcafé",typ:"haus",fill:{gesell:24,akku:20},open:[16,22],dur:[25,45],cost:1,col:"#7a5a48",ht:4.5,muenzen:22,arbeit:420,warum:"weil man abends kaum jemanden trifft",doing:"sitzt im Abendcafé The Rusty Cog",at:"im Abendcafé „The Rusty Cog“",go:"ins Abendcafé",tat:"Abends ins Café",info:"Das Abendcafé der Stadt, ein Pub namens „The Rusty Cog“: Treffpunkt am Abend, 16 bis 22 Uhr."},
   sternwarte:{n:"Sternwarte",akk:"eine Sternwarte",typ:"haus",fill:{neugier:30,ruhe:12},open:[17,22],dur:[30,50],col:"#8c94a0",ht:6.5,muenzen:26,arbeit:540,warum:"weil man die Sterne abends nicht richtig sehen kann",doing:"schaut durchs Fernrohr der Sternwarte",at:"in der Sternwarte",go:"zur Sternwarte",tat:"Sterne ansehen",info:"Abends von 17 bis 22 Uhr den Himmel ansehen."},
   spielplatz:{n:"Spielplatz",akk:"einen Spielplatz",typ:"frei",fill:{bewegung:38,gesell:10},open:[7,21],dur:[25,45],col:"#7d8a5a",ht:0,muenzen:18,arbeit:420,warum:"weil es im Park nichts zum Toben gibt",doing:"tobt auf dem Spielplatz",at:"auf dem Spielplatz",go:"zum Spielplatz",tat:"Toben",info:"Schaukel, Rutsche und Sandkasten."},
   buehne:{n:"Bühne",akk:"eine Bühne",typ:"frei",fill:{gesell:20,kreativ:24},open:[10,22],dur:[25,45],col:"#6b5340",ht:0,muenzen:22,arbeit:480,warum:"damit man zeigen kann, was man gemacht hat",doing:"steht auf der Bühne",at:"auf der Bühne",go:"zur Bühne",tat:"Auftreten",info:"Hier tragen Roboter vor, was sie gemacht haben."},
@@ -1802,7 +1806,7 @@ function stadtLage(){
   if(a)out.push(a.id===S.id?"DU bist Bürgermeister (bis "+a.bisDatum+"). Du kannst Streit schlichten, rufst am "+a.festDatum+" ein Stadtfest aus und hast "+VB(a.versprechen).akk+" versprochen.":"Bürgermeister ist "+a.name+" (bis "+a.bisDatum+").");
   if(w)out.push("Bürgermeisterwahl "+wahlWann(w)+(wahlWann(w).startsWith("am ")?"":" ("+w.datum+")")+" um 18 Uhr. Kandidaten: "+(w.kandidaten.map(k=>k.name+" (verspricht "+VB(k.versprechen).akk+")").join(", ")||"noch niemand")+"."+(w.kandidaten.some(k=>k.id===S.id)?" Du kandidierst selbst.":""));
   if(b)out.push("Gemeinsamer Bau: "+b.titel+", "+Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100))+" % gebaut, "+b.muenzen+" von "+b.muenzZiel+" Münzen gespendet. Du kannst an der Baustelle (Schlüssel bau) helfen.");
-  if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>g.titel).join(", ")+".");
+  if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>{const b=STADTBAU[g.art]||{};return g.titel+(b.name?" „"+b.name+"“":"")+(b.aussehen?" ("+b.aussehen+")":"")}).join(", ")+".");
   const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
   if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
   try{out.push(sportLage())}catch(e){}
