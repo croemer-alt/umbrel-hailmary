@@ -398,7 +398,7 @@ const PL={
   kino:{n:"Kino",x:1010,y:300,w:220,h:170,door:[1120,470],fill:{neugier:26,ruhe:14},dur:[90,120],open:[14,23],cost:4,inside:true,col:"#30343b",ht:8.5},
   restaurant:{n:"Restaurant",x:1310,y:300,w:250,h:170,door:[1435,470],fill:{akku:75,gesell:14},dur:[25,45],open:[8,22],cost:3,col:"#8a4a3b",ht:6.5},
   park:{n:"Park",area:[90,680,390,250],door:[285,930],fill:{ruhe:16,bewegung:34},dur:[30,60],open:[6,22],spots:[[300,770],[350,820],[270,880],[410,800],[330,895],[240,735],[400,740]]},
-  platz:{n:"Dorfplatz",area:[790,650,140,250],door:[850,650],fill:{gesell:16,ruhe:5},dur:[15,35],open:[6,23]},
+  platz:{n:"Dorfplatz",area:[790,650,195,250],door:[850,650],fill:{gesell:16,ruhe:5},dur:[15,35],open:[6,23]},
   atelier:{n:"Atelier",x:540,y:740,w:200,h:160,door:[640,900],fill:{kreativ:42},dur:[40,70],open:[7,21],col:"#c4c1b9",ht:6},
   markt:{n:"Markt",x:1000,y:780,w:270,h:120,door:[1135,900],fill:{gesell:22,neugier:8},dur:[20,40],open:[8,18]},
   bowling:{n:"Bowlingbahn",x:1320,y:740,w:240,h:160,door:[1440,900],fill:{bewegung:36,gesell:18},dur:[30,50],open:[15,23],cost:2,col:"#584a63",ht:5.5},
@@ -768,8 +768,9 @@ function buildWorld(){
   [[140,720],[440,715],[452,896],[126,906],[330,700],[460,800]].forEach(([x,y])=>{const p=P3(x,y);tree(p[0],p[1],1)});
   bench(...P3(330,745),0);bench(...P3(395,885),Math.PI);
   // Dorfplatz
-  const[qx,qz]=P3(860,775);const plz=new T3.Mesh(new T3.PlaneGeometry(7,12.5),mat("#a39d92"));plz.rotation.x=-Math.PI/2;plz.position.set(qx,.04,qz);plz.receiveShadow=true;scene.add(plz);
-  const[fx,fz]=P3(860,780);cyl(2.2,2.3,.5,mat("#8b857a"),fx,.25,fz,28);const fw=new T3.Mesh(new T3.CircleGeometry(1.95,28),new T3.MeshStandardMaterial({color:"#557b8a",roughness:.1,metalness:.2}));fw.rotation.x=-Math.PI/2;fw.position.set(fx,.52,fz);scene.add(fw);cyl(.25,.35,1.8,mat("#8b857a"),fx,.9,fz,12);
+  const[qx,qz]=P3(887.5,775);const plz=new T3.Mesh(new T3.PlaneGeometry(9.75,12.5),mat("#a39d92"));plz.rotation.x=-Math.PI/2;plz.position.set(qx,.04,qz);plz.receiveShadow=true;scene.add(plz);
+  const[fx,fz]=P3(850,760);cyl(2.2,2.3,.5,mat("#8b857a"),fx,.25,fz,28);const fw=new T3.Mesh(new T3.CircleGeometry(1.95,28),new T3.MeshStandardMaterial({color:"#557b8a",roughness:.1,metalness:.2}));fw.rotation.x=-Math.PI/2;fw.position.set(fx,.52,fz);scene.add(fw);cyl(.25,.35,1.8,mat("#8b857a"),fx,.9,fz,12);
+  buehneBau();
   bench(...P3(820,885),Math.PI);bench(...P3(905,690),0);
   // Gebäude
   for(const k in PL){if(PL[k].area||k==="markt")continue;const b=building(k);
@@ -812,6 +813,17 @@ function buildWorld(){
   ray=new T3.Raycaster();
   festDeko();buildSky();
 }
+/* Feste Bühne am Dorfplatz (rechter Rand, x 935–980, y 700–830), Front nach Westen zum Platz. */
+let buehneLichter=[];
+function buehneBau(){
+  const[cx,cz]=P3(957.5,765),W_=45/20,L=130/20,holz=mat("#6b4e36",{roughness:.8}),dunkel=mat("#2b2d30",{metalness:.4,roughness:.5});
+  box(W_,.5,L,holz,cx,.25,cz);                                   // Podest
+  box(.5,.25,1.8,holz,cx-W_/2-.25,.125,cz);                         // Stufe vorn
+  box(.12,3.2,L,mat("#7a2f2a",{roughness:.9}),cx+W_/2-.06,2.1,cz);      // Rückwand (Vorhang)
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>cyl(.07,.07,3.4,dunkel,cx+sx*(W_/2-.1),2.2,cz+sz*(L/2-.1),8));
+  box(W_+.2,.12,L+.2,mat("#e8e1d4",{roughness:.9}),cx,3.9,cz);      // Sonnensegel
+  for(let i=0;i<6;i++){const m=new T3.MeshStandardMaterial({color:"#fff3d6",emissive:"#ffd08a",emissiveIntensity:0});const l=new T3.Mesh(new T3.SphereGeometry(.12,10,8),m);l.position.set(cx-W_/2+.15,3.75,cz-L/2+.6+i*(L-1.2)/5);scene.add(l);lampMats.push(m);buehneLichter.push(m)}
+}
 /* Wimpelketten und Lichter: am Dorfplatz während des Stadtfests, vor dem Rathaus während der Wahlfeier. */
 let festG=null,feierG=null;
 function wimpelKette(ecken,zu){
@@ -826,7 +838,7 @@ function wimpelKette(ecken,zu){
   g.visible=false;scene.add(g);return g;
 }
 function festDeko(){
-  festG=wimpelKette([[795,655],[925,655],[925,895],[795,895]],true);
+  festG=wimpelKette([[795,655],[980,655],[980,895],[795,895]],true);
   // Vor dem Rathaus: Kette über dem Vorplatz, von Ecke zu Ecke, die Treppe bleibt frei.
   feierG=wimpelKette([[1020,664],[1030,618],[1240,618],[1250,664]],false);
 }

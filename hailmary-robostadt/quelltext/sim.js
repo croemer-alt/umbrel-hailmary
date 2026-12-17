@@ -53,7 +53,7 @@ const PL={
   kino:{n:"Kino",x:1010,y:300,w:220,h:170,door:[1120,470],fill:{neugier:26,ruhe:14},dur:[90,120],open:[14,23],cost:4,inside:true,col:"#30343b",ht:8.5},
   restaurant:{n:"Restaurant",x:1310,y:300,w:250,h:170,door:[1435,470],fill:{akku:75,gesell:14},dur:[25,45],open:[8,22],cost:3,col:"#8a4a3b",ht:6.5},
   park:{n:"Park",area:[90,680,390,250],door:[285,930],fill:{ruhe:16,bewegung:34},dur:[30,60],open:[6,22],spots:[[300,770],[350,820],[270,880],[410,800],[330,895],[240,735],[400,740]]},
-  platz:{n:"Dorfplatz",area:[790,650,140,250],door:[850,650],fill:{gesell:16,ruhe:5},dur:[15,35],open:[6,23]},
+  platz:{n:"Dorfplatz",area:[790,650,195,250],door:[850,650],fill:{gesell:16,ruhe:5},dur:[15,35],open:[6,23]},
   atelier:{n:"Atelier",x:540,y:740,w:200,h:160,door:[640,900],fill:{kreativ:42},dur:[40,70],open:[7,21],col:"#c4c1b9",ht:6},
   markt:{n:"Markt",x:1000,y:780,w:270,h:120,door:[1135,900],fill:{gesell:22,neugier:8},dur:[20,40],open:[8,18]},
   bowling:{n:"Bowlingbahn",x:1320,y:740,w:240,h:160,door:[1440,900],fill:{bewegung:36,gesell:18},dur:[30,50],open:[15,23],cost:2,col:"#584a63",ht:5.5},
@@ -98,7 +98,12 @@ const center=k=>{const p=PL[k];return p.area?[p.area[0]+p.area[2]/2,p.area[1]+p.
 function standPoint(k){const p=PL[k];
   if(p.stand){const a=p.stand;return[rr2(a[0],a[2]),rr2(a[1],a[3])]}
   if(p.spots)return rnd(p.spots).map(v=>v+rr2(-14,14));
-  if(k==="platz"){const a=rr2(0,Math.PI*2);return[860+Math.cos(a)*60,780+Math.sin(a)*70]}
+  if(k==="platz"){
+    // Dorfplatz (x 790–985): Brunnen links (850,760), Bühne rechts (x 935–980, y 700–830).
+    // Beim Stadtfest stehen alle vor der Bühne, sonst irgendwo auf dem Platz, nie im Brunnen oder auf der Bühne.
+    if(W.stadt&&W.stadt.fest)return[rr2(880,925),rr2(705,825)];
+    for(let i=0;i<12;i++){const x=rr2(805,925),y=rr2(665,885);if(Math.hypot(x-850,y-760)>52)return[x,y]}
+    return[880,860]}
   if(k==="markt")return[rr2(1015,1255),rr2(905,928)];
   if(p.door[1]>=1000)return[p.door[0]+rr2(-40,40),p.door[1]-rr2(10,30)];
   if(p.door[1]<300)return[p.door[0]+rr2(-30,30),p.door[1]+rr2(18,40)];
@@ -699,8 +704,8 @@ function metBy(b,other){
 /* ================= Leben am Ort ================= */
 const STAY=Math.min(1,Math.max(.1,+(process.env.STAY_FACTOR||.4)));   // Besuche kürzer als im Prototyp
 const MEET_GAP=90;                                                   // Minuten bis zum nächsten Gespräch mit demselben
-const BENCH={park:[[330,762],[395,902]],platz:[[820,902],[905,707]]};
-const LOOK={park:[[285,820],[250,790],[320,850]],platz:[[860,780]],markt:[[1060,890],[1135,890],[1210,890]]};
+const BENCH={park:[[330,762],[395,902]],platz:[[820,902],[905,690]]};
+const LOOK={park:[[285,820],[250,790],[320,850]],platz:[[850,692],[850,828],[912,760]],markt:[[1060,890],[1135,890],[1210,890]]};
 function actChance(k){return k==="park"||k==="platz"||k==="markt"?.6:PL[k]&&PL[k].home?.25:.4}
 /* Sucht sich am Ort etwas zu tun: woandershin schlendern, sich auf eine Bank setzen, etwas ansehen. */
 function doActivity(ag){
