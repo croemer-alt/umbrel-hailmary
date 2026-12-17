@@ -44755,7 +44755,15 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       } },
       { item: "Pinsel", places: ["park", "platz", "markt"], pose: "paint", lines: ["Ich male ein bisschen mit dem Pinsel.", "Das Licht hier will ich festhalten.", "Ein paar Striche, nur f\xFCr mich."], eff: () => need("kreativ", 6) }
     ];
+    function imVereinsTermin() {
+      const me = S.me;
+      if (chorPos(S.id)) return SPORT.chor;
+      if (me.state !== "at") return null;
+      for (const art in SPORT) if (me.place === SPORT[art].ort && vereinsTermin(art, S.id)) return SPORT[art];
+      return null;
+    }
     function useItem(me) {
+      if (imVereinsTermin()) return false;
       if (!S.items || !S.items.length || Math.random() > 0.45) return false;
       const opts = ITEMUSE.filter((u2) => S.items.includes(u2.item) && u2.places.includes(me.place));
       if (!opts.length) return false;
@@ -47258,6 +47266,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function chorHalten() {
       if (!CHORPOS.size) return;
+      for (const id in W.robots) {
+        const b = W.robots[id], g = b.game;
+        if (g && (CHORPOS.has(id) || g.with && CHORPOS.has(g.with) || g.host && CHORPOS.has(g.host))) b.game = null;
+      }
+      for (const n of W.npcs) if (CHORPOS.has(n.name) && n.playUntil) n.playUntil = 0;
       for (const [id, p] of CHORPOS) {
         const m = { id, npc: !W.robots[id] }, a = agentVon(m);
         if (!a || a.state !== "at" || a.place !== "platz") continue;
@@ -48244,7 +48257,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
               }
             }
           }
-          if (me.state === "at" && !S.game && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
+          if (me.state === "at" && !S.game && !imVereinsTermin() && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
             if (!useItem(me)) doActivity(me);
           }
           if (me.state === "at" && !me.hidden && !offline && Math.random() < 1 / 14 && LINES[me.place]) say(pickLine(LINES[me.place]));
@@ -48316,6 +48329,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (me.state === "sleep") return { ok: false, why: "Zzz \u2026" };
       if (me.state === "trip") return { ok: false, why: "Ich bin gerade auf Reise." };
       if (me.state === "walk") return { ok: false, why: "Ich bin gerade unterwegs. Gleich." };
+      {
+        const v = imVereinsTermin();
+        if (v) return { ok: false, why: v === SPORT.chor ? "Ich bin gerade bei " + (stadt().sportLive && stadt().sportLive.art === "chor" ? "unserem Konzert" : "der Chorprobe") + ". Danach gern!" : "Ich bin gerade bei " + v.dat + ". Danach gern!" };
+      }
       const outdoor = !me.hidden && !PL[me.place].inside && !PL[me.place].home && me.place !== "waschanlage";
       if ((kind === "ball" || kind === "stock" || kind === "versteck") && !outdoor) return { ok: false, why: "Hier drinnen geht das nicht. Drau\xDFen gern." };
       if (kind === "ball" && !S.items.includes("Ball")) return { ok: false, why: "Ich habe keinen Ball." };
@@ -48504,6 +48521,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       return ok;
     }
     function agBusy(o) {
+      if (chorPos(o.id)) return true;
       const a = agOf(o);
       if (!a || a.state !== "at" || a.micro || a.hidden) return true;
       if (o.npc) return Date.now() < (a.talkUntil || 0) || Date.now() < (a.playUntil || 0);
@@ -48511,7 +48529,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     }
     function maybePass() {
       const me = S.me;
-      if (offline || S.game || !S.items.includes("Ball") || !PASSPLACES.includes(me.place) || me.state !== "at" || me.hidden || me.micro) return;
+      if (offline || S.game || imVereinsTermin() || !S.items.includes("Ball") || !PASSPLACES.includes(me.place) || me.state !== "at" || me.hidden || me.micro) return;
       if (S.time - (S.lastPass || -999) < 40 || S.mood.v < -0.2 || S.needs.akku < 30 || S.needs.ruhe < 30 || Date.now() < (S.fx.talkUntil || 0) || Math.random() > 1 / 3) return;
       const cand = allOthers().filter((o2) => o2.place === me.place && o2.state === "at" && !o2.hidden && !agBusy(o2));
       if (!cand.length) return;
@@ -48626,6 +48644,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const me = S.me, n = S.needs;
       if (offline || S.game || me.state !== "at" || me.hidden || Date.now() - (S.ownerSeen || 0) > 2e4) return;
       if (S.invite && Date.now() < S.invite.until) return;
+      if (imVereinsTermin()) return;
       if (Date.now() - (S.lastInvite || 0) < 25 * 6e4 || S.mood.v < -0.25 || n.akku < 30 || n.ruhe < 30) return;
       if (!(n.gesell < 50 || n.bewegung < 45 || n.neugier < 40) || Math.random() > 1 / 6) return;
       const outdoor = !PL[me.place].inside && !PL[me.place].home && me.place !== "waschanlage";
@@ -49779,7 +49798,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
           }
         } else if (nb.state === "at") {
           if (W.time >= nb.until && Date.now() > (nb.playUntil || 0)) npcDecide(nb);
-          else if (!offline && !nb.hidden && !PL[nb.place].home && Date.now() > (nb.talkUntil || 0) && Date.now() > (nb.playUntil || 0) && Math.random() < actChance(nb.place)) doActivity(nb);
+          else if (!offline && !nb.hidden && !chorPos(nb.name) && !PL[nb.place].home && Date.now() > (nb.talkUntil || 0) && Date.now() > (nb.playUntil || 0) && Math.random() < actChance(nb.place)) doActivity(nb);
         }
       }
       try {
