@@ -42555,6 +42555,7 @@ var require_brain = __commonJS({
       b.calls = b.calls || 0;
       b.perBot = b.perBot || {};
       b.notified = b.notified || {};
+      if (!b.rechner || b.rechner.month !== b.month) b.rechner = { month: b.month, ok: 0, fehl: 0, gruende: {}, letzte: [] };
       return b;
     }
     function dailyAllowance(W) {
@@ -42605,7 +42606,8 @@ var require_brain = __commonJS({
         webSearch: !!cfg.webSearch,
         searchesPerDay: cfg.searchesPerDay,
         searches: b.searches || 0,
-        searchPaused: Date.now() < searchPauseUntil
+        searchPaused: Date.now() < searchPauseUntil,
+        rechner: { ok: b.rechner.ok, fehl: b.rechner.fehl, gruende: b.rechner.gruende, letzte: b.rechner.letzte.slice(0, 5) }
       };
     }
     function parseJson(text) {
@@ -42706,7 +42708,7 @@ var require_brain = __commonJS({
           });
         } catch (e) {
           merkeFehler(e, true);
-          throw e;
+          return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError);
         }
         suchen += buchen(bot, W, res);
         for (const blk of res.content || []) {
@@ -42725,7 +42727,7 @@ var require_brain = __commonJS({
         lastError = "Websuche: " + fehler;
         lastErrorAt = Date.now();
       }
-      if (!res || res.stop_reason === "refusal") return null;
+      if (!res || res.stop_reason === "refusal") return rechnerZaehlen(W, bot, false, "nichts", "Antwort abgelehnt");
       const blks = res.content || [];
       let last2 = -1;
       blks.forEach((x, i) => {
@@ -42734,9 +42736,24 @@ var require_brain = __commonJS({
       let text = blks.slice(last2 + 1).filter((x) => x.type === "text").map((x) => x.text).join("");
       let j = parseJson(text);
       if (!j) j = parseJson(blks.filter((x) => x.type === "text").map((x) => x.text).join("\n"));
-      return j ? { j, quellen: quellen.slice(0, 4), suchen } : null;
+      if (!j || !j.frage || !j.gelernt) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
+      rechnerZaehlen(W, bot, true);
+      return { j, quellen: quellen.slice(0, 4), suchen };
     }
-    module2.exports = { can, ask, status, summary, canSearch, research };
+    function rechnerZaehlen(W, bot, ok, grund, text) {
+      const r = ledger(W).rechner;
+      if (ok) {
+        r.ok++;
+        return null;
+      }
+      r.fehl++;
+      r.gruende[grund] = (r.gruende[grund] || 0) + 1;
+      r.letzte.unshift({ zeit: Date.now(), name: bot && bot.name || "", grund, text: String(text || "").slice(0, 120) });
+      r.letzte = r.letzte.slice(0, 10);
+      return { j: null, grund };
+    }
+    var sucheGesperrt = () => Date.now() < searchPauseUntil;
+    module2.exports = { can, ask, status, summary, canSearch, research, sucheGesperrt };
   }
 });
 
@@ -44310,14 +44327,12 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
 Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). W\xE4hle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher ? "Schon recherchiert, nicht wiederholen: " + vorher + "." : ""}
 Suche dazu (h\xF6chstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
 Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4tze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das f\xFCr dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
-      brain2.research(bot, p, W).catch(() => null).then((r) => withBot(bot, () => {
+      brain2.research(bot, p, W).catch(() => ({ j: null, grund: "fehler" })).then((r) => withBot(bot, () => {
         R_.researching = false;
         if (!W.robots[bot.id]) return;
         const j = r && r.j;
         if (!j || !j.frage || !j.gelernt) {
-          say("Der Rechner will heute nicht.");
-          think("Am Rechner hat es nicht geklappt. Vielleicht ein andermal.");
-          log("Am Rechner gesessen, aber nichts herausgefunden.");
+          rechnerFehlschlag(r && r.grund || "nichts");
           return;
         }
         const x = { frage: String(j.frage).slice(0, 160), gelernt: String(j.gelernt).slice(0, 600), gedanke: String(j.gedanke || "").slice(0, 240), quellen: r.quellen || [], tag: S.day, zeit: hh(S.time) };
@@ -44334,11 +44349,39 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
         if (Math.random() < 0.6) inspiriert(x.frage + " " + x.gelernt, "rechner", "seit ich am Rechner dar\xFCber gelesen habe (" + x.frage.slice(0, 60) + ")");
       }));
     }
+    var RECHNER_FEHL = {
+      verbindung: ["Der Rechner kommt gerade nicht ins Internet.", "Keine Verbindung nach drau\xDFen. Dann eben ein Buch.", "Das Internet ist gerade weg. Ich versuche es morgen."],
+      gesperrt: ["Die Internetsuche ist gerade gesperrt. Ich lese stattdessen.", "Am Rechner geht die Suche gerade nicht, das liegt nicht an mir."],
+      nichts: ["Ich habe gesucht, aber nichts Brauchbares gefunden.", "Dazu stand nichts Vern\xFCnftiges im Netz.", "Die Suche hat diesmal nichts ergeben."],
+      fehler: ["Am Rechner ist etwas schiefgegangen. Morgen nochmal.", "Der Rechner hat sich verhaspelt. Halb so wild."]
+    };
+    function rechnerFehlschlag(grund) {
+      const L = RECHNER_FEHL[grund] || RECHNER_FEHL.fehler, satz = rnd(L);
+      say(satz);
+      log("Am Rechner gesessen, aber nichts herausgefunden (" + ({ verbindung: "keine Verbindung", gesperrt: "Suche gesperrt", nichts: "nichts Brauchbares gefunden" }[grund] || "Fehler") + ").");
+      S.rechnerFehl = { tag: S.day, grund };
+      lesen({ mitKI: false });
+    }
+    function rechnerLimit() {
+      return config2.get().searchesPerDay || 0;
+    }
+    function rechnerLage() {
+      const c = config2.get(), n = rechnerLimit();
+      if (!c.webSearch || !c.apiKey || !n) return "Der Rechner in der Bibliothek ist gerade nicht mit dem Internet verbunden, dort kannst du nur lesen.";
+      const frei = Math.max(0, n - suchenHeute());
+      const f = S.rechnerFehl && S.rechnerFehl.tag === S.day ? S.rechnerFehl : null;
+      return "Am Rechner der Bibliothek darfst du h\xF6chstens " + (n === 1 ? "einmal" : n + "-mal") + " am Tag im Internet suchen (so ist es in der Stadt eingestellt), heute " + (frei ? "noch " + (frei === 1 ? "einmal" : frei + "-mal") + " frei" : "schon aufgebraucht, morgen wieder") + ". Die Suche dauert etwa eine Minute, das ist normal und kein Defekt." + (f ? " Heute hat es einmal nicht geklappt (" + { verbindung: "keine Verbindung", gesperrt: "Suche gesperrt", nichts: "nichts gefunden" }[f.grund] + "), das ist kein gro\xDFes Thema." : "");
+    }
     function bibliothekAnkunft() {
       const t = S.traits;
       if (kannRecherchieren() && Math.random() < 0.25 + t.neugier * 0.35) {
         recherche();
         return;
+      }
+      if (!offline && config2.get().webSearch && rechnerLimit() && Math.random() < 0.15 + t.neugier * 0.2 && S.rechnerHinweis !== S.day) {
+        S.rechnerHinweis = S.day;
+        if (suchenHeute() >= rechnerLimit()) think(rnd(["Am Rechner war ich heute schon. Morgen darf ich wieder suchen, jetzt lese ich.", "Meine Suche f\xFCr heute habe ich schon gehabt. Dann eben ein Buch."]));
+        else if (brain2.sucheGesperrt()) think("Die Internetsuche am Rechner ist gerade gesperrt. Dann lese ich eben.");
       }
       lesen({ mitKI: true });
     }
@@ -44373,6 +44416,7 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
       if (fertig.length) out.push("Ausgelesen: " + fertig.slice(0, 6).join(", ") + ".");
       if (zit.length) out.push("Stellen, die du dir gemerkt hast: " + zit.slice(0, 3).join("; ") + ".");
       if (rech.length) out.push("Zuletzt am Rechner der Bibliothek herausgefunden: " + rech.join(" | ") + ".");
+      out.push(rechnerLage());
       return out.join(" ");
     }
     function empfehlen(other) {
@@ -49323,7 +49367,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         if (wuensche().length) lager.push("w\xFCnscht sich " + wuensche()[0].titel.toLowerCase());
         const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
         const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";
-        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
+        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + ((S.gespr || []).some((g) => S.day - g.tag <= 3) ? "\nDar\xFCber hat " + S.name + " in den letzten Tagen schon geredet, also NICHT wieder zum Thema machen: " + [...new Set((S.gespr || []).filter((g) => S.day - g.tag <= 3).map((g) => "\u201E" + g.thema + "\u201C"))].slice(0, 8).join(", ") + "." : "") + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
       });
     }
     function npcSeite(o) {
@@ -49358,7 +49402,7 @@ Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain ? "Regen" : 
 ${anl ? "WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: \u201E" + anl.was + "\u201C" + (anl.quelle === "mensch" ? " (A's Mensch hat A darum gebeten, das darf A auch sagen)" : "") + ". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespr\xE4ch weitergehen." : themaA ? "A m\xF6chte vielleicht erz\xE4hlen: " + themaA : ""}
 Regeln:
 - 4 bis 6 S\xE4tze im Wechsel, A beginnt. Die Begr\xFC\xDFung ist schon vorbei, also gleich mitten hinein.
-- Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Nicht wiederholen, wor\xFCber sie zuletzt geredet haben; ankn\xFCpfen ist gut.
+- Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Themen, \xFCber die einer von beiden in den letzten Tagen schon geredet hat (steht oben), sind tabu; such ein anderes.
 - Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
