@@ -1191,6 +1191,14 @@ function flash(t){const f=$("flash");f.textContent=t;f.hidden=false;clearTimeout
 
 /* ================= Töne ================= */
 function beep(n,vol){if(!soundOn||!AC||!TUNES[n])return;if(AC.state==="suspended")AC.resume();let t=AC.currentTime;for(const[f,d]of TUNES[n]){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.22*(vol||1),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d+.02}}
+/* Rathausglocke (1.30.2): zur vollen Stunde 7–22 Uhr so viele Schläge wie die Uhr zeigt, zur Wahlfeier ein Festgeläut. Lautstärke nach Abstand der Kamera. */
+let glockeStunde=null,glockeFeier=null;
+function glockeSchlag(t,vol){for(const[f,a,d]of[[392,1,3.2],[784,.5,2.2],[937,.25,1.4],[1176,.18,1],[196,.35,3.6]]){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32*a*vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.05)}}
+function glockeLaeuten(n,abst){if(!soundOn||!AC)return;if(AC.state==="suspended")AC.resume();const vol=Math.max(.12,Math.min(1,1.3-abst/90));let t=AC.currentTime+.05;for(let i=0;i<n;i++){glockeSchlag(t,vol);t+=1.6}}
+function glockeTick(h){if(!rhGlocke||!WD)return;const hh=Math.floor(h)%24,abst=camera.position.distanceTo(rhGlocke.position);
+  if(glockeStunde===null){glockeStunde=hh;glockeFeier=!!(WD.stadt&&WD.stadt.wahlfeier);return}
+  if(hh!==glockeStunde){glockeStunde=hh;if((h%1)*60<1&&hh>=7&&hh<=22)glockeLaeuten(hh%12||12,abst)}
+  const f=!!(WD.stadt&&WD.stadt.wahlfeier);if(f&&!glockeFeier)glockeLaeuten(6,abst);glockeFeier=f}
 function initAudio(){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume()}
 
 /* ================= Darstellung ================= */
@@ -1506,7 +1514,7 @@ function frame(t){
     if(kinoBulbs)kinoBulbs.emissiveIntensity=isOpen("kino",h)?.6+night*1.2+Math.sin(T*4)*.1:.05;
     if(trainOn){trainX+=dt*14;trainG.position.x=trainX;if(trainX>130){trainOn=false;trainG.position.x=-200}}
     if(rhZeiger){const[hH,hM,f]=rhZeiger;hH.rotation.z=-f*(h%12)/12*Math.PI*2;hM.rotation.z=-f*(h%1)*Math.PI*2}
-    if(rhGlocke){const feier=!!(WD.stadt&&WD.stadt.wahlfeier),m=(h%1)*60;rhGlocke.rotation.z=(feier||m<.5)?Math.sin(T*5)*.45:0}
+    if(rhGlocke){const feier=!!(WD.stadt&&WD.stadt.wahlfeier),m=(h%1)*60,hh=Math.floor(h)%24,schlag=hh>=7&&hh<=22&&m<((hh%12||12)*1.6+2)/60*1.2;rhGlocke.rotation.z=(feier||schlag)?Math.sin(T*5)*.45:0;glockeTick(h)}
     const washing=WD.robots.some(r=>r.state==="at"&&r.place==="waschanlage");brushes.forEach((b,i)=>{if(washing)b.rotation.y+=dt*(i?9:-9)});
     rainPts.visible=!!wx.rain;if(rainPts.visible){const p=rainPts.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*18;if(y<0)y=25;p.setY(i,y)}p.needsUpdate=true;rainPts.position.set(controls.target.x,0,controls.target.z)}
     blinkT-=dt;let blink=false;if(blinkT<0){blink=true;if(blinkT<-.12)blinkT=rr2(3,6)}
