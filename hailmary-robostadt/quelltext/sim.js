@@ -241,7 +241,7 @@ function scorePlaces(){
   const n=S.needs,t=S.traits,h=hour(),out=[];
   for(const k of PUBLIC.concat([S.home])){
     const p=PL[k];if(!isOpen(k,h)||!isOpen(k,Math.min(23.99,h+.5)))continue;
-    const afford=S.coins>=(p.cost||0)||(jobMoeglich(k)&&(S.geldSorge||!!(planPunkt(k,h)||{}).job));
+    const afford=S.coins>=(p.cost||0)||(k==="bowling"&&vereinsAbendFrei("bowling",S.id))||(jobMoeglich(k)&&(S.geldSorge||!!(planPunkt(k,h)||{}).job));
     let s=0;for(const q in p.fill){s+=p.fill[q]/30*Math.pow((100-n[q])/100,2)*100}
     if(k===S.home&&n.akku<35)s+=40;
     if(k==="markt"&&S.bilder>0)s+=25+S.bilder*10;
@@ -251,7 +251,7 @@ function scorePlaces(){
     if(k==="bau"){const b=stadt().bau,a=stadt().amt;s=!b||(S.helfTag===S.day&&(S.helfHeute||0)>=90)?-99:14+t.gesellig*22+(100-n.bewegung)*.15+((S.stadtWuensche||[]).some(x=>x.art===b.art)?18:0)+(a&&S.rel[a.id]?S.rel[a.id].f*15:0)+(a&&a.id===S.id?20:0)}
     if(k==="kino")s*=.7+t.neugier*.6;
     if(k==="bibliothek")s*=.6+t.neugier*.8;
-    if(k==="bowling")s*=.6+t.verspielt*.8;
+    if(k==="bowling"){s*=.35+sportVon("bowling").lust*1.3;if(vereinsAbendFrei("bowling",S.id)&&!(stadt().sportLive&&stadt().sportLive.phase==="ende"))s+=95}
     if(k==="platz"||k==="markt")s*=.6+t.gesellig*.8;
     if(k==="park")s*=.6+t.ruhig*.5+t.verspielt*.3;
     if(k==="atelier")s*=.6+t.verspielt*.5;
@@ -334,7 +334,7 @@ function onArrive(k){
   if(JOBS[k]&&jobVielleicht(k)){verschleiss(k,.5);return}
   const nurBauen=k==="werkstatt"&&S.vorhaben&&S.rust<15;S.me.rost=k==="werkstatt"&&!nurBauen;
   if(k==="werkstatt"&&S.vorhaben){S.me.until=S.time+Math.round(rr2(40,70));if(nurBauen){say(S.vorhaben.min?"Weiter an „"+S.vorhaben.titel+"“.":"Jetzt baue ich „"+S.vorhaben.titel+"“.");return}}
-  if(p.cost){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n);stadtKasse(p.cost,S.name+": "+(KASSE[k]||p.n))}
+  if(p.cost&&!(k==="bowling"&&vereinsAbendFrei("bowling",S.id))){if(S.coins<p.cost){say("Nicht genug Münzen.");feel(-.02,0);S.me.until=S.time+3;return}buchen(-p.cost,KASSE[k]||p.n);stadtKasse(p.cost,S.name+": "+(KASSE[k]||p.n))}
   verschleiss(k,1);
   if(S.visits[k]===1&&!p.home)remember("first-"+k,"Zum ersten Mal: "+p.n,.6);
   if(k==="rathaus"&&S.redeOffen&&stadt().wahl){redeHalten();return}
@@ -361,7 +361,9 @@ function finish(k){
   if(k===S.home){tryCreate("text");ideeVielleicht();if(!S.items.includes("Blume")&&S.needs.gesell<45&&Math.random()<.2)itemWunsch("Blume","damit es zu Hause nicht so leer ist")}
   if(k==="bibliothek"&&!S.items.includes("Buch")&&Math.random()<.15)itemWunsch("Buch","damit ich auch draußen auf einer Bank lesen kann");
   if(k==="restaurant")maybeMem("essen","Im Restaurant gegessen",.3);
-  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.35){say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");stolzSetzen("beim Bowling alle zehn getroffen","Ich habe beim Bowling alle zehn getroffen!");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
+  if(k==="bowling"){sportUeben("bowling",istMitglied("bowling",S.id)?1.3:1)}
+  if(k==="bowling"&&!allOthers().some(n=>n.place==="bowling"&&n.state==="at")){if(Math.random()<.1+sportVon("bowling").k*.005){sportLust("bowling",.02);say("Alle zehn.");feel(.15,.3);setEx("excited");remember("strike","Beim Bowling alle zehn getroffen",.6);addSticker("pin","Bowling-Kegel für den ersten Strike");stolzSetzen("beim Bowling alle zehn getroffen","Ich habe beim Bowling alle zehn getroffen!");wunschErfuellt("strike","beim Bowling geschafft")}else{if(Math.random()<.4){say("Daneben.");feel(-.02,.1);sportLust("bowling",-.01)}if(Math.random()<.25)wunschNeu({key:"strike",art:"strike",titel:"Beim Bowling einmal alle zehn treffen",warum:"weil ich es immer knapp verpasse"})}}
+  if(k==="bowling")vereinPruefen("bowling");
   if(S.wish&&S.wish.place===k&&!S.wish.type){wishDone()}
 }
 function tripReturn(){
@@ -666,6 +668,7 @@ function npcDecide(n){
   const h=whour(),d=NPCDEF.find(x=>x.name===n.name);
   if(h>=22||h<7){if(n.place===d.home){n.state="sleep";n.hidden=true;n.until=W.time+30}else goTo(n,d.home,{sleep:true});return}
   const opts=PUBLIC.filter(k=>!["bahnhof","waschanlage","werkstatt"].includes(k)&&isOpen(k,h));
+  if(W.stadt&&istMitglied("bowling",n.name)&&abendFenster("bowling")&&isOpen("bowling",h)&&!(W.stadt.sportLive&&W.stadt.sportLive.phase==="ende")&&Math.random()<.9){if(n.place==="bowling"&&n.state==="at"){n.until=W.time+5;return}goTo(n,"bowling");return}
   if(W.stadt&&W.stadt.fest&&Math.random()<.7){goTo(n,"platz");return}
   // Verabredungen: Hat ein Roboter sich vorgenommen, diesen Nachbarn jetzt irgendwo zu treffen, kommt er meistens.
   for(const id in W.robots){const b=W.robots[id],P=b.plan&&b.plan.tag===b.day?b.plan:null;const x=P&&P.punkte.find(p=>!p.done&&p.freundId===n.name&&h>=p.von-.3&&h<p.bis&&isOpen(p.k,h));if(x&&n.place!==x.k&&Math.random()<.65){goTo(n,x.k);return}}
@@ -763,7 +766,8 @@ function meet(o){
     maybeMem("treffen-"+o.id,o.name+" getroffen ("+PN(S.me.place)+")",.4)}
   let gain=.1*(.5+t.gesellig);
   if(S.me.place==="bowling"){
-    const win=Math.random()<.5+(t.mut-.5)*.3;
+    const ich=sportVon("bowling"),er=o.npc?npcSport(o.ag,"bowling"):o.bot?withBot(o.bot,()=>sportVon("bowling")):{k:10};
+    const win=Math.random()<clamp(.5+(ich.k+sportForm()-er.k)/90+(t.mut-.5)*.1,.1,.9);sportUeben("bowling",.8);sportLust("bowling",(win?.04:-.025)+(R.f>=.5?.02:0));if(o.bot)withBot(o.bot,()=>sportUeben("bowling",.8));
     if(win){R.wins++;feel(.15,.25);b+=" Ich habe gewonnen.";setEx("excited")}else{R.losses++;feel(-.03,.15);b+=" Ich habe verloren.";setEx("sad");gain*=.4}
     if(R.losses>=3&&R.losses>R.wins+1&&!R.rival){R.rival=true;remember("rivale-"+o.id,o.name+" ist mein Rivale beim Bowling",.8);log(o.name+" ist jetzt mein Rivale.")}
   }else{feel(.08*(.5+t.gesellig),.1);if(!S.fx.ex||Date.now()>S.fx.exUntil)setEx("happy")}
@@ -1667,6 +1671,7 @@ function stadtMinute(){
   const st=stadt(),h=whour();if(!Object.keys(W.robots).length)return;
   if(st.kasse==null)stadtKasse(20,"Startgeld der Stadt");
   gaesteMinute();reparaturNotfall();
+  try{sportMinute()}catch(e){console.error("Sport:",e)}
   // Die Stadt gibt aus ihrer Kasse Material für den gemeinsamen Bau dazu (einmal am Tag, höchstens, was fehlt).
   if(st.bau&&h>=10&&st.bauZuschussTag!==W.day){st.bauZuschussTag=W.day;const b=st.bau,n=Math.min(Math.floor((st.kasse||0)-15),b.muenzZiel-b.muenzen);
     if(n>0){stadtKasse(-n,"Material für den Bau: "+b.titel);b.muenzen+=n;const H=b.helfer.stadt||(b.helfer.stadt={name:"Stadtkasse",min:0,muenzen:0,npc:true});H.muenzen+=n;chronik("Die Stadtkasse gibt "+n+" Münzen für den Bau „"+b.titel+"“ dazu.");bauCheck()}}
@@ -1689,8 +1694,137 @@ function stadtLage(){
   if(st.gebaeude.length)out.push("Gemeinsam gebaut: "+st.gebaeude.map(g=>g.titel).join(", ")+".");
   const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
   if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
+  try{out.push(sportLage())}catch(e){}
   return out.join(" ");
 }
+/* ================= Sport und Vereine (seit 1.27.0) ================= */
+/* Fähigkeiten werden durch Üben besser und lassen ohne Training langsam nach. Ob ein Roboter Lust
+   auf eine Sportart hat, entscheidet er selbst: Charakter plus Erlebnisse (Siege, Niederlagen, Freunde).
+   Wer genug Lust hat, tritt dem Verein bei (der Erste gründet ihn). Mitglieder tragen beim Training und
+   beim Turnier ein Vereinsshirt. Vereinsabend der Bowlingmannschaft: donnerstags 19 Uhr, 10 Minuten
+   Turnier, live auf dem Bildschirm am Rathaus, danach wird der Gewinner gezeigt. */
+const SPORT={bowling:{n:"Bowling",ort:"bowling",verein:"Bowlingmannschaft",tag:"Donnerstag",start:19,dauer:10,
+  talent:t=>.6+t.verspielt*.6+t.mut*.2,lust:t=>.2+t.verspielt*.5+t.gesellig*.15}};
+const STUFEN=[[0,"Anfänger"],[15,"Geübt"],[35,"Könner"],[60,"Meister"],[85,"Legende"]];
+const stufeVon=k=>{let i=0;for(let j=0;j<STUFEN.length;j++)if(k>=STUFEN[j][0])i=j;return i};
+const NPCSPORT={Kiko:{k:24,lust:.7},Bolzen:{k:42,lust:.8},Summ:{k:10,lust:.25}};
+const WOTAG=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long"});
+const wochentag=()=>WOTAG.format(new Date());
+function sportVon(art){S.sport=S.sport||{};let x=S.sport[art];
+  if(!x){const v=(S.visits&&S.visits[SPORT[art].ort])||0;
+    // Wer schon oft auf der Bahn war, hat schon etwas Übung.
+    x=S.sport[art]={k:Math.min(30,rr2(0,5)+v*1.2),lust:clamp(SPORT[art].lust(S.traits)+Math.min(.2,v*.02)+rr2(-.1,.1),.05,.95),zuletzt:v?S.day:-99,spiele:0,siege:0,serie:0};x.stufe=stufeVon(x.k)}
+  return x}
+function npcSport(n,art){n.sport=n.sport||{};return n.sport[art]||(n.sport[art]={...(NPCSPORT[n.name]||{k:15,lust:.5}),spiele:0,siege:0})}
+const agentVon=m=>m.npc?W.npcs.find(n=>n.name===m.id):W.robots[m.id]&&W.robots[m.id].me;
+function koennenVon(m,art){if(m.npc){const n=W.npcs.find(x=>x.name===m.id);return n?npcSport(n,art):{k:15,siege:0}}const b=W.robots[m.id];return b?withBot(b,()=>sportVon(art)):{k:0,siege:0}}
+/* Tagesform: Laune, Akku und Müdigkeit spielen mit, dazu etwas Glück. */
+function sportForm(){return clamp(S.mood.v*8+(S.needs.akku<30?-6:0)+((S.muede||0)>=30?-4:0)+rr2(-7,7),-15,15)}
+function sportLust(art,d){const x=sportVon(art);x.lust=clamp(x.lust+d,.05,.95)}
+function sportUeben(art,f){
+  const x=sportVon(art),g=.8*SPORT[art].talent(S.traits)*f*(1-x.k/115);x.k=clamp(x.k+g,0,100);x.zuletzt=S.day;
+  const st=stufeVon(x.k);if(st>(x.stufe||0)){x.stufe=st;const nm=STUFEN[st][1];
+    log("Beim "+SPORT[art].n+" bin ich jetzt „"+nm+"“. Das Üben hat sich gelohnt.");remember("sport-"+art+"-"+st,SPORT[art].n+": Stufe „"+nm+"“ erreicht",.8);
+    if(!offline)say(rnd(["Ich werde immer besser!","Das Üben lohnt sich.","Beim "+SPORT[art].n+" bin ich jetzt "+nm+"."]),4000);
+    if(st>=2)stolzSetzen("beim "+SPORT[art].n+" die Stufe „"+nm+"“ erreicht","Beim "+SPORT[art].n+" bin ich jetzt "+nm+"!")}}
+/* Nachts: ohne Training lässt das Können nach (ab dem 3. Tag ohne Üben), die Lust pendelt langsam zum Charakter zurück. */
+function sportNacht(){if(S.sportNachtTag===S.day)return;S.sportNachtTag=S.day;
+  for(const art in SPORT){const x=sportVon(art),pause=S.day-x.zuletzt;
+    if(pause>=3&&x.k>0){x.k=Math.max(0,x.k-(x.k>=60?1.5:1));const st=stufeVon(x.k);if(st<(x.stufe||0)){x.stufe=st;log("Beim "+SPORT[art].n+" bin ich aus der Übung, nur noch „"+STUFEN[st][1]+"“.")}}
+    x.lust+=(clamp(SPORT[art].lust(S.traits),.05,.95)-x.lust)*.04;
+    vereinPruefen(art)}}
+function verein(art){const st=stadt();return(st.vereine||{})[art]||null}
+const istMitglied=(art,id)=>{const v=verein(art);return!!(v&&v.mitglieder.some(m=>m.id===id))};
+const vereinsZahl=id=>Object.values(stadt().vereine||{}).filter(v=>v.mitglieder.some(m=>m.id===id)).length;
+function vereinPruefen(art){
+  const s=SPORT[art],x=sportVon(art),v=verein(art),drin=istMitglied(art,S.id);
+  if(!drin&&x.lust>=.55&&x.k>=3&&vereinsZahl(S.id)<2){
+    const st=stadt();st.vereine=st.vereine||{};
+    if(!v){st.vereine[art]={art,name:s.verein,seit:W.day,datum:datumIn(0),gruender:S.name,mitglieder:[],spiele:[]};
+      chronik(S.name+" hat die "+s.verein+" gegründet. Vereinsabend: "+s.tag+"s um "+s.start+" Uhr auf der Bowlingbahn, mit Turnier.");
+      log("Ich habe die "+s.verein+" gegründet. "+s.tag+"s ist ab jetzt Vereinsabend.");remember("verein-"+art,"Die "+s.verein+" gegründet",1)}
+    else{chronik(S.name+" ist der "+s.verein+" beigetreten.");log("Ich bin der "+s.verein+" beigetreten. "+s.tag+"s um "+s.start+" Uhr ist Vereinsabend.");remember("verein-"+art,"Mitglied der "+s.verein+" geworden",.8)}
+    verein(art).mitglieder.push({id:S.id,name:S.name,seit:W.day});
+    // Nachbarn mit Lust machen mit, sobald es den Verein gibt.
+    for(const n of W.npcs)if(npcSport(n,art).lust>=.5&&!istMitglied(art,n.name))verein(art).mitglieder.push({id:n.name,name:n.name,npc:true,seit:W.day});
+    if(!offline)say(rnd(["Ich bin jetzt in der "+s.verein+"!",s.tag+" ist Vereinsabend. Ich freu mich."]),4500);return}
+  if(drin&&x.lust<.25){v.mitglieder=v.mitglieder.filter(m=>m.id!==S.id);chronik(S.name+" ist aus der "+s.verein+" ausgetreten.");log("Aus der "+s.verein+" ausgetreten. Mir fehlt die Lust.");remember("verein-aus-"+art,"Aus der "+s.verein+" ausgetreten",.6)}}
+/* Vereinsabend: von einer Dreiviertelstunde vorher bis kurz nach dem Turnier. */
+const abendFenster=art=>{const s=SPORT[art],h=whour();return wochentag()===s.tag&&h>=s.start-.75&&h<s.start+s.dauer/60+.1};
+const vereinsAbendFrei=(art,id)=>istMitglied(art,id)&&abendFenster(art);
+/* Trikot: Mitglieder tragen ihr Vereinsshirt, solange sie auf der Bahn sind (Training und Turnier). */
+function trikotVon(id,ag){for(const art in SPORT)if(ag&&ag.state==="at"&&ag.place===SPORT[art].ort&&istMitglied(art,id))return art;return null}
+/* Ein ganzes Spiel (10 Durchgänge) nach den echten Regeln: Strike zählt die nächsten zwei Würfe dazu, Spare den nächsten. */
+function bowlingSpiel(staerke){
+  const q=clamp(staerke,0,100)/100;
+  const wurf=(rest,erster)=>{if(Math.random()<(erster?.06+q*.5:.12+q*.55))return rest;return clamp(Math.round(rest*(erster?.45+q*.35:.35+q*.4)+rr2(-2.5,2.5)),0,rest-1)};
+  const F=[];
+  for(let i=0;i<10;i++){const a=wurf(10,true);
+    if(i<9){F.push(a===10?[10]:[a,wurf(10-a,false)]);continue}
+    const b=a===10?wurf(10,true):wurf(10-a,false),f=[a,b];if(a===10||a+b===10)f.push(a===10&&b<10?wurf(10-b,false):wurf(10,true));F.push(f)}
+  const roll=F.flat(),summe=[];let ri=0,tot=0;
+  for(let i=0;i<10;i++){const f=F[i];
+    if(i===9)tot+=f.reduce((a,b)=>a+b,0);
+    else if(f[0]===10){tot+=10+roll[ri+1]+roll[ri+2];ri+=1}
+    else if(f[0]+f[1]===10){tot+=10+roll[ri+2];ri+=2}
+    else{tot+=f[0]+f[1];ri+=2}
+    summe.push(tot)}
+  return{frames:F,summe,total:tot}}
+function turnierStart(art){
+  const st=stadt(),s=SPORT[art],v=verein(art);
+  const da=v.mitglieder.filter(m=>{const a=agentVon(m);return a&&!a.hidden&&a.state!=="sleep"&&((a.state==="at"&&a.place===s.ort)||(a.state==="walk"&&a.target===s.ort))});
+  if(da.length<2){chronik("Der Vereinsabend der "+s.verein+" fiel aus: "+(da.length?"nur "+da[0].name+" war da.":"niemand war da."));
+    for(const m of da)if(!m.npc&&W.robots[m.id])withBot(W.robots[m.id],()=>{log("Vereinsabend der "+s.verein+": Außer mir war keiner da. Schade.");feel(-.01,0);sportLust(art,-.03)});return}
+  const spieler=da.slice(0,6).map(m=>{const x=koennenVon(m,art),form=m.npc?rr2(-6,6):withBot(W.robots[m.id],sportForm);
+    return{id:m.id,name:m.name,npc:!!m.npc,k:Math.round(x.k),...bowlingSpiel(x.k+form)}});
+  st.sportLive={art,phase:"live",startMin:W.time,startMs:Date.now(),dauer:s.dauer,spieler,datum:datumIn(0)};
+  chronik("Vereinsabend der "+s.verein+": Das Turnier beginnt mit "+spieler.map(p=>p.name).join(", ")+". Live auf dem Bildschirm am Rathaus.");
+  for(const p of spieler)if(!p.npc)withBot(W.robots[p.id],()=>{log("Das Turnier der "+s.verein+" beginnt. Ich spiele gegen "+spieler.filter(q=>q.id!==p.id).map(q=>q.name).join(", ")+".");
+    if(!offline)say(rnd(["Auf geht's!","Heute hole ich mir den Sieg.","Hoffentlich treffe ich gut.","Ich bin ganz schön aufgeregt."]),3500)});
+  if(offline)turnierEnde(st.sportLive)}
+function turnierEnde(L){
+  const st=stadt(),s=SPORT[L.art],v=verein(L.art);L.phase="ende";L.endeMin=W.time;
+  const rang=L.spieler.slice().sort((a,b)=>b.total-a.total),sieger=rang[0];
+  L.sieger={id:sieger.id,name:sieger.name,total:sieger.total,npc:sieger.npc};
+  chronik("Turnier der "+s.verein+": "+sieger.name+" gewinnt mit "+sieger.total+" Punkten ("+rang.slice(1).map(p=>p.name+": "+p.total).join(", ")+").");
+  if(v){v.spiele.unshift({tag:W.day,datum:L.datum,sieger:sieger.name,liste:rang.map(p=>({name:p.name,total:p.total}))});v.spiele=v.spiele.slice(0,8)}
+  rang.forEach((p,i)=>{
+    if(p.npc){const n=W.npcs.find(x=>x.name===p.id);if(n){const y=npcSport(n,L.art);y.spiele++;if(!i)y.siege++;y.k=clamp(y.k+1.5*(1-y.k/115),0,100)}return}
+    const b=W.robots[p.id];if(!b)return;
+    withBot(b,()=>{const x=sportVon(L.art);x.spiele++;sportUeben(L.art,4);
+      if(!i){x.siege++;x.serie=0;feel(.3,.3);setEx("excited",6000);sportLust(L.art,.08);
+        remember("turnier-"+W.day,"Das Turnier der "+s.verein+" gewonnen ("+p.total+" Punkte)",1.1);log("Ich habe das Turnier der "+s.verein+" gewonnen, mit "+p.total+" Punkten!");
+        stolzSetzen("das Turnier der "+s.verein+" gewonnen","Ich habe das Bowling-Turnier gewonnen!");addSticker("pokal","Pokal für den ersten Turniersieg");
+        if(!offline)say("Gewonnen! "+p.total+" Punkte!",6000)}
+      else{x.serie=(x.serie||0)+1;feel(-.012,.12);sportLust(L.art,x.serie>=3?-.06:-.02);
+        remember("turnier-"+W.day,"Beim Turnier der "+s.verein+" Platz "+(i+1)+" ("+p.total+" Punkte), gewonnen hat "+sieger.name,.7);
+        log("Turnier der "+s.verein+": Platz "+(i+1)+" mit "+p.total+" Punkten. Gewonnen hat "+sieger.name+".");
+        const R=S.rel[sieger.id];if(!offline)say(R&&R.f>=.5?"Glückwunsch, "+sieger.name+"! Nächstes Mal ich.":rnd(["Nächstes Mal klappt es.","Ich muss mehr üben.","Knapp daneben ist auch vorbei."]),4500)}})})}
+/* Läuft jede Minute aus stadtMinute(). */
+function sportMinute(){
+  const st=stadt();
+  // Beim ersten Start mit 1.27.0 prüft jeder Roboter gleich, ob er Lust auf den Verein hat.
+  if(!st.sportStart){st.sportStart=W.day;for(const id in W.robots)withBot(W.robots[id],()=>vereinPruefen("bowling"))}
+  for(const art in SPORT){const s=SPORT[art],v=verein(art);if(!v)continue;
+    v.mitglieder=v.mitglieder.filter(m=>m.npc||W.robots[m.id]);
+    const h=whour(),L=st.sportLive,ende=W.time-(W.time%1440)+s.start*60+s.dauer;
+    // Wer zum Vereinsabend da ist, bleibt, bis das Turnier vorbei ist.
+    if(abendFenster(art)&&!(L&&L.phase==="ende"))for(const m of v.mitglieder){const a=agentVon(m);if(a&&a.state==="at"&&a.place===s.ort&&a.until<ende+2)a.until=ende+2}
+    if(!L&&wochentag()===s.tag&&h>=s.start&&h<s.start+s.dauer/60&&st.sportTag!==W.day){st.sportTag=W.day;turnierStart(art)}
+    if(L&&L.art===art&&L.phase==="live"&&W.time>=L.startMin+L.dauer)turnierEnde(L);
+    if(L&&L.art===art&&L.phase==="ende"&&W.time>=(L.endeMin||L.startMin+L.dauer)+20)st.sportLive=null}}
+function sportLage(){const out=[],v=verein("bowling"),x=sportVon("bowling"),s=SPORT.bowling;
+  out.push("Sport: Beim Bowling bist du „"+STUFEN[stufeVon(x.k)][1]+"“ (wird durch Üben besser, lässt ohne Üben nach), Lust darauf: "+(x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig")+".");
+  if(v)out.push("Es gibt die "+v.name+" (Vereinsabend "+s.tag+"s "+s.start+" Uhr auf der Bowlingbahn, mit Turnier, live auf dem Rathaus-Bildschirm). "+(istMitglied("bowling",S.id)?"Du bist Mitglied und trägst dort das Vereinsshirt.":"Du bist kein Mitglied, du entscheidest selbst, ob du Lust hast.")+(v.spiele[0]?" Letztes Turnier gewann "+v.spiele[0].sieger+".":""));
+  const L=stadt().sportLive;if(L&&L.phase==="live")out.push("Gerade läuft das Bowling-Turnier ("+L.spieler.map(p=>p.name).join(", ")+").");
+  return out.join(" ")}
+/* Bildschirm: Tafel „Sport“ und die Live-Übertragung vom Turnier */
+function displaySport(){const v=verein("bowling"),s=SPORT.bowling;if(!v)return null;
+  const rl=v.mitglieder.map(m=>{const x=koennenVon(m,"bowling");return{name:m.name,k:Math.round(x.k),stufe:STUFEN[stufeVon(x.k)][1],siege:x.siege||0}}).sort((a,b)=>b.k-a.k).slice(0,5);
+  const heute=wochentag()===s.tag&&whour()<s.start+s.dauer/60;
+  return{art:"sport",kopf:"Sport",verein:v.name,naechstes:(heute?"Heute":s.tag)+", "+s.start+" Uhr: Bowling-Abend",letztes:v.spiele[0]||null,rangliste:rl}}
+function displayLive(L){return{art:"sportlive",kopf:L.phase==="ende"?"Turniersieger":"Live: Bowling-Abend",phase:L.phase,startMs:L.startMs,dauer:L.dauer,datum:L.datum,sieger:L.sieger||null,
+  spieler:L.spieler.map(p=>({id:p.id,name:p.name,npc:p.npc,frames:p.frames,summe:p.summe,total:p.total}))}}
 /* Großer Bildschirm hinten am Rathaus (seit 1.21.0): Werbung von Pixxelbeast im Wechsel mit
    Stadtnachrichten, neuestem Werk, Uhrzeit/Wetter und Willkommen. Alle sehen dasselbe:
    welche Tafel läuft, ergibt sich aus der Uhrzeit (DISPLAY_TAKT). */
@@ -1713,9 +1847,11 @@ function displayBuergermeister(){const st=stadt(),a=st.amt;if(!a)return null;
 function displayWillkommen(){const neu=Object.values(W.robots).filter(b=>b.createdAt&&Date.now()-b.createdAt<3*864e5).map(b=>b.name);
   const gs=gaeste().map(g=>g.name).slice(0,3);
   if(!neu.length&&!gs.length)return null;return{art:"willkommen",kopf:"Willkommen",neu,gaeste:gs}}
-function displayFolien(){if(displayCache.f&&Date.now()-displayCache.t<20000)return displayCache.f;
+function displayFolien(){{const L=W.stadt&&W.stadt.sportLive;if(L)return[displayLive(L)]}
+  if(displayCache.f&&Date.now()-displayCache.t<20000)return displayCache.f;
+  const sp=displaySport();
   const bm=displayBuergermeister();
-  const f=(bm&&bm.feier?[bm,{art:"werbung"},bm,displayNachrichten(),displayWerk(),{art:"werbung"},bm,{art:"uhr"},displayWillkommen()]:[{art:"werbung"},displayNachrichten(),bm,{art:"uhr"},displayWerk(),{art:"werbung"},displayWillkommen()]).filter(Boolean);
+  const f=(bm&&bm.feier?[bm,{art:"werbung"},bm,displayNachrichten(),displayWerk(),{art:"werbung"},bm,{art:"uhr"},displayWillkommen()]:[{art:"werbung"},displayNachrichten(),bm,sp,{art:"uhr"},displayWerk(),{art:"werbung"},sp,displayWillkommen()]).filter(Boolean);
   displayCache={t:Date.now(),f};return f}
 function displayJetzt(){const f=displayFolien();return f[Math.floor(Date.now()/DISPLAY_TAKT)%f.length]}
 function displayText(x){if(!x)return"";return x.art==="werbung"?PIXXEL:x.art==="uhr"?"Uhrzeit und Wetter":x.art==="nachrichten"?"Stadtnachrichten: "+x.zeilen.join("; "):x.art==="werk"?x.kopf+": „"+x.titel+"“ von "+x.von:x.art==="buergermeister"?x.kopf+" "+x.name+", mit Bild und Amtskette":x.art==="willkommen"?"Willkommen"+(x.neu.length?" in der Stadt, "+x.neu.join(", "):"")+(x.gaeste.length?(x.neu.length?"; ":", ")+"Besuch: "+x.gaeste.join(", "):""):""}
@@ -1795,6 +1931,7 @@ function fallAsleep(why){
   if(why==="erschoepft")stat("erschoepft");
   log(why==="erschoepft"?"So erschöpft, dass ich unterwegs eingeschlafen bin.":"Schlafen gegangen.");
   think("Gute Nacht. Im Schlaf sortiere ich den Tag.");beep("sleep");
+  try{sportNacht()}catch(e){console.error("Sport:",e)}
   try{nachtDenken()}catch(e){console.error("Nacht:",e)}
 }
 function wakeUp(why){
@@ -1852,6 +1989,7 @@ function tagesplanMachen(){
   const add=(k,von,bis,text,extra)=>{if(P.length>=4||P.some(x=>x.k===k)||!PL[k]||kaputt(k))return false;const o=PL[k].open||[0,24];
     von=Math.max(von,h,o[0]);bis=Math.min(bis,o[1]);if(bis-von<.75)return false;if(!frei(von,bis))return false;P.push({k,von,bis,text,done:false,...(extra||{})});return true};
   if(w&&W.day===w.wahlTag)add("rathaus",16.8,18.2,"zur Auszählung der Bürgermeisterwahl ins Rathaus");
+  if(istMitglied("bowling",S.id)&&wochentag()===SPORT.bowling.tag)add("bowling",18.4,19.3,"zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier");
   const knapp=S.coins<8+RESERVE||wuensche().some(x=>x.art==="item"&&x.preis>S.coins);
   if(S.geldSorge||S.arbeitMorgen===S.day){const w=S.arbeitMorgen===S.day?"wie gestern beschlossen ":"";
     add("bibliothek",9,11.5,w+"gleich morgens in der Bibliothek Bücher einsortieren, weil ich Münzen brauche",{job:true})||add("restaurant",8,10.5,w+"gleich morgens im Restaurant kellnern, weil ich Münzen brauche",{job:true});
@@ -2883,8 +3021,8 @@ function publicView(viewerId){
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
       vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),
       ziele:ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100)})),wuensche:wuensche().map(w=>({titel:w.titel,warum:w.warum})),stadtWuensche:(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n),
-      amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
-  const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),bub:bubbleFor(n.name,viewerId)}));
+      trikot:trikotVon(id,me),sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
+  const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),trikot:W.stadt?trikotVon(n.name,n):null,bub:bubbleFor(n.name,viewerId)}));
   const gs=gaeste().map(g=>({id:g.id,name:g.name,von:g.von,cfg:g.cfg,x:Math.round(g.x),y:Math.round(g.y),state:g.state,hidden:!!g.hidden,place:g.state==="walk"?g.target:g.place,moving:g.state==="walk",bub:bubbleFor(g.id,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView(),stadtName:STADTNAME};
 }
@@ -2918,6 +3056,7 @@ function stadtView(){
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
+    vereine:Object.values(st.vereine||{}).map(v=>({art:v.art,name:v.name,seit:v.datum,gruender:v.gruender,mitglieder:v.mitglieder.map(m=>m.name),spiele:v.spiele.slice(0,3)})),
     bau:b?{art:b.art,titel:b.titel,platzGrund:b.platzGrund||"",p:Math.min(100,Math.floor(b.arbeit/b.arbeitZiel*100)),muenzen:b.muenzen,muenzZiel:b.muenzZiel,std:Math.round(b.arbeit/6)/10,zielStd:Math.round(b.arbeitZiel/60),von:b.von,datum:b.datum,gruende:b.gruende||[],helfer:Object.values(b.helfer).map(h=>({name:h.name,min:Math.round(h.min),muenzen:h.muenzen,npc:!!h.npc})).sort((x,y)=>y.min-x.min)}:null,
     gebaeude:st.gebaeude.map(g=>({art:g.art,titel:g.titel,datum:g.datum,von:g.von,helfer:g.helfer})),
     wuensche:rangliste().slice(0,6).map(r=>({art:r.art,n:r.n,von:r.von,gruende:r.gruende,idee:r.idee||null})),
