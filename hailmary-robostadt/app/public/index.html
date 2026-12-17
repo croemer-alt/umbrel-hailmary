@@ -596,7 +596,7 @@ function dispZeichnen(x){const c=dispCv.getContext("2d"),w=1024,h=576;c.save();
   else if(x.art==="sport")dispSport(c,w,x);
   else if(x.art==="sportlive")dispLive(c,w,x);
   else if(x.art==="willkommen"){dispKopf(c,w,"Willkommen",DPINK);c.textAlign="center";
-    if(x.neu.length){c.font=`800 38px ${DF}`;c.fillStyle="#fff";c.fillText("Neu in der Stadt",w/2,190);c.font=`900 ${x.neu.length>2?64:96}px ${DF}`;c.fillStyle=DGRUEN;dispWrap(c,x.neu.join(" · "),w/2,300,940,90,2)}
+    if(x.neu.length){c.font=`800 38px ${DF}`;c.fillStyle="#fff";c.fillText("Neu in der Stadt",w/2,190);c.font=`900 ${x.neu.length>2?58:x.neu.length>1?76:96}px ${DF}`;c.fillStyle=DGRUEN;const nz=dispWrap(c,x.neu.join(" · "),w/2,x.neu.length>2?280:300,940,x.neu.length>2?70:90,2);if(x.mehr){c.font=`700 30px ${DF}`;c.fillStyle="#c8c8d0";c.fillText("und "+x.mehr+" weitere",w/2,(x.neu.length>2?280:300)+nz*(x.neu.length>2?70:90)+4)}}
     if(x.gaeste.length){c.font=`800 34px ${DF}`;c.fillStyle="#fff";c.fillText("Heute zu Besuch: "+x.gaeste.join(", "),w/2,x.neu.length?500:300)}}
   c.restore();dispTex.needsUpdate=true}
 /* ================= Sport (1.27.0): Vereinsshirt, Tafel „Sport“, Live-Übertragung vom Bowling-Turnier ================= */
