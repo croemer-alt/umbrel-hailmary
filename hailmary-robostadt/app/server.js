@@ -43623,7 +43623,7 @@ var require_sim = __commonJS({
       for (const k of PUBLIC.concat([S.home])) {
         const p = PL[k];
         if (!isOpen(k, h) || !isOpen(k, Math.min(23.99, h + 0.5))) continue;
-        const afford = S.coins >= (p.cost || 0) || jobMoeglich(k) && (S.geldSorge || !!(planPunkt(k, h) || {}).job);
+        const afford = S.coins >= (p.cost || 0) || k === "bowling" && vereinsAbendFrei("bowling", S.id) || jobMoeglich(k) && (S.geldSorge || !!(planPunkt(k, h) || {}).job);
         let s = 0;
         for (const q in p.fill) {
           s += p.fill[q] / 30 * Math.pow((100 - n[q]) / 100, 2) * 100;
@@ -43643,7 +43643,10 @@ var require_sim = __commonJS({
         }
         if (k === "kino") s *= 0.7 + t.neugier * 0.6;
         if (k === "bibliothek") s *= 0.6 + t.neugier * 0.8;
-        if (k === "bowling") s *= 0.6 + t.verspielt * 0.8;
+        if (k === "bowling") {
+          s *= 0.35 + sportVon("bowling").lust * 1.3;
+          if (vereinsAbendFrei("bowling", S.id) && !(stadt().sportLive && stadt().sportLive.phase === "ende")) s += 95;
+        }
         if (k === "platz" || k === "markt") s *= 0.6 + t.gesellig * 0.8;
         if (k === "park") s *= 0.6 + t.ruhig * 0.5 + t.verspielt * 0.3;
         if (k === "atelier") s *= 0.6 + t.verspielt * 0.5;
@@ -43791,7 +43794,7 @@ var require_sim = __commonJS({
           return;
         }
       }
-      if (p.cost) {
+      if (p.cost && !(k === "bowling" && vereinsAbendFrei("bowling", S.id))) {
         if (S.coins < p.cost) {
           say("Nicht genug M\xFCnzen.");
           feel(-0.02, 0);
@@ -43943,8 +43946,12 @@ var require_sim = __commonJS({
       }
       if (k === "bibliothek" && !S.items.includes("Buch") && Math.random() < 0.15) itemWunsch("Buch", "damit ich auch drau\xDFen auf einer Bank lesen kann");
       if (k === "restaurant") maybeMem("essen", "Im Restaurant gegessen", 0.3);
+      if (k === "bowling") {
+        sportUeben("bowling", istMitglied("bowling", S.id) ? 1.3 : 1);
+      }
       if (k === "bowling" && !allOthers().some((n) => n.place === "bowling" && n.state === "at")) {
-        if (Math.random() < 0.35) {
+        if (Math.random() < 0.1 + sportVon("bowling").k * 5e-3) {
+          sportLust("bowling", 0.02);
           say("Alle zehn.");
           feel(0.15, 0.3);
           setEx("excited");
@@ -43956,10 +43963,12 @@ var require_sim = __commonJS({
           if (Math.random() < 0.4) {
             say("Daneben.");
             feel(-0.02, 0.1);
+            sportLust("bowling", -0.01);
           }
           if (Math.random() < 0.25) wunschNeu({ key: "strike", art: "strike", titel: "Beim Bowling einmal alle zehn treffen", warum: "weil ich es immer knapp verpasse" });
         }
       }
+      if (k === "bowling") vereinPruefen("bowling");
       if (S.wish && S.wish.place === k && !S.wish.type) {
         wishDone();
       }
@@ -44558,6 +44567,14 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         return;
       }
       const opts = PUBLIC.filter((k) => !["bahnhof", "waschanlage", "werkstatt"].includes(k) && isOpen(k, h));
+      if (W.stadt && istMitglied("bowling", n.name) && abendFenster("bowling") && isOpen("bowling", h) && !(W.stadt.sportLive && W.stadt.sportLive.phase === "ende") && Math.random() < 0.9) {
+        if (n.place === "bowling" && n.state === "at") {
+          n.until = W.time + 5;
+          return;
+        }
+        goTo(n, "bowling");
+        return;
+      }
       if (W.stadt && W.stadt.fest && Math.random() < 0.7) {
         goTo(n, "platz");
         return;
@@ -44796,7 +44813,11 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       }
       let gain = 0.1 * (0.5 + t.gesellig);
       if (S.me.place === "bowling") {
-        const win = Math.random() < 0.5 + (t.mut - 0.5) * 0.3;
+        const ich = sportVon("bowling"), er = o.npc ? npcSport(o.ag, "bowling") : o.bot ? withBot(o.bot, () => sportVon("bowling")) : { k: 10 };
+        const win = Math.random() < clamp(0.5 + (ich.k + sportForm() - er.k) / 90 + (t.mut - 0.5) * 0.1, 0.1, 0.9);
+        sportUeben("bowling", 0.8);
+        sportLust("bowling", (win ? 0.04 : -0.025) + (R.f >= 0.5 ? 0.02 : 0));
+        if (o.bot) withBot(o.bot, () => sportUeben("bowling", 0.8));
         if (win) {
           R.wins++;
           feel(0.15, 0.25);
@@ -46529,6 +46550,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (st.kasse == null) stadtKasse(20, "Startgeld der Stadt");
       gaesteMinute();
       reparaturNotfall();
+      try {
+        sportMinute();
+      } catch (e) {
+        console.error("Sport:", e);
+      }
       if (st.bau && h >= 10 && st.bauZuschussTag !== W.day) {
         st.bauZuschussTag = W.day;
         const b2 = st.bau, n = Math.min(Math.floor((st.kasse || 0) - 15), b2.muenzZiel - b2.muenzen);
@@ -46587,7 +46613,303 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const sw = (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n + " (" + x.warum + ")");
       if (sw.length) out.push("Deine W\xFCnsche f\xFCr die Stadt: " + sw.join("; ") + ".");
       if (st.fest) out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
+      try {
+        out.push(sportLage());
+      } catch (e) {
+      }
       return out.join(" ");
+    }
+    var SPORT = { bowling: {
+      n: "Bowling",
+      ort: "bowling",
+      verein: "Bowlingmannschaft",
+      tag: "Donnerstag",
+      start: 19,
+      dauer: 10,
+      talent: (t) => 0.6 + t.verspielt * 0.6 + t.mut * 0.2,
+      lust: (t) => 0.2 + t.verspielt * 0.5 + t.gesellig * 0.15
+    } };
+    var STUFEN = [[0, "Anf\xE4nger"], [15, "Ge\xFCbt"], [35, "K\xF6nner"], [60, "Meister"], [85, "Legende"]];
+    var stufeVon = (k) => {
+      let i = 0;
+      for (let j = 0; j < STUFEN.length; j++) if (k >= STUFEN[j][0]) i = j;
+      return i;
+    };
+    var NPCSPORT = { Kiko: { k: 24, lust: 0.7 }, Bolzen: { k: 42, lust: 0.8 }, Summ: { k: 10, lust: 0.25 } };
+    var WOTAG = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long" });
+    var wochentag = () => WOTAG.format(/* @__PURE__ */ new Date());
+    function sportVon(art) {
+      S.sport = S.sport || {};
+      let x = S.sport[art];
+      if (!x) {
+        const v = S.visits && S.visits[SPORT[art].ort] || 0;
+        x = S.sport[art] = { k: Math.min(30, rr2(0, 5) + v * 1.2), lust: clamp(SPORT[art].lust(S.traits) + Math.min(0.2, v * 0.02) + rr2(-0.1, 0.1), 0.05, 0.95), zuletzt: v ? S.day : -99, spiele: 0, siege: 0, serie: 0 };
+        x.stufe = stufeVon(x.k);
+      }
+      return x;
+    }
+    function npcSport(n, art) {
+      n.sport = n.sport || {};
+      return n.sport[art] || (n.sport[art] = { ...NPCSPORT[n.name] || { k: 15, lust: 0.5 }, spiele: 0, siege: 0 });
+    }
+    var agentVon = (m) => m.npc ? W.npcs.find((n) => n.name === m.id) : W.robots[m.id] && W.robots[m.id].me;
+    function koennenVon(m, art) {
+      if (m.npc) {
+        const n = W.npcs.find((x) => x.name === m.id);
+        return n ? npcSport(n, art) : { k: 15, siege: 0 };
+      }
+      const b = W.robots[m.id];
+      return b ? withBot(b, () => sportVon(art)) : { k: 0, siege: 0 };
+    }
+    function sportForm() {
+      return clamp(S.mood.v * 8 + (S.needs.akku < 30 ? -6 : 0) + ((S.muede || 0) >= 30 ? -4 : 0) + rr2(-7, 7), -15, 15);
+    }
+    function sportLust(art, d) {
+      const x = sportVon(art);
+      x.lust = clamp(x.lust + d, 0.05, 0.95);
+    }
+    function sportUeben(art, f) {
+      const x = sportVon(art), g = 0.8 * SPORT[art].talent(S.traits) * f * (1 - x.k / 115);
+      x.k = clamp(x.k + g, 0, 100);
+      x.zuletzt = S.day;
+      const st = stufeVon(x.k);
+      if (st > (x.stufe || 0)) {
+        x.stufe = st;
+        const nm = STUFEN[st][1];
+        log("Beim " + SPORT[art].n + " bin ich jetzt \u201E" + nm + "\u201C. Das \xDCben hat sich gelohnt.");
+        remember("sport-" + art + "-" + st, SPORT[art].n + ": Stufe \u201E" + nm + "\u201C erreicht", 0.8);
+        if (!offline) say(rnd(["Ich werde immer besser!", "Das \xDCben lohnt sich.", "Beim " + SPORT[art].n + " bin ich jetzt " + nm + "."]), 4e3);
+        if (st >= 2) stolzSetzen("beim " + SPORT[art].n + " die Stufe \u201E" + nm + "\u201C erreicht", "Beim " + SPORT[art].n + " bin ich jetzt " + nm + "!");
+      }
+    }
+    function sportNacht() {
+      if (S.sportNachtTag === S.day) return;
+      S.sportNachtTag = S.day;
+      for (const art in SPORT) {
+        const x = sportVon(art), pause = S.day - x.zuletzt;
+        if (pause >= 3 && x.k > 0) {
+          x.k = Math.max(0, x.k - (x.k >= 60 ? 1.5 : 1));
+          const st = stufeVon(x.k);
+          if (st < (x.stufe || 0)) {
+            x.stufe = st;
+            log("Beim " + SPORT[art].n + " bin ich aus der \xDCbung, nur noch \u201E" + STUFEN[st][1] + "\u201C.");
+          }
+        }
+        x.lust += (clamp(SPORT[art].lust(S.traits), 0.05, 0.95) - x.lust) * 0.04;
+        vereinPruefen(art);
+      }
+    }
+    function verein(art) {
+      const st = stadt();
+      return (st.vereine || {})[art] || null;
+    }
+    var istMitglied = (art, id) => {
+      const v = verein(art);
+      return !!(v && v.mitglieder.some((m) => m.id === id));
+    };
+    var vereinsZahl = (id) => Object.values(stadt().vereine || {}).filter((v) => v.mitglieder.some((m) => m.id === id)).length;
+    function vereinPruefen(art) {
+      const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id);
+      if (!drin && x.lust >= 0.55 && x.k >= 3 && vereinsZahl(S.id) < 2) {
+        const st = stadt();
+        st.vereine = st.vereine || {};
+        if (!v) {
+          st.vereine[art] = { art, name: s.verein, seit: W.day, datum: datumIn(0), gruender: S.name, mitglieder: [], spiele: [] };
+          chronik(S.name + " hat die " + s.verein + " gegr\xFCndet. Vereinsabend: " + s.tag + "s um " + s.start + " Uhr auf der Bowlingbahn, mit Turnier.");
+          log("Ich habe die " + s.verein + " gegr\xFCndet. " + s.tag + "s ist ab jetzt Vereinsabend.");
+          remember("verein-" + art, "Die " + s.verein + " gegr\xFCndet", 1);
+        } else {
+          chronik(S.name + " ist der " + s.verein + " beigetreten.");
+          log("Ich bin der " + s.verein + " beigetreten. " + s.tag + "s um " + s.start + " Uhr ist Vereinsabend.");
+          remember("verein-" + art, "Mitglied der " + s.verein + " geworden", 0.8);
+        }
+        verein(art).mitglieder.push({ id: S.id, name: S.name, seit: W.day });
+        for (const n of W.npcs) if (npcSport(n, art).lust >= 0.5 && !istMitglied(art, n.name)) verein(art).mitglieder.push({ id: n.name, name: n.name, npc: true, seit: W.day });
+        if (!offline) say(rnd(["Ich bin jetzt in der " + s.verein + "!", s.tag + " ist Vereinsabend. Ich freu mich."]), 4500);
+        return;
+      }
+      if (drin && x.lust < 0.25) {
+        v.mitglieder = v.mitglieder.filter((m) => m.id !== S.id);
+        chronik(S.name + " ist aus der " + s.verein + " ausgetreten.");
+        log("Aus der " + s.verein + " ausgetreten. Mir fehlt die Lust.");
+        remember("verein-aus-" + art, "Aus der " + s.verein + " ausgetreten", 0.6);
+      }
+    }
+    var abendFenster = (art) => {
+      const s = SPORT[art], h = whour();
+      return wochentag() === s.tag && h >= s.start - 0.75 && h < s.start + s.dauer / 60 + 0.1;
+    };
+    var vereinsAbendFrei = (art, id) => istMitglied(art, id) && abendFenster(art);
+    function trikotVon(id, ag) {
+      for (const art in SPORT) if (ag && ag.state === "at" && ag.place === SPORT[art].ort && istMitglied(art, id)) return art;
+      return null;
+    }
+    function bowlingSpiel(staerke) {
+      const q = clamp(staerke, 0, 100) / 100;
+      const wurf = (rest, erster) => {
+        if (Math.random() < (erster ? 0.06 + q * 0.5 : 0.12 + q * 0.55)) return rest;
+        return clamp(Math.round(rest * (erster ? 0.45 + q * 0.35 : 0.35 + q * 0.4) + rr2(-2.5, 2.5)), 0, rest - 1);
+      };
+      const F = [];
+      for (let i = 0; i < 10; i++) {
+        const a = wurf(10, true);
+        if (i < 9) {
+          F.push(a === 10 ? [10] : [a, wurf(10 - a, false)]);
+          continue;
+        }
+        const b = a === 10 ? wurf(10, true) : wurf(10 - a, false), f = [a, b];
+        if (a === 10 || a + b === 10) f.push(a === 10 && b < 10 ? wurf(10 - b, false) : wurf(10, true));
+        F.push(f);
+      }
+      const roll = F.flat(), summe = [];
+      let ri = 0, tot = 0;
+      for (let i = 0; i < 10; i++) {
+        const f = F[i];
+        if (i === 9) tot += f.reduce((a, b) => a + b, 0);
+        else if (f[0] === 10) {
+          tot += 10 + roll[ri + 1] + roll[ri + 2];
+          ri += 1;
+        } else if (f[0] + f[1] === 10) {
+          tot += 10 + roll[ri + 2];
+          ri += 2;
+        } else {
+          tot += f[0] + f[1];
+          ri += 2;
+        }
+        summe.push(tot);
+      }
+      return { frames: F, summe, total: tot };
+    }
+    function turnierStart(art) {
+      const st = stadt(), s = SPORT[art], v = verein(art);
+      const da = v.mitglieder.filter((m) => {
+        const a = agentVon(m);
+        return a && !a.hidden && a.state !== "sleep" && (a.state === "at" && a.place === s.ort || a.state === "walk" && a.target === s.ort);
+      });
+      if (da.length < 2) {
+        chronik("Der Vereinsabend der " + s.verein + " fiel aus: " + (da.length ? "nur " + da[0].name + " war da." : "niemand war da."));
+        for (const m of da) if (!m.npc && W.robots[m.id]) withBot(W.robots[m.id], () => {
+          log("Vereinsabend der " + s.verein + ": Au\xDFer mir war keiner da. Schade.");
+          feel(-0.01, 0);
+          sportLust(art, -0.03);
+        });
+        return;
+      }
+      const spieler = da.slice(0, 6).map((m) => {
+        const x = koennenVon(m, art), form = m.npc ? rr2(-6, 6) : withBot(W.robots[m.id], sportForm);
+        return { id: m.id, name: m.name, npc: !!m.npc, k: Math.round(x.k), ...bowlingSpiel(x.k + form) };
+      });
+      st.sportLive = { art, phase: "live", startMin: W.time, startMs: Date.now(), dauer: s.dauer, spieler, datum: datumIn(0) };
+      chronik("Vereinsabend der " + s.verein + ": Das Turnier beginnt mit " + spieler.map((p) => p.name).join(", ") + ". Live auf dem Bildschirm am Rathaus.");
+      for (const p of spieler) if (!p.npc) withBot(W.robots[p.id], () => {
+        log("Das Turnier der " + s.verein + " beginnt. Ich spiele gegen " + spieler.filter((q) => q.id !== p.id).map((q) => q.name).join(", ") + ".");
+        if (!offline) say(rnd(["Auf geht's!", "Heute hole ich mir den Sieg.", "Hoffentlich treffe ich gut.", "Ich bin ganz sch\xF6n aufgeregt."]), 3500);
+      });
+      if (offline) turnierEnde(st.sportLive);
+    }
+    function turnierEnde(L) {
+      const st = stadt(), s = SPORT[L.art], v = verein(L.art);
+      L.phase = "ende";
+      L.endeMin = W.time;
+      const rang = L.spieler.slice().sort((a, b) => b.total - a.total), sieger = rang[0];
+      L.sieger = { id: sieger.id, name: sieger.name, total: sieger.total, npc: sieger.npc };
+      chronik("Turnier der " + s.verein + ": " + sieger.name + " gewinnt mit " + sieger.total + " Punkten (" + rang.slice(1).map((p) => p.name + ": " + p.total).join(", ") + ").");
+      if (v) {
+        v.spiele.unshift({ tag: W.day, datum: L.datum, sieger: sieger.name, liste: rang.map((p) => ({ name: p.name, total: p.total })) });
+        v.spiele = v.spiele.slice(0, 8);
+      }
+      rang.forEach((p, i) => {
+        if (p.npc) {
+          const n = W.npcs.find((x) => x.name === p.id);
+          if (n) {
+            const y = npcSport(n, L.art);
+            y.spiele++;
+            if (!i) y.siege++;
+            y.k = clamp(y.k + 1.5 * (1 - y.k / 115), 0, 100);
+          }
+          return;
+        }
+        const b = W.robots[p.id];
+        if (!b) return;
+        withBot(b, () => {
+          const x = sportVon(L.art);
+          x.spiele++;
+          sportUeben(L.art, 4);
+          if (!i) {
+            x.siege++;
+            x.serie = 0;
+            feel(0.3, 0.3);
+            setEx("excited", 6e3);
+            sportLust(L.art, 0.08);
+            remember("turnier-" + W.day, "Das Turnier der " + s.verein + " gewonnen (" + p.total + " Punkte)", 1.1);
+            log("Ich habe das Turnier der " + s.verein + " gewonnen, mit " + p.total + " Punkten!");
+            stolzSetzen("das Turnier der " + s.verein + " gewonnen", "Ich habe das Bowling-Turnier gewonnen!");
+            addSticker("pokal", "Pokal f\xFCr den ersten Turniersieg");
+            if (!offline) say("Gewonnen! " + p.total + " Punkte!", 6e3);
+          } else {
+            x.serie = (x.serie || 0) + 1;
+            feel(-0.012, 0.12);
+            sportLust(L.art, x.serie >= 3 ? -0.06 : -0.02);
+            remember("turnier-" + W.day, "Beim Turnier der " + s.verein + " Platz " + (i + 1) + " (" + p.total + " Punkte), gewonnen hat " + sieger.name, 0.7);
+            log("Turnier der " + s.verein + ": Platz " + (i + 1) + " mit " + p.total + " Punkten. Gewonnen hat " + sieger.name + ".");
+            const R = S.rel[sieger.id];
+            if (!offline) say(R && R.f >= 0.5 ? "Gl\xFCckwunsch, " + sieger.name + "! N\xE4chstes Mal ich." : rnd(["N\xE4chstes Mal klappt es.", "Ich muss mehr \xFCben.", "Knapp daneben ist auch vorbei."]), 4500);
+          }
+        });
+      });
+    }
+    function sportMinute() {
+      const st = stadt();
+      if (!st.sportStart) {
+        st.sportStart = W.day;
+        for (const id in W.robots) withBot(W.robots[id], () => vereinPruefen("bowling"));
+      }
+      for (const art in SPORT) {
+        const s = SPORT[art], v = verein(art);
+        if (!v) continue;
+        v.mitglieder = v.mitglieder.filter((m) => m.npc || W.robots[m.id]);
+        const h = whour(), L = st.sportLive, ende = W.time - W.time % 1440 + s.start * 60 + s.dauer;
+        if (abendFenster(art) && !(L && L.phase === "ende")) for (const m of v.mitglieder) {
+          const a = agentVon(m);
+          if (a && a.state === "at" && a.place === s.ort && a.until < ende + 2) a.until = ende + 2;
+        }
+        if (!L && wochentag() === s.tag && h >= s.start && h < s.start + s.dauer / 60 && st.sportTag !== W.day) {
+          st.sportTag = W.day;
+          turnierStart(art);
+        }
+        if (L && L.art === art && L.phase === "live" && W.time >= L.startMin + L.dauer) turnierEnde(L);
+        if (L && L.art === art && L.phase === "ende" && W.time >= (L.endeMin || L.startMin + L.dauer) + 20) st.sportLive = null;
+      }
+    }
+    function sportLage() {
+      const out = [], v = verein("bowling"), x = sportVon("bowling"), s = SPORT.bowling;
+      out.push("Sport: Beim Bowling bist du \u201E" + STUFEN[stufeVon(x.k)][1] + "\u201C (wird durch \xDCben besser, l\xE4sst ohne \xDCben nach), Lust darauf: " + (x.lust >= 0.65 ? "gro\xDF" : x.lust >= 0.4 ? "mittel" : "wenig") + ".");
+      if (v) out.push("Es gibt die " + v.name + " (Vereinsabend " + s.tag + "s " + s.start + " Uhr auf der Bowlingbahn, mit Turnier, live auf dem Rathaus-Bildschirm). " + (istMitglied("bowling", S.id) ? "Du bist Mitglied und tr\xE4gst dort das Vereinsshirt." : "Du bist kein Mitglied, du entscheidest selbst, ob du Lust hast.") + (v.spiele[0] ? " Letztes Turnier gewann " + v.spiele[0].sieger + "." : ""));
+      const L = stadt().sportLive;
+      if (L && L.phase === "live") out.push("Gerade l\xE4uft das Bowling-Turnier (" + L.spieler.map((p) => p.name).join(", ") + ").");
+      return out.join(" ");
+    }
+    function displaySport() {
+      const v = verein("bowling"), s = SPORT.bowling;
+      if (!v) return null;
+      const rl = v.mitglieder.map((m) => {
+        const x = koennenVon(m, "bowling");
+        return { name: m.name, k: Math.round(x.k), stufe: STUFEN[stufeVon(x.k)][1], siege: x.siege || 0 };
+      }).sort((a, b) => b.k - a.k).slice(0, 5);
+      const heute = wochentag() === s.tag && whour() < s.start + s.dauer / 60;
+      return { art: "sport", kopf: "Sport", verein: v.name, naechstes: (heute ? "Heute" : s.tag) + ", " + s.start + " Uhr: Bowling-Abend", letztes: v.spiele[0] || null, rangliste: rl };
+    }
+    function displayLive(L) {
+      return {
+        art: "sportlive",
+        kopf: L.phase === "ende" ? "Turniersieger" : "Live: Bowling-Abend",
+        phase: L.phase,
+        startMs: L.startMs,
+        dauer: L.dauer,
+        datum: L.datum,
+        sieger: L.sieger || null,
+        spieler: L.spieler.map((p) => ({ id: p.id, name: p.name, npc: p.npc, frames: p.frames, summe: p.summe, total: p.total }))
+      };
     }
     var DISPLAY_TAKT = 15e3;
     var PIXXEL = "Pixxelbeast-Werbung: \u201ELiebe auf den ersten Blick. Jetzt hier Werbezeit buchen!\u201C (pixxelbeast.de)";
@@ -46628,9 +46950,14 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       return { art: "willkommen", kopf: "Willkommen", neu, gaeste: gs };
     }
     function displayFolien() {
+      {
+        const L = W.stadt && W.stadt.sportLive;
+        if (L) return [displayLive(L)];
+      }
       if (displayCache.f && Date.now() - displayCache.t < 2e4) return displayCache.f;
+      const sp = displaySport();
       const bm = displayBuergermeister();
-      const f = (bm && bm.feier ? [bm, { art: "werbung" }, bm, displayNachrichten(), displayWerk(), { art: "werbung" }, bm, { art: "uhr" }, displayWillkommen()] : [{ art: "werbung" }, displayNachrichten(), bm, { art: "uhr" }, displayWerk(), { art: "werbung" }, displayWillkommen()]).filter(Boolean);
+      const f = (bm && bm.feier ? [bm, { art: "werbung" }, bm, displayNachrichten(), displayWerk(), { art: "werbung" }, bm, { art: "uhr" }, displayWillkommen()] : [{ art: "werbung" }, displayNachrichten(), bm, sp, { art: "uhr" }, displayWerk(), { art: "werbung" }, sp, displayWillkommen()]).filter(Boolean);
       displayCache = { t: Date.now(), f };
       return f;
     }
@@ -46775,6 +47102,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       think("Gute Nacht. Im Schlaf sortiere ich den Tag.");
       beep("sleep");
       try {
+        sportNacht();
+      } catch (e) {
+        console.error("Sport:", e);
+      }
+      try {
         nachtDenken();
       } catch (e) {
         console.error("Nacht:", e);
@@ -46879,6 +47211,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         return true;
       };
       if (w && W.day === w.wahlTag) add("rathaus", 16.8, 18.2, "zur Ausz\xE4hlung der B\xFCrgermeisterwahl ins Rathaus");
+      if (istMitglied("bowling", S.id) && wochentag() === SPORT.bowling.tag) add("bowling", 18.4, 19.3, "zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier");
       const knapp = S.coins < 8 + RESERVE || wuensche().some((x) => x.art === "item" && x.preis > S.coins);
       if (S.geldSorge || S.arbeitMorgen === S.day) {
         const w2 = S.arbeitMorgen === S.day ? "wie gestern beschlossen " : "";
@@ -48970,12 +49303,17 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             ziele: ziele().map((z) => ({ titel: z.titel, typ: ZIELTYP[z.typ], p: Math.round(Math.min(1, zielP(z)) * 100) })),
             wuensche: wuensche().map((w) => ({ titel: w.titel, warum: w.warum })),
             stadtWuensche: (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n),
+            trikot: trikotVon(id, me),
+            sport: Object.fromEntries(Object.keys(SPORT).map((a) => {
+              const x = sportVon(a);
+              return [a, { n: SPORT[a].n, stufe: STUFEN[stufeVon(x.k)][1], k: Math.round(x.k), siege: x.siege || 0, lust: x.lust >= 0.65 ? "gro\xDF" : x.lust >= 0.4 ? "mittel" : "wenig", verein: istMitglied(a, id) ? SPORT[a].verein : null }];
+            })),
             amt: !!(W.stadt && W.stadt.amt && W.stadt.amt.id === id),
             kandidat: !!(W.stadt && W.stadt.wahl && W.stadt.wahl.kandidaten.some((k) => k.id === id))
           });
         });
       }
-      const npcs = W.npcs.map((n) => ({ name: n.name, x: Math.round(n.x), y: Math.round(n.y), state: n.state, hidden: !!n.hidden, place: n.state === "walk" ? n.target : n.place, moving: n.state === "walk" || !!n.micro, pose: n.pose || null, talk: Date.now() < (n.talkUntil || 0), bub: bubbleFor(n.name, viewerId) }));
+      const npcs = W.npcs.map((n) => ({ name: n.name, x: Math.round(n.x), y: Math.round(n.y), state: n.state, hidden: !!n.hidden, place: n.state === "walk" ? n.target : n.place, moving: n.state === "walk" || !!n.micro, pose: n.pose || null, talk: Date.now() < (n.talkUntil || 0), trikot: W.stadt ? trikotVon(n.name, n) : null, bub: bubbleFor(n.name, viewerId) }));
       const gs = gaeste().map((g) => ({ id: g.id, name: g.name, von: g.von, cfg: g.cfg, x: Math.round(g.x), y: Math.round(g.y), state: g.state, hidden: !!g.hidden, place: g.state === "walk" ? g.target : g.place, moving: g.state === "walk", bub: bubbleFor(g.id, viewerId) }));
       return { time: W.time, day: W.day, weather: { type: W.weather.type, rain: !!W.weather.rain, snow: !!W.weather.snow }, trainAt: W.trainAt || 0, robots, npcs, gaeste: gs, now: Date.now(), stadt: stadtView(), stadtName: STADTNAME };
     }
@@ -49108,6 +49446,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
+        vereine: Object.values(st.vereine || {}).map((v) => ({ art: v.art, name: v.name, seit: v.datum, gruender: v.gruender, mitglieder: v.mitglieder.map((m) => m.name), spiele: v.spiele.slice(0, 3) })),
         bau: b ? { art: b.art, titel: b.titel, platzGrund: b.platzGrund || "", p: Math.min(100, Math.floor(b.arbeit / b.arbeitZiel * 100)), muenzen: b.muenzen, muenzZiel: b.muenzZiel, std: Math.round(b.arbeit / 6) / 10, zielStd: Math.round(b.arbeitZiel / 60), von: b.von, datum: b.datum, gruende: b.gruende || [], helfer: Object.values(b.helfer).map((h) => ({ name: h.name, min: Math.round(h.min), muenzen: h.muenzen, npc: !!h.npc })).sort((x, y) => y.min - x.min) } : null,
         gebaeude: st.gebaeude.map((g) => ({ art: g.art, titel: g.titel, datum: g.datum, von: g.von, helfer: g.helfer })),
         wuensche: rangliste().slice(0, 6).map((r) => ({ art: r.art, n: r.n, von: r.von, gruende: r.gruende, idee: r.idee || null })),
