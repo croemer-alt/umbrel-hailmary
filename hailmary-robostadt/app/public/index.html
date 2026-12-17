@@ -53,6 +53,7 @@ header h1{font-size:clamp(28px,4.4vw,40px);margin-right:auto}
 #card p{margin:3px 0;color:#d2cdc4}
 #card .x{position:absolute;right:6px;top:6px;min-height:32px;padding:0 10px}
 #card .go{margin-top:8px}
+#card details.mehr{margin:6px 0 2px}#card details.mehr summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;padding:4px 0}
 #card img{width:100%;max-width:200px;border-radius:8px;display:block;margin-top:6px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:14px 0}
 #dispOv{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:60;padding:14px}#dispOv[hidden]{display:none}#dispOv>div{max-width:min(960px,100%)}#dispOv img{width:100%;border-radius:10px;border:6px solid #1c1d21;box-shadow:0 0 40px rgba(255,63,174,.35)}#dispOv p{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#ddd;margin:10px 2px}#dispOv a{color:#ff3fae}#dispX{background:#2a2c31;color:#eee;border:0;border-radius:10px;padding:8px 14px;font:inherit}
@@ -1642,25 +1643,30 @@ $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-li
 
 /* Karten */
 let cardK=null;
-function zielInfo(r){let h="";if(r.sport){const b=Object.values(r.sport).filter(x=>x.k>=1||x.verein);if(b.length)h+=`<p><b>Sport:</b></p>`+b.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.n)}: ${esc(x.stufe)}${x.verein?" · "+esc(x.verein):""}${x.siege?" · "+x.siege+(x.siege>1?" Turniersiege":" Turniersieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("")}if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
+function zielInfo(r){let h="";if(r.sport){const b=Object.values(r.sport).filter(x=>x.k>=1||x.verein);if(b.length)h+=`<p><b>Vereine:</b> <small class="note">Zahl = Können, von 0 bis 100</small></p>`+b.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.n)}: ${esc(x.stufe)}${x.verein?" · "+esc(x.verein):""}${x.siege?" · "+x.siege+(x.siege>1?" Turniersiege":" Turniersieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("")}if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
   if(r.wuensche&&r.wuensche.length)h+=`<p><b>Wünscht sich:</b> ${r.wuensche.map(w=>esc(w.titel)).join(", ")}</p>`;
   if(r.stadtWuensche&&r.stadtWuensche.length)h+=`<p><b>Für die Stadt:</b> ${r.stadtWuensche.map(esc).join(", ")}</p>`;return h}
 function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
   if(v)h+=`<p><b>Vorhaben:</b> „${esc(v.titel)}“ bauen</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${v.p}%;background:var(--acc2)"></i></div><b>${v.p}</b></div>`+(v.material?"":`<p class="note">Spart noch für das Material.</p>`);
   if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;return h}
 /* Verein auf der Gebäude-Karte (1.27.1): Trainings- und Turnierzeiten, Mannschaft mit Können */
+const vereinAuf={};document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.verein)vereinAuf[d.dataset.verein]=d.open},true);
 function vereinInfo(k){const v=WD&&WD.stadt&&(WD.stadt.vereine||[]).find(x=>x.ort===k);const p=PL[k];
   if(k!=="bowling"&&!v)return"";
-  const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"";
-  let h=`<p><b>${esc(v?v.name:"Bowlingmannschaft")}</b>${v?" · gegründet von "+esc(v.gruender)+" am "+esc(v.seit):""}</p>`;
-  if(k==="bowling"){h+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
-    h+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`}
-  else{h+=`<p><b>Proben:</b> ${esc(v.training)}, auf der Bühne mit roter Fliege.</p><p><b>Konzert:</b> ${esc(v.tag+"s um "+v.start)} Uhr auf der Bühne, zwei Lieder, live auf dem Bildschirm am Rathaus und hörbar, wenn der Ton an ist.</p>`}
-  if(!v)return h+`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf Bowling hat, gründet sie.</p>`;
-  h+=`<p><b>Mannschaft (${v.mitglieder.length}):</b></p>`+v.mitglieder.map(m=>`<div class="row"><span style="font-size:13px">${esc(m.name)}${m.npc?" (Nachbar)":""}: ${esc(m.stufe)}${m.siege?" · "+m.siege+(m.siege>1?" Siege":" Sieg"):""}</span><div class="bar"><i style="width:${m.k}%;background:var(--acc)"></i></div><b>${m.k}</b></div>`).join("");
-  const s=v.spiele&&v.spiele[0];if(s&&s.sieger)h+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
-  else if(s&&s.lieder)h+=`<p><b>Letztes Konzert</b> (${esc(s.datum)}): ${s.lieder.map(l=>"„"+esc(l)+"“").join(" und ")}, ${esc(s.wort)}er Applaus. Dirigent: ${esc(s.dirigent)}.</p>`;
-  return h}
+  const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"",chor=k!=="bowling";
+  const termin=chor?`Konzert ${v.tag.toLowerCase()}s um ${v.start} Uhr`:`Turnier ${(v?v.tag:"Donnerstag").toLowerCase()}s um ${v?v.start:19} Uhr`;
+  /* Kurz sichtbar: Name, Größe, nächster Termin. Alles Weitere hinter „Mehr zum Verein“, damit die Karte am Handy kurz bleibt. */
+  let h=`<p><b>${esc(v?v.name:"Bowlingmannschaft")}</b>${v?" · "+v.mitglieder.length+(v.mitglieder.length===1?" Mitglied":" Mitglieder"):""} · ${esc(termin)}</p>`;
+  if(!v)h+=`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf Bowling hat, gründet sie.</p>`;
+  let m="";
+  if(v)m+=`<p class="note" style="margin-top:0">Gegründet von ${esc(v.gruender)} am ${esc(v.seit)}.</p>`;
+  if(!chor){m+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
+    m+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`}
+  else{m+=`<p><b>Proben:</b> ${esc(String(v.training).replace(/^Proben\s+/,""))}, auf der Bühne mit roter Fliege.</p><p><b>Konzert:</b> ${esc(v.tag+"s um "+v.start)} Uhr auf der Bühne, zwei Lieder, live auf dem Bildschirm am Rathaus und hörbar, wenn der Ton an ist.</p>`}
+  if(v){m+=`<p><b>${chor?"Sänger":"Mannschaft"} (${v.mitglieder.length})</b> <small class="note">· Zahl = Können, von 0 bis 100</small></p>`+v.mitglieder.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.name)}${x.npc?" (Nachbar)":""}: ${esc(x.stufe)}${x.siege?" · "+x.siege+(x.siege>1?" Siege":" Sieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("");
+    const s=v.spiele&&v.spiele[0];if(s&&s.sieger)m+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
+    else if(s&&s.lieder)m+=`<p><b>Letztes Konzert</b> (${esc(s.datum)}): ${s.lieder.map(l=>"„"+esc(l)+"“").join(" und ")}, ${esc(s.wort)}er Applaus. Dirigent: ${esc(s.dirigent)}.</p>`}
+  return h+`<details class="mehr"${vereinAuf[k]?" open":""} data-verein="${esc(k)}"><summary>Mehr zum Verein</summary>${m}</details>`}
 function openCard(k){
   const p=PL[k];cardK=k;const owner=WD.robots.find(r=>r.home===k);
   $("cTitle").textContent=p.home?(owner?owner.name+"s Zuhause":"Wohnhaus"):p.n;
