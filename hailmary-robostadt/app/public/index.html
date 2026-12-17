@@ -182,7 +182,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  body:not(.guest) #hud{max-width:calc(100% - 130px)}}
 /* Reiter unter der Welt + Begrüßung beim Wiederkommen */
 #stage{height:clamp(420px,calc(100vh - 150px),900px)}
-@media(max-width:760px){#stage{height:calc(100svh - 190px);min-height:380px}}
+@media(max-width:760px){#stage{height:calc(100svh - 140px);min-height:380px}
+ header{flex-wrap:nowrap;gap:8px;padding:8px 0}header h1{font-size:24px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #clock{font-size:13.5px;white-space:nowrap}header button{padding:6px 10px;font-size:13.5px;white-space:nowrap;flex:none}}
 #tabs{position:sticky;top:0;z-index:12;display:flex;gap:6px;margin:12px 0 0;padding:8px 0;background:var(--bg);overflow-x:auto;scrollbar-width:none}
 #tabs button{flex:1 0 auto;min-height:44px;border-radius:12px;font-weight:600}
 #tabs button.on{background:var(--acc);color:#1b1408;border-color:var(--acc)}
@@ -308,7 +310,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
   <p class="note">Etwa ein Werk pro Tag, ein Text oder ein Bild. Mit KI schreibt und zeichnet Claude für ihn, sonst entsteht es aus seinen Erinnerungen und seinem Stil.</p>
 </section>
 <section class="card mine"><h2>Vorhaben</h2><div id="vorhaben"></div><h3>Vor seinem Haus</h3><ul class="l" id="deko"></ul><p class="note">Er nimmt sich selbst vor, etwas für sein Haus zu bauen (oder du wünschst es dir). Er kauft Material und baut in der Werkstatt, etwa anderthalb Stunden am Tag. Fertiges steht dann für alle sichtbar vor seinem Haus.</p></section>
-<section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul></section>
+<section class="card mine"><h2>Persönlichkeit</h2><div id="steckbrief"></div><h3>Charakterwerte</h3><div id="traits"></div><h3>Am Körper</h3><ul class="l" id="body"></ul><h3>Aussehen ändern</h3><p class="note">Nur du als Erschaffer kannst ihn umbauen. Gedächtnis und Freunde bleiben.</p><button id="umbauBtn">Umbauen</button></section>
 <section class="card mine"><h2>Gedächtnis</h2><h3 id="stHead">Kurzzeit</h3><ul class="l" id="shortL"></ul><h3 id="ltHead">Langzeit</h3><ul class="l" id="longL"></ul><h3>Über dich</h3><ul class="l" id="menschL"></ul></section>
 <section class="card mine"><h2>Bibliothek</h2><h3>Bücherregal</h3><div id="regal"></div><h3>Am Rechner</h3><ul class="l" id="rech"></ul><p class="note" id="rechNote"></p></section>
 </div>
@@ -1675,7 +1677,7 @@ function renderUI(){
   if(!WD)return;
   $("clock").textContent=(S?"Tag "+S.day+" · ":"")+hh(WD.time)+" Uhr";
   document.body.classList.toggle("guest",!S);
-  $("newBtn").textContent=S?"Umbauen":"Roboter erschaffen";$("newBtn").disabled=!S&&!stageFree;
+  $("newBtn").textContent="Roboter erschaffen";$("newBtn").hidden=!!S;$("newBtn").disabled=!S&&!stageFree;
   const others=WD.robots.length;
   if(!S){
     $("title").textContent="Small Souls";$("hName").textContent="Du schaust zu";$("hMood").textContent="";
@@ -1983,6 +1985,7 @@ $("talk").onsubmit=async e=>{e.preventDefault();const v=$("msg").value.trim();if
 $("noteF").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;$("note").value="";doAction({type:"note",text:v})};
 $("newBtn").onclick=()=>{if(!S&&!stageFree){flash("Die Stadt ist voll.");return}openBuilder()};
 $("guestBtn").onclick=()=>$("newBtn").click();
+$("umbauBtn").onclick=()=>openBuilder();
 $("recBtn").onclick=openRecover;$("recClose").onclick=()=>{$("recover").hidden=true};
 $("recF").onsubmit=async e=>{e.preventDefault();const id=$("recBot").value,pin=$("recPin").value.trim();if(!id||!pin)return;
   try{const r=await fetch("/api/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,pin})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Fehler");
