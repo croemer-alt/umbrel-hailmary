@@ -11,7 +11,7 @@ services:
 
   server:
     # Code steckt im Image (Umbrel kopiert bei Updates nur diese Datei und umbrel-app.yml).
-    image: ghcr.io/croemer-alt/robostadt:sha-802b0ba@sha256:71442a66e64965f8385157aa7cd68f7da4351d19c9e671a986ce2ff0e8db79d6
+    image: ghcr.io/croemer-alt/robostadt:sha-542a39e@sha256:99e89fe47ed6048703e96d2063c0c4645e3de534909da4ebfa70214933dc948a
     # läuft im Container als root, damit der Datenordner immer beschreibbar ist
     init: true
     restart: on-failure
