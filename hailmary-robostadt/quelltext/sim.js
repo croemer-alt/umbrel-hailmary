@@ -101,9 +101,13 @@ function standPoint(k){const p=PL[k];
   if(k==="platz"){
     // Dorfplatz (x 790–985): Brunnen links (850,760), Bühne rechts (x 935–980, y 700–830).
     // Beim Stadtfest stehen alle vor der Bühne, sonst irgendwo auf dem Platz, nie im Brunnen oder auf der Bühne.
-    if(W.stadt&&W.stadt.fest)return[rr2(880,925),rr2(705,825)];
-    if(W.stadt&&W.stadt.sportLive&&W.stadt.sportLive.art==="chor")return[rr2(872,910),rr2(715,815)];   // Zuschauer vor der Bühne
-    for(let i=0;i<12;i++){const x=rr2(805,925),y=rr2(665,885);if(Math.hypot(x-850,y-760)>52)return[x,y]}
+    // Brunnenbecken hat 46 Einheiten Radius, ein Roboter ist ~12 breit → mind. 58 Abstand zur Brunnenmitte.
+    // Der Dirigent steht beim Chor bei (922,765) → dort 20 Einheiten frei halten.
+    const frei=(x,y)=>Math.hypot(x-850,y-760)>58&&Math.hypot(x-922,y-765)>20;
+    const zuschauer=(x0,x1,y0,y1)=>{for(let i=0;i<20;i++){const x=rr2(x0,x1),y=rr2(y0,y1);if(frei(x,y))return[x,y]}return[rr2(905,915),rr2(705,725)]};
+    if(W.stadt&&W.stadt.fest)return zuschauer(860,926,700,830);
+    if(W.stadt&&W.stadt.sportLive&&W.stadt.sportLive.art==="chor")return zuschauer(860,912,705,825);   // Zuschauer vor der Bühne
+    for(let i=0;i<12;i++){const x=rr2(805,925),y=rr2(665,885);if(frei(x,y))return[x,y]}
     return[880,860]}
   if(k==="markt")return[rr2(1015,1255),rr2(905,928)];
   if(p.door[1]>=1000)return[p.door[0]+rr2(-40,40),p.door[1]-rr2(10,30)];
@@ -711,7 +715,7 @@ function metBy(b,other){
 const STAY=Math.min(1,Math.max(.1,+(process.env.STAY_FACTOR||.4)));   // Besuche kürzer als im Prototyp
 const MEET_GAP=90;                                                   // Minuten bis zum nächsten Gespräch mit demselben
 const BENCH={park:[[330,762],[395,902]],platz:[[820,902],[905,690]]};
-const LOOK={park:[[285,820],[250,790],[320,850]],platz:[[850,692],[850,828],[912,760]],markt:[[1060,890],[1135,890],[1210,890]]};
+const LOOK={park:[[285,820],[250,790],[320,850]],platz:[[850,688],[850,832],[910,700],[910,820]],markt:[[1060,890],[1135,890],[1210,890]]};
 function actChance(k){return k==="park"||k==="platz"||k==="markt"?.6:PL[k]&&PL[k].home?.25:.4}
 /* Sucht sich am Ort etwas zu tun: woandershin schlendern, sich auf eine Bank setzen, etwas ansehen. */
 function doActivity(ag){
