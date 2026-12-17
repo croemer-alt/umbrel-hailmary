@@ -1746,7 +1746,7 @@ $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-li
 
 /* Karten */
 let cardK=null;
-function zielInfo(r){let h="";if(r.handwerk&&r.handwerk.k>=1)h+=`<div class="row"><span style="font-size:13px"><b>Handwerk:</b> ${esc(r.handwerk.stufe)}</span><div class="bar"><i style="width:${r.handwerk.k}%;background:var(--acc)"></i></div><b>${r.handwerk.k}</b></div>`;if(r.sport){const b=Object.values(r.sport).filter(x=>x.k>=1||x.verein);if(b.length)h+=`<p><b>Vereine:</b> <small class="note">Zahl = Können, von 0 bis 100</small></p>`+b.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.n)}: ${esc(x.stufe)}${x.verein?" · "+esc(x.verein):""}${x.siege?" · "+x.siege+(x.siege>1?" Turniersiege":" Turniersieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("")}if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
+function zielInfo(r){let h="";if(r.handwerk)h+=`<div class="row"><span style="font-size:13px"><b>Handwerk:</b> ${esc(r.handwerk.stufe)}</span><div class="bar"><i style="width:${r.handwerk.k}%;background:var(--acc)"></i></div><b>${r.handwerk.k}</b></div>`;if(r.sport){const b=Object.values(r.sport).filter(x=>x.k>=1||x.verein);if(b.length)h+=`<p><b>Vereine:</b> <small class="note">Zahl = Können, von 0 bis 100</small></p>`+b.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.n)}: ${esc(x.stufe)}${x.verein?" · "+esc(x.verein):""}${x.siege?" · "+x.siege+(x.siege>1?" Turniersiege":" Turniersieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("")}if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
   if(r.wuensche&&r.wuensche.length)h+=`<p><b>Wünscht sich:</b> ${r.wuensche.map(w=>esc(w.titel)).join(", ")}</p>`;
   if(r.stadtWuensche&&r.stadtWuensche.length)h+=`<p><b>Für die Stadt:</b> ${r.stadtWuensche.map(esc).join(", ")}</p>`;return h}
 function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
@@ -1754,7 +1754,7 @@ function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
   if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;
   const hs=r.haus||{},tl=Object.values(hs.teile||{}),pj=hs.projekt;
   if(pj)h+=`<p><b>Am Haus:</b> ${esc(pj.titel)}${pj.dran?" · arbeitet gerade daran":""}</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${pj.p}%;background:var(--acc2)"></i></div><b>${pj.p}</b></div>`+(pj.material?"":`<p class="note">Spart noch für das Material.</p>`);
-  if(tl.length)h+=`<p><b>Selbst ausgebaut:</b> ${tl.map(x=>esc(x.n)).join(", ")}</p>`;return h}
+  if(tl.length)h+=`<p><b>Selbst ausgebaut:</b> ${tl.map(x=>esc(x.n)).join(", ")}</p>`;else if(!pj&&r.haus)h+=`<p><b>Am Haus:</b> <span class="note">noch nichts ausgebaut</span></p>`;return h}
 /* Verein auf der Gebäude-Karte (1.27.1): Trainings- und Turnierzeiten, Mannschaft mit Können */
 const vereinAuf={};document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.verein)vereinAuf[d.dataset.verein]=d.open},true);
 function vereinInfo(k){const v=WD&&WD.stadt&&(WD.stadt.vereine||[]).find(x=>x.ort===k);const p=PL[k];
