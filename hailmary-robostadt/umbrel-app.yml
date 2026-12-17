@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.26.1"
+version: "1.26.2"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Wenn du ein Gebäude oder einen Roboter antippst, verschwindet das Gesprächsfeld, solange die Karte offen ist. Vorher lagen beide übereinander (vor allem am Handy). Nach dem Schließen der Karte ist das Gespräch wieder da. Die Gesprächszeilen in der Stadt blenden außerdem 10 Sekunden nach der letzten Antwort aus und kommen zurück, sobald du ins Eingabefeld tippst."
+releaseNotes: "Die Wiederherstellungs-PIN darf auch Buchstaben enthalten. Am iPhone öffnete das Feld bisher nur die Zahlentastatur. Jetzt erscheint die normale Tastatur, beim Festlegen genauso wie beim Wiederherstellen."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
