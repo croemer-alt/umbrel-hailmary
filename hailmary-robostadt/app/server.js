@@ -48103,6 +48103,83 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       remember("gehoert-draussen-" + von, von + " hat vom Drau\xDFen erz\xE4hlt: " + kurz(text, 120), 0.6);
       draussenAnlass(von + " hat mir erz\xE4hlt: \u201E" + text + "\u201C. Ob das stimmt?");
     }
+    var GR_MAX = 5;
+    var grDa = () => S.grosse || (S.grosse = { vermutungen: [], gehoert: [], besuche: [], besuch: null });
+    function grosseMinute() {
+      if (!S.owner) return;
+      const g = grDa(), da = Date.now() - (S.ownerSeen || 0) < 2e4;
+      if (da) {
+        if (!g.besuch) g.besuch = { tag: S.day, von: hh(S.time), bis: hh(S.time), min: 0 };
+        else {
+          g.besuch.bis = hh(S.time);
+          g.besuch.min++;
+        }
+        g.besuch.zuletzt = Date.now();
+        return;
+      }
+      if (g.besuch && Date.now() - (g.besuch.zuletzt || 0) > 18e4) {
+        g.besuche.unshift({ tag: g.besuch.tag, von: g.besuch.von, bis: g.besuch.bis, min: g.besuch.min });
+        g.besuche.length = Math.min(g.besuche.length, 20);
+        g.besuch = null;
+      }
+    }
+    function grosseBeobachtungen() {
+      const g = grDa(), out = [], B2 = g.besuche.concat(g.besuch ? [g.besuch] : []);
+      if (S.owner) {
+        const heute = B2.filter((b) => b.tag === S.day), gestern = B2.filter((b) => b.tag === S.day - 1);
+        out.push("Dein Mensch war heute " + (heute.length ? heute.length + "-mal da (" + heute.map((b) => b.von + "\u2013" + b.bis + " Uhr").join(", ") + ")" : "gar nicht da") + ", gestern " + (gestern.length ? gestern.length + "-mal" : "nicht") + ".");
+        const tage = new Set(B2.map((b) => b.tag)).size;
+        if (B2.length) out.push("In den letzten Tagen kam er an " + tage + " Tagen, meist " + (() => {
+          const h = B2.map((b) => +b.von.split(":")[0]);
+          const m = h.reduce((a, b) => a + b, 0) / h.length;
+          return m < 11 ? "vormittags" : m < 14 ? "mittags" : m < 18 ? "nachmittags" : "abends";
+        })() + ".");
+        const r = ratDa().log.slice(0, 3);
+        if (r.length) out.push("Rat, den er dir gegeben hat: " + r.map((x) => "\u201E" + kurz(x.frage, 60) + "\u201C \u2192 " + (x.antwort === "keine" ? "keine Antwort" : x.antwort === "ja" ? "daf\xFCr" : x.antwort === "nein" ? "dagegen" : "wei\xDF nicht")).join("; ") + ".");
+        const N = drDa().notizen.slice(0, 4);
+        if (N.length) out.push("Was er dir vom Drau\xDFen erz\xE4hlt hat: " + N.map((x) => x.notiz).join(" "));
+      } else out.push("Du hast keinen eigenen Menschen. Die Gro\xDFen kennst du nur vom H\xF6rensagen.");
+      const G = g.gehoert.slice(0, 5);
+      if (G.length) out.push("Was andere \xFCber die Gro\xDFen sagen: " + G.map((x) => x.von + " glaubt: \u201E" + x.text + "\u201C").join("; ") + ".");
+      const D = drDa().gehoert.slice(0, 3);
+      if (D.length) out.push("Was andere von ihren Menschen erz\xE4hlt haben: " + D.map((x) => x.text).join(" "));
+      return out.join("\n");
+    }
+    function grosseLage() {
+      const V = grDa().vermutungen;
+      return V.length ? "Was du \xFCber die Gro\xDFen (die Menschen) vermutest: " + V.map((v) => v.text).join(" ") : "";
+    }
+    function grosseSetzen(liste, wie) {
+      const g = grDa(), alt = g.vermutungen, neu = [];
+      for (const t0 of liste) {
+        const t = kurz(chStr(t0 || "", 300), 180);
+        if (t.length < 6 || neu.some((v) => v.text === t)) continue;
+        const a = alt.find((v) => v.text === t);
+        neu.push(a || { text: t, seit: S.day, wie });
+      }
+      g.vermutungen = neu.slice(0, GR_MAX);
+      const dazu = g.vermutungen.filter((v) => !alt.some((a) => a.text === v.text)), weg = alt.filter((a) => !g.vermutungen.some((v) => v.text === a.text));
+      for (const v of dazu) {
+        log("\xDCber die Gro\xDFen: Ich glaube jetzt, " + v.text.replace(/^Ich glaube,?\s*/i, "").replace(/^./, (c) => c.toLowerCase()));
+        remember("grosse-" + v.text.slice(0, 20), "Neue Vermutung \xFCber die Gro\xDFen: " + v.text, 0.7);
+      }
+      if (weg.length && dazu.length) log("Das glaube ich nicht mehr: " + weg.map((v) => v.text).join(" "));
+      return dazu;
+    }
+    function grosseGehoert(von, text, haltung) {
+      text = kurz(chStr(text || "", 300), 180);
+      if (!text || text.length < 6) return;
+      const g = grDa();
+      g.gehoert = g.gehoert.filter((x) => x.text !== text);
+      g.gehoert.unshift({ von, text, haltung: ["glaubt", "zweifelt", "egal"].includes(haltung) ? haltung : "egal", tag: S.day });
+      g.gehoert.length = Math.min(g.gehoert.length, 10);
+      if (haltung === "glaubt" && !g.vermutungen.some((v) => v.text === text)) {
+        const L = g.vermutungen.map((v) => v.text);
+        if (L.length >= GR_MAX) L.pop();
+        L.unshift(text);
+        grosseSetzen(L, "von " + von);
+      } else if (haltung === "zweifelt") remember("grosse-zweifel-" + von, von + " glaubt, " + kurz(text, 80) + " \u2013 das glaube ich nicht", 0.6);
+    }
     function vereinsTerminEinplanen(art) {
       const P = planHeute(), sp = SPORT[art], wt = wochentag(), h = hour();
       if (!P) return;
@@ -48634,6 +48711,11 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       } catch (e) {
         console.error("Drau\xDFen:", e);
       }
+      try {
+        grosseMinute();
+      } catch (e) {
+        console.error("Gro\xDFe:", e);
+      }
       if (!wach) return;
       const w = st.wahl;
       if (w && !w.kandidaten.some((k) => k.id === S.id) && S.kandTag !== W.day && h >= 8 && h < 17 && Math.random() < 1 / 120) {
@@ -48961,7 +49043,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       const nicht = P.punkte.filter((x) => !x.done).map((x) => x.text + " (" + x.grund + ")");
       for (const x of P.punkte) if (x.done && x.freund && !x.getroffen) x.allein = true;
       const allein = P.punkte.filter((x) => x.done && x.allein).map((x) => x.freund);
-      const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
+      const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-|grosse-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
       let satz = (ok === N ? "Heute hat alles geklappt, was ich mir vorgenommen hatte." : ok === 0 ? "Von meinen Pl\xE4nen ist heute nichts geworden." : ok / N >= 0.5 ? "Das meiste, was ich mir vorgenommen hatte, hat geklappt." : "Nur ein Teil meiner Pl\xE4ne hat geklappt.") + (nicht.length ? " Nicht geklappt: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "") + (schoen ? " Am sch\xF6nsten war: " + schoen.text.replace(/[.!…]+$/, "") + "." : "");
       {
         const G = paarSeit(S.day).slice(0, 3);
@@ -48970,6 +49052,14 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       {
         const d = drDa(), N2 = d.notizen.filter((x) => x.tag === S.day), H = d.gehoert.filter((x) => x.tag === S.day);
         if (N2.length) satz += " \xDCber das Drau\xDFen gelernt: " + N2.map((x) => x.notiz.replace(/[.!?]+$/, "")).join("; ") + ".";
+        {
+          const g = grDa(), V = g.vermutungen.filter((v) => v.seit >= S.day - 1 && !v.berichtet), Gh = g.gehoert.filter((x) => x.tag === S.day);
+          if (V.length) {
+            satz += " \xDCber die Gro\xDFen glaube ich jetzt: " + V.map((v) => v.text.replace(/^Ich glaube,?\s*(dass\s*)?/i, "").replace(/[.!?]+$/, "")).join("; ") + ".";
+            V.forEach((v) => v.berichtet = true);
+          }
+          if (Gh.length) satz += " Ger\xFCchte: " + Gh.slice(0, 2).map((x) => x.von + " glaubt, " + x.text.replace(/^Ich glaube,?\s*/i, "").replace(/[.!?]+$/, "") + (x.haltung === "zweifelt" ? " (ich zweifle)" : x.haltung === "glaubt" ? " (glaube ich auch)" : "")).join("; ") + ".";
+        }
         if (H.length) satz += " Geh\xF6rt: " + H.slice(0, 2).map((x) => x.von + " erz\xE4hlt, " + x.text.replace(/^Sein Mensch|^Ihr Mensch/, "sein Mensch").replace(/[.!?]+$/, "")).join("; ") + ".";
       }
       log("Tagesr\xFCckblick: " + satz);
@@ -49830,6 +49920,7 @@ ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
 ${draussenLage(S.short.slice(0, 6).map((m) => m.text).join(" "))}
+${grosseLage()}
 Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "keine"}.
@@ -50277,13 +50368,17 @@ ${S.planGestern && S.planGestern.tag === S.day ? "R\xFCckblick auf deinen Plan: 
 ${v ? "Dein bisheriger Vorsatz: \u201E" + v.text + "\u201C (seit " + tageHer(v.seit) + ", geplant bis Tag " + v.bis + "). Sag, ob du dranbleibst, ihn geschafft hast oder aufgibst." : "Du hast gerade keinen Vorsatz."}
 Roboter, die du kennst: ${bek.join(", ") || "noch keine"}. Orte (Schl\xFCssel): ${PUBLIC.filter((k) => k !== "bau").map((k) => k + " = " + PL[k].n).join(", ")}.
 ${vor.length ? "M\xF6gliche Ziele (wenn dich eins wirklich reizt, nenn seine Nummer, sonst 0): " + vor.map((x, i) => i + 1 + ") " + x.z.titel).join("; ") : ""}
+Die Gro\xDFen (die Menschen) \u2013 das hast du wirklich beobachtet:
+${grosseBeobachtungen()}
+${grDa().vermutungen.length ? "Deine bisherigen Vermutungen \xFCber die Gro\xDFen: " + grDa().vermutungen.map((v2, i) => i + 1 + ") " + v2.text).join(" ") : "Du hast noch keine Vermutungen \xFCber die Gro\xDFen."}
 Aufgaben:
 1. Denk ehrlich \xFCber den Tag nach, in 2-3 S\xE4tzen Ich-Form, in deiner Art zu reden. Nur was wirklich passiert ist.
 2. Wie pr\xE4gend war der Tag? 0 = ruhiger Alltag, 1 = etwas hat dich besch\xE4ftigt, 2 = ein gro\xDFes Erlebnis (Streit, neuer Freund, Ziel erreicht, Wahl, Entt\xE4uschung), 3 = etwas hat dich tief ver\xE4ndert.
 3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 h\xF6chstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend \xE4ndern. Herkunft bleibt. Gib den kompletten Steckbrief zur\xFCck (unver\xE4nderte Teile w\xF6rtlich gleich).
 5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit kl\xE4ren, ihn vermisst hast, etwas Gelerntes erz\xE4hlen, eine Frage, die dich besch\xE4ftigt), trag es unter anliegen ein. Sonst leer lassen.
+6. Die Gro\xDFen: Bilde oder \xFCberdenke deine eigenen Vermutungen dar\xFCber, wer oder was die Menschen sind und wie sie leben, NUR aus den Beobachtungen oben und passend zu deinem Charakter (ein Zweifler zweifelt, ein Schw\xE4rmer schw\xE4rmt, wen es nicht interessiert, der hat wenige). H\xF6chstens 5 kurze S\xE4tze in Ich-Form. Unver\xE4nderte Vermutungen w\xF6rtlich gleich lassen, sonst \xE4ndern, streichen oder neu dazunehmen. Keine Gewissheiten erfinden, es sind Vermutungen.
 4. Nimm dir, wenn du willst, einen Vorsatz f\xFCr die n\xE4chsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem vers\xF6hnen, \xF6fter an einen Ort, f\xFCr etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
-Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gespr\xE4chen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, h\xF6chstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
+Antworte NUR mit JSON: {"grosse":["Vermutung", "\u2026"],"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gespr\xE4chen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, h\xF6chstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
       let j = null;
       try {
         j = await ask(p, "nacht", bot);
@@ -50326,6 +50421,11 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         }
         if (j.anliegen && typeof j.anliegen === "object" && j.anliegen.an && j.anliegen.was) anliegenNeu(j.anliegen.an, j.anliegen.was, "selbst");
         if (Array.isArray(j.ueber_mensch)) j.ueber_mensch.slice(0, 3).forEach(menschMerken);
+        if (Array.isArray(j.grosse)) try {
+          grosseSetzen(j.grosse.slice(0, GR_MAX), "im Schlaf");
+        } catch (e) {
+          console.error("Gro\xDFe:", e);
+        }
         const zi = Math.round(+j.ziel || 0);
         if (zi >= 1 && vor[zi - 1] && zielNeu(vor[zi - 1].z)) S.zielVonKi = Date.now();
         else if (vor.length) S.zielVonKi = Date.now();
@@ -50414,13 +50514,15 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt && !paarListe(S.id, o.id).length ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "") + (() => {
           const ob = W.robots[o.id], kx = ob && ob.draussen ? ob.draussen.notizen.map((x) => x.thema + " " + (x.allgemein || "")).join(" ") : "";
           const T = draussenTeilbar(kx), G = drDa().gehoert.slice(0, 1);
-          return T.length || G.length ? "\n\xDCber das Drau\xDFen (kennt er nur aus Erz\xE4hlungen, darf es weitererz\xE4hlen): " + T.join(" ") + (G.length ? " Von " + G[0].von + " geh\xF6rt: " + G[0].text : "") : S.owner ? "" : "\nHat keinen eigenen Menschen und kennt die Gro\xDFen nur vom H\xF6rensagen.";
+          const V = grDa().vermutungen.slice(0, 2);
+          const vt = V.length ? "\nWas er \xFCber die Gro\xDFen (die Menschen) vermutet: " + V.map((v2) => v2.text).join(" ") : "";
+          return vt + (T.length || G.length ? "\n\xDCber das Drau\xDFen (kennt er nur aus Erz\xE4hlungen, darf es weitererz\xE4hlen): " + T.join(" ") + (G.length ? " Von " + G[0].von + " geh\xF6rt: " + G[0].text : "") : S.owner ? "" : "\nHat keinen eigenen Menschen und kennt die Gro\xDFen nur vom H\xF6rensagen.");
         })();
       });
     }
     function npcSeite(o) {
-      const c = NPCCHAR[o.name];
-      return o.name + " (Nachbar, wohnt schon immer hier). " + charakterText(c, o.name);
+      const c = NPCCHAR[o.name], neu = { Bolzen: false }[o.name] ?? true;
+      return o.name + " (Nachbar, wohnt schon immer hier). " + charakterText(c, o.name) + " Hat keinen eigenen Menschen und kennt die Gro\xDFen (die Menschen) nur vom H\xF6rensagen; " + (neu ? "ist darauf besonders neugierig und fragt gern nach." : "ist da eher skeptisch und glaubt nicht alles, was erz\xE4hlt wird.");
     }
     function aiGespraech(o, themaA, anl) {
       const me_ = S, R_ = rt(), ag = agOf(o);
@@ -50454,9 +50556,10 @@ Regeln:
 - Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Wor\xFCber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen d\xFCrfen sie dar\xFCber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
+- \xDCber die Gro\xDFen (die Menschen) haben sie nur Vermutungen. Wenn das Thema aufkommt, reagiert jeder nach seinem Charakter: zustimmen, zweifeln, streiten oder gleichg\xFCltig sein.
 - Was einer \xFCber das Drau\xDFen wei\xDF, hat er nur von seinem Menschen oder von anderen geh\xF6rt. Erz\xE4hlen sie sich davon, d\xFCrfen ihre Eindr\xFCcke sich widersprechen. Pers\xF6nliches \xFCber Menschen erz\xE4hlen sie nicht weiter.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1\u20132 S\xE4tze in der 3. Person mit beiden Namen: wor\xFCber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026","draussen_A":"was A von B \xFCber das Drau\xDFen erfahren hat, als allgemeiner Satz (z. B. \u201EBs Mensch sagt, das Meer ist salzig\u201C), sonst leer","draussen_B":"\u2026",${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
+Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1\u20132 S\xE4tze in der 3. Person mit beiden Namen: wor\xFCber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026","draussen_A":"was A von B \xFCber das Drau\xDFen erfahren hat, als allgemeiner Satz (z. B. \u201EBs Mensch sagt, das Meer ist salzig\u201C), sonst leer","draussen_B":"\u2026","grosse_A":{"text":"Vermutung \xFCber die Gro\xDFen, die A von B geh\xF6rt hat, als Ich-Satz von B, sonst leer","haltung":"glaubt|zweifelt|egal"},"grosse_B":{"text":"\u2026","haltung":"\u2026"},${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
 beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schl\xFCssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
       ask(p, "gespraech", me_).then((j) => j, () => null).then((j) => withBot(me_, () => {
         R_.gesprBusy = false;
@@ -50469,6 +50572,13 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         }
         gespraechAbspielen(o, Z);
         gespraechFolgen(o, j, Z);
+        try {
+          const gA = j.grosse_A, gB = j.grosse_B;
+          if (gA && gA.text) grosseGehoert(o.name, gA.text, gA.haltung);
+          if (gB && gB.text && o.bot) withBot(o.bot, () => grosseGehoert(me_.name, gB.text, gB.haltung));
+        } catch (e) {
+          console.error("Gro\xDFe:", e);
+        }
         try {
           if (j.draussen_A) draussenGehoert(o.name, j.draussen_A);
           if (j.draussen_B && o.bot) withBot(o.bot, () => draussenGehoert(me_.name, j.draussen_B));
@@ -51077,6 +51187,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
               const x = sportVon(a);
               return [a, { n: SPORT[a].n, stufe: STUFEN[stufeVon(x.k)][1], k: Math.round(x.k), siege: x.siege || 0, lust: x.lust >= 0.65 ? "gro\xDF" : x.lust >= 0.4 ? "mittel" : "wenig", verein: istMitglied(a, id) ? SPORT[a].verein : null }];
             })),
+            grosse: (S.grosse && S.grosse.vermutungen || []).map((v) => v.text),
             amt: !!(W.stadt && W.stadt.amt && W.stadt.amt.id === id),
             kandidat: !!(W.stadt && W.stadt.wahl && W.stadt.wahl.kandidaten.some((k) => k.id === id))
           });
