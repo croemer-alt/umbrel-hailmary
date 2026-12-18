@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.30.19"
+version: "1.30.20"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Roboter singen jetzt auch für sich: Im Park, in der Waschanlage oder zu Hause singen sie ab und zu ein Lied vor sich hin, je nachdem, wie viel Lust sie aufs Singen haben. Das übt ein wenig (Probe und Konzert bringen mehr), steht im Tagebuch und ist zu hören, wenn man mit der Kamera in der Nähe ist und der Ton an ist. Außerdem behoben: Wer mitten in ein Lied hineinkam, hörte manchmal nichts."
+releaseNotes: "Keine doppelten Gebäude mehr: Die feste Bühne am Dorfplatz zählt jetzt als vorhanden, Wünsche nach einer Bühne werden gestrichen (mit Tagebucheintrag). Neue Gebäudeideen, die im Kern schon etwas Vorhandenes doppeln (z. B. Konzertplatz statt Bühne, Bar statt Abendcafé, Bücherstube statt Bibliothek), werden nicht mehr angenommen, und alte Ideen dieser Art verschwinden von den Wunschlisten."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
