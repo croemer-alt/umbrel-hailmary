@@ -1421,11 +1421,24 @@ function ideeAussehen(F){if(!F)return"";const f=farbWort(F.farbe);const hoch=F.h
   const sm=(F.schmuck||[]).map(x=>SCHMUCKWORT[x]).filter(Boolean);if(sm.length)t+=", dazu "+(sm.length>1?sm.slice(0,-1).join(", ")+" und "+sm[sm.length-1]:sm[0]);
   return t}
 function ideeRegistrieren(id,d){if(d&&d.form&&!d.aussehen)d.aussehen=ideeAussehen(d.form);STADTBAU[id]=d}
-function ideenLaden(){for(const id in ideen())ideeRegistrieren(id,ideen()[id])}
+function ideenLaden(){for(const id in ideen()){ideeNameReparieren(id,ideen()[id]);ideeRegistrieren(id,ideen()[id])}}
 function ideeBenutzt(id){const st=stadt();if(st.gebaeude.some(g=>g.art===id)||(st.bau&&st.bau.art===id))return true;if(st.wahl&&st.wahl.kandidaten.some(k=>k.versprechen===id))return true;if(st.amt&&st.amt.versprechen===id)return true;
   for(const rid in W.robots)if((W.robots[rid].stadtWuensche||[]).some(x=>x.art===id))return true;return false}
 function ideenAufraeumen(){const I=ideen();for(const id in I)if(!ideeBenutzt(id)){delete I[id];delete STADTBAU[id]}}
 const ideeText=(s,n)=>String(s||"").replace(/[<>"`{}]/g,"").replace(/\s+/g," ").trim().slice(0,n);
+/* Namen nie mitten im Wort abschneiden (seit 1.34.1; vorher wurde z. B. „Beobachtungssteg am Teich“ zu „…am Teic“). */
+const ideeName=(s,n)=>{const t=ideeText(s,200);if(t.length<=n)return t;let k=t.slice(0,n+1).replace(/\s+\S*$/,"");while(/\s[a-zäöüß]\S*$/.test(k))k=k.replace(/\s+\S+$/,"");return k.length>=3?k:t.slice(0,n)};   // hinten nur kleingeschriebene Wörter weg: endet auf einem Hauptwort
+/* Alte abgeschnittene Namen reparieren: den vollen Namen aus dem Akkusativ holen („einen Beobachtungssteg am Teich“). */
+function ideeNameReparieren(id,d){
+  if(!d||!d.n||d.n.length!==24)return;
+  const voll=String(d.akk||"").replace(/^(einen|eine|ein|einem|einer|den|die|das|der)\s+/i,"").trim();
+  let neu=voll.length>d.n.length&&voll.toLowerCase().startsWith(d.n.toLowerCase())?voll:null;
+  if(!neu&&/\S$/.test(d.n)&&!/\s/.test(d.n.slice(-1))){let k=d.n.replace(/\s+\S*$/,"");while(/\s[a-zäöüß]\S*$/.test(k))k=k.replace(/\s+\S+$/,"");if(k.length>=3&&k!==d.n)neu=k}
+  if(!neu)return;
+  const alt=d.n,esc=alt.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),rest=neu.startsWith(alt)?neu.slice(alt.length):"",re=new RegExp(esc+(rest?"(?!"+rest.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")":""),"g");
+  d.n=neu;for(const f of ["doing","at","go","tat","info"])if(typeof d[f]==="string"&&!d[f].includes(neu))d[f]=d[f].replace(re,neu);
+  const st=stadt();if(st.bau&&st.bau.art===id)st.bau.titel=neu;for(const g of st.gebaeude||[])if(g.art===id)g.titel=neu;
+}
 /* Ähnliche Gebäude abfangen (1.30.x, Nutzerwunsch): Jede Gruppe steht für eine Art Ort. Gibt es aus einer Gruppe
    schon etwas (fester Ort, Stadtgebäude, Bühne am Dorfplatz oder eine andere Idee), wird keine zweite Idee derselben Art angenommen. */
 const AEHNLICH=[
@@ -1470,7 +1483,7 @@ function ideenZusammenlegen(){const st=stadt(),gr={};
   ideenAufraeumen()}
 function ideePruefen(j){
   if(!j||typeof j!=="object")return null;
-  const n=ideeText(j.name,24);if(n.length<3)return null;
+  const n=ideeName(j.name,32);if(n.length<3)return null;
   if(Object.values(STADTBAU).some(b=>b.n.toLowerCase()===n.toLowerCase())||Object.values(PL).some(p=>p.n&&p.n.toLowerCase()===n.toLowerCase()))return null;
   if(aehnlichVorhanden(n+" "+ideeText(j.akk,32)))return null;   // z. B. „Konzertplatz“, wenn es die Bühne schon gibt
   const f=j.form&&typeof j.form==="object"?j.form:{};
@@ -1482,7 +1495,7 @@ function ideePruefen(j){
   const fill={};for(const k of (Array.isArray(j.beduerfnisse)?j.beduerfnisse:[]).filter(k=>NEEDS[k]&&k!=="akku").slice(0,2))fill[k]=Object.keys(fill).length?14:26;
   if(!Object.keys(fill).length)fill.gesell=20;
   const gross=typ==="frei"?4:hoehe;
-  const def={n,akk:ideeText(j.akk,32)||n,typ:typ==="frei"?"frei":"haus",fill,open:[von,bis],dur:[25,45],col:farbe,ht:hoehe,
+  const def={n,akk:ideeName(j.akk,40)||n,typ:typ==="frei"?"frei":"haus",fill,open:[von,bis],dur:[25,45],col:farbe,ht:hoehe,
     muenzen:Math.round(14+gross*2),arbeit:Math.round(360+gross*30),
     warum:ideeText(j.warum,140)||"weil ich mir das selbst ausgedacht habe",
     doing:ideeText(j.doing,60)||"ist im "+n,at:ideeText(j.at,40)||"im "+n,go:ideeText(j.go,40)||"zum "+n,tat:ideeText(j.tat,30)||"Besuch: "+n,
