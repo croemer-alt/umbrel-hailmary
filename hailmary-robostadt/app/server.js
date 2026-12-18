@@ -45610,9 +45610,10 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     function alleLog(text, ausser) {
       for (const id in W.robots) if (id !== ausser) withBot(W.robots[id], () => log(text));
     }
+    var VORHANDEN = { buehne: "die feste B\xFChne am Dorfplatz" };
     function gebaut(art) {
       const st = stadt();
-      return st.gebaeude.some((g) => g.art === art) || !!(st.bau && st.bau.art === art);
+      return !!VORHANDEN[art] || st.gebaeude.some((g) => g.art === art) || !!(st.bau && st.bau.art === art);
     }
     var BAUNAEHE = { lesesaal: ["bibliothek", "bei der Bibliothek, da geh\xF6ren B\xFCcher hin"], abendcafe: ["platz", "nah am Dorfplatz, wo abends die meisten vorbeikommen"], sternwarte: ["rand", "am Stadtrand, wo nachts keine Laternen st\xF6ren"], spielplatz: ["park", "neben dem Park, da wird sowieso getobt"], buehne: ["platz", "nah am Dorfplatz, damit viele zuschauen k\xF6nnen"], garten: ["park", "neben dem Park, wo es schon gr\xFCn ist"], leuchtturm: ["platz", "mitten in der Stadt, damit man von oben alles sieht"] };
     var NAEHEWORT = [[/buch|bücher|lese|lern|wissen|schreib/, "bibliothek", "bei der Bibliothek, weil es dort ums Lesen und Lernen geht"], [/café|cafe|essen|koch|trink|öl|bar|küche/, "restaurant", "neben dem Restaurant, wo man sowieso zum Essen hingeht"], [/stern|nacht|himmel|still|ruhe|schlaf|meditat/, "rand", "am ruhigen Stadtrand"], [/spiel|sport|tob|lauf|ball|turn/, "park", "neben dem Park, wo man sich bewegt"], [/garten|pflanz|blum|grün|baum|teich/, "park", "neben dem Park, wo es schon gr\xFCn ist"], [/musik|bühne|tanz|fest|konzert|treff|feier/, "platz", "nah am Dorfplatz, wo alle zusammenkommen"], [/kunst|mal|bild|atelier|zeichn|ausstell/, "atelier", "in der N\xE4he vom Atelier"], [/film|kino/, "kino", "neben dem Kino"], [/zug|reise|besuch|gäste|hotel/, "bahnhof", "nah am Bahnhof, f\xFCr alle, die mit dem Zug kommen"], [/werk|bau|repar|bastel|maschin|erfind/, "werkstatt", "bei der Werkstatt"], [/wasch|pflege|bad/, "waschanlage", "bei der Waschanlage"]];
@@ -45839,11 +45840,48 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       }
     }
     var ideeText = (s, n) => String(s || "").replace(/[<>"`{}]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+    var AEHNLICH = [
+      [/bühne|theater|konzert|podium|open.?air|musikpavillon|tanz/i, "B\xFChne"],
+      [/caf[eé]|pub|bar\b|kneipe|taverne|bistro|teestube|schenke|lounge/i, "Abendcaf\xE9"],
+      [/restaurant|imbiss|kantine|speise|küche|bäckerei|essen/i, "Restaurant"],
+      [/bibliothek|bücher|lese|buch/i, "Bibliothek"],
+      [/kino|film/i, "Kino"],
+      [/bowling|kegel/i, "Bowlingbahn"],
+      [/atelier|mal(schule|stube|raum)|kunstwerk/i, "Atelier"],
+      [/werkstatt|schmiede|bastel|tüftel|werkzeug/i, "Werkstatt"],
+      [/wasch|bad\b|dusche|pflege/i, "Waschanlage"],
+      [/bahnhof|haltestelle|gleis/i, "Bahnhof"],
+      [/markt|basar|laden|kiosk/i, "Markt"],
+      [/rathaus|amt\b|versammlung/i, "Rathaus"],
+      [/park\b|grünanlage|wiese|teich/i, "Park"],
+      [/garten|beet|gewächshaus|blumen/i, "Gemeinschaftsgarten"],
+      [/sternwarte|observatorium|planetarium|teleskop|sterne/i, "Sternwarte"],
+      [/spielplatz|kletter|rutsche|schaukel|toben/i, "Spielplatz"],
+      [/leuchtturm|aussichtsturm|ausblick|aussicht/i, "Leuchtturm"],
+      [/lesesaal/i, "Lesesaal"]
+    ];
+    function aehnlichGruppe(t) {
+      t = String(t || "");
+      const g = AEHNLICH.find(([re]) => re.test(t));
+      return g ? g[1] : null;
+    }
+    function aehnlichVorhanden(name, ausser) {
+      const g = aehnlichGruppe(name);
+      if (!g) return null;
+      const namen = [...Object.values(PL).filter((p) => p.n && !p.home).map((p) => p.n), ...Object.entries(STADTBAU).filter(([k]) => k !== ausser).map(([, b]) => b.n), "B\xFChne am Dorfplatz"];
+      return namen.find((n) => aehnlichGruppe(n) === g) || null;
+    }
+    function aehnlichSteht(name, ausserName) {
+      const g = aehnlichGruppe(name);
+      if (!g) return null;
+      return [...Object.values(PL).filter((p) => p.n && !p.home && p.n !== ausserName).map((p) => p.n.replace(/^Baustelle: /, "")), "B\xFChne am Dorfplatz"].find((n) => n !== ausserName && aehnlichGruppe(n) === g) || null;
+    }
     function ideePruefen(j) {
       if (!j || typeof j !== "object") return null;
       const n = ideeText(j.name, 24);
       if (n.length < 3) return null;
       if (Object.values(STADTBAU).some((b) => b.n.toLowerCase() === n.toLowerCase()) || Object.values(PL).some((p) => p.n && p.n.toLowerCase() === n.toLowerCase())) return null;
+      if (aehnlichVorhanden(n + " " + ideeText(j.akk, 32))) return null;
       const f = j.form && typeof j.form === "object" ? j.form : {};
       const typ = IDEE_FORMEN.includes(f.typ) ? f.typ : "haus";
       const farbe = /^#[0-9a-fA-F]{6}$/.test(f.farbe || "") ? f.farbe : rnd(["#8c7b6a", "#6f7f8a", "#9a8468", "#7a6a80", "#6f8063"]);
@@ -45889,11 +45927,11 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       S.ideeTag = S.day;
       const vorhanden = [...Object.values(PL).filter((p2) => p2.n && !p2.home).map((p2) => p2.n), ...Object.values(STADTBAU).map((b) => b.n)];
       const p = lagebild() + `
-Du denkst dar\xFCber nach, was der Stadt noch fehlt. Erfinde ein eigenes Geb\xE4ude oder einen Ort f\xFCr alle, der zu dir und deinen echten Erlebnissen passt. Kein Geb\xE4ude, das es schon gibt oder schon gew\xFCnscht wird: ${[...new Set(vorhanden)].join(", ")}.
+Du denkst dar\xFCber nach, was der Stadt noch fehlt. Erfinde ein eigenes Geb\xE4ude oder einen Ort f\xFCr alle, der zu dir und deinen echten Erlebnissen passt. Kein Geb\xE4ude, das es schon gibt oder schon gew\xFCnscht wird: ${[...new Set(vorhanden)].join(", ")}, B\xFChne am Dorfplatz. Auch nichts, was einem davon im Kern gleicht (z. B. kein Konzertplatz, weil es die B\xFChne gibt, keine Bar, weil es das Abendcaf\xE9 gibt).
 Es muss f\xFCr kleine Roboter in einer ${KLEINSTADT} Sinn ergeben. Begr\xFCnde nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
 Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fl\xE4che ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
 Bed\xFCrfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter((k) => k !== "akku").join(", ")}.
-Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil \u2026 (1 Satz, deine eigene Begr\xFCndung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. h\xF6rt Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 W\xF6rter, z. B. Musik h\xF6ren","open":[von,bis],"beduerfnisse":["\u2026"],"preis":0,"form":{"typ":"\u2026","farbe":"#\u2026\u2026","hoehe":5,"schmuck":["\u2026"]},"gedanke":"1 Satz Ich-Form"}`;
+Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artikel im Akkusativ, z. B. einen Uhrenturm","warum":"weil \u2026 (1 Satz, deine eigene Begr\xFCndung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. schaut vom Uhrenturm auf die Uhr","at":"z. B. im Uhrenturm","go":"z. B. zum Uhrenturm","tat":"2-3 W\xF6rter, z. B. Uhr ansehen","open":[von,bis],"beduerfnisse":["\u2026"],"preis":0,"form":{"typ":"\u2026","farbe":"#\u2026\u2026","hoehe":5,"schmuck":["\u2026"]},"gedanke":"1 Satz Ich-Form"}`;
       ask(p, "idee", bot).catch(() => null).then((j) => withBot(bot, () => {
         R_.ideeLaeuft = false;
         if (!W.robots[bot.id]) return;
@@ -48969,7 +49007,7 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
     }
     function weltRegeln() {
       const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
-      return "So funktioniert die Stadt (das wei\xDFt du sicher):\n- Gro\xDFe Geb\xE4ude f\xFCr alle (z. B. Lesesaal, Abendcaf\xE9, Sternwarte, Spielplatz, B\xFChne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter w\xFCnschen sich ein Geb\xE4ude, Kandidaten versprechen eins bei der B\xFCrgermeisterwahl, der gew\xE4hlte B\xFCrgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (daf\xFCr gibt es etwas Lohn aus der Stadtkasse) und spenden M\xFCnzen. Sind Arbeit und M\xFCnzen beisammen, steht das Geb\xE4ude und man kann es benutzen. Ist das versprochene Geb\xE4ude fertig und die Amtszeit noch nicht fast vorbei, startet der B\xFCrgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch " + frei + " freie Baupl\xE4tze. Ja, du kannst also mithelfen, so ein Geb\xE4ude zu bauen.\n- F\xFCr dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: " + Object.values(BAUWERKE).map((b) => b.n).join(", ") + ". Material kostet M\xFCnzen, gebaut wird etwa anderthalb Stunden am Tag.\n- Eigene Geb\xE4udeideen kannst du dir ausdenken und anderen erz\xE4hlen, sie kommen dann auf die Wunschliste der Stadt.\n- B\xFCrgermeister: wird etwa einmal pro Woche gew\xE4hlt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und h\xE4lt eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage sp\xE4ter ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n- Geld: M\xFCnzen verdienst du mit Kellnern im Restaurant, B\xFCcher einsortieren in der Bibliothek, Reparaturauftr\xE4gen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben flie\xDFen in die Stadtkasse.\n- S\xFCdlich hinter der unteren H\xE4userreihe ist das k\xFCnftige S\xFCdviertel abgesteckt: Bauzaun, rot-wei\xDFe Absperrungen an drei geplanten Stichwegen, Holzpfl\xF6cke mit Schnur f\xFCr die Grundst\xFCcke, ein Bauwagen, Kieshaufen und Schilder \u201EBaustelle \u2013 Betreten verboten\u201C und \u201EHier entsteht das S\xFCdviertel von Bitsbury\u201C. Noch darf dort niemand hin, gebaut wird es sp\xE4ter. Dar\xFCber reden und sich Gedanken machen, was dort einmal hinkommt, darfst du.\n- Sonst: Bibliothek mit echten B\xFCchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausfl\xFCge vom Bahnhof. Besucher kommen mit dem Zug.";
+      return "So funktioniert die Stadt (das wei\xDFt du sicher):\n- Gro\xDFe Geb\xE4ude f\xFCr alle (z. B. Lesesaal, Abendcaf\xE9, Sternwarte, Spielplatz, Gemeinschaftsgarten, Leuchtturm, eigene Ideen der Roboter; eine feste B\xFChne gibt es schon am Dorfplatz, und was es schon gibt, w\xFCnscht man sich nicht noch einmal in \xE4hnlich) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter w\xFCnschen sich ein Geb\xE4ude, Kandidaten versprechen eins bei der B\xFCrgermeisterwahl, der gew\xE4hlte B\xFCrgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (daf\xFCr gibt es etwas Lohn aus der Stadtkasse) und spenden M\xFCnzen. Sind Arbeit und M\xFCnzen beisammen, steht das Geb\xE4ude und man kann es benutzen. Ist das versprochene Geb\xE4ude fertig und die Amtszeit noch nicht fast vorbei, startet der B\xFCrgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch " + frei + " freie Baupl\xE4tze. Ja, du kannst also mithelfen, so ein Geb\xE4ude zu bauen.\n- F\xFCr dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: " + Object.values(BAUWERKE).map((b) => b.n).join(", ") + ". Material kostet M\xFCnzen, gebaut wird etwa anderthalb Stunden am Tag.\n- Eigene Geb\xE4udeideen kannst du dir ausdenken und anderen erz\xE4hlen, sie kommen dann auf die Wunschliste der Stadt.\n- B\xFCrgermeister: wird etwa einmal pro Woche gew\xE4hlt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und h\xE4lt eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage sp\xE4ter ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n- Geld: M\xFCnzen verdienst du mit Kellnern im Restaurant, B\xFCcher einsortieren in der Bibliothek, Reparaturauftr\xE4gen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben flie\xDFen in die Stadtkasse.\n- S\xFCdlich hinter der unteren H\xE4userreihe ist das k\xFCnftige S\xFCdviertel abgesteckt: Bauzaun, rot-wei\xDFe Absperrungen an drei geplanten Stichwegen, Holzpfl\xF6cke mit Schnur f\xFCr die Grundst\xFCcke, ein Bauwagen, Kieshaufen und Schilder \u201EBaustelle \u2013 Betreten verboten\u201C und \u201EHier entsteht das S\xFCdviertel von Bitsbury\u201C. Noch darf dort niemand hin, gebaut wird es sp\xE4ter. Dar\xFCber reden und sich Gedanken machen, was dort einmal hinkommt, darfst du.\n- Sonst: Bibliothek mit echten B\xFCchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausfl\xFCge vom Bahnhof. Besucher kommen mit dem Zug.";
     }
     async function ask(p, kind, bot) {
       return brain2.ask(bot || S, p, kind, W);
@@ -49832,6 +49870,31 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         }
         if (!b.menschWissen) {
           b.menschWissen = (b.long || []).concat(b.short || []).filter((m) => /^chat-/.test(m.key || "")).map((m) => ({ text: m.text, tag: b.day || 1 })).slice(0, 30);
+        }
+        if (!b.aehnlichPutz) {
+          b.aehnlichPutz = true;
+          withBot(b, () => {
+            const L = S.stadtWuensche || [];
+            for (let i = L.length - 1; i >= 0; i--) {
+              const x = L[i], d = STADTBAU[x.art];
+              if (!x.art.startsWith("i_") || !d || gebaut(x.art)) continue;
+              const v = aehnlichSteht(d.n + " " + (d.akk || ""), d.n);
+              if (v) {
+                log("Den Wunsch nach \u201E" + d.n + "\u201C streiche ich: So etwas \xC4hnliches gibt es schon (" + v + ").");
+                L.splice(i, 1);
+              }
+            }
+          });
+        }
+        if (!b.vorhandenPutz) {
+          b.vorhandenPutz = true;
+          withBot(b, () => {
+            const L = S.stadtWuensche || [];
+            for (let i = L.length - 1; i >= 0; i--) if (VORHANDEN[L[i].art]) {
+              log("Den Wunsch nach " + STADTBAU[L[i].art].akk.replace(/^eine?n? /, "einer ") + " streiche ich: Es gibt ja schon " + VORHANDEN[L[i].art] + ".");
+              L.splice(i, 1);
+            }
+          });
         }
         if (!b.v171) {
           b.v171 = true;

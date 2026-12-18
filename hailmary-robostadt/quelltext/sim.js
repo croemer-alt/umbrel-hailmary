@@ -1167,7 +1167,9 @@ const VB=art=>STADTBAU[art]||KEINBAU;
 function stadt(){const st=W.stadt||(W.stadt={});st.gebaeude=st.gebaeude||[];st.chronik=st.chronik||[];st.nr=st.nr||0;return st}
 function chronik(text){const st=stadt();st.chronik.unshift({tag:W.day,datum:datumIn(0),zeit:hh(W.time),text});st.chronik=st.chronik.slice(0,24)}
 function alleLog(text,ausser){for(const id in W.robots)if(id!==ausser)withBot(W.robots[id],()=>log(text))}
-function gebaut(art){const st=stadt();return st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
+/* Was es in der Stadt schon fest gibt, kann man sich nicht noch einmal wünschen (1.30.x: Bühne am Dorfplatz). */
+const VORHANDEN={buehne:"die feste Bühne am Dorfplatz"};
+function gebaut(art){const st=stadt();return !!VORHANDEN[art]||st.gebaeude.some(g=>g.art===art)||!!(st.bau&&st.bau.art===art)}
 /* Bauplatz (seit 1.23.0): Der Bürgermeister sucht unter den freien Plätzen den passendsten aus,
    z. B. den Lesesaal nah an der Bibliothek, die Sternwarte am dunklen Stadtrand. */
 const BAUNAEHE={lesesaal:["bibliothek","bei der Bibliothek, da gehören Bücher hin"],abendcafe:["platz","nah am Dorfplatz, wo abends die meisten vorbeikommen"],sternwarte:["rand","am Stadtrand, wo nachts keine Laternen stören"],spielplatz:["park","neben dem Park, da wird sowieso getobt"],buehne:["platz","nah am Dorfplatz, damit viele zuschauen können"],garten:["park","neben dem Park, wo es schon grün ist"],leuchtturm:["platz","mitten in der Stadt, damit man von oben alles sieht"]};
@@ -1299,10 +1301,40 @@ function ideeBenutzt(id){const st=stadt();if(st.gebaeude.some(g=>g.art===id)||(s
   for(const rid in W.robots)if((W.robots[rid].stadtWuensche||[]).some(x=>x.art===id))return true;return false}
 function ideenAufraeumen(){const I=ideen();for(const id in I)if(!ideeBenutzt(id)){delete I[id];delete STADTBAU[id]}}
 const ideeText=(s,n)=>String(s||"").replace(/[<>"`{}]/g,"").replace(/\s+/g," ").trim().slice(0,n);
+/* Ähnliche Gebäude abfangen (1.30.x, Nutzerwunsch): Jede Gruppe steht für eine Art Ort. Gibt es aus einer Gruppe
+   schon etwas (fester Ort, Stadtgebäude, Bühne am Dorfplatz oder eine andere Idee), wird keine zweite Idee derselben Art angenommen. */
+const AEHNLICH=[
+  [/bühne|theater|konzert|podium|open.?air|musikpavillon|tanz/i,"Bühne"],
+  [/caf[eé]|pub|bar\b|kneipe|taverne|bistro|teestube|schenke|lounge/i,"Abendcafé"],
+  [/restaurant|imbiss|kantine|speise|küche|bäckerei|essen/i,"Restaurant"],
+  [/bibliothek|bücher|lese|buch/i,"Bibliothek"],
+  [/kino|film/i,"Kino"],
+  [/bowling|kegel/i,"Bowlingbahn"],
+  [/atelier|mal(schule|stube|raum)|kunstwerk/i,"Atelier"],
+  [/werkstatt|schmiede|bastel|tüftel|werkzeug/i,"Werkstatt"],
+  [/wasch|bad\b|dusche|pflege/i,"Waschanlage"],
+  [/bahnhof|haltestelle|gleis/i,"Bahnhof"],
+  [/markt|basar|laden|kiosk/i,"Markt"],
+  [/rathaus|amt\b|versammlung/i,"Rathaus"],
+  [/park\b|grünanlage|wiese|teich/i,"Park"],
+  [/garten|beet|gewächshaus|blumen/i,"Gemeinschaftsgarten"],
+  [/sternwarte|observatorium|planetarium|teleskop|sterne/i,"Sternwarte"],
+  [/spielplatz|kletter|rutsche|schaukel|toben/i,"Spielplatz"],
+  [/leuchtturm|aussichtsturm|ausblick|aussicht/i,"Leuchtturm"],
+  [/lesesaal/i,"Lesesaal"]];
+function aehnlichGruppe(t){t=String(t||"");const g=AEHNLICH.find(([re])=>re.test(t));return g?g[1]:null}
+/* Gibt den schon vorhandenen Ort zurück, dem ein Name im Kern gleicht, sonst null. */
+function aehnlichVorhanden(name,ausser){const g=aehnlichGruppe(name);if(!g)return null;
+  const namen=[...Object.values(PL).filter(p=>p.n&&!p.home).map(p=>p.n),...Object.entries(STADTBAU).filter(([k])=>k!==ausser).map(([,b])=>b.n),"Bühne am Dorfplatz"];
+  return namen.find(n=>aehnlichGruppe(n)===g)||null}
+/* Nur was wirklich in der Stadt steht (feste Orte, fertige Gebäude, Baustelle, Bühne am Dorfplatz). */
+function aehnlichSteht(name,ausserName){const g=aehnlichGruppe(name);if(!g)return null;
+  return[...Object.values(PL).filter(p=>p.n&&!p.home&&p.n!==ausserName).map(p=>p.n.replace(/^Baustelle: /,"")),"Bühne am Dorfplatz"].find(n=>n!==ausserName&&aehnlichGruppe(n)===g)||null}
 function ideePruefen(j){
   if(!j||typeof j!=="object")return null;
   const n=ideeText(j.name,24);if(n.length<3)return null;
   if(Object.values(STADTBAU).some(b=>b.n.toLowerCase()===n.toLowerCase())||Object.values(PL).some(p=>p.n&&p.n.toLowerCase()===n.toLowerCase()))return null;
+  if(aehnlichVorhanden(n+" "+ideeText(j.akk,32)))return null;   // z. B. „Konzertplatz“, wenn es die Bühne schon gibt
   const f=j.form&&typeof j.form==="object"?j.form:{};
   const typ=IDEE_FORMEN.includes(f.typ)?f.typ:"haus";
   const farbe=/^#[0-9a-fA-F]{6}$/.test(f.farbe||"")?f.farbe:rnd(["#8c7b6a","#6f7f8a","#9a8468","#7a6a80","#6f8063"]);
@@ -1329,11 +1361,11 @@ function ideeVielleicht(){
   const bot=S,R_=rt();R_.ideeLaeuft=true;S.ideeTag=S.day;
   const vorhanden=[...Object.values(PL).filter(p=>p.n&&!p.home).map(p=>p.n),...Object.values(STADTBAU).map(b=>b.n)];
   const p=lagebild()+`
-Du denkst darüber nach, was der Stadt noch fehlt. Erfinde ein eigenes Gebäude oder einen Ort für alle, der zu dir und deinen echten Erlebnissen passt. Kein Gebäude, das es schon gibt oder schon gewünscht wird: ${[...new Set(vorhanden)].join(", ")}.
+Du denkst darüber nach, was der Stadt noch fehlt. Erfinde ein eigenes Gebäude oder einen Ort für alle, der zu dir und deinen echten Erlebnissen passt. Kein Gebäude, das es schon gibt oder schon gewünscht wird: ${[...new Set(vorhanden)].join(", ")}, Bühne am Dorfplatz. Auch nichts, was einem davon im Kern gleicht (z. B. kein Konzertplatz, weil es die Bühne gibt, keine Bar, weil es das Abendcafé gibt).
 Es muss für kleine Roboter in einer ${KLEINSTADT} Sinn ergeben. Begründe nur mit Dingen, die du wirklich erlebt hast oder die zu deinem Wesen passen, erfinde keine Erlebnisse.
 Aussehen aus dem Baukasten: typ = haus | turm | kuppel | frei (offene Fläche ohne Dach), farbe als #RRGGBB (ruhige, gedeckte Farbe), hoehe 3 bis 8 Meter (Turm bis 11), schmuck: bis zu 3 aus ${IDEE_SCHMUCK.join(", ")}.
 Bedürfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter(k=>k!=="akku").join(", ")}.
-Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 Wörter)","akk":"mit Artikel im Akkusativ, z. B. einen Musikpavillon","warum":"weil … (1 Satz, deine eigene Begründung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. hört Musik im Musikpavillon","at":"z. B. im Musikpavillon","go":"z. B. zum Musikpavillon","tat":"2-3 Wörter, z. B. Musik hören","open":[von,bis],"beduerfnisse":["…"],"preis":0,"form":{"typ":"…","farbe":"#……","hoehe":5,"schmuck":["…"]},"gedanke":"1 Satz Ich-Form"}`;
+Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 Wörter)","akk":"mit Artikel im Akkusativ, z. B. einen Uhrenturm","warum":"weil … (1 Satz, deine eigene Begründung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. schaut vom Uhrenturm auf die Uhr","at":"z. B. im Uhrenturm","go":"z. B. zum Uhrenturm","tat":"2-3 Wörter, z. B. Uhr ansehen","open":[von,bis],"beduerfnisse":["…"],"preis":0,"form":{"typ":"…","farbe":"#……","hoehe":5,"schmuck":["…"]},"gedanke":"1 Satz Ich-Form"}`;
   ask(p,"idee",bot).catch(()=>null).then(j=>withBot(bot,()=>{
     R_.ideeLaeuft=false;if(!W.robots[bot.id])return;
     const d=ideePruefen(j);if(!d)return;
@@ -2772,7 +2804,7 @@ Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).con
 function weltRegeln(){
   const st=stadt(),frei=BAUPLAETZE.filter(p=>!st.gebaeude.some(g=>g.slot===p.id)&&!(st.bau&&st.bau.slot===p.id)).length;
   return"So funktioniert die Stadt (das weißt du sicher):\n"+
-  "- Große Gebäude für alle (z. B. Lesesaal, Abendcafé, Sternwarte, Spielplatz, Bühne, eigene Ideen der Roboter) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter wünschen sich ein Gebäude, Kandidaten versprechen eins bei der Bürgermeisterwahl, der gewählte Bürgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (dafür gibt es etwas Lohn aus der Stadtkasse) und spenden Münzen. Sind Arbeit und Münzen beisammen, steht das Gebäude und man kann es benutzen. Ist das versprochene Gebäude fertig und die Amtszeit noch nicht fast vorbei, startet der Bürgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch "+frei+" freie Bauplätze. Ja, du kannst also mithelfen, so ein Gebäude zu bauen.\n"+
+  "- Große Gebäude für alle (z. B. Lesesaal, Abendcafé, Sternwarte, Spielplatz, Gemeinschaftsgarten, Leuchtturm, eigene Ideen der Roboter; eine feste Bühne gibt es schon am Dorfplatz, und was es schon gibt, wünscht man sich nicht noch einmal in ähnlich) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter wünschen sich ein Gebäude, Kandidaten versprechen eins bei der Bürgermeisterwahl, der gewählte Bürgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (dafür gibt es etwas Lohn aus der Stadtkasse) und spenden Münzen. Sind Arbeit und Münzen beisammen, steht das Gebäude und man kann es benutzen. Ist das versprochene Gebäude fertig und die Amtszeit noch nicht fast vorbei, startet der Bürgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch "+frei+" freie Bauplätze. Ja, du kannst also mithelfen, so ein Gebäude zu bauen.\n"+
   "- Für dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: "+Object.values(BAUWERKE).map(b=>b.n).join(", ")+". Material kostet Münzen, gebaut wird etwa anderthalb Stunden am Tag.\n"+
   "- Eigene Gebäudeideen kannst du dir ausdenken und anderen erzählen, sie kommen dann auf die Wunschliste der Stadt.\n"+
   "- Bürgermeister: wird etwa einmal pro Woche gewählt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und hält eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage später ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n"+
@@ -3301,6 +3333,8 @@ function setWorld(w){
       S.begruesst=false;wunschIdee(true);startStadtWunsch();zielSetzen()})}
     /* 1.7.1: alte, für alle gleiche Begründungen durch eigene ersetzen. */
     if(!b.menschWissen){b.menschWissen=(b.long||[]).concat(b.short||[]).filter(m=>/^chat-/.test(m.key||"")).map(m=>({text:m.text,tag:b.day||1})).slice(0,30)}
+    if(!b.aehnlichPutz){b.aehnlichPutz=true;withBot(b,()=>{const L=S.stadtWuensche||[];for(let i=L.length-1;i>=0;i--){const x=L[i],d=STADTBAU[x.art];if(!x.art.startsWith("i_")||!d||gebaut(x.art))continue;const v=aehnlichSteht(d.n+" "+(d.akk||""),d.n);if(v){log("Den Wunsch nach „"+d.n+"“ streiche ich: So etwas Ähnliches gibt es schon ("+v+").");L.splice(i,1)}}})}
+    if(!b.vorhandenPutz){b.vorhandenPutz=true;withBot(b,()=>{const L=S.stadtWuensche||[];for(let i=L.length-1;i>=0;i--)if(VORHANDEN[L[i].art]){log("Den Wunsch nach "+STADTBAU[L[i].art].akk.replace(/^eine?n? /,"einer ")+" streiche ich: Es gibt ja schon "+VORHANDEN[L[i].art]+".");L.splice(i,1)}})}
     if(!b.v171){b.v171=true;withBot(b,()=>{for(const x of S.stadtWuensche||[])if(STADTBAU[x.art]&&x.warum===STADTBAU[x.art].warum)x.warum=grundFuer(x.art)})}}
 }
 function getWorld(){return W}
