@@ -1295,7 +1295,21 @@ const IDEE_FORMEN=["haus","turm","kuppel","frei"],IDEE_SCHMUCK=["laternen","fahn
 const IDEE_ABSTAND=7;   // Tage zwischen zwei Ideen desselben Roboters
 const IDEE_MAX=10;      // höchstens so viele ungebaute Ideen gleichzeitig in der Stadt
 function ideen(){const st=stadt();return st.ideen||(st.ideen={})}
-function ideeRegistrieren(id,d){STADTBAU[id]=d}
+/* Aussehen selbst erfundener Gebäude in Worten (seit 1.31.1), damit die Roboter wissen, wie es aussieht (Baukasten wie im Browser). */
+function farbWort(hex){const m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||"");if(!m)return"";const[r,g,b]=[m[1],m[2],m[3]].map(x=>parseInt(x,16)),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/510;
+  const hell=l>.72?"hell":l<.3?"dunkel":"";if(mx-mn<28)return l>.8?"weiß":l<.2?"schwarz":hell?hell+"grau":"grau";
+  let h=mx===r?((g-b)/(mx-mn)+6)%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;h*=60;const sat=(mx-mn)/mx;
+  let w=h<15||h>=340?"rot":h<40?(sat<.45?"braun":"orange"):h<65?(sat<.45?"sandfarben":"gelb"):h<160?"grün":h<200?"türkis":h<255?"blau":h<290?"lila":"rosa";
+  if(w==="orange"&&l<.45)w="braun";return(hell&&w!=="braun"&&w!=="sandfarben"?hell:"")+w}
+const SCHMUCKWORT={laternen:"zwei Laternen am Eingang",fahne:"eine Fahne auf dem Dach",baenke:"zwei Holzbänke davor",pflanzen:"runde Büsche vor der Front",saeulen:"vier helle Säulen vorne",lichterkette:"eine Lichterkette über dem Eingang"};
+function ideeAussehen(F){if(!F)return"";const f=farbWort(F.farbe);const hoch=F.hoehe>=7?"hoher ":F.hoehe<=4?"niedriger ":"";
+  let t=F.typ==="frei"?"ein offener Platz mit "+(f?f+"er ":"")+"Bodenfläche und einem offenen "+(f?f+"en ":"")+"Dach auf vier Holzpfosten, darunter ein Holztisch"
+    :F.typ==="turm"?"ein "+hoch+"schmaler Turm"+(f?" in "+f:"")+" mit spitzem Dach auf einem niedrigen Sockelbau"
+    :F.typ==="kuppel"?"ein Bau"+(f?" in "+f:"")+" mit einer runden Kuppel auf dem Dach"
+    :"ein "+(F.hoehe>=7?"hohes ":F.hoehe<=4?"niedriges ":"")+"eckiges Haus"+(f?" in "+f:"")+" mit flachem Dach und Fenstern";
+  const sm=(F.schmuck||[]).map(x=>SCHMUCKWORT[x]).filter(Boolean);if(sm.length)t+=", dazu "+(sm.length>1?sm.slice(0,-1).join(", ")+" und "+sm[sm.length-1]:sm[0]);
+  return t}
+function ideeRegistrieren(id,d){if(d&&d.form&&!d.aussehen)d.aussehen=ideeAussehen(d.form);STADTBAU[id]=d}
 function ideenLaden(){for(const id in ideen())ideeRegistrieren(id,ideen()[id])}
 function ideeBenutzt(id){const st=stadt();if(st.gebaeude.some(g=>g.art===id)||(st.bau&&st.bau.art===id))return true;if(st.wahl&&st.wahl.kandidaten.some(k=>k.versprechen===id))return true;if(st.amt&&st.amt.versprechen===id)return true;
   for(const rid in W.robots)if((W.robots[rid].stadtWuensche||[]).some(x=>x.art===id))return true;return false}
@@ -2835,6 +2849,7 @@ function stadtWissen(){
   "- Wohnhäuser der Roboter an den zwei Hauptstraßen, jeder Roboter hat eins und baut es selbst aus.\n"+
   "- Straßen mit Laternen und vielen Bäumen; im Wahlkampf hängen Wahlplakate an den Laternen. Südlich ist das künftige Südviertel abgesteckt (Bauzaun, noch gesperrt).\n"+
   (gb.length?gb.join("\n")+"\n":"")+
+  (st.bau&&STADTBAU[st.bau.art]?"- Baustelle: "+STADTBAU[st.bau.art].n+" (wird gerade gemeinsam gebaut, noch grauer Rohbau"+(STADTBAU[st.bau.art].aussehen?"; fertig wird es "+STADTBAU[st.bau.art].aussehen:"")+")\n":"")+
   "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen"+((st.gebaeude||[]).some(g=>g.art==="sternwarte")?"":", keine Sternwarte")+", keinen See, keine Autos, keine Geschäfte außer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenstände oder Erlebnisse dazu. Wünschen und darüber nachdenken, was fehlt, ist erlaubt.\n\n"+weltRegeln()}
 /* Spielregeln der Stadt (seit 1.19.3): damit er im Gespräch richtig weiß, was in dieser Welt geht und wie. */
 function weltRegeln(){

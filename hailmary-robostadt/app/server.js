@@ -45882,7 +45882,31 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const st = stadt();
       return st.ideen || (st.ideen = {});
     }
+    function farbWort(hex) {
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+      if (!m) return "";
+      const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16)), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510;
+      const hell = l > 0.72 ? "hell" : l < 0.3 ? "dunkel" : "";
+      if (mx - mn < 28) return l > 0.8 ? "wei\xDF" : l < 0.2 ? "schwarz" : hell ? hell + "grau" : "grau";
+      let h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+      h *= 60;
+      const sat = (mx - mn) / mx;
+      let w = h < 15 || h >= 340 ? "rot" : h < 40 ? sat < 0.45 ? "braun" : "orange" : h < 65 ? sat < 0.45 ? "sandfarben" : "gelb" : h < 160 ? "gr\xFCn" : h < 200 ? "t\xFCrkis" : h < 255 ? "blau" : h < 290 ? "lila" : "rosa";
+      if (w === "orange" && l < 0.45) w = "braun";
+      return (hell && w !== "braun" && w !== "sandfarben" ? hell : "") + w;
+    }
+    var SCHMUCKWORT = { laternen: "zwei Laternen am Eingang", fahne: "eine Fahne auf dem Dach", baenke: "zwei Holzb\xE4nke davor", pflanzen: "runde B\xFCsche vor der Front", saeulen: "vier helle S\xE4ulen vorne", lichterkette: "eine Lichterkette \xFCber dem Eingang" };
+    function ideeAussehen(F) {
+      if (!F) return "";
+      const f = farbWort(F.farbe);
+      const hoch = F.hoehe >= 7 ? "hoher " : F.hoehe <= 4 ? "niedriger " : "";
+      let t = F.typ === "frei" ? "ein offener Platz mit " + (f ? f + "er " : "") + "Bodenfl\xE4che und einem offenen " + (f ? f + "en " : "") + "Dach auf vier Holzpfosten, darunter ein Holztisch" : F.typ === "turm" ? "ein " + hoch + "schmaler Turm" + (f ? " in " + f : "") + " mit spitzem Dach auf einem niedrigen Sockelbau" : F.typ === "kuppel" ? "ein Bau" + (f ? " in " + f : "") + " mit einer runden Kuppel auf dem Dach" : "ein " + (F.hoehe >= 7 ? "hohes " : F.hoehe <= 4 ? "niedriges " : "") + "eckiges Haus" + (f ? " in " + f : "") + " mit flachem Dach und Fenstern";
+      const sm = (F.schmuck || []).map((x) => SCHMUCKWORT[x]).filter(Boolean);
+      if (sm.length) t += ", dazu " + (sm.length > 1 ? sm.slice(0, -1).join(", ") + " und " + sm[sm.length - 1] : sm[0]);
+      return t;
+    }
     function ideeRegistrieren(id, d) {
+      if (d && d.form && !d.aussehen) d.aussehen = ideeAussehen(d.form);
       STADTBAU[id] = d;
     }
     function ideenLaden() {
@@ -49128,7 +49152,7 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
         const b = STADTBAU[g.art] || {}, pl = PL[g.slot] || PL[g.art] || {};
         return "- " + g.titel + (b.name ? " \u201E" + b.name + "\u201C" : "") + (b.aussehen ? ": " + b.aussehen : b.info ? ": " + b.info : pl.info ? ": " + pl.info : "") + " (von allen gemeinsam gebaut)";
       });
-      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
+      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + (st.bau && STADTBAU[st.bau.art] ? "- Baustelle: " + STADTBAU[st.bau.art].n + " (wird gerade gemeinsam gebaut, noch grauer Rohbau" + (STADTBAU[st.bau.art].aussehen ? "; fertig wird es " + STADTBAU[st.bau.art].aussehen : "") + ")\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
     }
     function weltRegeln() {
       const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
