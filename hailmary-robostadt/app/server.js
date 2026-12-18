@@ -45858,7 +45858,8 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       [/sternwarte|observatorium|planetarium|teleskop|sterne/i, "Sternwarte"],
       [/spielplatz|kletter|rutsche|schaukel|toben/i, "Spielplatz"],
       [/leuchtturm|aussichtsturm|ausblick|aussicht/i, "Leuchtturm"],
-      [/lesesaal/i, "Lesesaal"]
+      [/lesesaal/i, "Lesesaal"],
+      [/laube|unterstand|überdach|schutzhütte|wetterschutz|regendach|vordach|dach\b/i, "Unterstand"]
     ];
     function aehnlichGruppe(t) {
       t = String(t || "");
@@ -45875,6 +45876,43 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const g = aehnlichGruppe(name);
       if (!g) return null;
       return [...Object.values(PL).filter((p) => p.n && !p.home && p.n !== ausserName).map((p) => p.n.replace(/^Baustelle: /, "")), "B\xFChne am Dorfplatz"].find((n) => n !== ausserName && aehnlichGruppe(n) === g) || null;
+    }
+    function ideenZusammenlegen() {
+      const st = stadt(), gr = {};
+      for (const id of Object.keys(ideen())) {
+        const d = STADTBAU[id];
+        if (!d || gebaut(id)) continue;
+        const g = aehnlichGruppe(d.n + " " + (d.akk || ""));
+        if (g) (gr[g] = gr[g] || []).push(id);
+      }
+      const stimmen = (id) => {
+        let n = 0;
+        for (const rid in W.robots) if ((W.robots[rid].stadtWuensche || []).some((x) => x.art === id)) n++;
+        return n;
+      };
+      const fest = (id) => st.amt && st.amt.versprechen === id || st.wahl && st.wahl.kandidaten.some((k) => k.versprechen === id);
+      for (const g in gr) {
+        const L = gr[g];
+        if (L.length < 2) continue;
+        L.sort((a, b) => (fest(b) ? 99 : 0) + stimmen(b) - (fest(a) ? 99 : 0) - stimmen(a));
+        const keep = L[0], K = STADTBAU[keep];
+        for (const alt of L.slice(1)) {
+          if (fest(alt)) continue;
+          const A = STADTBAU[alt];
+          for (const rid in W.robots) withBot(W.robots[rid], () => {
+            const W_ = S.stadtWuensche || [], i = W_.findIndex((x2) => x2.art === alt);
+            if (i < 0) return;
+            const x = W_[i];
+            W_.splice(i, 1);
+            const e = W_.find((y) => y.art === keep);
+            if (e) e.n = (e.n || 1) + (x.n || 1);
+            else W_.push(Object.assign({}, x, { art: keep }));
+            log("\u201E" + A.n + "\u201C und \u201E" + K.n + "\u201C sind im Grunde dasselbe. Ich w\xFCnsche mir jetzt \u201E" + K.n + "\u201C.");
+          });
+          chronik("Zwei \xE4hnliche Ideen wurden zusammengelegt: \u201E" + A.n + "\u201C geh\xF6rt jetzt zu \u201E" + K.n + "\u201C.");
+        }
+      }
+      ideenAufraeumen();
     }
     function ideePruefen(j) {
       if (!j || typeof j !== "object") return null;
@@ -45935,6 +45973,16 @@ Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artik
       ask(p, "idee", bot).catch(() => null).then((j) => withBot(bot, () => {
         R_.ideeLaeuft = false;
         if (!W.robots[bot.id]) return;
+        {
+          const nm = ideeText(j && j.name, 24), g = aehnlichGruppe(nm + " " + ideeText(j && j.akk, 32));
+          const alt = g && Object.keys(ideen()).find((id2) => STADTBAU[id2] && !gebaut(id2) && aehnlichGruppe(STADTBAU[id2].n + " " + (STADTBAU[id2].akk || "")) === g);
+          if (alt) {
+            stadtWunsch(alt, ideeText(j.warum, 140) || STADTBAU[alt].warum, "idee", true);
+            log("Ich hatte die Idee f\xFCr " + (ideeText(j.akk, 32) || nm) + ", aber " + STADTBAU[alt].von + " hatte schon eine \xE4hnliche: \u201E" + STADTBAU[alt].n + "\u201C. Die unterst\xFCtze ich lieber.");
+            say("So etwas wie \u201E" + STADTBAU[alt].n + "\u201C f\xE4nde ich auch gut.", 5e3);
+            return;
+          }
+        }
         const d = ideePruefen(j);
         if (!d) return;
         const id = "i_" + crypto2.randomBytes(3).toString("hex");
@@ -46847,6 +46895,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       gaesteMinute();
       reparaturNotfall();
       if (st.wahlfeier && W.time >= st.wahlfeier.bis) st.wahlfeier = null;
+      if (!st.ideenMerge1) {
+        st.ideenMerge1 = W.day;
+        ideenZusammenlegen();
+      }
       if (!st.pubName) {
         st.pubName = W.day;
         if ((st.gebaeude || []).some((g) => g.art === "abendcafe")) chronik("Das Abendcaf\xE9 hat jetzt einen Namen: \u201E" + STADTBAU.abendcafe.name + "\u201C, ein Pub mit gr\xFCner Holzfront.");

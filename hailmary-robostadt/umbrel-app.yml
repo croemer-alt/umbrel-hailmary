@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Keine doppelten Gebäude mehr: Die feste Bühne am Dorfplatz zählt jetzt als vorhanden, Wünsche nach einer Bühne werden gestrichen (mit Tagebucheintrag). Neue Gebäudeideen, die im Kern schon etwas Vorhandenes doppeln (z. B. Konzertplatz statt Bühne, Bar statt Abendcafé, Bücherstube statt Bibliothek), werden nicht mehr angenommen, und alte Ideen dieser Art verschwinden von den Wunschlisten."
+releaseNotes: "Keine doppelten Gebäude mehr: Die feste Bühne am Dorfplatz zählt jetzt als vorhanden, Wünsche nach einer Bühne werden gestrichen (mit Tagebucheintrag). Neue Gebäudeideen, die im Kern schon etwas Vorhandenes doppeln (z. B. Konzertplatz statt Bühne, Bar statt Abendcafé, Bücherstube statt Bibliothek), werden nicht mehr angenommen, und alte Ideen dieser Art verschwinden von den Wunschlisten. Ähnliche Ideen verschiedener Roboter (z. B. Winterlaube und Regenunterstand) werden zu einer zusammengelegt, die Wünsche wandern mit; wer eine schon vorhandene ähnliche Idee hat, unterstützt diese statt eine neue zu erfinden."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

@@ -1321,7 +1321,8 @@ const AEHNLICH=[
   [/sternwarte|observatorium|planetarium|teleskop|sterne/i,"Sternwarte"],
   [/spielplatz|kletter|rutsche|schaukel|toben/i,"Spielplatz"],
   [/leuchtturm|aussichtsturm|ausblick|aussicht/i,"Leuchtturm"],
-  [/lesesaal/i,"Lesesaal"]];
+  [/lesesaal/i,"Lesesaal"],
+  [/laube|unterstand|überdach|schutzhütte|wetterschutz|regendach|vordach|dach\b/i,"Unterstand"]];
 function aehnlichGruppe(t){t=String(t||"");const g=AEHNLICH.find(([re])=>re.test(t));return g?g[1]:null}
 /* Gibt den schon vorhandenen Ort zurück, dem ein Name im Kern gleicht, sonst null. */
 function aehnlichVorhanden(name,ausser){const g=aehnlichGruppe(name);if(!g)return null;
@@ -1330,6 +1331,18 @@ function aehnlichVorhanden(name,ausser){const g=aehnlichGruppe(name);if(!g)retur
 /* Nur was wirklich in der Stadt steht (feste Orte, fertige Gebäude, Baustelle, Bühne am Dorfplatz). */
 function aehnlichSteht(name,ausserName){const g=aehnlichGruppe(name);if(!g)return null;
   return[...Object.values(PL).filter(p=>p.n&&!p.home&&p.n!==ausserName).map(p=>p.n.replace(/^Baustelle: /,"")),"Bühne am Dorfplatz"].find(n=>n!==ausserName&&aehnlichGruppe(n)===g)||null}
+/* Ähnliche Ideen zusammenlegen: Wünsche wandern zur meistgewünschten Idee der Gruppe, die anderen verschwinden. */
+function ideenZusammenlegen(){const st=stadt(),gr={};
+  for(const id of Object.keys(ideen())){const d=STADTBAU[id];if(!d||gebaut(id))continue;const g=aehnlichGruppe(d.n+" "+(d.akk||""));if(g)(gr[g]=gr[g]||[]).push(id)}
+  const stimmen=id=>{let n=0;for(const rid in W.robots)if((W.robots[rid].stadtWuensche||[]).some(x=>x.art===id))n++;return n};
+  const fest=id=>(st.amt&&st.amt.versprechen===id)||(st.wahl&&st.wahl.kandidaten.some(k=>k.versprechen===id));
+  for(const g in gr){const L=gr[g];if(L.length<2)continue;L.sort((a,b)=>(fest(b)?99:0)+stimmen(b)-(fest(a)?99:0)-stimmen(a));const keep=L[0],K=STADTBAU[keep];
+    for(const alt of L.slice(1)){if(fest(alt))continue;const A=STADTBAU[alt];
+      for(const rid in W.robots)withBot(W.robots[rid],()=>{const W_=S.stadtWuensche||[],i=W_.findIndex(x=>x.art===alt);if(i<0)return;const x=W_[i];W_.splice(i,1);
+        const e=W_.find(y=>y.art===keep);if(e)e.n=(e.n||1)+(x.n||1);else W_.push(Object.assign({},x,{art:keep}));
+        log("„"+A.n+"“ und „"+K.n+"“ sind im Grunde dasselbe. Ich wünsche mir jetzt „"+K.n+"“.")});
+      chronik("Zwei ähnliche Ideen wurden zusammengelegt: „"+A.n+"“ gehört jetzt zu „"+K.n+"“.")}}
+  ideenAufraeumen()}
 function ideePruefen(j){
   if(!j||typeof j!=="object")return null;
   const n=ideeText(j.name,24);if(n.length<3)return null;
@@ -1368,6 +1381,9 @@ Bedürfnisse, die der Ort stillt (1 oder 2): ${Object.keys(NEEDS).filter(k=>k!==
 Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 Wörter)","akk":"mit Artikel im Akkusativ, z. B. einen Uhrenturm","warum":"weil … (1 Satz, deine eigene Begründung)","info":"1 Satz, was man dort macht","doing":"was ein Roboter dort tut, z. B. schaut vom Uhrenturm auf die Uhr","at":"z. B. im Uhrenturm","go":"z. B. zum Uhrenturm","tat":"2-3 Wörter, z. B. Uhr ansehen","open":[von,bis],"beduerfnisse":["…"],"preis":0,"form":{"typ":"…","farbe":"#……","hoehe":5,"schmuck":["…"]},"gedanke":"1 Satz Ich-Form"}`;
   ask(p,"idee",bot).catch(()=>null).then(j=>withBot(bot,()=>{
     R_.ideeLaeuft=false;if(!W.robots[bot.id])return;
+    {const nm=ideeText(j&&j.name,24),g=aehnlichGruppe(nm+" "+ideeText(j&&j.akk,32));   // gibt es schon eine ähnliche Idee? Dann die unterstützen statt eine zweite
+      const alt=g&&Object.keys(ideen()).find(id=>STADTBAU[id]&&!gebaut(id)&&aehnlichGruppe(STADTBAU[id].n+" "+(STADTBAU[id].akk||""))===g);
+      if(alt){stadtWunsch(alt,ideeText(j.warum,140)||STADTBAU[alt].warum,"idee",true);log("Ich hatte die Idee für "+(ideeText(j.akk,32)||nm)+", aber "+STADTBAU[alt].von+" hatte schon eine ähnliche: „"+STADTBAU[alt].n+"“. Die unterstütze ich lieber.");say("So etwas wie „"+STADTBAU[alt].n+"“ fände ich auch gut.",5000);return}}
     const d=ideePruefen(j);if(!d)return;
     const id="i_"+crypto.randomBytes(3).toString("hex");Object.assign(d,{von:S.name,vonId:S.id,datum:stamp(),tag:W.day});
     ideen()[id]=d;ideeRegistrieren(id,d);
@@ -1817,6 +1833,7 @@ function stadtMinute(){
   if(st.kasse==null)stadtKasse(20,"Startgeld der Stadt");
   gaesteMinute();reparaturNotfall();
   if(st.wahlfeier&&W.time>=st.wahlfeier.bis)st.wahlfeier=null;
+  if(!st.ideenMerge1){st.ideenMerge1=W.day;ideenZusammenlegen()}
   if(!st.pubName){st.pubName=W.day;if((st.gebaeude||[]).some(g=>g.art==="abendcafe"))chronik("Das Abendcafé hat jetzt einen Namen: „"+STADTBAU.abendcafe.name+"“, ein Pub mit grüner Holzfront.")}   // Feier vorbei: Display zeigt wieder den Bürgermeister
   try{sportMinute()}catch(e){console.error("Sport:",e)}
   // Die Stadt gibt aus ihrer Kasse Material für den gemeinsamen Bau dazu (einmal am Tag, höchstens, was fehlt).
