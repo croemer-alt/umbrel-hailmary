@@ -46441,7 +46441,10 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       STADTBAU[id] = d;
     }
     function ideenLaden() {
-      for (const id in ideen()) ideeRegistrieren(id, ideen()[id]);
+      for (const id in ideen()) {
+        ideeNameReparieren(id, ideen()[id]);
+        ideeRegistrieren(id, ideen()[id]);
+      }
     }
     function ideeBenutzt(id) {
       const st = stadt();
@@ -46459,6 +46462,30 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       }
     }
     var ideeText = (s, n) => String(s || "").replace(/[<>"`{}]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+    var ideeName = (s, n) => {
+      const t = ideeText(s, 200);
+      if (t.length <= n) return t;
+      let k = t.slice(0, n + 1).replace(/\s+\S*$/, "");
+      while (/\s[a-zäöüß]\S*$/.test(k)) k = k.replace(/\s+\S+$/, "");
+      return k.length >= 3 ? k : t.slice(0, n);
+    };
+    function ideeNameReparieren(id, d) {
+      if (!d || !d.n || d.n.length !== 24) return;
+      const voll = String(d.akk || "").replace(/^(einen|eine|ein|einem|einer|den|die|das|der)\s+/i, "").trim();
+      let neu = voll.length > d.n.length && voll.toLowerCase().startsWith(d.n.toLowerCase()) ? voll : null;
+      if (!neu && /\S$/.test(d.n) && !/\s/.test(d.n.slice(-1))) {
+        let k = d.n.replace(/\s+\S*$/, "");
+        while (/\s[a-zäöüß]\S*$/.test(k)) k = k.replace(/\s+\S+$/, "");
+        if (k.length >= 3 && k !== d.n) neu = k;
+      }
+      if (!neu) return;
+      const alt = d.n, esc = alt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), rest = neu.startsWith(alt) ? neu.slice(alt.length) : "", re = new RegExp(esc + (rest ? "(?!" + rest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")" : ""), "g");
+      d.n = neu;
+      for (const f of ["doing", "at", "go", "tat", "info"]) if (typeof d[f] === "string" && !d[f].includes(neu)) d[f] = d[f].replace(re, neu);
+      const st = stadt();
+      if (st.bau && st.bau.art === id) st.bau.titel = neu;
+      for (const g of st.gebaeude || []) if (g.art === id) g.titel = neu;
+    }
     var AEHNLICH = [
       [/bühne|theater|konzert|podium|open.?air|musikpavillon|tanz/i, "B\xFChne"],
       [/caf[eé]|pub|bar\b|kneipe|taverne|bistro|teestube|schenke|lounge/i, "Abendcaf\xE9"],
@@ -46535,7 +46562,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     }
     function ideePruefen(j) {
       if (!j || typeof j !== "object") return null;
-      const n = ideeText(j.name, 24);
+      const n = ideeName(j.name, 32);
       if (n.length < 3) return null;
       if (Object.values(STADTBAU).some((b) => b.n.toLowerCase() === n.toLowerCase()) || Object.values(PL).some((p) => p.n && p.n.toLowerCase() === n.toLowerCase())) return null;
       if (aehnlichVorhanden(n + " " + ideeText(j.akk, 32))) return null;
@@ -46552,7 +46579,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
       const gross = typ === "frei" ? 4 : hoehe;
       const def = {
         n,
-        akk: ideeText(j.akk, 32) || n,
+        akk: ideeName(j.akk, 40) || n,
         typ: typ === "frei" ? "frei" : "haus",
         fill,
         open: [von, bis],

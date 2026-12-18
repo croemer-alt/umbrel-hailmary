@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.34.0"
+version: "1.34.1"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Die Großen: Die Roboter bilden nachts eigene Vermutungen über die Menschen, nur aus dem, was sie beobachten (wann ihr Mensch da war, was er erzählt und geraten hat, was andere sagen). In Gesprächen stimmen sie zu, zweifeln oder streiten, so entstehen Gerüchte. Die Vermutungen stehen auf der Roboterkarte und im Tagesrückblick. Roboter ohne Menschen kennen die Großen nur vom Hörensagen."
+releaseNotes: "Namen eigener Gebäudeideen werden nicht mehr mitten im Wort abgeschnitten (z. B. „Beobachtungssteg am Teic“). Bestehende abgeschnittene Namen werden beim Start repariert."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
