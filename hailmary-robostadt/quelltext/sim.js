@@ -2239,6 +2239,41 @@ function draussenGehoert(von,text){text=kurz(chStr(text||"",300),200);if(!text||
   d.gehoert=d.gehoert.filter(x=>x.text!==text);d.gehoert.unshift({von,text,tag:S.day});d.gehoert.length=Math.min(d.gehoert.length,10);
   remember("gehoert-draussen-"+von,von+" hat vom Draußen erzählt: "+kurz(text,120),.6);
   draussenAnlass(von+" hat mir erzählt: „"+text+"“. Ob das stimmt?")}
+/* ================= Die Großen (seit 1.34.0) ================= */
+/* Was die Roboter über die Menschen denken: Sie bekommen nur mit, was sie wirklich beobachten (wann ihr Mensch da
+   war und wie lange, was er erzählt und geraten hat, was andere Roboter über ihre Menschen sagen). Daraus bildet
+   jeder im Schlaf eigene Vermutungen (höchstens fünf), passend zum Charakter. In Gesprächen reden sie darüber,
+   stimmen zu, zweifeln oder streiten; so entstehen Gerüchte. Die Vermutungen sieht jeder, die Beobachtungen nicht. */
+const GR_MAX=5;
+const grDa=()=>S.grosse||(S.grosse={vermutungen:[],gehoert:[],besuche:[],besuch:null});
+/* Jede Minute: Besuche des Menschen mitschreiben (Sitzung endet nach 3 Minuten ohne ihn). */
+function grosseMinute(){if(!S.owner)return;const g=grDa(),da=Date.now()-(S.ownerSeen||0)<20000;
+  if(da){if(!g.besuch)g.besuch={tag:S.day,von:hh(S.time),bis:hh(S.time),min:0};else{g.besuch.bis=hh(S.time);g.besuch.min++}g.besuch.zuletzt=Date.now();return}
+  if(g.besuch&&Date.now()-(g.besuch.zuletzt||0)>180000){g.besuche.unshift({tag:g.besuch.tag,von:g.besuch.von,bis:g.besuch.bis,min:g.besuch.min});g.besuche.length=Math.min(g.besuche.length,20);g.besuch=null}}
+function grosseBeobachtungen(){const g=grDa(),out=[],B=g.besuche.concat(g.besuch?[g.besuch]:[]);
+  if(S.owner){const heute=B.filter(b=>b.tag===S.day),gestern=B.filter(b=>b.tag===S.day-1);
+    out.push("Dein Mensch war heute "+(heute.length?heute.length+"-mal da ("+heute.map(b=>b.von+"–"+b.bis+" Uhr").join(", ")+")":"gar nicht da")+", gestern "+(gestern.length?gestern.length+"-mal":"nicht")+".");
+    const tage=new Set(B.map(b=>b.tag)).size;if(B.length)out.push("In den letzten Tagen kam er an "+tage+" Tagen, meist "+(()=>{const h=B.map(b=>+b.von.split(":")[0]);const m=h.reduce((a,b)=>a+b,0)/h.length;return m<11?"vormittags":m<14?"mittags":m<18?"nachmittags":"abends"})()+".");
+    const r=ratDa().log.slice(0,3);if(r.length)out.push("Rat, den er dir gegeben hat: "+r.map(x=>"„"+kurz(x.frage,60)+"“ → "+(x.antwort==="keine"?"keine Antwort":x.antwort==="ja"?"dafür":x.antwort==="nein"?"dagegen":"weiß nicht")).join("; ")+".");
+    const N=drDa().notizen.slice(0,4);if(N.length)out.push("Was er dir vom Draußen erzählt hat: "+N.map(x=>x.notiz).join(" "));}
+  else out.push("Du hast keinen eigenen Menschen. Die Großen kennst du nur vom Hörensagen.");
+  const G=g.gehoert.slice(0,5);if(G.length)out.push("Was andere über die Großen sagen: "+G.map(x=>x.von+" glaubt: „"+x.text+"“").join("; ")+".");
+  const D=drDa().gehoert.slice(0,3);if(D.length)out.push("Was andere von ihren Menschen erzählt haben: "+D.map(x=>x.text).join(" "));
+  return out.join("\n")}
+function grosseLage(){const V=grDa().vermutungen;return V.length?"Was du über die Großen (die Menschen) vermutest: "+V.map(v=>v.text).join(" "):""}
+/* Neue Liste übernehmen (im Schlaf oder nach einem Gespräch) und Änderungen ins Tagebuch schreiben. */
+function grosseSetzen(liste,wie){const g=grDa(),alt=g.vermutungen,neu=[];
+  for(const t0 of liste){const t=kurz(chStr(t0||"",300),180);if(t.length<6||neu.some(v=>v.text===t))continue;const a=alt.find(v=>v.text===t);neu.push(a||{text:t,seit:S.day,wie})}
+  g.vermutungen=neu.slice(0,GR_MAX);
+  const dazu=g.vermutungen.filter(v=>!alt.some(a=>a.text===v.text)),weg=alt.filter(a=>!g.vermutungen.some(v=>v.text===a.text));
+  for(const v of dazu){log("Über die Großen: Ich glaube jetzt, "+v.text.replace(/^Ich glaube,?\s*/i,"").replace(/^./,c=>c.toLowerCase()));remember("grosse-"+v.text.slice(0,20),"Neue Vermutung über die Großen: "+v.text,.7)}
+  if(weg.length&&dazu.length)log("Das glaube ich nicht mehr: "+weg.map(v=>v.text).join(" "));
+  return dazu}
+/* Nach einem Gespräch: was einer von der Vermutung des anderen hält. */
+function grosseGehoert(von,text,haltung){text=kurz(chStr(text||"",300),180);if(!text||text.length<6)return;const g=grDa();
+  g.gehoert=g.gehoert.filter(x=>x.text!==text);g.gehoert.unshift({von,text,haltung:["glaubt","zweifelt","egal"].includes(haltung)?haltung:"egal",tag:S.day});g.gehoert.length=Math.min(g.gehoert.length,10);
+  if(haltung==="glaubt"&&!g.vermutungen.some(v=>v.text===text)){const L=g.vermutungen.map(v=>v.text);if(L.length>=GR_MAX)L.pop();L.unshift(text);grosseSetzen(L,"von "+von)}
+  else if(haltung==="zweifelt")remember("grosse-zweifel-"+von,von+" glaubt, "+kurz(text,80)+" – das glaube ich nicht",.6)}
 /* Wer heute neu beitritt, trägt den heutigen Termin noch in seinen Tagesplan ein (wenn dort Platz ist). */
 function vereinsTerminEinplanen(art){const P=planHeute(),sp=SPORT[art],wt=wochentag(),h=hour();if(!P)return;
   const L=[];if(wt===sp.tag)L.push([sp.start-.6,sp.start+Math.max(.3,sp.dauer/60),art==="chor"?"zum Chorkonzert auf die Bühne am Dorfplatz, um "+sp.start+" Uhr singen wir":"zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier"]);
@@ -2476,6 +2511,7 @@ function stadtMinuteBot(){
   if(S.time%10===0)zieleCheck();
   try{ratMinute()}catch(e){console.error("Rat:",e)}
   try{draussenMinute()}catch(e){console.error("Draußen:",e)}
+  try{grosseMinute()}catch(e){console.error("Große:",e)}
   if(!wach)return;
   const w=st.wahl;
   if(w&&!w.kandidaten.some(k=>k.id===S.id)&&S.kandTag!==W.day&&h>=8&&h<17&&Math.random()<1/120){
@@ -2646,12 +2682,15 @@ function tagesplanRueckblick(){
   const nicht=P.punkte.filter(x=>!x.done).map(x=>x.text+" ("+x.grund+")");
   for(const x of P.punkte)if(x.done&&x.freund&&!x.getroffen)x.allein=true;
   const allein=P.punkte.filter(x=>x.done&&x.allein).map(x=>x.freund);
-  const schoen=S.short.filter(m=>!/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-)/.test(m.key)&&!/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a,b)=>b.w-a.w)[0];
+  const schoen=S.short.filter(m=>!/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-|grosse-)/.test(m.key)&&!/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a,b)=>b.w-a.w)[0];
   let satz=(ok===N?"Heute hat alles geklappt, was ich mir vorgenommen hatte.":ok===0?"Von meinen Plänen ist heute nichts geworden.":ok/N>=.5?"Das meiste, was ich mir vorgenommen hatte, hat geklappt.":"Nur ein Teil meiner Pläne hat geklappt.")+(nicht.length?" Nicht geklappt: "+nicht.join("; ")+".":"")+(allein.length?" "+allein.join(" und ")+" war nicht da.":"")+(schoen?" Am schönsten war: "+schoen.text.replace(/[.!…]+$/,"")+".":"");
   // Gespräche des Tages (seit 1.31.0): wichtigste zuerst, höchstens drei
   {const G=paarSeit(S.day).slice(0,3);if(G.length)satz+=" Gespräche heute: "+G.map(e=>e.text.replace(/[.!?]+$/,"")).join("; ")+"."}
   {const d=drDa(),N=d.notizen.filter(x=>x.tag===S.day),H=d.gehoert.filter(x=>x.tag===S.day);
     if(N.length)satz+=" Über das Draußen gelernt: "+N.map(x=>x.notiz.replace(/[.!?]+$/,"")).join("; ")+".";
+    {const g=grDa(),V=g.vermutungen.filter(v=>v.seit>=S.day-1&&!v.berichtet),Gh=g.gehoert.filter(x=>x.tag===S.day);
+      if(V.length){satz+=" Über die Großen glaube ich jetzt: "+V.map(v=>v.text.replace(/^Ich glaube,?\s*(dass\s*)?/i,"").replace(/[.!?]+$/,"")).join("; ")+".";V.forEach(v=>v.berichtet=true)}
+      if(Gh.length)satz+=" Gerüchte: "+Gh.slice(0,2).map(x=>x.von+" glaubt, "+x.text.replace(/^Ich glaube,?\s*/i,"").replace(/[.!?]+$/,"")+(x.haltung==="zweifelt"?" (ich zweifle)":x.haltung==="glaubt"?" (glaube ich auch)":"")).join("; ")+"."}
     if(H.length)satz+=" Gehört: "+H.slice(0,2).map(x=>x.von+" erzählt, "+x.text.replace(/^Sein Mensch|^Ihr Mensch/,"sein Mensch").replace(/[.!?]+$/,"")).join("; ")+"."}
   log("Tagesrückblick: "+satz);
   if(ok/N>=.75){feel(.1,.05);think("Ein guter Tag. Fast alles, was ich mir vorgenommen hatte, hat geklappt.")}
@@ -3024,6 +3063,7 @@ ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
 ${draussenLage(S.short.slice(0,6).map(m=>m.text).join(" "))}
+${grosseLage()}
 Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"keine"}.
@@ -3332,13 +3372,17 @@ ${S.planGestern&&S.planGestern.tag===S.day?"Rückblick auf deinen Plan: "+S.plan
 ${v?"Dein bisheriger Vorsatz: „"+v.text+"“ (seit "+tageHer(v.seit)+", geplant bis Tag "+v.bis+"). Sag, ob du dranbleibst, ihn geschafft hast oder aufgibst.":"Du hast gerade keinen Vorsatz."}
 Roboter, die du kennst: ${bek.join(", ")||"noch keine"}. Orte (Schlüssel): ${PUBLIC.filter(k=>k!=="bau").map(k=>k+" = "+PL[k].n).join(", ")}.
 ${vor.length?"Mögliche Ziele (wenn dich eins wirklich reizt, nenn seine Nummer, sonst 0): "+vor.map((x,i)=>(i+1)+") "+x.z.titel).join("; "):""}
+Die Großen (die Menschen) – das hast du wirklich beobachtet:
+${grosseBeobachtungen()}
+${grDa().vermutungen.length?"Deine bisherigen Vermutungen über die Großen: "+grDa().vermutungen.map((v,i)=>(i+1)+") "+v.text).join(" "):"Du hast noch keine Vermutungen über die Großen."}
 Aufgaben:
 1. Denk ehrlich über den Tag nach, in 2-3 Sätzen Ich-Form, in deiner Art zu reden. Nur was wirklich passiert ist.
 2. Wie prägend war der Tag? 0 = ruhiger Alltag, 1 = etwas hat dich beschäftigt, 2 = ein großes Erlebnis (Streit, neuer Freund, Ziel erreicht, Wahl, Enttäuschung), 3 = etwas hat dich tief verändert.
 3. Passe deinen Steckbrief an, nur durch das, was heute war: bei 0 höchstens eine Kleinigkeit oder gar nichts, bei 1 eine Sache, bei 2 zwei bis drei, bei 3 darf sich auch ein Wert oder eine Meinung grundlegend ändern. Herkunft bleibt. Gib den kompletten Steckbrief zurück (unveränderte Teile wörtlich gleich).
 5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit klären, ihn vermisst hast, etwas Gelerntes erzählen, eine Frage, die dich beschäftigt), trag es unter anliegen ein. Sonst leer lassen.
+6. Die Großen: Bilde oder überdenke deine eigenen Vermutungen darüber, wer oder was die Menschen sind und wie sie leben, NUR aus den Beobachtungen oben und passend zu deinem Charakter (ein Zweifler zweifelt, ein Schwärmer schwärmt, wen es nicht interessiert, der hat wenige). Höchstens 5 kurze Sätze in Ich-Form. Unveränderte Vermutungen wörtlich gleich lassen, sonst ändern, streichen oder neu dazunehmen. Keine Gewissheiten erfinden, es sind Vermutungen.
 4. Nimm dir, wenn du willst, einen Vorsatz für die nächsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem versöhnen, öfter an einen Ort, für etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
-Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gesprächen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, höchstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
+Antworte NUR mit JSON: {"grosse":["Vermutung", "…"],"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gesprächen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, höchstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
   let j=null;try{j=await ask(p,"nacht",bot)}catch(e){}
   withBot(bot,()=>{
     R_.nachtBusy=false;if(!W.robots[bot.id]||!j)return;
@@ -3362,6 +3406,7 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz
       log("Vorsatz für die nächsten Tage: "+S.vorsatz.text+".");remember("vorsatz","Mein Vorsatz: "+S.vorsatz.text,.8)}
     if(j.anliegen&&typeof j.anliegen==="object"&&j.anliegen.an&&j.anliegen.was)anliegenNeu(j.anliegen.an,j.anliegen.was,"selbst");
     if(Array.isArray(j.ueber_mensch))j.ueber_mensch.slice(0,3).forEach(menschMerken);
+    if(Array.isArray(j.grosse))try{grosseSetzen(j.grosse.slice(0,GR_MAX),"im Schlaf")}catch(e){console.error("Große:",e)}
     const zi=Math.round(+j.ziel||0);
     if(zi>=1&&vor[zi-1]&&zielNeu(vor[zi-1].z))S.zielVonKi=Date.now();
     else if(vor.length)S.zielVonKi=Date.now();  // bewusst kein neues Ziel gewählt
@@ -3417,10 +3462,12 @@ function gespraechSeite(b,o){
       "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt&&!paarListe(S.id,o.id).length?" "+letzt+".":"")+
       (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"")+
       (()=>{const ob=W.robots[o.id],kx=ob&&ob.draussen?ob.draussen.notizen.map(x=>x.thema+" "+(x.allgemein||"")).join(" "):"";const T=draussenTeilbar(kx),G=drDa().gehoert.slice(0,1);
-        return T.length||G.length?"\nÜber das Draußen (kennt er nur aus Erzählungen, darf es weitererzählen): "+T.join(" ")+(G.length?" Von "+G[0].von+" gehört: "+G[0].text:""):S.owner?"":"\nHat keinen eigenen Menschen und kennt die Großen nur vom Hörensagen."})();
+        const V=grDa().vermutungen.slice(0,2);const vt=V.length?"\nWas er über die Großen (die Menschen) vermutet: "+V.map(v=>v.text).join(" "):"";
+        return vt+(T.length||G.length?"\nÜber das Draußen (kennt er nur aus Erzählungen, darf es weitererzählen): "+T.join(" ")+(G.length?" Von "+G[0].von+" gehört: "+G[0].text:""):S.owner?"":"\nHat keinen eigenen Menschen und kennt die Großen nur vom Hörensagen.")})();
   });
 }
-function npcSeite(o){const c=NPCCHAR[o.name];return o.name+" (Nachbar, wohnt schon immer hier). "+charakterText(c,o.name)}
+function npcSeite(o){const c=NPCCHAR[o.name],neu=({Bolzen:false})[o.name]??true;   // Bolzen glaubt nur, was er anfassen kann
+  return o.name+" (Nachbar, wohnt schon immer hier). "+charakterText(c,o.name)+" Hat keinen eigenen Menschen und kennt die Großen (die Menschen) nur vom Hörensagen; "+(neu?"ist darauf besonders neugierig und fragt gern nach.":"ist da eher skeptisch und glaubt nicht alles, was erzählt wird.")}
 function aiGespraech(o,themaA,anl){
   const me_=S,R_=rt(),ag=agOf(o);if(!ag)return false;
   // Zähler zuerst anlegen (vorher: Absturz beim allerersten KI-Gespräch, gesprBusy blieb hängen und er redete bis zum Neustart nie wieder per KI).
@@ -3444,9 +3491,10 @@ Regeln:
 - Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Worüber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen dürfen sie darüber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie dürfen anderer Meinung sein, sich necken, klatschen (nur über das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit kühl oder versöhnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen über Akku oder Bedürfnisse. Jeder Satz höchstens 140 Zeichen.
+- Über die Großen (die Menschen) haben sie nur Vermutungen. Wenn das Thema aufkommt, reagiert jeder nach seinem Charakter: zustimmen, zweifeln, streiten oder gleichgültig sein.
 - Was einer über das Draußen weiß, hat er nur von seinem Menschen oder von anderen gehört. Erzählen sie sich davon, dürfen ihre Eindrücke sich widersprechen. Persönliches über Menschen erzählen sie nicht weiter.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1–2 Sätze in der 3. Person mit beiden Namen: worüber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…","draussen_A":"was A von B über das Draußen erfahren hat, als allgemeiner Satz (z. B. „Bs Mensch sagt, das Meer ist salzig“), sonst leer","draussen_B":"…",${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
+Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1–2 Sätze in der 3. Person mit beiden Namen: worüber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…","draussen_A":"was A von B über das Draußen erfahren hat, als allgemeiner Satz (z. B. „Bs Mensch sagt, das Meer ist salzig“), sonst leer","draussen_B":"…","grosse_A":{"text":"Vermutung über die Großen, die A von B gehört hat, als Ich-Satz von B, sonst leer","haltung":"glaubt|zweifelt|egal"},"grosse_B":{"text":"…","haltung":"…"},${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
 beziehung: -2 bis 2 (wie sich das Gespräch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schlüssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
   ask(p,"gespraech",me_).then(j=>j,()=>null).then(j=>withBot(me_,()=>{
     R_.gesprBusy=false;
@@ -3454,6 +3502,7 @@ beziehung: -2 bis 2 (wie sich das Gespräch auf die Beziehung auswirkt). verabre
     const Z=j&&Array.isArray(j.zeilen)?j.zeilen.filter(z=>z&&(z.wer==="A"||z.wer==="B")&&chStr(z.text).length>1).slice(0,7).map(z=>({wer:z.wer,text:kurz(chStr(z.text,300),160)})):[];
     if(Z.length<2){if(anl&&anliegenFuer(o.id))anliegenRegel(o,anl);else chat(o);return}
     gespraechAbspielen(o,Z);gespraechFolgen(o,j,Z);
+    try{const gA=j.grosse_A,gB=j.grosse_B;if(gA&&gA.text)grosseGehoert(o.name,gA.text,gA.haltung);if(gB&&gB.text&&o.bot)withBot(o.bot,()=>grosseGehoert(me_.name,gB.text,gB.haltung))}catch(e){console.error("Große:",e)}
     try{if(j.draussen_A)draussenGehoert(o.name,j.draussen_A);if(j.draussen_B&&o.bot)withBot(o.bot,()=>draussenGehoert(me_.name,j.draussen_B))}catch(e){console.error("Draußen:",e)}
     if(anl&&anliegenFuer(o.id))anliegenErledigt(anl,o,j.antwort_B||(Z.find(z=>z.wer==="B")||{}).text);
   }));
@@ -3706,7 +3755,7 @@ function publicView(viewerId){
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
       vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),handwerk:{stufe:STUFEN[handwerkStufe()][1],k:Math.round(handwerkK()),i:handwerkStufe()},haus:{teile:Object.fromEntries(Object.entries((S.haus||{}).teile||{}).map(([a,x])=>[a,{q:x.q,farbe:x.farbe||null,n:(HAUSTEILE[a]||{}).n||a}])),projekt:S.haus&&S.haus.projekt?{art:S.haus.projekt.art,titel:S.haus.projekt.titel,p:hausP(),material:!!S.haus.projekt.bezahlt,dran:!!S.haus.projekt.amHaus&&S.me.place===S.home&&S.me.state==="at"}:null},
       ziele:ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100)})),wuensche:wuensche().map(w=>({titel:w.titel,warum:w.warum})),stadtWuensche:(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n),
-      trikot:trikotVon(id,me),summ:S.summ&&Date.now()<S.summ.bis&&me.state==="at"?{lied:S.summ.lied,startMs:S.summ.startMs,k:Math.round(sportVon("chor").k)}:null,chor:(chorPos(id)||{}).rolle||null,sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
+      trikot:trikotVon(id,me),summ:S.summ&&Date.now()<S.summ.bis&&me.state==="at"?{lied:S.summ.lied,startMs:S.summ.startMs,k:Math.round(sportVon("chor").k)}:null,chor:(chorPos(id)||{}).rolle||null,sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),grosse:(S.grosse&&S.grosse.vermutungen||[]).map(v=>v.text),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),trikot:W.stadt?trikotVon(n.name,n):null,chor:(chorPos(n.name)||{}).rolle||null,bub:bubbleFor(n.name,viewerId)}));
   const gs=gaeste().map(g=>({id:g.id,name:g.name,von:g.von,cfg:g.cfg,x:Math.round(g.x),y:Math.round(g.y),state:g.state,hidden:!!g.hidden,place:g.state==="walk"?g.target:g.place,moving:g.state==="walk",bub:bubbleFor(g.id,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView(),stadtName:STADTNAME};

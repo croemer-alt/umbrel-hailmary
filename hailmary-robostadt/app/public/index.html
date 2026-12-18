@@ -318,6 +318,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
     <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
   </section>
 <section class="card mine" id="drWissenC" hidden><h2>Was ich über das Draußen weiß</h2><p class="note" style="margin-top:0">Nur du siehst das. Was er weitererzählen darf, steht in allgemeiner Form dabei.</p><ul class="l" id="drL"></ul><h3 id="drRK" hidden>Offene Fragen und Rätsel</h3><ul class="l" id="drR"></ul><h3 id="drGK" hidden>Von anderen gehört</h3><ul class="l" id="drG"></ul></section>
+<section class="card mine" id="grC" hidden><h2>Was ich über die Großen glaube</h2><p class="note" style="margin-top:0">Seine eigenen Vermutungen über die Menschen, nur aus dem, was er beobachtet und gehört hat. Die sehen alle.</p><ul class="l" id="grL"></ul><h3 id="grGK" hidden>Gerüchte</h3><ul class="l" id="grG"></ul></section>
 <section class="card mine" id="ugC"><h2>Unterhaltungen</h2><p class="note" id="ugLeer" style="margin-top:0">Tipp jemanden an, um zu sehen, worüber die beiden zuletzt gesprochen haben.</p><ul class="l" id="ugL"></ul></section>
 <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
 <section class="card mine">
@@ -1861,7 +1862,8 @@ $("works").addEventListener("click",e=>{const b=e.target.closest("button[data-li
 let cardK=null;
 function zielInfo(r){let h="";if(r.handwerk)h+=`<div class="row"><span style="font-size:13px"><b>Handwerk:</b> ${esc(r.handwerk.stufe)}</span><div class="bar"><i style="width:${r.handwerk.k}%;background:var(--acc)"></i></div><b>${r.handwerk.k}</b></div>`;if(r.sport){const b=Object.values(r.sport).filter(x=>x.k>=1||x.verein);if(b.length)h+=`<p><b>Vereine:</b> <small class="note">Zahl = Können, von 0 bis 100</small></p>`+b.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.n)}: ${esc(x.stufe)}${x.verein?" · "+esc(x.verein):""}${x.siege?" · "+x.siege+(x.siege>1?" Turniersiege":" Turniersieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("")}if(r.ziele&&r.ziele.length)h+=`<p><b>Ziele:</b></p>`+r.ziele.map(z=>`<div class="row"><span style="font-size:13px">${esc(z.titel)}</span><div class="bar"><i style="width:${z.p}%;background:var(--acc2)"></i></div><b>${z.p}</b></div>`).join("");
   if(r.wuensche&&r.wuensche.length)h+=`<p><b>Wünscht sich:</b> ${r.wuensche.map(w=>esc(w.titel)).join(", ")}</p>`;
-  if(r.stadtWuensche&&r.stadtWuensche.length)h+=`<p><b>Für die Stadt:</b> ${r.stadtWuensche.map(esc).join(", ")}</p>`;return h}
+  if(r.stadtWuensche&&r.stadtWuensche.length)h+=`<p><b>Für die Stadt:</b> ${r.stadtWuensche.map(esc).join(", ")}</p>`;
+  if(r.grosse&&r.grosse.length)h+=`<p><b>Was ich über die Großen glaube:</b></p><ul class="l">${r.grosse.map(t=>`<li><span>${esc(t)}</span></li>`).join("")}</ul>`;return h}
 function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
   if(v)h+=`<p><b>Vorhaben:</b> „${esc(v.titel)}“ bauen</p><div class="row"><span>Fortschritt</span><div class="bar"><i style="width:${v.p}%;background:var(--acc2)"></i></div><b>${v.p}</b></div>`+(v.material?"":`<p class="note">Spart noch für das Material.</p>`);
   if(d.length)h+=`<p><b>Vor dem Haus:</b> ${d.map(x=>"„"+esc(x.titel)+"“").join(", ")}</p>`;
@@ -2226,9 +2228,13 @@ function renderDraussen(){const c=$("drC");if(!c||!S)return;const d=S.draussen||
     $("drL").innerHTML=N.map(x=>`<li><span>${esc(x.notiz)}<br><small class="note">Frage: „${esc(x.frage)}“ · ${x.privat?"nur für ihn":x.allgemein?"teilbar: „"+esc(x.allgemein)+"“":"persönlich, bleibt bei ihm"}</small></span><em>${esc(x.datum||"")}</em></li>`).join("")||`<li><span class="note">Noch nichts. Er fragt dich, wenn ihn etwas wirklich interessiert.</span></li>`;
     $("drRK").hidden=!R.length;$("drR").innerHTML=R.map(x=>`<li><span>„${esc(x.text)}“</span><em>${x.offen?"wartet auf dich":"Rätsel"}</em></li>`).join("");
     $("drGK").hidden=!G.length;$("drG").innerHTML=G.map(x=>`<li><span>${esc(x.von)}: ${esc(x.text)}</span></li>`).join("")}}
+function renderGrosse(){const c=$("grC");if(!c||!S)return;const g=S.grosse||{},V=g.vermutungen||[],G=g.gehoert||[];
+  const sig=JSON.stringify([V,G.length]);if(sig===renderGrosse.sig)return;renderGrosse.sig=sig;c.hidden=!V.length&&!G.length;
+  $("grL").innerHTML=V.map(v=>`<li><span>${esc(v.text)}</span><em>${v.wie&&v.wie.startsWith("von ")?"übernommen "+esc(v.wie):"seit Tag "+esc(v.seit)}</em></li>`).join("")||`<li><span class="note">Noch keine. Die bildet er nachts im Schlaf.</span></li>`;
+  $("grGK").hidden=!G.length;$("grG").innerHTML=G.map(x=>`<li><span>${esc(x.von)} glaubt: „${esc(x.text)}“</span><em>${x.haltung==="glaubt"?"glaubt er auch":x.haltung==="zweifelt"?"zweifelt":"egal"}</em></li>`).join("")}
 $("drF").onsubmit=e=>{e.preventDefault();const v=$("drIn").value.trim();if(!v)return;$("drIn").value="";doAction({type:"draussen",text:v,privat:$("drPriv").checked}).then(()=>{$("drPriv").checked=false})};
 $("drWeiss").onclick=()=>doAction({type:"draussen",weissNicht:true});
-const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();renderDraussen();renderUnterhaltungen();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
+const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();renderDraussen();renderGrosse();renderUnterhaltungen();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
