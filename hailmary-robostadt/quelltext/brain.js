@@ -189,7 +189,9 @@ function canSearch(bot, W) {
   // Eine Recherche kostet grob 2–4 Cent; nur, wenn das Tagesbudget dafür sicher reicht
   return dailyAllowance(W) - (b.perBot[bot.id] || 0) >= 0.04;
 }
-async function research(bot, prompt, W) {
+async function research(bot, prompt, W, opts) {
+  opts = opts || {};
+  const pflicht = opts.pflicht || ["frage", "gelernt"];
   const c = getClient();
   if (!c) throw new Error("kein Schlüssel");
   const cfg = config.get();
@@ -206,7 +208,7 @@ async function research(bot, prompt, W) {
         messages,
       });
     } catch (e) { merkeFehler(e, true); return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError); }
-    suchen += buchen(bot, W, res, "recherche", config.get().model);
+    suchen += buchen(bot, W, res, opts.kind || "recherche", config.get().model);
     for (const blk of res.content || []) {
       if (blk.type !== "web_search_tool_result") continue;
       if (Array.isArray(blk.content)) {
@@ -224,7 +226,7 @@ async function research(bot, prompt, W) {
   let text = blks.slice(last + 1).filter(x => x.type === "text").map(x => x.text).join("");
   let j = parseJson(text);
   if (!j) j = parseJson(blks.filter(x => x.type === "text").map(x => x.text).join("\n"));
-  if (!j || !j.frage || !j.gelernt) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
+  if (!j || pflicht.some(k => !j[k])) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
   rechnerZaehlen(W, bot, true);
   return { j, quellen: quellen.slice(0, 4), suchen };
 }

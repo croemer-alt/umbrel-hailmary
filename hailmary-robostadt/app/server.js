@@ -42754,7 +42754,9 @@ var require_brain = __commonJS({
       const b = ledger(W);
       return dailyAllowance(W) - (b.perBot[bot.id] || 0) >= 0.04;
     }
-    async function research(bot, prompt, W) {
+    async function research(bot, prompt, W, opts) {
+      opts = opts || {};
+      const pflicht = opts.pflicht || ["frage", "gelernt"];
       const c = getClient();
       if (!c) throw new Error("kein Schl\xFCssel");
       const cfg = config2.get();
@@ -42774,7 +42776,7 @@ var require_brain = __commonJS({
           merkeFehler(e, true);
           return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError);
         }
-        suchen += buchen(bot, W, res, "recherche", config2.get().model);
+        suchen += buchen(bot, W, res, opts.kind || "recherche", config2.get().model);
         for (const blk of res.content || []) {
           if (blk.type !== "web_search_tool_result") continue;
           if (Array.isArray(blk.content)) {
@@ -42800,7 +42802,7 @@ var require_brain = __commonJS({
       let text = blks.slice(last2 + 1).filter((x) => x.type === "text").map((x) => x.text).join("");
       let j = parseJson(text);
       if (!j) j = parseJson(blks.filter((x) => x.type === "text").map((x) => x.text).join("\n"));
-      if (!j || !j.frage || !j.gelernt) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
+      if (!j || pflicht.some((k) => !j[k])) return rechnerZaehlen(W, bot, false, fehler && !quellen.length ? "verbindung" : "nichts", fehler ? "Websuche: " + fehler : "keine brauchbare Antwort");
       rechnerZaehlen(W, bot, true);
       return { j, quellen: quellen.slice(0, 4), suchen };
     }
@@ -44214,7 +44216,6 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         if (e && (e.fertig || e.abgebrochen)) continue;
         let s = 0;
         for (const k in b.passt) s += b.passt[k] * ((t[k] ?? 0.5) - 0.35) * 2;
-        if (b.maschine) s += 0.35;
         if (b.fach) s += fachLust(b);
         if (S.empfohlen && S.empfohlen[b.id]) s += 0.6;
         if (S.buchwunsch === b.id) s += 3;
@@ -44228,7 +44229,19 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       return best;
     }
     var fachGebiet = (was) => /Projektor|Herd|Signal|Licht|Leitung|Strom|Kontakt/i.test(was) ? "Elektrik" : /undicht|verstopft|Rohr|Wasser|tropft/i.test(was) ? "Klempnerei" : "Mechanik";
+    var FACH_HANDWERK = /* @__PURE__ */ new Set(["Mechanik", "Elektrik", "Klempnerei", "Physik", "Maschinenbau", "Holz"]);
     function fachLust(b) {
+      if (!FACH_HANDWERK.has(b.fach)) {
+        const t = S.traits;
+        let s2 = -0.2 + (t.neugier ?? 0.5) * 0.3;
+        if (b.fach === "Singen" && istMitglied("chor", S.id)) s2 += 0.8;
+        if (b.fach === "Malen") s2 += (S.prefs && S.prefs.atelier || 0) * 0.3 + (t.verspielt ?? 0.5) * 0.2;
+        if (b.fach === "Kochen" && S.jobZuletzt && S.jobZuletzt.k === "restaurant") s2 += 0.5;
+        if (b.fach === "Sterne") s2 += (t.fernweh ?? 0.5) * 0.3;
+        if (b.fach === "Garten") s2 += (t.ruhig ?? 0.5) * 0.3;
+        if (b.sprache === "en") s2 -= 0.15;
+        return s2;
+      }
       const h = handwerk(), st = W.stadt || {};
       let s = -0.25 + h * 0.4 + (S.prefs && S.prefs.werkstatt || 0) * 0.3;
       if (S.fachwunsch === b.fach) s += 1.6;
@@ -44246,9 +44259,16 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
       S.fachwissen = S.fachwissen || {};
       const g = b.fach;
       S.fachwissen[g] = Math.min(1, (S.fachwissen[g] || 0) + anteil);
-      handwerkLernen(0.01 + anteil * 0.12);
+      if (FACH_HANDWERK.has(g)) handwerkLernen(0.01 + anteil * 0.12);
+      else if (g === "Singen") {
+        const x = sportVon("chor");
+        x.k = Math.min(100, x.k + anteil * 10);
+        x.zuletzt = S.day;
+      } else if (g === "Malen") {
+        S.skill.bild = (S.skill.bild || 0) + anteil * 2;
+      }
       if (S.fachwunsch === g && S.fachwissen[g] >= 0.3) S.fachwunsch = null;
-      if (Math.random() < 0.18) think(rnd(["Das muss ich mir f\xFCr die n\xE4chste Reparatur merken.", "So funktioniert das also. Das probiere ich in der Werkstatt aus.", "Wenn ich das verstehe, kann ich der Stadt besser helfen."]));
+      if (Math.random() < 0.18) think(rnd(FACH_HANDWERK.has(g) ? ["Das muss ich mir f\xFCr die n\xE4chste Reparatur merken.", "So funktioniert das also. Das probiere ich in der Werkstatt aus.", "Wenn ich das verstehe, kann ich der Stadt besser helfen."] : g === "Singen" ? ["Das probiere ich bei der n\xE4chsten Chorprobe aus.", "Atmen, dann singen. Klingt einfach."] : g === "Malen" ? ["Das will ich im Atelier ausprobieren.", "So sieht man Licht also an."] : g === "Kochen" ? ["Das muss ich mir f\xFCrs Restaurant merken.", "Ich esse zwar nicht, aber es klingt gut."] : g === "Sterne" ? ["Heute Abend schaue ich mal nach oben.", "So weit weg, und trotzdem sieht man sie."] : ["Das will ich im Park einmal anschauen.", "Pflanzen haben mehr Geduld als ich."]));
     }
     function regelZitat(text) {
       const s = buecher.saetze(text);
@@ -44273,11 +44293,50 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         think(gedanke.slice(0, 220), ai);
       }
     }
+    function regalFrei() {
+      const r = regal();
+      return buecher.KATALOG.filter((b) => buecher.laenge(b.id) && !(r[b.id] && (r[b.id].fertig || r[b.id].abgebrochen)));
+    }
+    function kiBuchWahl(opt) {
+      const frei = regalFrei();
+      if (!frei.length) return;
+      const bot = S, R_ = rt();
+      R_.buchwahl = true;
+      const r = regal(), emp = Object.keys(S.empfohlen || {});
+      const liste = frei.map((b) => b.id + ": \u201E" + b.titel + "\u201C von " + b.autor.split(" (")[0] + " (" + b.art + (b.sprache === "en" ? ", englisch" : "") + (b.ton ? ", " + b.ton : "") + "). " + b.thema + (r[b.id] && r[b.id].pos > 0 ? " [schon angefangen]" : "") + (emp.includes(b.id) ? " [von einem Freund empfohlen]" : "") + (S.buchwunsch === b.id ? " [dein Mensch w\xFCnscht sich, dass du es liest]" : "")).join("\n");
+      const p = lagebild() + `
+Du stehst in der Bibliothek vor dem Regal und suchst dir ein neues Buch aus. Diese B\xFCcher sind da:
+${liste}
+Such dir frei aus, worauf DU gerade Lust hast: passend zu deinem Charakter, deiner Stimmung und dem, was dich gerade besch\xE4ftigt. Du musst nichts nehmen, nur weil es empfohlen wurde, aber der Wunsch deines Menschen ist dir wichtig.
+Antworte NUR mit JSON: {"id":"Kennung aus der Liste","grund":"1 Satz Ich-Form, warum gerade dieses Buch"}`;
+      ask(p, "buchwahl", bot).catch(() => null).then((j) => withBot(bot, () => {
+        R_.buchwahl = false;
+        if (!W.robots[bot.id]) return;
+        const b = j && frei.find((x) => x.id === String(j.id || "").trim());
+        if (b) {
+          S.lesen = { buch: b.id, seit: S.day };
+          S.buchGrund = { id: b.id, text: chStr(j.grund, 200) };
+        }
+        if (S.me.place === "bibliothek" && S.me.state === "at") lesen({ ...opt, mitKI: true, kiGewaehlt: true });
+      }));
+    }
     function lesen(opt) {
       opt = opt || {};
       if (!buecher.verfuegbar()) return;
       const r = regal();
       let id = S.lesen && S.lesen.buch, b = id && B(id);
+      if (b && !r[id]) {
+        r[id] = { pos: 0, zitate: [], gedanken: [], gelernt: [], note: 0, start: S.day, besuche: 0 };
+        if (S.buchwunsch === id) {
+          S.buchwunsch = null;
+          remember("buchwunsch-" + id, "Du hast mir \u201E" + kurzTitel(b) + "\u201C empfohlen", 0.7);
+        }
+        const gr = S.buchGrund && S.buchGrund.id === id ? S.buchGrund.text : "";
+        S.buchGrund = null;
+        if (!opt.still) say("Ich nehme \u201E" + kurzTitel(b) + "\u201C aus dem Regal.");
+        log("Neues Buch aus dem Regal: \u201E" + b.titel + "\u201C von " + b.autor + " (" + b.jahr + ")." + (gr ? " " + gr : ""));
+        think(gr || "\u201E" + b.titel + "\u201C. " + b.thema);
+      }
       if (b && r[id] && r[id].note < -0.45 && fortschritt(id) > 0.15 && Math.random() < 0.5) {
         r[id].abgebrochen = true;
         say("\u201E" + kurzTitel(b) + "\u201C lege ich weg. Das ist nichts f\xFCr mich.");
@@ -44285,6 +44344,10 @@ Antworte NUR mit JSON: ${type === "bild" ? '{"titel":"kurz","svg":"<svg viewBox=
         remember("abbruch-" + id, "\u201E" + kurzTitel(b) + "\u201C abgebrochen, gefiel mir nicht", 0.5);
         b = null;
         S.lesen = null;
+      }
+      if (!b && opt.mitKI && brainOk(S) && !offline && !rt().buchwahl) {
+        kiBuchWahl(opt);
+        return;
       }
       if (!b) {
         b = buchWahl();
@@ -44436,8 +44499,115 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
       const f = S.rechnerFehl && S.rechnerFehl.tag === S.day ? S.rechnerFehl : null;
       return "Am Rechner der Bibliothek darfst du h\xF6chstens " + (n === 1 ? "einmal" : n + "-mal") + " am Tag im Internet suchen (so ist es in der Stadt eingestellt), heute " + (frei ? "noch " + (frei === 1 ? "einmal" : frei + "-mal") + " frei" : "schon aufgebraucht, morgen wieder") + ". Die Suche dauert etwa eine Minute, das ist normal und kein Defekt." + (f ? " Heute hat es einmal nicht geklappt (" + { verbindung: "keine Verbindung", gesperrt: "Suche gesperrt", nichts: "nichts gefunden" }[f.grund] + "), das ist kein gro\xDFes Thema." : "");
     }
+    var LEXIKON_UA = "SmallSouls-Bibliothek/1.0 (Umbrel community app)";
+    async function wikiArtikel(thema) {
+      const api2 = "https://de.wikipedia.org/w/api.php?format=json&origin=*&", h = { headers: { "User-Agent": LEXIKON_UA }, signal: AbortSignal.timeout(15e3) };
+      const s = await (await fetch(api2 + "action=query&list=search&srlimit=1&srsearch=" + encodeURIComponent(thema), h)).json();
+      const titel = s && s.query && s.query.search && s.query.search[0] && s.query.search[0].title;
+      if (!titel) return null;
+      const e = await (await fetch(api2 + "action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&titles=" + encodeURIComponent(titel), h)).json();
+      const pg = e && e.query && e.query.pages && Object.values(e.query.pages)[0], text = pg && String(pg.extract || "").replace(/\s+/g, " ").trim();
+      if (!text || text.length < 80) return null;
+      return { titel: pg.title || titel, text: text.slice(0, 2500), url: "https://de.wikipedia.org/wiki/" + encodeURIComponent(String(pg.title || titel).replace(/ /g, "_")) };
+    }
+    function lexikonThemen() {
+      const c = S.charakter || {}, L = [];
+      for (const x of c.themen || []) L.push(x);
+      for (const w of wuensche()) L.push(w.titel);
+      for (const g of (S.gespr || []).slice(0, 4)) L.push(g.thema);
+      {
+        const id = S.lesen && S.lesen.buch, b = id && B(id);
+        if (b) L.push(b.autor.split(" (")[0]);
+      }
+      for (const w of S.stadtWuensche || []) if (STADTBAU[w.art]) L.push(STADTBAU[w.art].n);
+      const schon = new Set((S.lexikon || []).map((x) => x.thema));
+      return [...new Set(L.map((x) => String(x || "").trim()).filter((x) => x.length > 2 && x.length < 60 && !schon.has(x)))];
+    }
+    function lexikonMoeglich() {
+      return !offline && S.lexikonTag !== S.day && !rt().lexikon && lexikonThemen().length > 0;
+    }
+    function lexikonLesen() {
+      const thema = rnd(lexikonThemen()), bot = S, R_ = rt();
+      R_.lexikon = true;
+      S.lexikonTag = S.day;
+      S.me.pose = "read";
+      think("Ich schlage im Lexikon nach: " + thema + ".");
+      wikiArtikel(thema).catch(() => null).then((a) => withBot(bot, () => {
+        if (!W.robots[bot.id]) {
+          R_.lexikon = false;
+          return;
+        }
+        if (!a) {
+          R_.lexikon = false;
+          think("Im Lexikon finde ich nichts Brauchbares zu \u201E" + thema + "\u201C.");
+          lesen({ mitKI: true });
+          return;
+        }
+        const fertig = (gelernt, gedanke, sagt, ai) => {
+          R_.lexikon = false;
+          gelernt = gelernt || buecher.saetze(a.text)[0] || a.text.slice(0, 160);
+          S.lexikon = [{ thema, titel: a.titel, url: a.url, tag: S.day, gelernt: gelernt.slice(0, 220) }].concat(S.lexikon || []).slice(0, 8);
+          remember("lexikon-" + a.titel, "Im Lexikon nachgelesen \xFCber \u201E" + a.titel + "\u201C: " + gelernt.slice(0, 150), 0.65);
+          log("Im Lexikon-Regal nachgeschlagen: \u201E" + a.titel + "\u201C. " + gelernt.slice(0, 200) + " (Quelle: Wikipedia, CC BY-SA 4.0)");
+          if (gedanke) think(gedanke.slice(0, 220), ai);
+          say(sagt ? String(sagt).slice(0, 140) : "Interessant, was im Lexikon \xFCber " + a.titel + " steht.");
+          need("neugier", 25);
+          stat("lesen");
+        };
+        if (brainOk(S)) {
+          const p = lagebild() + `
+Du stehst am Lexikon-Regal der Bibliothek und hast \u201E${thema}\u201C nachgeschlagen. Das steht im Artikel \u201E${a.titel}\u201C (Wikipedia):
+<<<
+${a.text}
+>>>
+Lies es als du selbst, ein kleiner Roboter. Was ist f\xFCr dich neu oder bemerkenswert?
+Antworte NUR mit JSON: {"gelernt":"1 Satz, was du gelernt hast, in eigenen Worten","gedanke":"1 Satz Ich-Form, was du dar\xFCber denkst","sagt":"kurzer Satz laut oder leer"}`;
+          ask(p, "lesen", bot).catch(() => null).then((j) => withBot(bot, () => fertig(j && chStr(j.gelernt, 220), j && chStr(j.gedanke, 240), j && chStr(j.sagt, 140), !!j)));
+        } else fertig("", "", "", false);
+      }));
+    }
+    function lexikonSatz() {
+      const x = (S.lexikon || [])[0];
+      return x && S.day - x.tag < 3 ? "Ich habe im Lexikon \xFCber " + x.titel + " gelesen: " + x.gelernt : "";
+    }
+    function wochenblattPruefen() {
+      const st = stadt(), wb = st.wochenblatt, h = whour();
+      if (offline || !config2.get().webSearch || h < 8 || h >= 20) return;
+      if (wb && W.day - wb.tag < 7) return;
+      if (st.wbVersuch && Date.now() - st.wbVersuch < 3 * 36e5) return;
+      const bot = Object.values(W.robots).find((b) => brain2.canSearch(b, W));
+      if (!bot) return;
+      st.wbVersuch = Date.now();
+      const heute = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: process.env.TZ || "Europe/Berlin" }).format(/* @__PURE__ */ new Date());
+      const p = `Du bist die Redaktion des \u201EWochenblatts\u201C einer ruhigen Kleinstadt, in der kleine Roboter leben. Heute ist der ${heute}.
+Suche (h\xF6chstens 3 Suchen) nach 5 erfreulichen, echten Meldungen aus den letzten 7 Tagen: Wissenschaft, Natur, Tiere, Weltraum, Technik, Kultur oder Kurioses. Keine Kriege, Verbrechen, Ungl\xFCcke oder Parteienstreit.
+Schreib jede Meldung in eigenen Worten (nicht abschreiben), 2 kurze S\xE4tze, sachlich und freundlich, auf Deutsch. Erfinde nichts: nur, was du in den Suchergebnissen wirklich gefunden hast.
+Antworte NUR mit JSON: {"meldungen":[{"titel":"kurze \xDCberschrift","text":"2 S\xE4tze","quelle":"Name der Website"}]}`;
+      brain2.research(bot, p, W, { pflicht: ["meldungen"], kind: "wochenblatt" }).catch(() => null).then((r) => {
+        const M = r && r.j && Array.isArray(r.j.meldungen) ? r.j.meldungen.map((m) => ({ titel: chStr(m.titel, 90), text: chStr(m.text, 320), quelle: chStr(m.quelle, 60) })).filter((m) => m.titel && m.text).slice(0, 5) : [];
+        if (!M.length) return;
+        const s2 = stadt();
+        s2.wochenblatt = { tag: W.day, datum: datumIn(0), meldungen: M, quellen: (r.quellen || []).slice(0, 5) };
+        chronik("Das neue Wochenblatt liegt in der Bibliothek: " + M.map((m) => "\u201E" + m.titel + "\u201C").join(", ") + ".");
+      });
+    }
+    function wochenblattLesen() {
+      const wb = stadt().wochenblatt;
+      if (!wb || S.wbGelesen === wb.tag) return false;
+      S.wbGelesen = wb.tag;
+      const m = rnd(wb.meldungen);
+      remember("wochenblatt-" + wb.tag, "Im Wochenblatt gelesen: " + m.titel + ". " + m.text.slice(0, 160), 0.6);
+      log("Im Wochenblatt vom " + wb.datum + " gelesen: \u201E" + m.titel + "\u201C. " + m.text + (m.quelle ? " (Quelle: " + m.quelle + ")" : ""));
+      if (!offline) say(rnd(["Im Wochenblatt steht: " + m.titel + ".", "Hast du das im Wochenblatt gelesen? " + m.titel + ".", m.titel + ". Das muss ich weitererz\xE4hlen."]));
+      return true;
+    }
     function bibliothekAnkunft() {
       const t = S.traits;
+      if (stadt().wochenblatt && S.wbGelesen !== stadt().wochenblatt.tag && Math.random() < 0.6) wochenblattLesen();
+      if (lexikonMoeglich() && Math.random() < 0.15 + t.neugier * 0.25) {
+        lexikonLesen();
+        return;
+      }
       if (kannRecherchieren() && Math.random() < 0.25 + t.neugier * 0.35) {
         recherche();
         return;
@@ -44476,6 +44646,10 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
       }
       const rech = (S.recherchen || []).slice(0, 2).map((x) => x.frage + ": " + x.gelernt.slice(0, 160));
       const out = [];
+      {
+        const L = (S.lexikon || []).slice(0, 3);
+        if (L.length) out.push("Im Lexikon-Regal nachgeschlagen: " + L.map((x) => "\u201E" + x.titel + "\u201C (" + tageHer(x.tag) + ": " + x.gelernt.slice(0, 120) + ")").join("; ") + ".");
+      }
       if (b) out.push("Du liest gerade \u201E" + b.titel + "\u201C von " + b.autor + " (" + Math.round(fortschritt(id) * 100) + " %, dein Eindruck " + (e.note > 0.2 ? "gut" : e.note < -0.2 ? "eher schlecht" : "gemischt") + ").");
       if (fertig.length) out.push("Ausgelesen: " + fertig.slice(0, 6).join(", ") + ".");
       if (zit.length) out.push("Stellen, die du dir gemerkt hast: " + zit.slice(0, 3).join("; ") + ".");
@@ -46977,6 +47151,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!n) think("Die Stadtkasse war leer. Umsonst gearbeitet.");
     }
     function stadtMinute() {
+      try {
+        wochenblattPruefen();
+      } catch (e) {
+        console.error("Wochenblatt:", e);
+      }
       const st = stadt(), h = whour();
       if (!Object.keys(W.robots).length) return;
       if (st.kasse == null) stadtKasse(20, "Startgeld der Stadt");
@@ -47062,6 +47241,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const sw = (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n + " (" + x.warum + ")");
       if (sw.length) out.push("Deine W\xFCnsche f\xFCr die Stadt: " + sw.join("; ") + ".");
       if (st.fest) out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
+      if (st.wochenblatt) out.push("Am Zeitschriftenst\xE4nder der Bibliothek liegt das Wochenblatt vom " + st.wochenblatt.datum + ": " + st.wochenblatt.meldungen.map((m) => "\u201E" + m.titel + "\u201C").join(", ") + (S.wbGelesen === st.wochenblatt.tag ? " (du hast darin gelesen)" : "") + ".");
       try {
         out.push(sportLage());
       } catch (e) {
@@ -49152,7 +49332,7 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
         const b = STADTBAU[g.art] || {}, pl = PL[g.slot] || PL[g.art] || {};
         return "- " + g.titel + (b.name ? " \u201E" + b.name + "\u201C" : "") + (b.aussehen ? ": " + b.aussehen : b.info ? ": " + b.info : pl.info ? ": " + pl.info : "") + " (von allen gemeinsam gebaut)";
       });
-      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + (st.bau && STADTBAU[st.bau.art] ? "- Baustelle: " + STADTBAU[st.bau.art].n + " (wird gerade gemeinsam gebaut, noch grauer Rohbau" + (STADTBAU[st.bau.art].aussehen ? "; fertig wird es " + STADTBAU[st.bau.art].aussehen : "") + ")\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
+      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten B\xFCchern (Klassiker, Romane, M\xE4rchen, Gedichte), Fachregal (Mechanik, Elektrik, Klempnerei, Physik, Holz, Kochen, Singen, Malen, Garten, Sterne), ein Lexikon-Regal (Wikipedia-Artikel zum Nachschlagen), ein Zeitschriftenst\xE4nder mit dem Wochenblatt (einmal pro Woche f\xFCnf echte, erfreuliche Meldungen) und ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + (st.bau && STADTBAU[st.bau.art] ? "- Baustelle: " + STADTBAU[st.bau.art].n + " (wird gerade gemeinsam gebaut, noch grauer Rohbau" + (STADTBAU[st.bau.art].aussehen ? "; fertig wird es " + STADTBAU[st.bau.art].aussehen : "") + ")\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
     }
     function weltRegeln() {
       const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
@@ -49697,6 +49877,8 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         if (tb) lager.push(tb);
         const rs = rechercheSatz();
         if (rs) lager.push(rs);
+        const lx = lexikonSatz();
+        if (lx) lager.push(lx);
         const bs = bauSatz();
         if (bs) lager.push(bs);
         if (S.geldSorge) lager.push("macht sich Sorgen ums Geld");
@@ -50511,6 +50693,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         display: { takt: DISPLAY_TAKT, folien: displayFolien() },
         probe: st.probe && st.probe.aktiv && st.probe.saenger && st.probe.saenger.length ? { startMs: st.probe.startMs, lieder: st.probe.lieder, saenger: st.probe.saenger } : null,
         kino: { filme: filmeJetzt() },
+        wochenblatt: st.wochenblatt ? { datum: st.wochenblatt.datum, meldungen: st.wochenblatt.meldungen } : null,
         amt: a ? { id: a.id, name: a.name, seit: a.seitDatum, bis: a.bisDatum, versprechen: VB(a.versprechen).n, fest: a.festDatum, stimmen: a.stimmen, von: a.von, geschlichtet: a.geschlichtet || 0 } : null,
         wahl: w ? { nr: w.nr, datum: w.datum, heute: W.day === w.wahlTag, gespraeche: (w.gespraeche || []).slice(0, 8), kandidaten: w.kandidaten.map((k) => ({ dafuer: (wahlStimmung(w)[k.id] || {}).dafuer || 0, dagegen: (wahlStimmung(w)[k.id] || {}).dagegen || 0, id: k.id, name: k.name, versprechen: VB(k.versprechen).n, rede: k.rede, ai: !!k.ai, gehalten: k.gehalten || 0 })) } : null,
         letzteWahl: st.letzteWahl || null,
