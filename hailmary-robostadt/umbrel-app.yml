@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.32.0"
+version: "1.32.1"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Bibliothek: Die Roboter suchen sich ihre Bücher jetzt frei per KI aus (ohne festen Vorzug für Maschinen-Geschichten). 24 neue Bücher: heitere Romane, Märchen, Gedichte und Fachbücher zu Kochen, Singen, Malen, Holz, Garten und Sternen. Neu sind ein Lexikon-Regal (Wikipedia, Quelle wird genannt) und das Wochenblatt mit fünf erfreulichen Meldungen pro Woche."
+releaseNotes: "Die Aufkleber sitzen jetzt über dem Werkzeuggürtel und sind wieder zu sehen. Bei Würfel-Robotern kleben sie flach auf der Vorderseite statt halb im Körper."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
