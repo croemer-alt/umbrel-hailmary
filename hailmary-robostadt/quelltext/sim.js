@@ -1835,6 +1835,17 @@ const NPCSPORT={bowling:{Kiko:{k:12,lust:.7},Bolzen:{k:18,lust:.8},Summ:{k:6,lus
 const WOTAG=new Intl.DateTimeFormat("de-DE",{timeZone:TZ,weekday:"long"});
 const wochentag=()=>WOTAG.format(new Date());
 const LIEDTITEL={stille:"Stille Nacht",freude:"Freude, schöner Götterfunken",jakob:"Bruder Jakob (Kanon)"};
+/* Für sich singen (seit 1.30.19): im Park, in der Waschanlage oder zu Hause singt ein Roboter ab und zu ein Lied vor sich hin.
+   Wie oft, hängt an seiner Lust aufs Singen; es bringt einen kleinen Zuwachs (Probe bringt mehr, Konzert am meisten). */
+const LIEDDAUER={stille:46,freude:35,jakob:41},LIEDZEILE={stille:"Stille Nacht, heilige Nacht …",freude:"Freude, schöner Götterfunken …",jakob:"Bruder Jakob, Bruder Jakob …"};
+function summen(){const me=S.me;if(me.state!=="at"||S.game||offline)return;
+  const ort=me.place===S.home?"zu Hause":me.place==="park"?"im Park":me.place==="waschanlage"?"in der Waschanlage":null;if(!ort)return;
+  if(S.summ&&Date.now()<S.summ.bis)return;if(imVereinsTermin()||S.time-(S.lastSumm||-999)<90||S.mood.v<-.3||Date.now()<(S.fx.talkUntil||0))return;
+  const x=sportVon("chor");if(Math.random()>.012+x.lust*.04)return;
+  const lieder=liederJetzt(),lied=x.k>=15&&Math.random()<.5?lieder[lieder.length-1]:rnd(lieder),start=Date.now()+1500;
+  S.summ={lied,startMs:start,bis:start+LIEDDAUER[lied]*1000,ort};S.lastSumm=S.time;me.until=Math.max(me.until,S.time+2);
+  sportUeben("chor",.35);feel(.03,.02);
+  say("♪ "+LIEDZEILE[lied],6000);log("Ich habe "+ort+" „"+LIEDTITEL[lied]+"“ vor mich hin gesungen"+(istMitglied("chor",S.id)?", als Übung für den Chor.":"."));maybeMem("summen",LIEDTITEL[lied]+" für mich gesungen",.2)}
 const liederJetzt=()=>new Date().getMonth()===11?["stille","freude"]:["jakob","freude"];
 function sportVon(art){S.sport=S.sport||{};let x=S.sport[art];
   if(!x){const s=SPORT[art],v=(S.visits&&S.visits[s.ort])||0;
@@ -2480,6 +2491,7 @@ function minute(){
     else{
       const every=Math.round(24-(S.mood.a+1)/2*16);
       if(S.time%every===0&&!offline&&!S.game&&!rt().aiBusy){const l=scorePlaces()[0];if(l&&l.k!==me.place&&l.s>65&&l.afford&&me.place!=="kino"&&me.place!=="waschanlage"&&!(me.place==="werkstatt"&&S.vorhaben)){if(brainOk(S)&&Date.now()-S.lastAI>AI_GAP_MS){me.mitte=-1;aiZwischen()}else{think("Ich will jetzt lieber "+GO(l.k)+", denn "+why(l.k,l)+".");goTo(me,l.k)}}}
+      summen();
       if(me.state==="at"&&!S.game&&!imVereinsTermin()&&!me.hidden&&!offline&&!PL[me.place].inside&&me.place!=="waschanlage"&&Date.now()>(S.fx.talkUntil||0)&&Math.random()<actChance(me.place)){if(!useItem(me))doActivity(me)}
       if(me.state==="at"&&!me.hidden&&!offline&&Math.random()<1/14&&LINES[me.place])say(pickLine(LINES[me.place]));
       if(me.state==="at"&&me.place===S.home&&!offline&&S.items.includes("Ölkännchen")&&S.rust>25&&Math.random()<1/45){S.rust=Math.max(0,S.rust-15);think("Ich öle meine Gelenke mit dem Kännchen. Gleich viel leichter.")}
@@ -3354,6 +3366,7 @@ function rebuildRobot(b,cfg,name,owner){withBot(b,()=>{
 })}
 function deleteRobot(id){const st=W.stadt;if(st&&st.wahl)st.wahl.kandidaten=st.wahl.kandidaten.filter(k=>k.id!==id);delete W.robots[id];RTM.delete(id);BUB.delete(id);for(const k in W.robots){const r=W.robots[k].rel;if(r&&r[id])r[id].gone=true}}
 function doingText(){const me=S.me,L=stadt().sportLive,c=me.state==="at"?chorPos(S.id):null;
+  if(me.state==="at"&&!c&&S.summ&&Date.now()<S.summ.bis)return"singt "+S.summ.ort+" „"+LIEDTITEL[S.summ.lied]+"“ vor sich hin";
   if(me.state==="at"&&L&&L.phase==="live"&&L.art==="bowling"&&me.place==="bowling"&&L.spieler.some(p=>p.id===S.id))return"spielt beim Bowling-Turnier mit";
   if(c)return c.rolle==="dirigent"?"dirigiert den Chor auf der Bühne":"singt mit dem Chor auf der Bühne";
   if(me.state==="at"&&me.place==="bau"&&stadt().bau)return"hilft auf der Baustelle („"+stadt().bau.titel+"“)";
@@ -3368,7 +3381,7 @@ function publicView(viewerId){
       anim:S.fx.anim&&Date.now()<S.fx.animUntil?{t:S.fx.anim,ms:S.fx.animUntil-Date.now()}:null,bub:bubbleFor(id,viewerId),workRev:S.workRev||0,work:w0?{titel:w0.titel,type:w0.type}:null,
       vorhaben:S.vorhaben?{titel:S.vorhaben.titel,art:S.vorhaben.art,p:vorhabenP(),material:!!S.vorhaben.bezahlt}:null,deko:(S.deko||[]).map(d=>({art:d.art,titel:d.titel,tag:d.tag})),handwerk:{stufe:STUFEN[handwerkStufe()][1],k:Math.round(handwerkK()),i:handwerkStufe()},haus:{teile:Object.fromEntries(Object.entries((S.haus||{}).teile||{}).map(([a,x])=>[a,{q:x.q,farbe:x.farbe||null,n:(HAUSTEILE[a]||{}).n||a}])),projekt:S.haus&&S.haus.projekt?{art:S.haus.projekt.art,titel:S.haus.projekt.titel,p:hausP(),material:!!S.haus.projekt.bezahlt,dran:!!S.haus.projekt.amHaus&&S.me.place===S.home&&S.me.state==="at"}:null},
       ziele:ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100)})),wuensche:wuensche().map(w=>({titel:w.titel,warum:w.warum})),stadtWuensche:(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n),
-      trikot:trikotVon(id,me),chor:(chorPos(id)||{}).rolle||null,sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
+      trikot:trikotVon(id,me),summ:S.summ&&Date.now()<S.summ.bis&&me.state==="at"?{lied:S.summ.lied,startMs:S.summ.startMs,k:Math.round(sportVon("chor").k)}:null,chor:(chorPos(id)||{}).rolle||null,sport:Object.fromEntries(Object.keys(SPORT).map(a=>{const x=sportVon(a);return[a,{n:SPORT[a].n,stufe:STUFEN[stufeVon(x.k)][1],k:Math.round(x.k),siege:x.siege||0,lust:x.lust>=.65?"groß":x.lust>=.4?"mittel":"wenig",verein:istMitglied(a,id)?SPORT[a].verein:null}]})),amt:!!(W.stadt&&W.stadt.amt&&W.stadt.amt.id===id),kandidat:!!(W.stadt&&W.stadt.wahl&&W.stadt.wahl.kandidaten.some(k=>k.id===id))})})}
   const npcs=W.npcs.map(n=>({name:n.name,x:Math.round(n.x),y:Math.round(n.y),state:n.state,hidden:!!n.hidden,place:n.state==="walk"?n.target:n.place,moving:n.state==="walk"||!!n.micro,pose:n.pose||null,talk:Date.now()<(n.talkUntil||0),trikot:W.stadt?trikotVon(n.name,n):null,chor:(chorPos(n.name)||{}).rolle||null,bub:bubbleFor(n.name,viewerId)}));
   const gs=gaeste().map(g=>({id:g.id,name:g.name,von:g.von,cfg:g.cfg,x:Math.round(g.x),y:Math.round(g.y),state:g.state,hidden:!!g.hidden,place:g.state==="walk"?g.target:g.place,moving:g.state==="walk",bub:bubbleFor(g.id,viewerId)}));
   return{time:W.time,day:W.day,weather:{type:W.weather.type,rain:!!W.weather.rain,snow:!!W.weather.snow},trainAt:W.trainAt||0,robots,npcs,gaeste:gs,now:Date.now(),stadt:stadtView(),stadtName:STADTNAME};

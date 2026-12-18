@@ -46942,6 +46942,27 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     var WOTAG = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long" });
     var wochentag = () => WOTAG.format(/* @__PURE__ */ new Date());
     var LIEDTITEL = { stille: "Stille Nacht", freude: "Freude, sch\xF6ner G\xF6tterfunken", jakob: "Bruder Jakob (Kanon)" };
+    var LIEDDAUER = { stille: 46, freude: 35, jakob: 41 };
+    var LIEDZEILE = { stille: "Stille Nacht, heilige Nacht \u2026", freude: "Freude, sch\xF6ner G\xF6tterfunken \u2026", jakob: "Bruder Jakob, Bruder Jakob \u2026" };
+    function summen() {
+      const me = S.me;
+      if (me.state !== "at" || S.game || offline) return;
+      const ort = me.place === S.home ? "zu Hause" : me.place === "park" ? "im Park" : me.place === "waschanlage" ? "in der Waschanlage" : null;
+      if (!ort) return;
+      if (S.summ && Date.now() < S.summ.bis) return;
+      if (imVereinsTermin() || S.time - (S.lastSumm || -999) < 90 || S.mood.v < -0.3 || Date.now() < (S.fx.talkUntil || 0)) return;
+      const x = sportVon("chor");
+      if (Math.random() > 0.012 + x.lust * 0.04) return;
+      const lieder = liederJetzt(), lied = x.k >= 15 && Math.random() < 0.5 ? lieder[lieder.length - 1] : rnd(lieder), start = Date.now() + 1500;
+      S.summ = { lied, startMs: start, bis: start + LIEDDAUER[lied] * 1e3, ort };
+      S.lastSumm = S.time;
+      me.until = Math.max(me.until, S.time + 2);
+      sportUeben("chor", 0.35);
+      feel(0.03, 0.02);
+      say("\u266A " + LIEDZEILE[lied], 6e3);
+      log("Ich habe " + ort + " \u201E" + LIEDTITEL[lied] + "\u201C vor mich hin gesungen" + (istMitglied("chor", S.id) ? ", als \xDCbung f\xFCr den Chor." : "."));
+      maybeMem("summen", LIEDTITEL[lied] + " f\xFCr mich gesungen", 0.2);
+    }
     var liederJetzt = () => (/* @__PURE__ */ new Date()).getMonth() === 11 ? ["stille", "freude"] : ["jakob", "freude"];
     function sportVon(art) {
       S.sport = S.sport || {};
@@ -48305,6 +48326,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
               }
             }
           }
+          summen();
           if (me.state === "at" && !S.game && !imVereinsTermin() && !me.hidden && !offline && !PL[me.place].inside && me.place !== "waschanlage" && Date.now() > (S.fx.talkUntil || 0) && Math.random() < actChance(me.place)) {
             if (!useItem(me)) doActivity(me);
           }
@@ -50018,6 +50040,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
     }
     function doingText() {
       const me = S.me, L = stadt().sportLive, c = me.state === "at" ? chorPos(S.id) : null;
+      if (me.state === "at" && !c && S.summ && Date.now() < S.summ.bis) return "singt " + S.summ.ort + " \u201E" + LIEDTITEL[S.summ.lied] + "\u201C vor sich hin";
       if (me.state === "at" && L && L.phase === "live" && L.art === "bowling" && me.place === "bowling" && L.spieler.some((p) => p.id === S.id)) return "spielt beim Bowling-Turnier mit";
       if (c) return c.rolle === "dirigent" ? "dirigiert den Chor auf der B\xFChne" : "singt mit dem Chor auf der B\xFChne";
       if (me.state === "at" && me.place === "bau" && stadt().bau) return "hilft auf der Baustelle (\u201E" + stadt().bau.titel + "\u201C)";
@@ -50072,6 +50095,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             wuensche: wuensche().map((w) => ({ titel: w.titel, warum: w.warum })),
             stadtWuensche: (S.stadtWuensche || []).map((x) => STADTBAU[x.art].n),
             trikot: trikotVon(id, me),
+            summ: S.summ && Date.now() < S.summ.bis && me.state === "at" ? { lied: S.summ.lied, startMs: S.summ.startMs, k: Math.round(sportVon("chor").k) } : null,
             chor: (chorPos(id) || {}).rolle || null,
             sport: Object.fromEntries(Object.keys(SPORT).map((a) => {
               const x = sportVon(a);

@@ -816,7 +816,7 @@ function chorSpielen(x,akt,tLied){if(!AC||!soundOn){if(chorGeplant)chorStop();re
   const key=x.startMs+"|"+akt.k;if(chorGeplant===key)return;chorStop();chorGeplant=key;if(AC.state==="suspended")AC.resume();
   chorZutaten(AC);
   const L=LIEDER[akt.k],P=liedPlan(akt.k),t0=AC.currentTime-tLied,now=AC.currentTime;
-  chorMaster=AC.createGain();chorMaster.gain.value=1.6;const comp=AC.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=3;comp.knee.value=6;const tp=AC.createBiquadFilter();tp.type="lowpass";tp.frequency.value=6500;tp.Q.value=.5;
+  chorMaster=AC.createGain();chorMaster.gain.value=x.leise?.8:1.6;const comp=AC.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=3;comp.knee.value=6;const tp=AC.createBiquadFilter();tp.type="lowpass";tp.frequency.value=6500;tp.Q.value=.5;
   chorMaster.connect(comp);if(CHOR_HALL){const hall=AC.createConvolver();hall.buffer=hallBuf;const hg=AC.createGain();hg.gain.value=.12;chorMaster.connect(hall);hall.connect(hg);hg.connect(comp)}comp.connect(tp);tp.connect(AC.destination);
   const s=(x.saenger||[]).slice(0,7);if(!s.length)return;
   const stimmen=s.map((p,i)=>{const lage=LAGE[p.stimme||0],fs=lage.fs*(1+((i*.029)%.06)-.03);
@@ -828,8 +828,8 @@ function chorSpielen(x,akt,tLied){if(!AC||!soundOn){if(chorGeplant)chorStop();re
     const atem=AC.createGain();atem.gain.value=0;rs.connect(atem);atem.connect(ein);
     const kf=AC.createBiquadFilter();kf.type="bandpass";kf.frequency.value=4000;kf.Q.value=1;const kg=AC.createGain();kg.gain.value=0;rs.connect(kf);kf.connect(kg);kg.connect(aus);rs.start(now);chorQuellen.push(rs);
     return{p,fs,ein,fil,lg,atem,kf,kg,schief:Math.max(0,1-(p.k||0)/70),letzt:null,vok:"@"}});
-  const formant=(st,v,t,tau)=>{const F=VOKALE[v]||VOKALE["@"];for(let j=0;j<3;j++)st.fil[j].frequency.setTargetAtTime(F[j]*st.fs,t,tau);for(let j=0;j<3;j++)st.fil[j].Q.setTargetAtTime(F[j]*st.fs/[90,110,150][j],t,tau)};
-  const rausch=(st,art,a,e,laut)=>{const R=RAUSCH[art];if(!R||!CHOR_KONSONANTEN)return;st.kf.frequency.setValueAtTime(R[0],Math.max(now,a-.005));st.kf.Q.setValueAtTime(R[1],Math.max(now,a-.005));
+  const formant=(st,v,t,tau)=>{t=Math.max(now,t);const F=VOKALE[v]||VOKALE["@"];for(let j=0;j<3;j++)st.fil[j].frequency.setTargetAtTime(F[j]*st.fs,t,tau);for(let j=0;j<3;j++)st.fil[j].Q.setTargetAtTime(F[j]*st.fs/[90,110,150][j],t,tau)};
+  const rausch=(st,art,a,e,laut)=>{const R=RAUSCH[art];if(!R||!CHOR_KONSONANTEN)return;a=Math.max(now,a);e=Math.max(a+.01,e);st.kf.frequency.setValueAtTime(R[0],Math.max(now,a-.005));st.kf.Q.setValueAtTime(R[1],Math.max(now,a-.005));
     const l=R[2]*.45*(laut||1);st.kg.gain.setValueAtTime(0,a);st.kg.gain.linearRampToValueAtTime(l,a+Math.min(.03,(e-a)/2));st.kg.gain.setValueAtTime(l,Math.max(a+.03,e-.02));st.kg.gain.linearRampToValueAtTime(0,e)};
   /* eine gesungene Silbe: m Tonhöhe, t Start, d Länge, sil Text */
   const singe=(st,m,t,d,sil,laut)=>{let a=t0+t,e=a+d;if(e<now)return;const z=silbeZerlegen(sil);
@@ -922,9 +922,18 @@ function probeTon(){const p=WD&&WD.stadt&&WD.stadt.probe;probeLaeuft=false;if(!p
   const L=p.lieder.map(k=>({k,d:liedPlan(k).dauer})),runde=L.reduce((a,x)=>a+x.d+15,0);let t=(liveUhr()-p.startMs)/1000-5;if(t<0)return;
   const z=Math.floor(t/runde);t-=z*runde;probeLaeuft=true;
   for(const x of L){if(t<x.d){chorSpielen({startMs:p.startMs+"#"+z,saenger:p.saenger},{k:x.k},t);return}t-=x.d;if(t<15)return;t-=15}}
-function dispUpdate(){probeTon();if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
+/* Für sich singen (seit 1.30.19): Singt ein Roboter in der Nähe der Kamera vor sich hin, hört man ihn leise (den eigenen etwas weiter). */
+let summLaeuft=false;
+function summTon(){summLaeuft=false;if(probeLaeuft||!camera||!controls)return;const da=dispAktuell();if(da&&da.art==="chorlive")return;
+  let best=null,bd=1e9;const jetzt=liveUhr();
+  for(const[id,o]of ROB){const sm=o.d&&o.d.summ;if(!sm||!LIEDER[sm.lied])continue;const t=(jetzt-sm.startMs)/1000;if(t<0||t>liedPlan(sm.lied).dauer)continue;
+    let x=o.x,y=o.y;if(o.d.hidden){const pl=PL[o.d.place]||PL[o.d.home];if(pl&&pl.door){x=pl.door[0];y=pl.door[1]}}
+    const[X,Z]=P3(x,y),d=Math.hypot(X-controls.target.x,Z-controls.target.z),mine=id===MYID;if(d>(mine?60:28))continue;const w=d-(mine?30:0);if(w<bd){bd=w;best={id,sm,t}}}
+  if(best){summLaeuft=true;chorSpielen({startMs:"s"+best.id+best.sm.startMs,saenger:[{k:best.sm.k,stimme:0}],leise:true},{k:best.sm.lied},best.t);return}
+  if(chorGeplant&&chorGeplant.startsWith("s"))chorStop()}
+function dispUpdate(){probeTon();summTon();if(!dispTex)return;const x=dispAktuell();if(x&&x.art==="werk"&&x.typ==="bild"){const k=x.rid+"|"+x.titel;if(!dispBild.has(k)){const im=new Image();dispBild.set(k,im);fetch("/api/works/"+x.rid).then(r=>r.json()).then(j=>{const w=(j.works||[]).find(v=>v.titel===x.titel);if(w&&w.svg){im.onload=()=>{dispKey=""};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(w.svg)}}).catch(()=>{})}}
   if(x&&(x.art==="sportlive"||x.art==="chorlive")){const n=performance.now();if(n-liveZuletzt<(x.art==="chorlive"?110:66))return;liveZuletzt=n;dispNow=x;dispKey="";dispZeichnen(x);return}
-  if(chorGeplant&&!probeLaeuft)chorStop();
+  if(chorGeplant&&!probeLaeuft&&!summLaeuft)chorStop();
   const hr=SKYOV.h!=null?SKYOV.h:wHour();const key=JSON.stringify(x)+(x&&x.art==="uhr"?Math.floor(hr*60)+skyWeather().type:"");if(key===dispKey)return;dispKey=key;dispNow=x;dispZeichnen(x)}
 function openDisplay(){const ov=$("dispOv");if(!ov)return;dispUpdate();$("dispImg").src=dispCv.toDataURL("image/jpeg",.9);const x=dispNow;
   $("dispTxt").innerHTML=!x||x.art==="werbung"?'Werbung: <a href="https://pixxelbeast.de" target="_blank" rel="noopener">pixxelbeast.de</a>':x.art==="werk"?"Werk von "+esc(x.von):"";ov.hidden=false}
@@ -1613,6 +1622,7 @@ function frame(t){
     for(const[id,v]of GST){if(!v.obj){v.obj=makeRobot(v.d.cfg,.82);scene.add(v.obj.g)}const g=v.d,mv=glide(v,g.x,g.y,dt);
       v.obj.setFace(v.bubUntil>now?"happy":"neutral",null,blink);placeAgent(v.obj,{x:v.x,y:v.y,state:mv||g.state==="walk"?"walk":g.state,micro:false,hidden:g.hidden},dt,T)}
     for(const o of ROB.values())if(o.obj&&o.d.chor)chorPose(o.obj,{...o.d,x:o.x,y:o.y},T);
+    {const j=liveUhr();for(const o of ROB.values())if(o.obj&&!o.d.chor&&o.d.summ&&j>=o.d.summ.startMs&&LIEDER[o.d.summ.lied]&&j<o.d.summ.startMs+liedPlan(o.d.summ.lied).dauer*1000)o.obj.setFace(Math.sin(T*3+o.x*.1)>-.3?"singing":"happy",null,false)}
     for(const d of NPCDEF){const v=NPV[d.name];if(v&&NPCOBJ[d.name]&&v.d.chor)chorPose(NPCOBJ[d.name],{...v.d,x:v.x,y:v.y},T)}
     const mine=MYID&&ROB.get(MYID);
     if(camFly)stepFly(dt);else if(followOn&&mine){const r=mine.d;let X,Z;if(!r.hidden)[X,Z]=P3(mine.x,mine.y);else{const pl=PL[r.place]||PL[r.home];[X,Z]=P3(pl.door[0],pl.door[1])}tmpV.set(X,1,Z).sub(controls.target).multiplyScalar(Math.min(1,dt*(r.hidden?2:3)));controls.target.add(tmpV);camera.position.add(tmpV)}
