@@ -467,7 +467,8 @@ function buchWahl(){
     if(!buecher.laenge(b.id))continue;const e=r[b.id];
     if(e&&(e.fertig||e.abgebrochen))continue;
     let s=0;for(const k in b.passt)s+=b.passt[k]*((t[k]??.5)-.35)*2;
-    if(b.maschine)s+=.35;                       // Geschichten über künstliche Wesen interessieren Roboter
+    // Seit 1.32.0 kein fester Bonus mehr für Maschinen-Geschichten: die Wahl trifft normalerweise die KI (kiBuchWahl),
+    // diese Formel ist nur die Notlösung ohne Denk-Budget.
     if(b.fach)s+=fachLust(b);                   // Fachbücher: wer repariert oder baut, will dazulernen
     if(S.empfohlen&&S.empfohlen[b.id])s+=.6;
     if(S.buchwunsch===b.id)s+=3;
@@ -480,7 +481,13 @@ function buchWahl(){
 /* Fachbücher (Mechanik, Elektrik, Klempnerei, Physik …): Wer gerade einen Auftrag hat, auf der Baustelle hilft
    oder Handwerk mag, greift eher danach. Lesen macht geschickter, Fachwissen verkürzt passende Reparaturen. */
 const fachGebiet=was=>/Projektor|Herd|Signal|Licht|Leitung|Strom|Kontakt/i.test(was)?"Elektrik":/undicht|verstopft|Rohr|Wasser|tropft/i.test(was)?"Klempnerei":"Mechanik";
+/* Fachgebiete seit 1.32.0 auch außerhalb des Handwerks: was das Lesen stärkt */
+const FACH_HANDWERK=new Set(["Mechanik","Elektrik","Klempnerei","Physik","Maschinenbau","Holz"]);
 function fachLust(b){
+  if(!FACH_HANDWERK.has(b.fach)){const t=S.traits;let s=-.2+(t.neugier??.5)*.3;
+    if(b.fach==="Singen"&&istMitglied("chor",S.id))s+=.8;if(b.fach==="Malen")s+=(S.prefs&&S.prefs.atelier||0)*.3+(t.verspielt??.5)*.2;
+    if(b.fach==="Kochen"&&S.jobZuletzt&&S.jobZuletzt.k==="restaurant")s+=.5;if(b.fach==="Sterne")s+=(t.fernweh??.5)*.3;if(b.fach==="Garten")s+=(t.ruhig??.5)*.3;
+    if(b.sprache==="en")s-=.15;return s}
   const h=handwerk(),st=W.stadt||{};let s=-.25+h*.4+(S.prefs&&S.prefs.werkstatt||0)*.3;
   if(S.fachwunsch===b.fach)s+=1.6;else if(S.fachwunsch&&b.fach==="Physik")s+=.4;
   if(S.auftrag)s+=.5;if(st.bau)s+=.15;if(Object.keys(st.kaputt||{}).length)s+=.2;
@@ -489,8 +496,12 @@ function fachLust(b){
 function fachwissen(g){return(S.fachwissen&&S.fachwissen[g])||0}
 function fachLesen(b,e,anteil){
   S.fachwissen=S.fachwissen||{};const g=b.fach;S.fachwissen[g]=Math.min(1,(S.fachwissen[g]||0)+anteil);
-  handwerkLernen(.01+anteil*.12);if(S.fachwunsch===g&&S.fachwissen[g]>=.3)S.fachwunsch=null;
-  if(Math.random()<.18)think(rnd(["Das muss ich mir für die nächste Reparatur merken.","So funktioniert das also. Das probiere ich in der Werkstatt aus.","Wenn ich das verstehe, kann ich der Stadt besser helfen."]))}
+  if(FACH_HANDWERK.has(g))handwerkLernen(.01+anteil*.12);
+  else if(g==="Singen"){const x=sportVon("chor");x.k=Math.min(100,x.k+anteil*10);x.zuletzt=S.day}
+  else if(g==="Malen"){S.skill.bild=(S.skill.bild||0)+anteil*2}
+  if(S.fachwunsch===g&&S.fachwissen[g]>=.3)S.fachwunsch=null;
+  if(Math.random()<.18)think(rnd(FACH_HANDWERK.has(g)?["Das muss ich mir für die nächste Reparatur merken.","So funktioniert das also. Das probiere ich in der Werkstatt aus.","Wenn ich das verstehe, kann ich der Stadt besser helfen."]:
+    g==="Singen"?["Das probiere ich bei der nächsten Chorprobe aus.","Atmen, dann singen. Klingt einfach."]:g==="Malen"?["Das will ich im Atelier ausprobieren.","So sieht man Licht also an."]:g==="Kochen"?["Das muss ich mir fürs Restaurant merken.","Ich esse zwar nicht, aber es klingt gut."]:g==="Sterne"?["Heute Abend schaue ich mal nach oben.","So weit weg, und trotzdem sieht man sie."]:["Das will ich im Park einmal anschauen.","Pflanzen haben mehr Geduld als ich."]))}
 /* Ein Satz aus dem Abschnitt, falls die KI nicht mitliest. */
 function regelZitat(text){const s=buecher.saetze(text);if(!s.length)return"";const g=s.filter(x=>/[!?]/.test(x));return rnd(g.length&&Math.random()<.5?g:s)}
 function buchMerken(b,e,zitat,gelernt,gedanke,ai){
@@ -498,12 +509,40 @@ function buchMerken(b,e,zitat,gelernt,gedanke,ai){
   if(gelernt){e.gelernt.unshift(gelernt.slice(0,200));e.gelernt=e.gelernt.slice(0,5);remember("gelernt-"+b.id,"Aus „"+kurzTitel(b)+"“ gelernt: "+gelernt.slice(0,140),.75)}
   if(gedanke){e.gedanken.unshift({text:gedanke.slice(0,240),tag:S.day,ai:!!ai});e.gedanken=e.gedanken.slice(0,4);think(gedanke.slice(0,220),ai)}
 }
+/* Freie Buchwahl (seit 1.32.0): Der Roboter sieht das Regal mit ehrlicher Inhaltsangabe und sucht sich selbst aus,
+   was zu seinem Charakter, seiner Stimmung und dem passt, was ihn beschäftigt. Kein fester Bonus. Klappt es nicht,
+   greift die Formel buchWahl(). Die Begründung landet im Tagebuch. */
+function regalFrei(){const r=regal();return buecher.KATALOG.filter(b=>buecher.laenge(b.id)&&!(r[b.id]&&(r[b.id].fertig||r[b.id].abgebrochen)))}
+function kiBuchWahl(opt){
+  const frei=regalFrei();if(!frei.length)return;const bot=S,R_=rt();R_.buchwahl=true;
+  const r=regal(),emp=Object.keys(S.empfohlen||{});
+  const liste=frei.map(b=>b.id+": „"+b.titel+"“ von "+b.autor.split(" (")[0]+" ("+b.art+(b.sprache==="en"?", englisch":"")+(b.ton?", "+b.ton:"")+"). "+b.thema+(r[b.id]&&r[b.id].pos>0?" [schon angefangen]":"")+(emp.includes(b.id)?" [von einem Freund empfohlen]":"")+(S.buchwunsch===b.id?" [dein Mensch wünscht sich, dass du es liest]":"")).join("\n");
+  const p=lagebild()+`
+Du stehst in der Bibliothek vor dem Regal und suchst dir ein neues Buch aus. Diese Bücher sind da:
+${liste}
+Such dir frei aus, worauf DU gerade Lust hast: passend zu deinem Charakter, deiner Stimmung und dem, was dich gerade beschäftigt. Du musst nichts nehmen, nur weil es empfohlen wurde, aber der Wunsch deines Menschen ist dir wichtig.
+Antworte NUR mit JSON: {"id":"Kennung aus der Liste","grund":"1 Satz Ich-Form, warum gerade dieses Buch"}`;
+  ask(p,"buchwahl",bot).catch(()=>null).then(j=>withBot(bot,()=>{
+    R_.buchwahl=false;if(!W.robots[bot.id])return;
+    const b=j&&frei.find(x=>x.id===String(j.id||"").trim());
+    if(b){S.lesen={buch:b.id,seit:S.day};S.buchGrund={id:b.id,text:chStr(j.grund,200)};}
+    if(S.me.place==="bibliothek"&&S.me.state==="at")lesen({...opt,mitKI:true,kiGewaehlt:true});
+  }));
+}
 /* Ein Leseschritt. mitKI: Claude liest den echten Abschnitt mit und sucht sich eine Stelle aus. */
 function lesen(opt){
   opt=opt||{};if(!buecher.verfuegbar())return;
   const r=regal();let id=S.lesen&&S.lesen.buch,b=id&&B(id);
+  // Von der KI gewähltes Buch: jetzt aus dem Regal nehmen und den Grund ins Tagebuch schreiben
+  if(b&&!r[id]){r[id]={pos:0,zitate:[],gedanken:[],gelernt:[],note:0,start:S.day,besuche:0};
+    if(S.buchwunsch===id){S.buchwunsch=null;remember("buchwunsch-"+id,"Du hast mir „"+kurzTitel(b)+"“ empfohlen",.7)}
+    const gr=S.buchGrund&&S.buchGrund.id===id?S.buchGrund.text:"";S.buchGrund=null;
+    if(!opt.still)say("Ich nehme „"+kurzTitel(b)+"“ aus dem Regal.");
+    log("Neues Buch aus dem Regal: „"+b.titel+"“ von "+b.autor+" ("+b.jahr+")."+(gr?" "+gr:""));
+    think(gr||"„"+b.titel+"“. "+b.thema)}
   if(b&&r[id]&&r[id].note<-.45&&fortschritt(id)>.15&&Math.random()<.5){
     r[id].abgebrochen=true;say("„"+kurzTitel(b)+"“ lege ich weg. Das ist nichts für mich.");log("„"+b.titel+"“ von "+b.autor+" abgebrochen.");remember("abbruch-"+id,"„"+kurzTitel(b)+"“ abgebrochen, gefiel mir nicht",.5);b=null;S.lesen=null}
+  if(!b&&opt.mitKI&&brainOk(S)&&!offline&&!rt().buchwahl){kiBuchWahl(opt);return}
   if(!b){
     b=buchWahl();if(!b)return;id=b.id;S.lesen={buch:id,seit:S.day};
     if(!r[id])r[id]={pos:0,zitate:[],gedanken:[],gelernt:[],note:0,start:S.day,besuche:0};
@@ -600,8 +639,72 @@ function rechnerLage(){const c=config.get(),n=rechnerLimit();if(!c.webSearch||!c
   const frei=Math.max(0,n-suchenHeute());const f=S.rechnerFehl&&S.rechnerFehl.tag===S.day?S.rechnerFehl:null;
   return"Am Rechner der Bibliothek darfst du höchstens "+(n===1?"einmal":n+"-mal")+" am Tag im Internet suchen (so ist es in der Stadt eingestellt), heute "+(frei?"noch "+(frei===1?"einmal":frei+"-mal")+" frei":"schon aufgebraucht, morgen wieder")+". Die Suche dauert etwa eine Minute, das ist normal und kein Defekt."+(f?" Heute hat es einmal nicht geklappt ("+({verbindung:"keine Verbindung",gesperrt:"Suche gesperrt",nichts:"nichts gefunden"})[f.grund]+"), das ist kein großes Thema.":"")}
 /* In der Bibliothek: lesen oder an den Rechner. */
+/* Lexikon-Regal (seit 1.32.0): Neugierige Roboter schlagen ein Thema, das sie beschäftigt, in der Wikipedia nach.
+   Der Server holt die Einleitung des Artikels live (Lizenz CC BY-SA 4.0, Quelle wird immer genannt). */
+const LEXIKON_UA="SmallSouls-Bibliothek/1.0 (Umbrel community app)";
+async function wikiArtikel(thema){
+  const api="https://de.wikipedia.org/w/api.php?format=json&origin=*&",h={headers:{"User-Agent":LEXIKON_UA},signal:AbortSignal.timeout(15000)};
+  const s=await(await fetch(api+"action=query&list=search&srlimit=1&srsearch="+encodeURIComponent(thema),h)).json();
+  const titel=s&&s.query&&s.query.search&&s.query.search[0]&&s.query.search[0].title;if(!titel)return null;
+  const e=await(await fetch(api+"action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&titles="+encodeURIComponent(titel),h)).json();
+  const pg=e&&e.query&&e.query.pages&&Object.values(e.query.pages)[0],text=pg&&String(pg.extract||"").replace(/\s+/g," ").trim();
+  if(!text||text.length<80)return null;
+  return{titel:pg.title||titel,text:text.slice(0,2500),url:"https://de.wikipedia.org/wiki/"+encodeURIComponent(String(pg.title||titel).replace(/ /g,"_"))}}
+function lexikonThemen(){const c=S.charakter||{},L=[];
+  for(const x of c.themen||[])L.push(x);for(const w of wuensche())L.push(w.titel);for(const g of(S.gespr||[]).slice(0,4))L.push(g.thema);
+  {const id=S.lesen&&S.lesen.buch,b=id&&B(id);if(b)L.push(b.autor.split(" (")[0])}
+  for(const w of S.stadtWuensche||[])if(STADTBAU[w.art])L.push(STADTBAU[w.art].n);
+  const schon=new Set((S.lexikon||[]).map(x=>x.thema));return[...new Set(L.map(x=>String(x||"").trim()).filter(x=>x.length>2&&x.length<60&&!schon.has(x)))]}
+function lexikonMoeglich(){return!offline&&S.lexikonTag!==S.day&&!rt().lexikon&&lexikonThemen().length>0}
+function lexikonLesen(){
+  const thema=rnd(lexikonThemen()),bot=S,R_=rt();R_.lexikon=true;S.lexikonTag=S.day;S.me.pose="read";
+  think("Ich schlage im Lexikon nach: "+thema+".");
+  wikiArtikel(thema).catch(()=>null).then(a=>withBot(bot,()=>{
+    if(!W.robots[bot.id]){R_.lexikon=false;return}
+    if(!a){R_.lexikon=false;think("Im Lexikon finde ich nichts Brauchbares zu „"+thema+"“.");lesen({mitKI:true});return}
+    const fertig=(gelernt,gedanke,sagt,ai)=>{R_.lexikon=false;gelernt=gelernt||buecher.saetze(a.text)[0]||a.text.slice(0,160);
+      S.lexikon=[{thema,titel:a.titel,url:a.url,tag:S.day,gelernt:gelernt.slice(0,220)}].concat(S.lexikon||[]).slice(0,8);
+      remember("lexikon-"+a.titel,"Im Lexikon nachgelesen über „"+a.titel+"“: "+gelernt.slice(0,150),.65);
+      log("Im Lexikon-Regal nachgeschlagen: „"+a.titel+"“. "+gelernt.slice(0,200)+" (Quelle: Wikipedia, CC BY-SA 4.0)");
+      if(gedanke)think(gedanke.slice(0,220),ai);say(sagt?String(sagt).slice(0,140):"Interessant, was im Lexikon über "+a.titel+" steht.");need("neugier",25);stat("lesen")};
+    if(brainOk(S)){const p=lagebild()+`
+Du stehst am Lexikon-Regal der Bibliothek und hast „${thema}“ nachgeschlagen. Das steht im Artikel „${a.titel}“ (Wikipedia):
+<<<
+${a.text}
+>>>
+Lies es als du selbst, ein kleiner Roboter. Was ist für dich neu oder bemerkenswert?
+Antworte NUR mit JSON: {"gelernt":"1 Satz, was du gelernt hast, in eigenen Worten","gedanke":"1 Satz Ich-Form, was du darüber denkst","sagt":"kurzer Satz laut oder leer"}`;
+      ask(p,"lesen",bot).catch(()=>null).then(j=>withBot(bot,()=>fertig(j&&chStr(j.gelernt,220),j&&chStr(j.gedanke,240),j&&chStr(j.sagt,140),!!j)))}
+    else fertig("","","",false);
+  }));
+}
+function lexikonSatz(){const x=(S.lexikon||[])[0];return x&&S.day-x.tag<3?"Ich habe im Lexikon über "+x.titel+" gelesen: "+x.gelernt:""}
+/* Wochenblatt (seit 1.32.0): Einmal pro Woche schreibt der Bibliotheksrechner fünf erfreuliche, echte Meldungen
+   in eigenen Worten (mit Quellenangabe). Liegt am Zeitschriftenständer der Bibliothek, die Roboter lesen es. */
+function wochenblattPruefen(){
+  const st=stadt(),wb=st.wochenblatt,h=whour();if(offline||!config.get().webSearch||h<8||h>=20)return;
+  if(wb&&W.day-wb.tag<7)return;if(st.wbVersuch&&Date.now()-st.wbVersuch<3*3600000)return;
+  const bot=Object.values(W.robots).find(b=>brain.canSearch(b,W));if(!bot)return;st.wbVersuch=Date.now();
+  const heute=new Intl.DateTimeFormat("de-DE",{day:"numeric",month:"long",year:"numeric",timeZone:process.env.TZ||"Europe/Berlin"}).format(new Date());
+  const p=`Du bist die Redaktion des „Wochenblatts“ einer ruhigen Kleinstadt, in der kleine Roboter leben. Heute ist der ${heute}.
+Suche (höchstens 3 Suchen) nach 5 erfreulichen, echten Meldungen aus den letzten 7 Tagen: Wissenschaft, Natur, Tiere, Weltraum, Technik, Kultur oder Kurioses. Keine Kriege, Verbrechen, Unglücke oder Parteienstreit.
+Schreib jede Meldung in eigenen Worten (nicht abschreiben), 2 kurze Sätze, sachlich und freundlich, auf Deutsch. Erfinde nichts: nur, was du in den Suchergebnissen wirklich gefunden hast.
+Antworte NUR mit JSON: {"meldungen":[{"titel":"kurze Überschrift","text":"2 Sätze","quelle":"Name der Website"}]}`;
+  brain.research(bot,p,W,{pflicht:["meldungen"],kind:"wochenblatt"}).catch(()=>null).then(r=>{
+    const M=r&&r.j&&Array.isArray(r.j.meldungen)?r.j.meldungen.map(m=>({titel:chStr(m.titel,90),text:chStr(m.text,320),quelle:chStr(m.quelle,60)})).filter(m=>m.titel&&m.text).slice(0,5):[];
+    if(!M.length)return;const s2=stadt();
+    s2.wochenblatt={tag:W.day,datum:datumIn(0),meldungen:M,quellen:(r.quellen||[]).slice(0,5)};
+    chronik("Das neue Wochenblatt liegt in der Bibliothek: "+M.map(m=>"„"+m.titel+"“").join(", ")+".");
+  });
+}
+function wochenblattLesen(){const wb=stadt().wochenblatt;if(!wb||S.wbGelesen===wb.tag)return false;S.wbGelesen=wb.tag;
+  const m=rnd(wb.meldungen);remember("wochenblatt-"+wb.tag,"Im Wochenblatt gelesen: "+m.titel+". "+m.text.slice(0,160),.6);
+  log("Im Wochenblatt vom "+wb.datum+" gelesen: „"+m.titel+"“. "+m.text+(m.quelle?" (Quelle: "+m.quelle+")":""));
+  if(!offline)say(rnd(["Im Wochenblatt steht: "+m.titel+".","Hast du das im Wochenblatt gelesen? "+m.titel+".",m.titel+". Das muss ich weitererzählen."]));return true}
 function bibliothekAnkunft(){
   const t=S.traits;
+  if(stadt().wochenblatt&&S.wbGelesen!==stadt().wochenblatt.tag&&Math.random()<.6)wochenblattLesen();
+  if(lexikonMoeglich()&&Math.random()<.15+t.neugier*.25){lexikonLesen();return}
   if(kannRecherchieren()&&Math.random()<.25+t.neugier*.35){recherche();return}
   // Wollte an den Rechner, aber die Suchen für heute sind verbraucht oder die Suche ist gesperrt: das auch so sagen.
   if(!offline&&config.get().webSearch&&rechnerLimit()&&Math.random()<.15+t.neugier*.2&&S.rechnerHinweis!==S.day){S.rechnerHinweis=S.day;
@@ -624,6 +727,7 @@ function buchLage(){
   const zit=[];for(const k in r)for(const z of r[k].zitate.slice(0,1)){const bb=B(k);if(bb)zit.push("„"+z.text.slice(0,120)+"“ ("+kurzTitel(bb)+")")}
   const rech=(S.recherchen||[]).slice(0,2).map(x=>x.frage+": "+x.gelernt.slice(0,160));
   const out=[];
+  {const L=(S.lexikon||[]).slice(0,3);if(L.length)out.push("Im Lexikon-Regal nachgeschlagen: "+L.map(x=>"„"+x.titel+"“ ("+tageHer(x.tag)+": "+x.gelernt.slice(0,120)+")").join("; ")+".")}
   if(b)out.push("Du liest gerade „"+b.titel+"“ von "+b.autor+" ("+Math.round(fortschritt(id)*100)+" %, dein Eindruck "+(e.note>.2?"gut":e.note<-.2?"eher schlecht":"gemischt")+").");
   if(fertig.length)out.push("Ausgelesen: "+fertig.slice(0,6).join(", ")+".");
   if(zit.length)out.push("Stellen, die du dir gemerkt hast: "+zit.slice(0,3).join("; ")+".");
@@ -1843,6 +1947,7 @@ function jobEnde(){
   if(!n)think("Die Stadtkasse war leer. Umsonst gearbeitet.");
 }
 function stadtMinute(){
+  try{wochenblattPruefen()}catch(e){console.error("Wochenblatt:",e)}
   const st=stadt(),h=whour();if(!Object.keys(W.robots).length)return;
   if(st.kasse==null)stadtKasse(20,"Startgeld der Stadt");
   gaesteMinute();reparaturNotfall();
@@ -1874,6 +1979,7 @@ function stadtLage(){
   if(typeof st.kasse==="number")out.push("In der Stadtkasse sind "+Math.round(st.kasse)+" Münzen.");
   const sw=(S.stadtWuensche||[]).map(x=>STADTBAU[x.art].n+" ("+x.warum+")");if(sw.length)out.push("Deine Wünsche für die Stadt: "+sw.join("; ")+".");
   if(st.fest)out.push("Gerade ist Stadtfest auf dem Dorfplatz!");
+  if(st.wochenblatt)out.push("Am Zeitschriftenständer der Bibliothek liegt das Wochenblatt vom "+st.wochenblatt.datum+": "+st.wochenblatt.meldungen.map(m=>"„"+m.titel+"“").join(", ")+(S.wbGelesen===st.wochenblatt.tag?" (du hast darin gelesen)":"")+".");
   try{out.push(sportLage())}catch(e){}
   return out.join(" ");
 }
@@ -2838,7 +2944,7 @@ function stadtWissen(){
   const st=stadt(),gb=(st.gebaeude||[]).map(g=>{const b=STADTBAU[g.art]||{},pl=PL[g.slot]||PL[g.art]||{};return"- "+g.titel+(b.name?" „"+b.name+"“":"")+(b.aussehen?": "+b.aussehen:b.info?": "+b.info:pl.info?": "+pl.info:"")+" (von allen gemeinsam gebaut)"});
   return"DIE STADT "+(STADTNAME||"")+" (das gibt es hier wirklich):\n"+
   "- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturaufträgen und die Stadtkasse; hinten (Richtung Markt) ein großer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, Bürgermeister, Uhrzeit, Willkommen).\n"+
-  "- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet für Recherchen.\n"+
+  "- Bibliothek: Regal mit echten Büchern (Klassiker, Romane, Märchen, Gedichte), Fachregal (Mechanik, Elektrik, Klempnerei, Physik, Holz, Kochen, Singen, Malen, Garten, Sterne), ein Lexikon-Regal (Wikipedia-Artikel zum Nachschlagen), ein Zeitschriftenständer mit dem Wochenblatt (einmal pro Woche fünf echte, erfreuliche Meldungen) und ein Rechner mit Internet für Recherchen.\n"+
   "- Kino: Leuchtschrift über dem Eingang, eine große Filmrolle auf dem Dach, Filmplakate außen.\n"+
   "- Restaurant: rot-weiß gestreifte Markise, dort kann man essen und kellnern.\n"+
   "- Park: Wiese mit einem kleinen Teich, Bäumen und zwei Bänken.\n"+
@@ -3198,7 +3304,7 @@ function gespraechSeite(b,o){
   // Was einer der beiden mitbringt: Wesen, Stimmung, was ihn gerade beschäftigt, was er über andere weiß.
   return withBot(b,()=>{
     const R=S.rel[o.id],lager=[];
-    const tb=buchSatz();if(tb)lager.push(tb);const rs=rechercheSatz();if(rs)lager.push(rs);const bs=bauSatz();if(bs)lager.push(bs);
+    const tb=buchSatz();if(tb)lager.push(tb);const rs=rechercheSatz();if(rs)lager.push(rs);const lx=lexikonSatz();if(lx)lager.push(lx);const bs=bauSatz();if(bs)lager.push(bs);
     if(S.geldSorge)lager.push("macht sich Sorgen ums Geld");if(S.einsam)lager.push("war lange allein");if(stolzAktiv())lager.push("ist stolz: "+S.stolz.was);
     const v=vorsatzAktiv();if(v)lager.push("Vorsatz: "+v.text);
     if(ziele().length)lager.push("Ziele: "+ziele().map(z=>z.titel).join("; "));
@@ -3532,6 +3638,7 @@ function stadtView(){
     display:{takt:DISPLAY_TAKT,folien:displayFolien()},
     probe:st.probe&&st.probe.aktiv&&st.probe.saenger&&st.probe.saenger.length?{startMs:st.probe.startMs,lieder:st.probe.lieder,saenger:st.probe.saenger}:null,
     kino:{filme:filmeJetzt()},
+    wochenblatt:st.wochenblatt?{datum:st.wochenblatt.datum,meldungen:st.wochenblatt.meldungen}:null,
     amt:a?{id:a.id,name:a.name,seit:a.seitDatum,bis:a.bisDatum,versprechen:VB(a.versprechen).n,fest:a.festDatum,stimmen:a.stimmen,von:a.von,geschlichtet:a.geschlichtet||0}:null,
     wahl:w?{nr:w.nr,datum:w.datum,heute:W.day===w.wahlTag,gespraeche:(w.gespraeche||[]).slice(0,8),kandidaten:w.kandidaten.map(k=>({dafuer:(wahlStimmung(w)[k.id]||{}).dafuer||0,dagegen:(wahlStimmung(w)[k.id]||{}).dagegen||0,id:k.id,name:k.name,versprechen:VB(k.versprechen).n,rede:k.rede,ai:!!k.ai,gehalten:k.gehalten||0}))}:null,
     letzteWahl:st.letzteWahl||null,
