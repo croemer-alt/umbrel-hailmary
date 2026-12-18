@@ -143,6 +143,12 @@ details summary{cursor:pointer;color:var(--soft);font-size:13px;margin-top:6px}
 .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:6px;background:#d4af37;color:#1b1408}
 #keyLink{flex:1 1 240px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:6px 10px;font-size:13px}
 /* Reden direkt in der Welt */
+#ugL li{display:block;padding:0}#ugL .kopf{display:flex;gap:8px;align-items:baseline;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:9px 0;cursor:pointer}
+#ugL .kopf b{flex:none}#ugL .kopf span{flex:1;min-width:0;color:var(--soft);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ugL .kopf time{flex:none;font-size:12.5px;color:var(--soft);font-weight:400;margin:0}
+#ugL .kopf:after{content:"›";color:var(--soft);transition:transform .2s}#ugL li.auf .kopf:after{transform:rotate(90deg)}
+#ugL li.nie .kopf{opacity:.5;cursor:default}#ugL li.nie .kopf:after{content:""}
+#ugL .liste{display:none;padding:0 0 10px}#ugL li.auf .liste{display:block}
+#ugL .liste p{margin:0 0 8px;padding-left:26px;position:relative;font-size:14.5px;line-height:1.45}#ugL .liste p i{position:absolute;left:0;top:0;font-style:normal}#ugL .liste small{display:block;color:var(--soft);font-size:12.5px}
 /* Handy: kleiner Infokasten (Android vergrößert Schrift sonst automatisch), Werte per Tipp aufklappbar */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(max-width:760px){body:not(.guest) #hud{padding:6px 10px;border-radius:12px;pointer-events:auto;cursor:pointer;max-width:calc(100% - 120px)}
@@ -184,8 +190,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Reiter unter der Welt + Begrüßung beim Wiederkommen */
 #stage{height:clamp(420px,calc(100vh - 150px),900px)}
 @media(max-width:760px){#stage{height:calc(100svh - 140px);min-height:380px}
- header{flex-wrap:nowrap;gap:8px;padding:8px 0}header h1{font-size:24px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #clock{font-size:13.5px;white-space:nowrap}header button{padding:6px 10px;font-size:13.5px;white-space:nowrap;flex:none}}
+ header{flex-wrap:nowrap;gap:8px;padding:8px 0}header h1{font-size:24px;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #clock{font-size:13.5px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-right:auto}header button{padding:6px 10px;font-size:13.5px;white-space:nowrap;flex:none}}
 #tabs{position:sticky;top:0;z-index:12;display:flex;gap:6px;margin:12px 0 0;padding:8px 0;background:var(--bg);overflow-x:auto;scrollbar-width:none}
 #tabs button{flex:1 0 auto;min-height:44px;border-radius:12px;font-weight:600}
 #tabs button.on{background:var(--acc);color:#1b1408;border-color:var(--acc)}
@@ -302,6 +308,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
     <h3>Für die Stadt wünscht er sich</h3><ul class="l" id="swListe"></ul>
     <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
   </section>
+<section class="card mine" id="ugC"><h2>Unterhaltungen</h2><p class="note" id="ugLeer" style="margin-top:0">Tipp jemanden an, um zu sehen, worüber die beiden zuletzt gesprochen haben.</p><ul class="l" id="ugL"></ul></section>
 <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
 <section class="card mine">
   <h2>Seine Werke</h2>
@@ -2116,6 +2123,31 @@ $("heroZu").onclick=heroWeg;
 /* Infokasten am Handy: Tippen klappt Münzen/Sauber/Rost auf und zu */
 $("hud").addEventListener("click",()=>$("hud").classList.toggle("auf"));
 
+/* ---------- Unterhaltungen (Gespräche mit anderen Robotern, nur für den Besitzer) ---------- */
+const UGTON={streit:"⚡",freundlich:"🙂",neutral:"💬"};let ugAuf=null,ugSig="";
+function ugAlle(){const u=(S&&S.unterhaltungen)||[],da=new Set(u.map(x=>String(x.mit)));
+  const rest=[...(WD.robots||[]).filter(r=>r.id!==MYID).map(r=>({mit:r.id,name:r.name})),...(WD.npcs||[]).map(n=>({mit:n.name,name:n.name,npc:true}))].filter(x=>!da.has(String(x.mit))).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+  return [...u,...rest]}
+function ugDatum(e){return (e.datum?e.datum+", ":"")+(e.zeit?e.zeit+" Uhr":"")}
+function renderUnterhaltungen(){const L=$("ugL");if(!L||!S||!WD)return;const alle=ugAlle();
+  const sig=JSON.stringify(alle.map(x=>[x.mit,x.letzte,(x.eintraege||[]).length]))+ugAuf;if(sig===ugSig)return;ugSig=sig;
+  L.innerHTML=alle.map(x=>{const e=x.eintraege||[],n=e[0];const id=esc(String(x.mit));
+    if(!n)return `<li class="nie"><button class="kopf" type="button" disabled><b>${esc(x.name)}</b><span>Noch nicht miteinander gesprochen</span></button></li>`;
+    return `<li data-mit="${id}" class="${ugAuf===String(x.mit)?"auf":""}"><button class="kopf" type="button"><b>${esc(x.name)}</b><span>${esc(n.text||"")}</span><time>${esc(n.datum||n.zeit||"")}</time></button><div class="liste">`+
+      e.slice(0,5).map(g=>`<p><i>${UGTON[g.ton]||"💬"}</i>${esc(g.text||"")}<small>${esc(ugDatum(g))}${g.ort?" · "+esc(g.ort):""}</small></p>`).join("")+
+      `<button type="button" class="hin">Zu ${esc(x.name)} fahren</button></div></li>`}).join("");
+  if(!alle.some(x=>(x.eintraege||[]).length))$("ugLeer").textContent=S.name+" hat sich noch mit niemandem unterhalten. Sobald er jemanden trifft, steht hier, worüber sie geredet haben.";
+  else $("ugLeer").textContent="Tipp jemanden an, um zu sehen, worüber die beiden zuletzt gesprochen haben."}
+function ugHinfahren(mit){const o=ROB.get(mit)||NPV[mit];if(!o)return;const[X,Z]=P3(o.x,o.y);overview=false;setFollow(false);
+  zeigeReiter("tpReden");$("stage").scrollIntoView({behavior:"smooth",block:"start"});flyTo(X,Z,16);openRobotCard(mit)}
+$("ugL").addEventListener("click",e=>{const li=e.target.closest("li[data-mit]");if(!li)return;const mit=li.dataset.mit;
+  if(e.target.closest(".hin")){ugHinfahren(mit);return}
+  if(e.target.closest(".kopf")){ugAuf=ugAuf===mit?null:mit;ugSig="";renderUnterhaltungen()}});
+/* Karte eines anderen Roboters: was die beiden zuletzt besprochen haben */
+{const _orc=openRobotCard;openRobotCard=function(id){const p=_orc(id);
+  try{if(S&&id!==MYID){const u=(S.unterhaltungen||[]).find(x=>String(x.mit)===String(id)),g=u&&u.eintraege&&u.eintraege[0];
+    if(g&&!$("card").hidden)$("cBody").insertAdjacentHTML("beforeend",`<p><b>Zuletzt mit ${esc(S.name)}:</b> ${esc(g.text||"")} <small class="note">(${esc(ugDatum(g))})</small></p>`)}}catch(e){}
+  return p}}
 /* ---------- Reiter ---------- */
 const TABKEY="robostadt-reiter";
 function zeigeReiter(id){if(!$(id))id="tpReden";document.querySelectorAll(".tp").forEach(e=>e.classList.toggle("aus",e.id!==id));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.tab===id;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});try{localStorage.setItem(TABKEY,id)}catch(e){}}
@@ -2146,6 +2178,10 @@ function begruessung(){
   const zeilen=top.map(d=>`<li><i>${wbIcon(d.text)}</i><span>${esc(d.text)}<br><small class="note">${esc(d.t)}</small></span></li>`);
   const dm=last&&typeof last.coins==="number"?S.coins-last.coins:0;
   if(dm)zeilen.push(`<li><i>🪙</i><span>${dm>0?"Er hat "+dm+" Münzen mehr als vorher":"Er hat "+(-dm)+" Münzen ausgegeben"} (jetzt ${S.coins}).</span></li>`);
+  {const seit=zwang?Date.now()-5*3600e3:last?last.t:Date.now()-ms,neuG=[];for(const u of (S.unterhaltungen||[]))for(const g of (u.eintraege||[]))if((g.ms||0)>seit)neuG.push({...g,name:u.name});
+   if(neuG.length){const w=g=>(g.ton==="streit"?4:0)+(g.wichtig?2:0)+(g.ms||0)/1e13;neuG.sort((a,b)=>w(b)-w(a));const g=neuG[0],mehr=new Set(neuG.map(x=>x.name)).size-1;
+     if(!top.length)$("wbSub").textContent=`Das hat ${S.name} erlebt, während du ${ms?wieLange(ms)+" ":""}weg warst:`;
+     zeilen.push(`<li><i>${UGTON[g.ton]||"💬"}</i><span>${esc(g.text||"")}${mehr>0?` <span class="note">Und mit ${mehr} ${mehr===1?"weiterem":"weiteren"} geredet.</span>`:""}<br><small class="note">${esc(ugDatum(g))}</small></span></li>`)}}
   if(ch&&(!last||ch.text!==last.chron))zeilen.push(`<li><i>🏛</i><span><b>In der Stadt:</b> ${esc(ch.text)}</span></li>`);
   $("wbL").innerHTML=zeilen.join("")||`<li><i>•</i><span>Nichts Besonderes passiert.</span></li>`;
   $("wbJ").innerHTML=`Gerade: ${esc(S.doing)} · <b>${esc(S.moodLabel)}</b>`;
@@ -2164,7 +2200,7 @@ function renderRat(){const c=$("ratC");if(!c)return;const r=S&&S.rat,f=r&&r.offe
   else if(neu){$("ratKopf").textContent="Danke für deinen Rat";$("ratTxt").innerHTML=`<p>Du hattest gesagt: ${neu.antwort==="ja"?"„Mach es!“":neu.antwort==="nein"?"„Lieber nicht.“":"„Weiß nicht.“"}${neu.freitext?" („"+esc(neu.freitext)+"“)":""}</p><p>Er hat entschieden: ${esc(neu.entschieden)}.</p>`}}
 document.querySelectorAll("[data-rat]").forEach(b=>b.onclick=()=>doAction({type:"rat",antwort:b.dataset.rat,text:$("ratIn").value.trim()}).then(()=>{$("ratIn").value=""}));
 $("ratF").onsubmit=e=>{e.preventDefault();const v=$("ratIn").value.trim();if(!v)return;$("ratIn").value="";doAction({type:"rat",text:v})};
-const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
+const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();renderUnterhaltungen();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
