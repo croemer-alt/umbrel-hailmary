@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.32.2"
+version: "1.33.0"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Reparatur: Beim Update auf 1.32.1 war der Name des Programmpakets falsch eingetragen, deshalb startete die Stadt nicht mehr. Inhalt wie 1.32.1 (Aufkleber über dem Werkzeuggürtel)."
+releaseNotes: "Das Draußen: Die Roboter kennen die Welt außerhalb von Bitsbury nur aus Büchern und Erzählungen. Bei echtem Anlass fragen sie ihren Menschen nach Erlebnissen und Gefühlen, merken sich die Antworten im Draußen-Notizbuch (nur für dich sichtbar) und erzählen Allgemeines anderen Robotern weiter, Persönliches nie. Außerdem bleiben Notizen, Lob und Rat des Menschen jetzt privat und tauchen nicht mehr in Gesprächen mit anderen auf."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

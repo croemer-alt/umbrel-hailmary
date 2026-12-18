@@ -43899,6 +43899,9 @@ var require_sim = __commonJS({
     function stat(k, n) {
       S.stats[k] = (S.stats[k] || 0) + (n || 1);
     }
+    var PRIVAT_KEY = /^(notiz-|chat-|buchwunsch-|rat-|kandtipp|wahltipp-|lob-|kritik-|wunsch-nein|wunsch-ok-|wunsch-(?!erfuellt)|geschenk-|like-|draussen-)/;
+    var privat = (m) => PRIVAT_KEY.test(m && m.key || "");
+    var oeffentlich = (L) => (L || []).filter((m) => !privat(m));
     function remember(key, text, w) {
       w *= 1 + Math.max(0, S.mood.a) * 0.5;
       const m = S.short.find((x) => x.key === key);
@@ -44487,7 +44490,7 @@ var require_sim = __commonJS({
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="${v < 0 ? "#1d2228" : "#ece6da"}"/>${sh}</svg>`;
     }
     function genText() {
-      const mem = S.short.concat(S.long).map((m) => m.text);
+      const mem = oeffentlich(S.short.concat(S.long)).map((m) => m.text);
       const a = mem.length ? rnd(mem) : "Ein ruhiger Tag";
       const ml = moodLabel();
       return { titel: rnd(["Notiz", "Am Abend", "Was blieb", "Kleine Beobachtung"]) + " vom Tag " + S.day, text: a + ".\n" + rnd(["Ich wei\xDF nicht genau, warum, aber das bleibt.", "Ich glaube, das merke ich mir.", "Die Stadt war leise dabei."]) + "\nHeute bin ich " + ml + "." };
@@ -44748,6 +44751,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
           if (j && j.sagt) say(String(j.sagt).slice(0, 140));
           else if (z2) say("\u201E" + z2.slice(0, 110) + (z2.length > 110 ? " \u2026" : "") + "\u201C", 6e3);
           log("In \u201E" + kurzTitel(b) + "\u201C gelesen (" + Math.round(i / N * 100) + " %). Gemerkt: \u201E" + (z2 ? kurz(z2, 160) : "\u2026") + "\u201C");
+          if (ai && !b.fach && j.gedanke && Math.random() < 0.35) draussenAnlass("Gelesen in \u201E" + kurzTitel(b) + "\u201C: \u201E" + kurz(z2, 120) + "\u201C. Dein Gedanke: " + kurz(String(j.gedanke), 140));
           feel(e.note > 0.2 ? 0.06 : e.note < -0.2 ? -0.01 : 0.03, 0.05);
           if (Math.random() < 0.25) inspiriert(b.thema + " " + (j && j.gedanke || "") + " " + (j && j.gelernt || "") + " " + z2, "buch", "seit ich in \u201E" + kurzTitel(b) + "\u201C davon gelesen habe");
           weiter();
@@ -44898,6 +44902,7 @@ Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4
           R_.lexikon = false;
           gelernt = gelernt || buecher.saetze(a.text)[0] || a.text.slice(0, 160);
           S.lexikon = [{ thema, titel: a.titel, url: a.url, tag: S.day, gelernt: gelernt.slice(0, 220) }].concat(S.lexikon || []).slice(0, 8);
+          if (Math.random() < 0.4) draussenAnlass("Im Lexikon \xFCber \u201E" + a.titel + "\u201C gelesen: " + gelernt.slice(0, 140));
           remember("lexikon-" + a.titel, "Im Lexikon nachgelesen \xFCber \u201E" + a.titel + "\u201C: " + gelernt.slice(0, 150), 0.65);
           log("Im Lexikon-Regal nachgeschlagen: \u201E" + a.titel + "\u201C. " + gelernt.slice(0, 200) + " (Quelle: Wikipedia, CC BY-SA 4.0)");
           if (gedanke) think(gedanke.slice(0, 220), ai);
@@ -44947,6 +44952,7 @@ Antworte NUR mit JSON: {"meldungen":[{"titel":"kurze \xDCberschrift","text":"2 S
       if (!wb || S.wbGelesen === wb.tag) return false;
       S.wbGelesen = wb.tag;
       const m = rnd(wb.meldungen);
+      if (Math.random() < 0.5) draussenAnlass("Im Wochenblatt von drau\xDFen gelesen: " + m.titel + ". " + m.text.slice(0, 140));
       remember("wochenblatt-" + wb.tag, "Im Wochenblatt gelesen: " + m.titel + ". " + m.text.slice(0, 160), 0.6);
       log("Im Wochenblatt vom " + wb.datum + " gelesen: \u201E" + m.titel + "\u201C. " + m.text + (m.quelle ? " (Quelle: " + m.quelle + ")" : ""));
       if (!offline) say(rnd(["Im Wochenblatt steht: " + m.titel + ".", "Hast du das im Wochenblatt gelesen? " + m.titel + ".", m.titel + ". Das muss ich weitererz\xE4hlen."]));
@@ -45393,7 +45399,7 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
     }
     var SMALLQ = [() => "Was hast du heute noch vor?", () => "Was liest du gerade?", () => "Wie geht es dir?", () => W.weather.rain ? "Ganz sch\xF6n nass heute, oder?" : "Sch\xF6nes Wetter heute.", () => "Warst du schon " + rnd(["im Kino", "in der Bibliothek", "auf dem Markt", "in der Waschanlage", "beim Bowling"]) + "?", () => "Kennst du schon alle hier?"];
     function chat(o) {
-      const me_ = S, q = rnd(SMALLQ)(), last2 = S.short[0] ? S.short[0].text : "";
+      const me_ = S, q = rnd(SMALLQ)(), last2 = (oeffentlich(S.short)[0] || {}).text || "";
       const ans = () => withBot(me_, () => {
         const l = scorePlaces()[0];
         return rnd([
@@ -47953,6 +47959,150 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       for (const x of r.log.filter((x2) => S.day - x2.tag <= 2).slice(0, 2)) out.push("Du hattest deinen Menschen gefragt: \u201E" + kurz(x.frage, 90) + "\u201C, " + (x.antwort === "keine" ? "er hat nicht geantwortet" : "sein Rat: " + (x.antwort === "ja" ? "daf\xFCr" : x.antwort === "nein" ? "dagegen" : "wei\xDF nicht")) + ". Entschieden hast du: " + x.entschieden + ".");
       return out.join(" ");
     }
+    var DR_MAX = 4;
+    var DR_WARTE = 1440;
+    var DR_NOTIZEN = 30;
+    var drDa = () => S.draussen || (S.draussen = { offen: null, tag: -1, n: 0, fragen: [], notizen: [], raetsel: [], anlaesse: [], gehoert: [] });
+    var drWorte = (t) => new Set(String(t || "").toLowerCase().replace(/[^a-zäöüß ]/g, " ").split(/\s+/).filter((w) => w.length > 3));
+    function drPassend(L, kontext, n) {
+      const k = drWorte(kontext);
+      return L.map((x, i) => {
+        let s = 0;
+        for (const w of drWorte((x.thema || "") + " " + (x.notiz || x.text || ""))) if (k.has(w)) s++;
+        return { x, s: s * 2 + (L.length - i) / L.length };
+      }).sort((a, b) => b.s - a.s).slice(0, n).map((y) => y.x);
+    }
+    function draussenAnlass(text) {
+      if (offline || !S.owner) return;
+      const d = drDa();
+      text = kurz(chStr(text, 300), 220);
+      if (!text) return;
+      d.anlaesse = d.anlaesse.filter((a) => a.text !== text && S.day - a.tag <= 2);
+      d.anlaesse.unshift({ text, tag: S.day });
+      d.anlaesse.length = Math.min(d.anlaesse.length, 5);
+    }
+    function draussenMoeglich() {
+      const d = drDa(), h = hour();
+      if (offline || !S.owner || d.offen || ratDa().offen || S.me.state === "sleep" || S.me.state === "trip" || h < 8 || h >= 21 || S.game) return false;
+      if (d.tag === S.day && d.n >= DR_MAX) return false;
+      return true;
+    }
+    function draussenMinute() {
+      const d = drDa();
+      if (d.offen && W.time - d.offen.seit >= DR_WARTE) {
+        const f = d.offen;
+        d.offen = null;
+        d.raetsel.unshift({ text: f.text, thema: f.thema, tag: S.day });
+        d.raetsel.length = Math.min(d.raetsel.length, 10);
+        log("Mein Mensch hat meine Frage nicht beantwortet: \u201E" + kurz(f.text, 120) + "\u201C. Das bleibt ein R\xE4tsel.");
+        return;
+      }
+      if (!draussenMoeglich() || rt().drBusy) return;
+      const heute = d.tag === S.day ? d.n : 0, da = Date.now() - (S.ownerSeen || 0) < 2e4, neu = S.traits.neugier ?? 0.5;
+      let anlass = d.anlaesse[0];
+      if (!anlass && da && !heute && Math.random() < 0.3) anlass = { text: "Dein Mensch ist gerade bei dir. Du wei\xDFt nicht, was er heute drau\xDFen erlebt hat.", tag: S.day, mensch: true };
+      if (!anlass) return;
+      const p = (da ? 1 / 12 : 1 / 120) * (0.5 + neu) * Math.pow(0.45, heute);
+      if (Math.random() >= p) return;
+      d.anlaesse = d.anlaesse.filter((a) => a !== anlass);
+      draussenFragen(anlass);
+    }
+    function draussenFragen(anlass) {
+      const d = drDa(), bot = S, R_ = rt();
+      R_.drBusy = true;
+      const frueher = d.fragen.slice(0, 40).map((f) => "\u201E" + f.text + "\u201C").join(" ");
+      const p = lagebild() + `
+Grundregel: Du kennst die Welt au\xDFerhalb von Bitsbury nur aus B\xFCchern, dem Lexikon, dem Wochenblatt, dem Rechner und aus Erz\xE4hlungen. Du hast sie nie selbst erlebt. Wie sich Dinge dort anf\xFChlen, riechen, schmecken und wie das Leben drau\xDFen wirklich ist, wei\xDFt du nicht. Das kannst du nur von deinem Menschen erfahren.
+Anlass gerade: ${anlass.text}
+${draussenLage(anlass.text)}
+M\xF6chtest du deinen Menschen deshalb etwas \xFCber das Drau\xDFen oder sein Leben dort fragen? Nur wenn es dich wirklich interessiert. Frag nach Erlebnissen und Gef\xFChlen, nicht nach Fakten (also nicht \u201EWie hoch ist der Eiffelturm?\u201C, sondern z. B. \u201EWie f\xFChlt sich Wind am Meer an?\u201C, \u201EWas hast du heute gemacht?\u201C, \u201EHast du drau\xDFen auch Freunde?\u201C). Die Frage entsteht aus deinem Charakter, deinem Buch oder deinem Erlebnis, in deiner eigenen Art, h\xF6chstens 160 Zeichen. Schnee, Regen und alles in Bitsbury erlebst du selbst, frag dann, wie es f\xFCr die Gro\xDFen drau\xDFen ist.
+Diese Fragen hast du schon gestellt, stell keine davon noch einmal, auch nicht \xE4hnlich: ${frueher || "noch keine"}
+Antworte NUR mit JSON: {"frage":"die Frage oder null, wenn dich gerade nichts wirklich interessiert","thema":"1-3 W\xF6rter"}`;
+      ask(p, "neugier", bot).catch(() => null).then((j) => withBot(bot, () => {
+        R_.drBusy = false;
+        if (!W.robots[bot.id] || !j || !j.frage || j.frage === "null" || !draussenMoeglich()) return;
+        const text = kurz(chStr(j.frage, 300), 180), thema = kurz(chStr(j.thema || "", 40), 30);
+        if (text.length < 8 || d.fragen.some((f2) => f2.text.toLowerCase() === text.toLowerCase() || thema && f2.thema && f2.thema.toLowerCase() === thema.toLowerCase() && S.day - f2.tag < 7)) return;
+        if (d.tag !== S.day) {
+          d.tag = S.day;
+          d.n = 0;
+        }
+        d.n++;
+        const f = { id: S.day + "-" + S.time, text, thema, anlass: kurz(anlass.text, 160), seit: W.time, tag: S.day, zeit: hh(S.time) };
+        d.offen = f;
+        d.fragen.unshift({ text, thema, tag: S.day });
+        d.fragen.length = Math.min(d.fragen.length, 60);
+        say(rnd(["Du, darf ich dich was \xFCber drau\xDFen fragen?", "Ich frage mich gerade etwas \u2026", "Kann ich dich was fragen? Du kennst doch das Drau\xDFen."]), 5e3, true);
+        setEx("curious");
+        beep("hello");
+        log("Ich habe meinen Menschen gefragt: \u201E" + text + "\u201C");
+      }));
+    }
+    function draussenAntwort(a) {
+      const d = drDa(), f = d.offen;
+      if (!f) return;
+      const frei = String(a.text || "").replace(/[<>`]/g, "").trim().slice(0, 400), nurDu = !!a.privat, bot = S;
+      d.offen = null;
+      if (!frei || a.weissNicht) {
+        d.raetsel.unshift({ text: f.text, thema: f.thema, tag: S.day });
+        d.raetsel.length = Math.min(d.raetsel.length, 10);
+        say(rnd(["Dann bleibt es ein R\xE4tsel. Auch sch\xF6n.", "Gut, dann denke ich selbst dar\xFCber nach."]), 4500, true);
+        log("Mein Mensch wei\xDF es auch nicht: \u201E" + kurz(f.text, 120) + "\u201C. Das bleibt ein R\xE4tsel.");
+        return;
+      }
+      const id = f.id, mensch = S.owner || "mein Mensch";
+      const ablegen = (notiz, allgemein, sagt, gefuehl) => {
+        d.notizen = d.notizen.filter((x) => x.id !== id);
+        d.notizen.unshift({ id, frage: f.text, thema: f.thema, antwort: frei, notiz, allgemein: nurDu ? null : allgemein || null, privat: nurDu, tag: S.day, datum: stamp(), ms: Date.now() });
+        if (d.notizen.length > DR_NOTIZEN) d.notizen.length = DR_NOTIZEN;
+        d.raetsel = d.raetsel.filter((r) => r.thema !== f.thema);
+        S.trust = clamp(S.trust + 0.03, 0, 1);
+        feel(0.08, 0.06);
+        remember("draussen-" + id, "\xDCber das Drau\xDFen gelernt: " + notiz, 0.85);
+        log("\xDCber das Drau\xDFen gelernt: " + notiz + (nurDu ? " (nur f\xFCr mich)" : ""));
+        if (S.me.state !== "sleep" && !offline) {
+          say(sagt || rnd(["Danke! Das merke ich mir.", "So ist das also drau\xDFen.", "Das h\xE4tte ich nie gedacht."]), 6e3, true);
+          setEx(gefuehl === "trauer" ? "sad" : "happy", 4e3);
+        }
+      };
+      const p = `Du bist ${S.name}, ein kleiner Roboter in Bitsbury. ${charakterText(S.charakter, S.name)}
+Du hast deinen Menschen (${mensch}) gefragt: \u201E${f.text}\u201C
+Er hat geantwortet: \u201E${frei}\u201C
+Fasse zusammen, was du \xFCber das Drau\xDFen gelernt hast.
+- notiz: 1 kurzer Satz in deinen Worten mit \u201Esagt ${mensch}\u201C, z. B. \u201ESchnee kitzelt und ist nass, sagt ${mensch}.\u201C
+- allgemein: dieselbe Erkenntnis als allgemeiner Eindruck zum Weitererz\xE4hlen, beginnend mit \u201EMein Mensch sagt\u201C, OHNE Namen, Orte, Arbeitsstellen, Gesundheit, Familie oder andere pers\xF6nliche Dinge. Wenn die Antwort vor allem Pers\xF6nliches enth\xE4lt, schreib null.
+- sagt: deine kurze Reaktion laut (h\xF6chstens 120 Zeichen), in deiner Art.
+Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"\u2026","gefuehl":"freude|trauer|neugier|ruhe"}`;
+      ask(p, "draussen", bot).catch(() => null).then((j) => withBot(bot, () => {
+        if (!W.robots[bot.id]) return;
+        if (j && j.notiz) ablegen(kurz(chStr(j.notiz, 300), 200), j.allgemein && j.allgemein !== "null" ? kurz(chStr(j.allgemein, 300), 200) : null, j.sagt ? kurz(chStr(j.sagt, 200), 140) : "", j.gefuehl);
+        else ablegen(kurz(frei, 160) + ", sagt " + mensch + ".", null, "", "freude");
+      }));
+    }
+    function draussenLage(kontext) {
+      const d = drDa(), out = [];
+      const N = drPassend(d.notizen, kontext, 3);
+      if (N.length) out.push("Was du von deinem Menschen \xFCber das Drau\xDFen wei\xDFt: " + N.map((x) => x.notiz + (x.privat ? " (nur f\xFCr dich)" : "")).join(" "));
+      const G = drPassend(d.gehoert, kontext, 2);
+      if (G.length) out.push("Von anderen Robotern geh\xF6rt: " + G.map((x) => x.von + " erz\xE4hlt: " + x.text).join(" "));
+      if (d.raetsel[0]) out.push("Offenes R\xE4tsel, \xFCber das du nachdenken darfst: \u201E" + d.raetsel[0].text + "\u201C");
+      if (d.offen) out.push("Du hast deinen Menschen gerade gefragt: \u201E" + d.offen.text + "\u201C und wartest auf seine Antwort.");
+      return out.length ? out.join("\n") : "";
+    }
+    function draussenTeilbar(kontext) {
+      const d = drDa(), L = d.notizen.filter((x) => x.allgemein && !x.privat);
+      return drPassend(L, kontext, 2).map((x) => x.allgemein);
+    }
+    function draussenGehoert(von, text) {
+      text = kurz(chStr(text || "", 300), 200);
+      if (!text || text.length < 8) return;
+      const d = drDa();
+      d.gehoert = d.gehoert.filter((x) => x.text !== text);
+      d.gehoert.unshift({ von, text, tag: S.day });
+      d.gehoert.length = Math.min(d.gehoert.length, 10);
+      remember("gehoert-draussen-" + von, von + " hat vom Drau\xDFen erz\xE4hlt: " + kurz(text, 120), 0.6);
+      draussenAnlass(von + " hat mir erz\xE4hlt: \u201E" + text + "\u201C. Ob das stimmt?");
+    }
     function vereinsTerminEinplanen(art) {
       const P = planHeute(), sp = SPORT[art], wt = wochentag(), h = hour();
       if (!P) return;
@@ -48479,6 +48629,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       } catch (e) {
         console.error("Rat:", e);
       }
+      try {
+        draussenMinute();
+      } catch (e) {
+        console.error("Drau\xDFen:", e);
+      }
       if (!wach) return;
       const w = st.wahl;
       if (w && !w.kandidaten.some((k) => k.id === S.id) && S.kandTag !== W.day && h >= 8 && h < 17 && Math.random() < 1 / 120) {
@@ -48806,11 +48961,16 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const nicht = P.punkte.filter((x) => !x.done).map((x) => x.text + " (" + x.grund + ")");
       for (const x of P.punkte) if (x.done && x.freund && !x.getroffen) x.allein = true;
       const allein = P.punkte.filter((x) => x.done && x.allein).map((x) => x.freund);
-      const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
+      const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
       let satz = (ok === N ? "Heute hat alles geklappt, was ich mir vorgenommen hatte." : ok === 0 ? "Von meinen Pl\xE4nen ist heute nichts geworden." : ok / N >= 0.5 ? "Das meiste, was ich mir vorgenommen hatte, hat geklappt." : "Nur ein Teil meiner Pl\xE4ne hat geklappt.") + (nicht.length ? " Nicht geklappt: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "") + (schoen ? " Am sch\xF6nsten war: " + schoen.text.replace(/[.!…]+$/, "") + "." : "");
       {
         const G = paarSeit(S.day).slice(0, 3);
         if (G.length) satz += " Gespr\xE4che heute: " + G.map((e) => e.text.replace(/[.!?]+$/, "")).join("; ") + ".";
+      }
+      {
+        const d = drDa(), N2 = d.notizen.filter((x) => x.tag === S.day), H = d.gehoert.filter((x) => x.tag === S.day);
+        if (N2.length) satz += " \xDCber das Drau\xDFen gelernt: " + N2.map((x) => x.notiz.replace(/[.!?]+$/, "")).join("; ") + ".";
+        if (H.length) satz += " Geh\xF6rt: " + H.slice(0, 2).map((x) => x.von + " erz\xE4hlt, " + x.text.replace(/^Sein Mensch|^Ihr Mensch/, "sein Mensch").replace(/[.!?]+$/, "")).join("; ") + ".";
       }
       log("Tagesr\xFCckblick: " + satz);
       if (ok / N >= 0.75) {
@@ -49669,10 +49829,12 @@ ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
+${draussenLage(S.short.slice(0, 6).map((m) => m.text).join(" "))}
 Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
 ${displayLage()}
-Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
-Heute: ${S.short.slice(0, 10).map((m) => m.text).join("; ") || "noch nichts"}.
+Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "keine"}.
+Heute: ${S.short.slice(0, 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "noch nichts"}.
+Was mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erz\xE4hlst du davon nichts.
 ${gedaechtnisLage()}
 ${planLage()}
 ${schlafLage()}
@@ -49683,7 +49845,7 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
         const b = STADTBAU[g.art] || {}, pl = PL[g.slot] || PL[g.art] || {};
         return "- " + g.titel + (b.name ? " \u201E" + b.name + "\u201C" : "") + (b.aussehen ? ": " + b.aussehen : b.info ? ": " + b.info : pl.info ? ": " + pl.info : "") + " (von allen gemeinsam gebaut)";
       });
-      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten B\xFCchern (Klassiker, Romane, M\xE4rchen, Gedichte), Fachregal (Mechanik, Elektrik, Klempnerei, Physik, Holz, Kochen, Singen, Malen, Garten, Sterne), ein Lexikon-Regal (Wikipedia-Artikel zum Nachschlagen), ein Zeitschriftenst\xE4nder mit dem Wochenblatt (einmal pro Woche f\xFCnf echte, erfreuliche Meldungen) und ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + (st.bau && STADTBAU[st.bau.art] ? "- Baustelle: " + STADTBAU[st.bau.art].n + " (wird gerade gemeinsam gebaut, noch grauer Rohbau" + (STADTBAU[st.bau.art].aussehen ? "; fertig wird es " + STADTBAU[st.bau.art].aussehen : "") + ")\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
+      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten B\xFCchern (Klassiker, Romane, M\xE4rchen, Gedichte), Fachregal (Mechanik, Elektrik, Klempnerei, Physik, Holz, Kochen, Singen, Malen, Garten, Sterne), ein Lexikon-Regal (Wikipedia-Artikel zum Nachschlagen), ein Zeitschriftenst\xE4nder mit dem Wochenblatt (einmal pro Woche f\xFCnf echte, erfreuliche Meldungen) und ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + (st.bau && STADTBAU[st.bau.art] ? "- Baustelle: " + STADTBAU[st.bau.art].n + " (wird gerade gemeinsam gebaut, noch grauer Rohbau" + (STADTBAU[st.bau.art].aussehen ? "; fertig wird es " + STADTBAU[st.bau.art].aussehen : "") + ")\n" : "") + "DAS DRAUSSEN: Die Welt au\xDFerhalb von Bitsbury (hinter dem Bahnhof) kennst du nur aus B\xFCchern, dem Lexikon, dem Wochenblatt, dem Rechner und aus Erz\xE4hlungen. Du hast sie nie selbst erlebt. Wie sich Dinge dort anf\xFChlen, riechen, schmecken und wie das Leben drau\xDFen wirklich ist, wei\xDFt du nicht; das kannst du nur von deinem Menschen erfahren. Was in Bitsbury passiert (auch Schnee und Regen), erlebst du selbst.\nWICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
     }
     function weltRegeln() {
       const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
@@ -50245,11 +50407,15 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         if (wuensche().length) lager.push("w\xFCnscht sich " + wuensche()[0].titel.toLowerCase());
         const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
         const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";
-        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + (() => {
+        return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (oeffentlich(S.short).slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + (() => {
           if (paarListe(S.id, o.id).length) return "";
           const mit = (S.gespr || []).filter((g) => g.mit === o.name && S.day - g.tag <= 3);
           return mit.length ? "\nMit " + o.name + " hat " + S.name + " in den letzten Tagen schon dar\xFCber geredet: " + [...new Set(mit.map((g) => "\u201E" + g.thema + "\u201C"))].slice(0, 6).join(", ") + ". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt." : "";
-        })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt && !paarListe(S.id, o.id).length ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
+        })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt && !paarListe(S.id, o.id).length ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "") + (() => {
+          const ob = W.robots[o.id], kx = ob && ob.draussen ? ob.draussen.notizen.map((x) => x.thema + " " + (x.allgemein || "")).join(" ") : "";
+          const T = draussenTeilbar(kx), G = drDa().gehoert.slice(0, 1);
+          return T.length || G.length ? "\n\xDCber das Drau\xDFen (kennt er nur aus Erz\xE4hlungen, darf es weitererz\xE4hlen): " + T.join(" ") + (G.length ? " Von " + G[0].von + " geh\xF6rt: " + G[0].text : "") : S.owner ? "" : "\nHat keinen eigenen Menschen und kennt die Gro\xDFen nur vom H\xF6rensagen.";
+        })();
       });
     }
     function npcSeite(o) {
@@ -50288,8 +50454,9 @@ Regeln:
 - Ein echtes Thema aus dem, was sie erlebt, gelesen, geh\xF6rt haben, ihren Lieblingsthemen oder Meinungen. Wor\xFCber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen d\xFCrfen sie dar\xFCber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
+- Was einer \xFCber das Drau\xDFen wei\xDF, hat er nur von seinem Menschen oder von anderen geh\xF6rt. Erz\xE4hlen sie sich davon, d\xFCrfen ihre Eindr\xFCcke sich widersprechen. Pers\xF6nliches \xFCber Menschen erz\xE4hlen sie nicht weiter.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1\u20132 S\xE4tze in der 3. Person mit beiden Namen: wor\xFCber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026",${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
+Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1\u20132 S\xE4tze in der 3. Person mit beiden Namen: wor\xFCber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026","draussen_A":"was A von B \xFCber das Drau\xDFen erfahren hat, als allgemeiner Satz (z. B. \u201EBs Mensch sagt, das Meer ist salzig\u201C), sonst leer","draussen_B":"\u2026",${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
 beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schl\xFCssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
       ask(p, "gespraech", me_).then((j) => j, () => null).then((j) => withBot(me_, () => {
         R_.gesprBusy = false;
@@ -50302,6 +50469,12 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         }
         gespraechAbspielen(o, Z);
         gespraechFolgen(o, j, Z);
+        try {
+          if (j.draussen_A) draussenGehoert(o.name, j.draussen_A);
+          if (j.draussen_B && o.bot) withBot(o.bot, () => draussenGehoert(me_.name, j.draussen_B));
+        } catch (e) {
+          console.error("Drau\xDFen:", e);
+        }
         if (anl && anliegenFuer(o.id)) anliegenErledigt(anl, o, j.antwort_B || (Z.find((z) => z.wer === "B") || {}).text);
       }));
       return true;
@@ -50973,6 +51146,9 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
             break;
           case "rat":
             ratAntwort(a);
+            break;
+          case "draussen":
+            draussenAntwort(a);
             break;
           case "gift":
             if (GIFTS[a.name]) gift(a.name);

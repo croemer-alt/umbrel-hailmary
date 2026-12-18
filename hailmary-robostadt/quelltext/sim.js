@@ -180,6 +180,11 @@ function think(text,ai){if(offline)return false;if(S.thoughts.slice(0,15).some(x
 function feel(dv,da){if(dv<0)dv*=VORSICHT;S.mood.v=clamp(S.mood.v+dv,-1,1);S.mood.a=clamp(S.mood.a+(da||0),-1,1)}
 function need(k,d){S.needs[k]=clamp(S.needs[k]+d,0,100)}
 function stat(k,n){S.stats[k]=(S.stats[k]||0)+(n||1)}
+/* Datenschutz (seit 1.33.0): Erinnerungen, die vom eigenen Menschen stammen (Notizen, Chat, Rat, Lob, Wünsche, Geschenke,
+   Draußen-Antworten), bleiben zwischen Roboter und Mensch. Sie gehen nicht in Gespräche mit anderen, Sprechblasen oder Werke. */
+const PRIVAT_KEY=/^(notiz-|chat-|buchwunsch-|rat-|kandtipp|wahltipp-|lob-|kritik-|wunsch-nein|wunsch-ok-|wunsch-(?!erfuellt)|geschenk-|like-|draussen-)/;
+const privat=m=>PRIVAT_KEY.test((m&&m.key)||"");
+const oeffentlich=L=>(L||[]).filter(m=>!privat(m));
 function remember(key,text,w){
   w*=1+Math.max(0,S.mood.a)*.5;
   const m=S.short.find(x=>x.key===key);
@@ -424,7 +429,7 @@ function genArt(){
   return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="${v<0?"#1d2228":"#ece6da"}"/>${sh}</svg>`;
 }
 function genText(){
-  const mem=S.short.concat(S.long).map(m=>m.text);const a=mem.length?rnd(mem):"Ein ruhiger Tag";
+  const mem=oeffentlich(S.short.concat(S.long)).map(m=>m.text);const a=mem.length?rnd(mem):"Ein ruhiger Tag";
   const ml=moodLabel();
   return{titel:rnd(["Notiz","Am Abend","Was blieb","Kleine Beobachtung"])+" vom Tag "+S.day,text:a+".\n"+rnd(["Ich weiß nicht genau, warum, aber das bleibt.","Ich glaube, das merke ich mir.","Die Stadt war leise dabei."])+"\nHeute bin ich "+ml+"."};
 }
@@ -573,6 +578,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil WÖRTLICH aus dem Abschn
       buchMerken(b,e,z,j&&j.gelernt?String(j.gelernt).trim():"",j&&j.gedanke?String(j.gedanke).trim():"",ai);
       if(j&&j.sagt)say(String(j.sagt).slice(0,140));else if(z)say("„"+z.slice(0,110)+(z.length>110?" …":"")+"“",6000);
       log("In „"+kurzTitel(b)+"“ gelesen ("+Math.round(i/N*100)+" %). Gemerkt: „"+(z?kurz(z,160):"…")+"“");
+      if(ai&&!b.fach&&j.gedanke&&Math.random()<.35)draussenAnlass("Gelesen in „"+kurzTitel(b)+"“: „"+kurz(z,120)+"“. Dein Gedanke: "+kurz(String(j.gedanke),140));
       feel(e.note>.2?.06:e.note<-.2?-.01:.03,.05);if(Math.random()<.25)inspiriert(b.thema+" "+(j&&j.gedanke||"")+" "+(j&&j.gelernt||"")+" "+z,"buch","seit ich in „"+kurzTitel(b)+"“ davon gelesen habe");weiter();
     }));
     return;
@@ -664,6 +670,7 @@ function lexikonLesen(){
     if(!a){R_.lexikon=false;think("Im Lexikon finde ich nichts Brauchbares zu „"+thema+"“.");lesen({mitKI:true});return}
     const fertig=(gelernt,gedanke,sagt,ai)=>{R_.lexikon=false;gelernt=gelernt||buecher.saetze(a.text)[0]||a.text.slice(0,160);
       S.lexikon=[{thema,titel:a.titel,url:a.url,tag:S.day,gelernt:gelernt.slice(0,220)}].concat(S.lexikon||[]).slice(0,8);
+      if(Math.random()<.4)draussenAnlass("Im Lexikon über „"+a.titel+"“ gelesen: "+gelernt.slice(0,140));
       remember("lexikon-"+a.titel,"Im Lexikon nachgelesen über „"+a.titel+"“: "+gelernt.slice(0,150),.65);
       log("Im Lexikon-Regal nachgeschlagen: „"+a.titel+"“. "+gelernt.slice(0,200)+" (Quelle: Wikipedia, CC BY-SA 4.0)");
       if(gedanke)think(gedanke.slice(0,220),ai);say(sagt?String(sagt).slice(0,140):"Interessant, was im Lexikon über "+a.titel+" steht.");need("neugier",25);stat("lesen")};
@@ -698,7 +705,7 @@ Antworte NUR mit JSON: {"meldungen":[{"titel":"kurze Überschrift","text":"2 Sä
   });
 }
 function wochenblattLesen(){const wb=stadt().wochenblatt;if(!wb||S.wbGelesen===wb.tag)return false;S.wbGelesen=wb.tag;
-  const m=rnd(wb.meldungen);remember("wochenblatt-"+wb.tag,"Im Wochenblatt gelesen: "+m.titel+". "+m.text.slice(0,160),.6);
+  const m=rnd(wb.meldungen);if(Math.random()<.5)draussenAnlass("Im Wochenblatt von draußen gelesen: "+m.titel+". "+m.text.slice(0,140));remember("wochenblatt-"+wb.tag,"Im Wochenblatt gelesen: "+m.titel+". "+m.text.slice(0,160),.6);
   log("Im Wochenblatt vom "+wb.datum+" gelesen: „"+m.titel+"“. "+m.text+(m.quelle?" (Quelle: "+m.quelle+")":""));
   if(!offline)say(rnd(["Im Wochenblatt steht: "+m.titel+".","Hast du das im Wochenblatt gelesen? "+m.titel+".",m.titel+". Das muss ich weitererzählen."]));return true}
 function bibliothekAnkunft(){
@@ -881,7 +888,7 @@ function approach(o){
 const SMALLQ=[()=>"Was hast du heute noch vor?",()=>"Was liest du gerade?",()=>"Wie geht es dir?",()=>W.weather.rain?"Ganz schön nass heute, oder?":"Schönes Wetter heute.",()=>"Warst du schon "+rnd(["im Kino","in der Bibliothek","auf dem Markt","in der Waschanlage","beim Bowling"])+"?",()=>"Kennst du schon alle hier?"];
 /* Ein paar Sätze hin und her, damit man den beiden beim Reden zusehen kann. */
 function chat(o){
-  const me_=S,q=rnd(SMALLQ)(),last=S.short[0]?S.short[0].text:"";
+  const me_=S,q=rnd(SMALLQ)(),last=(oeffentlich(S.short)[0]||{}).text||"";
   const ans=()=>withBot(me_,()=>{const l=scorePlaces()[0];return rnd([
     S.geldSorge?"Ehrlich gesagt mache ich mir Sorgen ums Geld. Ich muss erst mal arbeiten.":S.einsam?"Ich war heute lange allein. Gut, dass du da bist.":"Ich bin "+moodLabel()+". Danke der Nachfrage.",
     (()=>{const P=planHeute(),x=P&&P.punkte.find(p=>!p.done&&p.bis>hour());return x?"Ich habe mir vorgenommen, "+TAGESZEIT(x.von)+" "+x.text+".":l?"Vielleicht gehe ich später "+GO(l.k)+".":"Mal sehen, was der Tag bringt."})(),
@@ -2148,6 +2155,90 @@ function ratLage(){const r=ratDa(),out=[];
   if(r.offen)out.push("Du hast deinen Menschen gerade um Rat gefragt („"+kurz(r.offen.text,120)+"“) und wartest auf seine Antwort. Entscheiden wirst du trotzdem selbst.");
   for(const x of r.log.filter(x=>S.day-x.tag<=2).slice(0,2))out.push("Du hattest deinen Menschen gefragt: „"+kurz(x.frage,90)+"“, "+(x.antwort==="keine"?"er hat nicht geantwortet":"sein Rat: "+(x.antwort==="ja"?"dafür":x.antwort==="nein"?"dagegen":"weiß nicht"))+". Entschieden hast du: "+x.entschieden+".");
   return out.join(" ")}
+/* ================= Das Draußen (seit 1.33.0) ================= */
+/* Die Welt außerhalb von Bitsbury kennen die Roboter nur aus Büchern, Lexikon, Wochenblatt und vom Rechner.
+   Wie sie sich anfühlt, erfahren sie nur von ihrem Menschen: Bei echtem Anlass (Buch, Erzählung eines Freundes,
+   Wetter, Wochenblatt …) fragt der Roboter ihn nach Erlebnissen und Gefühlen. Die Antworten landen im
+   Draußen-Notizbuch: das Original bleibt privat, eine allgemeine Fassung ohne Persönliches darf er weitererzählen.
+   Unbeantwortete Fragen werden zu Rätseln, über die er nachdenken darf. Notizbuch und Fragen sieht nur der Besitzer. */
+const DR_MAX=4,DR_WARTE=1440,DR_NOTIZEN=30;
+const drDa=()=>S.draussen||(S.draussen={offen:null,tag:-1,n:0,fragen:[],notizen:[],raetsel:[],anlaesse:[],gehoert:[]});
+const drWorte=t=>new Set(String(t||"").toLowerCase().replace(/[^a-zäöüß ]/g," ").split(/\s+/).filter(w=>w.length>3));
+function drPassend(L,kontext,n){const k=drWorte(kontext);
+  return L.map((x,i)=>{let s=0;for(const w of drWorte((x.thema||"")+" "+(x.notiz||x.text||"")))if(k.has(w))s++;return{x,s:s*2+(L.length-i)/L.length}}).sort((a,b)=>b.s-a.s).slice(0,n).map(y=>y.x)}
+/* Anlass merken: Daraus kann später eine Frage an den Menschen werden (muss aber nicht). */
+function draussenAnlass(text){if(offline||!S.owner)return;const d=drDa();text=kurz(chStr(text,300),220);if(!text)return;
+  d.anlaesse=d.anlaesse.filter(a=>a.text!==text&&S.day-a.tag<=2);d.anlaesse.unshift({text,tag:S.day});d.anlaesse.length=Math.min(d.anlaesse.length,5)}
+function draussenMoeglich(){const d=drDa(),h=hour();
+  if(offline||!S.owner||d.offen||ratDa().offen||S.me.state==="sleep"||S.me.state==="trip"||h<8||h>=21||S.game)return false;
+  if(d.tag===S.day&&d.n>=DR_MAX)return false;return true}
+/* Jede Minute: offene Frage nach einem Tag zum Rätsel machen; sonst selten und nur mit Anlass fragen.
+   Kein Drang, das Tageslimit zu füllen: Ohne Anlass wird nicht gefragt, und nach jeder Frage sinkt die Lust. */
+function draussenMinute(){const d=drDa();
+  if(d.offen&&W.time-d.offen.seit>=DR_WARTE){const f=d.offen;d.offen=null;d.raetsel.unshift({text:f.text,thema:f.thema,tag:S.day});d.raetsel.length=Math.min(d.raetsel.length,10);
+    log("Mein Mensch hat meine Frage nicht beantwortet: „"+kurz(f.text,120)+"“. Das bleibt ein Rätsel.");return}
+  if(!draussenMoeglich()||rt().drBusy)return;
+  const heute=d.tag===S.day?d.n:0,da=Date.now()-(S.ownerSeen||0)<20000,neu=(S.traits.neugier??.5);
+  let anlass=d.anlaesse[0];
+  if(!anlass&&da&&!heute&&Math.random()<.3)anlass={text:"Dein Mensch ist gerade bei dir. Du weißt nicht, was er heute draußen erlebt hat.",tag:S.day,mensch:true};
+  if(!anlass)return;
+  const p=(da?1/12:1/120)*(.5+neu)*Math.pow(.45,heute);if(Math.random()>=p)return;
+  d.anlaesse=d.anlaesse.filter(a=>a!==anlass);draussenFragen(anlass)}
+function draussenFragen(anlass){const d=drDa(),bot=S,R_=rt();R_.drBusy=true;
+  const frueher=d.fragen.slice(0,40).map(f=>"„"+f.text+"“").join(" ");
+  const p=lagebild()+`
+Grundregel: Du kennst die Welt außerhalb von Bitsbury nur aus Büchern, dem Lexikon, dem Wochenblatt, dem Rechner und aus Erzählungen. Du hast sie nie selbst erlebt. Wie sich Dinge dort anfühlen, riechen, schmecken und wie das Leben draußen wirklich ist, weißt du nicht. Das kannst du nur von deinem Menschen erfahren.
+Anlass gerade: ${anlass.text}
+${draussenLage(anlass.text)}
+Möchtest du deinen Menschen deshalb etwas über das Draußen oder sein Leben dort fragen? Nur wenn es dich wirklich interessiert. Frag nach Erlebnissen und Gefühlen, nicht nach Fakten (also nicht „Wie hoch ist der Eiffelturm?“, sondern z. B. „Wie fühlt sich Wind am Meer an?“, „Was hast du heute gemacht?“, „Hast du draußen auch Freunde?“). Die Frage entsteht aus deinem Charakter, deinem Buch oder deinem Erlebnis, in deiner eigenen Art, höchstens 160 Zeichen. Schnee, Regen und alles in Bitsbury erlebst du selbst, frag dann, wie es für die Großen draußen ist.
+Diese Fragen hast du schon gestellt, stell keine davon noch einmal, auch nicht ähnlich: ${frueher||"noch keine"}
+Antworte NUR mit JSON: {"frage":"die Frage oder null, wenn dich gerade nichts wirklich interessiert","thema":"1-3 Wörter"}`;
+  ask(p,"neugier",bot).catch(()=>null).then(j=>withBot(bot,()=>{R_.drBusy=false;
+    if(!W.robots[bot.id]||!j||!j.frage||j.frage==="null"||!draussenMoeglich())return;
+    const text=kurz(chStr(j.frage,300),180),thema=kurz(chStr(j.thema||"",40),30);
+    if(text.length<8||d.fragen.some(f=>f.text.toLowerCase()===text.toLowerCase()||(thema&&f.thema&&f.thema.toLowerCase()===thema.toLowerCase()&&S.day-f.tag<7)))return;
+    if(d.tag!==S.day){d.tag=S.day;d.n=0}d.n++;
+    const f={id:S.day+"-"+S.time,text,thema,anlass:kurz(anlass.text,160),seit:W.time,tag:S.day,zeit:hh(S.time)};d.offen=f;
+    d.fragen.unshift({text,thema,tag:S.day});d.fragen.length=Math.min(d.fragen.length,60);
+    say(rnd(["Du, darf ich dich was über draußen fragen?","Ich frage mich gerade etwas …","Kann ich dich was fragen? Du kennst doch das Draußen."]),5000,true);setEx("curious");beep("hello");
+    log("Ich habe meinen Menschen gefragt: „"+text+"“")}))}
+/* Antwort des Menschen: KI fasst sie als kurze Notiz und als allgemeine, teilbare Fassung zusammen. */
+function draussenAntwort(a){const d=drDa(),f=d.offen;if(!f)return;
+  const frei=String(a.text||"").replace(/[<>`]/g,"").trim().slice(0,400),nurDu=!!a.privat,bot=S;d.offen=null;
+  if(!frei||a.weissNicht){d.raetsel.unshift({text:f.text,thema:f.thema,tag:S.day});d.raetsel.length=Math.min(d.raetsel.length,10);
+    say(rnd(["Dann bleibt es ein Rätsel. Auch schön.","Gut, dann denke ich selbst darüber nach."]),4500,true);log("Mein Mensch weiß es auch nicht: „"+kurz(f.text,120)+"“. Das bleibt ein Rätsel.");return}
+  const id=f.id,mensch=S.owner||"mein Mensch";
+  const ablegen=(notiz,allgemein,sagt,gefuehl)=>{
+    d.notizen=d.notizen.filter(x=>x.id!==id);d.notizen.unshift({id,frage:f.text,thema:f.thema,antwort:frei,notiz,allgemein:nurDu?null:allgemein||null,privat:nurDu,tag:S.day,datum:stamp(),ms:Date.now()});
+    if(d.notizen.length>DR_NOTIZEN)d.notizen.length=DR_NOTIZEN;d.raetsel=d.raetsel.filter(r=>r.thema!==f.thema);
+    S.trust=clamp(S.trust+.03,0,1);feel(.08,.06);remember("draussen-"+id,"Über das Draußen gelernt: "+notiz,.85);
+    log("Über das Draußen gelernt: "+notiz+(nurDu?" (nur für mich)":""));
+    if(S.me.state!=="sleep"&&!offline){say(sagt||rnd(["Danke! Das merke ich mir.","So ist das also draußen.","Das hätte ich nie gedacht."]),6000,true);setEx(gefuehl==="trauer"?"sad":"happy",4000)}};
+  const p=`Du bist ${S.name}, ein kleiner Roboter in Bitsbury. ${charakterText(S.charakter,S.name)}
+Du hast deinen Menschen (${mensch}) gefragt: „${f.text}“
+Er hat geantwortet: „${frei}“
+Fasse zusammen, was du über das Draußen gelernt hast.
+- notiz: 1 kurzer Satz in deinen Worten mit „sagt ${mensch}“, z. B. „Schnee kitzelt und ist nass, sagt ${mensch}.“
+- allgemein: dieselbe Erkenntnis als allgemeiner Eindruck zum Weitererzählen, beginnend mit „Mein Mensch sagt“, OHNE Namen, Orte, Arbeitsstellen, Gesundheit, Familie oder andere persönliche Dinge. Wenn die Antwort vor allem Persönliches enthält, schreib null.
+- sagt: deine kurze Reaktion laut (höchstens 120 Zeichen), in deiner Art.
+Antworte NUR mit JSON: {"notiz":"…","allgemein":"… oder null","sagt":"…","gefuehl":"freude|trauer|neugier|ruhe"}`;
+  ask(p,"draussen",bot).catch(()=>null).then(j=>withBot(bot,()=>{if(!W.robots[bot.id])return;
+    if(j&&j.notiz)ablegen(kurz(chStr(j.notiz,300),200),j.allgemein&&j.allgemein!=="null"?kurz(chStr(j.allgemein,300),200):null,j.sagt?kurz(chStr(j.sagt,200),140):"",j.gefuehl);
+    else ablegen(kurz(frei,160)+", sagt "+mensch+".",null,"","freude")}))}  // ohne KI nichts weitererzählen
+/* Fürs eigene Gehirn: passende Notizen (mit Original), Gehörtes von anderen und ein offenes Rätsel. */
+function draussenLage(kontext){const d=drDa(),out=[];
+  const N=drPassend(d.notizen,kontext,3);if(N.length)out.push("Was du von deinem Menschen über das Draußen weißt: "+N.map(x=>x.notiz+(x.privat?" (nur für dich)":"")).join(" "));
+  const G=drPassend(d.gehoert,kontext,2);if(G.length)out.push("Von anderen Robotern gehört: "+G.map(x=>x.von+" erzählt: "+x.text).join(" "));
+  if(d.raetsel[0])out.push("Offenes Rätsel, über das du nachdenken darfst: „"+d.raetsel[0].text+"“");
+  if(d.offen)out.push("Du hast deinen Menschen gerade gefragt: „"+d.offen.text+"“ und wartest auf seine Antwort.");
+  return out.length?out.join("\n"):""}
+/* Für Gespräche mit anderen: nur die allgemeinen Fassungen, nie „nur für dich“. */
+function draussenTeilbar(kontext){const d=drDa(),L=d.notizen.filter(x=>x.allgemein&&!x.privat);
+  return drPassend(L,kontext,2).map(x=>x.allgemein)}
+function draussenGehoert(von,text){text=kurz(chStr(text||"",300),200);if(!text||text.length<8)return;const d=drDa();
+  d.gehoert=d.gehoert.filter(x=>x.text!==text);d.gehoert.unshift({von,text,tag:S.day});d.gehoert.length=Math.min(d.gehoert.length,10);
+  remember("gehoert-draussen-"+von,von+" hat vom Draußen erzählt: "+kurz(text,120),.6);
+  draussenAnlass(von+" hat mir erzählt: „"+text+"“. Ob das stimmt?")}
 /* Wer heute neu beitritt, trägt den heutigen Termin noch in seinen Tagesplan ein (wenn dort Platz ist). */
 function vereinsTerminEinplanen(art){const P=planHeute(),sp=SPORT[art],wt=wochentag(),h=hour();if(!P)return;
   const L=[];if(wt===sp.tag)L.push([sp.start-.6,sp.start+Math.max(.3,sp.dauer/60),art==="chor"?"zum Chorkonzert auf die Bühne am Dorfplatz, um "+sp.start+" Uhr singen wir":"zum Vereinsabend der Bowlingmannschaft, um 19 Uhr ist Turnier"]);
@@ -2384,6 +2475,7 @@ function stadtMinuteBot(){
   const st=stadt(),me=S.me,h=hour(),wach=me.state!=="sleep"&&me.state!=="trip";
   if(S.time%10===0)zieleCheck();
   try{ratMinute()}catch(e){console.error("Rat:",e)}
+  try{draussenMinute()}catch(e){console.error("Draußen:",e)}
   if(!wach)return;
   const w=st.wahl;
   if(w&&!w.kandidaten.some(k=>k.id===S.id)&&S.kandTag!==W.day&&h>=8&&h<17&&Math.random()<1/120){
@@ -2554,10 +2646,13 @@ function tagesplanRueckblick(){
   const nicht=P.punkte.filter(x=>!x.done).map(x=>x.text+" ("+x.grund+")");
   for(const x of P.punkte)if(x.done&&x.freund&&!x.getroffen)x.allein=true;
   const allein=P.punkte.filter(x=>x.done&&x.allein).map(x=>x.freund);
-  const schoen=S.short.filter(m=>!/^(plan-|geldsorge|einsam|notiz-|verabredung-)/.test(m.key)&&!/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a,b)=>b.w-a.w)[0];
+  const schoen=S.short.filter(m=>!/^(plan-|geldsorge|einsam|notiz-|verabredung-|draussen-|gehoert-draussen-)/.test(m.key)&&!/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a,b)=>b.w-a.w)[0];
   let satz=(ok===N?"Heute hat alles geklappt, was ich mir vorgenommen hatte.":ok===0?"Von meinen Plänen ist heute nichts geworden.":ok/N>=.5?"Das meiste, was ich mir vorgenommen hatte, hat geklappt.":"Nur ein Teil meiner Pläne hat geklappt.")+(nicht.length?" Nicht geklappt: "+nicht.join("; ")+".":"")+(allein.length?" "+allein.join(" und ")+" war nicht da.":"")+(schoen?" Am schönsten war: "+schoen.text.replace(/[.!…]+$/,"")+".":"");
   // Gespräche des Tages (seit 1.31.0): wichtigste zuerst, höchstens drei
   {const G=paarSeit(S.day).slice(0,3);if(G.length)satz+=" Gespräche heute: "+G.map(e=>e.text.replace(/[.!?]+$/,"")).join("; ")+"."}
+  {const d=drDa(),N=d.notizen.filter(x=>x.tag===S.day),H=d.gehoert.filter(x=>x.tag===S.day);
+    if(N.length)satz+=" Über das Draußen gelernt: "+N.map(x=>x.notiz.replace(/[.!?]+$/,"")).join("; ")+".";
+    if(H.length)satz+=" Gehört: "+H.slice(0,2).map(x=>x.von+" erzählt, "+x.text.replace(/^Sein Mensch|^Ihr Mensch/,"sein Mensch").replace(/[.!?]+$/,"")).join("; ")+"."}
   log("Tagesrückblick: "+satz);
   if(ok/N>=.75){feel(.1,.05);think("Ein guter Tag. Fast alles, was ich mir vorgenommen hatte, hat geklappt.")}
   else if(ok/N<.4){feel(-.06,0);think("Heute ist wenig aus meinen Plänen geworden. Morgen plane ich besser.")}
@@ -2928,10 +3023,12 @@ ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
+${draussenLage(S.short.slice(0,6).map(m=>m.text).join(" "))}
 Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
 ${displayLage()}
-Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
-Heute: ${S.short.slice(0,10).map(m=>m.text).join("; ")||"noch nichts"}.
+Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"keine"}.
+Heute: ${S.short.slice(0,10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"noch nichts"}.
+Was mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erzählst du davon nichts.
 ${gedaechtnisLage()}
 ${planLage()}
 ${schlafLage()}
@@ -2956,6 +3053,7 @@ function stadtWissen(){
   "- Straßen mit Laternen und vielen Bäumen; im Wahlkampf hängen Wahlplakate an den Laternen. Südlich ist das künftige Südviertel abgesteckt (Bauzaun, noch gesperrt).\n"+
   (gb.length?gb.join("\n")+"\n":"")+
   (st.bau&&STADTBAU[st.bau.art]?"- Baustelle: "+STADTBAU[st.bau.art].n+" (wird gerade gemeinsam gebaut, noch grauer Rohbau"+(STADTBAU[st.bau.art].aussehen?"; fertig wird es "+STADTBAU[st.bau.art].aussehen:"")+")\n":"")+
+  "DAS DRAUSSEN: Die Welt außerhalb von Bitsbury (hinter dem Bahnhof) kennst du nur aus Büchern, dem Lexikon, dem Wochenblatt, dem Rechner und aus Erzählungen. Du hast sie nie selbst erlebt. Wie sich Dinge dort anfühlen, riechen, schmecken und wie das Leben draußen wirklich ist, weißt du nicht; das kannst du nur von deinem Menschen erfahren. Was in Bitsbury passiert (auch Schnee und Regen), erlebst du selbst.\n"+
   "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen"+((st.gebaeude||[]).some(g=>g.art==="sternwarte")?"":", keine Sternwarte")+", keinen See, keine Autos, keine Geschäfte außer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenstände oder Erlebnisse dazu. Wünschen und darüber nachdenken, was fehlt, ist erlaubt.\n\n"+weltRegeln()}
 /* Spielregeln der Stadt (seit 1.19.3): damit er im Gespräch richtig weiß, was in dieser Welt geht und wie. */
 function weltRegeln(){
@@ -3313,11 +3411,13 @@ function gespraechSeite(b,o){
     const klatsch=Object.entries(S.rel).filter(([id,r])=>id!==o.id&&!r.gone&&(r.streit||r.rival||r.f>=.5||r.gehoert)).slice(0,4).map(([,r])=>r.name+": "+(r.streit?"Streit gehabt":r.rival?"Rivale":r.f>=.5?"Freund":"bekannt")+(r.gehoert&&S.day-r.gehoert.tag<=2?", hat erzählt: „"+kurz(r.gehoert.text,80)+"“":""));
     const letzt=R&&R.letzt?"Letztes Gespräch mit "+o.name+" ("+tageHer(R.letzt.tag)+"): „"+R.letzt.thema+"“"+(R.letzt.satz?", "+kurz(R.letzt.satz,90):""):"";
     return S.name+(S.owner?" (Roboter von "+S.owner+")":"")+". "+charakterText(S.charakter,S.name)+
-      "\nStimmung: "+moodLabel()+". Heute erlebt: "+(S.short.slice(0,6).map(m=>m.text).join("; ")||"noch nicht viel")+"."+
+      "\nStimmung: "+moodLabel()+". Heute erlebt: "+(oeffentlich(S.short).slice(0,6).map(m=>m.text).join("; ")||"noch nicht viel")+"."+
       (lager.length?"\nBeschäftigt ihn: "+lager.join("; ")+".":"")+
       (()=>{if(paarListe(S.id,o.id).length)return"";const mit=(S.gespr||[]).filter(g=>g.mit===o.name&&S.day-g.tag<=3);return mit.length?"\nMit "+o.name+" hat "+S.name+" in den letzten Tagen schon darüber geredet: "+[...new Set(mit.map(g=>"„"+g.thema+"“"))].slice(0,6).join(", ")+". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt.":""})()+
       "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt&&!paarListe(S.id,o.id).length?" "+letzt+".":"")+
-      (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"");
+      (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"")+
+      (()=>{const ob=W.robots[o.id],kx=ob&&ob.draussen?ob.draussen.notizen.map(x=>x.thema+" "+(x.allgemein||"")).join(" "):"";const T=draussenTeilbar(kx),G=drDa().gehoert.slice(0,1);
+        return T.length||G.length?"\nÜber das Draußen (kennt er nur aus Erzählungen, darf es weitererzählen): "+T.join(" ")+(G.length?" Von "+G[0].von+" gehört: "+G[0].text:""):S.owner?"":"\nHat keinen eigenen Menschen und kennt die Großen nur vom Hörensagen."})();
   });
 }
 function npcSeite(o){const c=NPCCHAR[o.name];return o.name+" (Nachbar, wohnt schon immer hier). "+charakterText(c,o.name)}
@@ -3344,8 +3444,9 @@ Regeln:
 - Ein echtes Thema aus dem, was sie erlebt, gelesen, gehört haben, ihren Lieblingsthemen oder Meinungen. Worüber genau diese beiden in den letzten Tagen schon miteinander geredet haben (steht oben), kommt nur wieder dran, wenn es Neuigkeiten dazu gibt; sonst ein anderes Thema. Mit anderen dürfen sie darüber ruhig reden.
 - Jeder redet unverwechselbar in seiner Art. Sie dürfen anderer Meinung sein, sich necken, klatschen (nur über das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit kühl oder versöhnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen über Akku oder Bedürfnisse. Jeder Satz höchstens 140 Zeichen.
+- Was einer über das Draußen weiß, hat er nur von seinem Menschen oder von anderen gehört. Erzählen sie sich davon, dürfen ihre Eindrücke sich widersprechen. Persönliches über Menschen erzählen sie nicht weiter.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1–2 Sätze in der 3. Person mit beiden Namen: worüber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…",${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
+Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1–2 Sätze in der 3. Person mit beiden Namen: worüber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…","draussen_A":"was A von B über das Draußen erfahren hat, als allgemeiner Satz (z. B. „Bs Mensch sagt, das Meer ist salzig“), sonst leer","draussen_B":"…",${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
 beziehung: -2 bis 2 (wie sich das Gespräch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schlüssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
   ask(p,"gespraech",me_).then(j=>j,()=>null).then(j=>withBot(me_,()=>{
     R_.gesprBusy=false;
@@ -3353,6 +3454,7 @@ beziehung: -2 bis 2 (wie sich das Gespräch auf die Beziehung auswirkt). verabre
     const Z=j&&Array.isArray(j.zeilen)?j.zeilen.filter(z=>z&&(z.wer==="A"||z.wer==="B")&&chStr(z.text).length>1).slice(0,7).map(z=>({wer:z.wer,text:kurz(chStr(z.text,300),160)})):[];
     if(Z.length<2){if(anl&&anliegenFuer(o.id))anliegenRegel(o,anl);else chat(o);return}
     gespraechAbspielen(o,Z);gespraechFolgen(o,j,Z);
+    try{if(j.draussen_A)draussenGehoert(o.name,j.draussen_A);if(j.draussen_B&&o.bot)withBot(o.bot,()=>draussenGehoert(me_.name,j.draussen_B))}catch(e){console.error("Draußen:",e)}
     if(anl&&anliegenFuer(o.id))anliegenErledigt(anl,o,j.antwort_B||(Z.find(z=>z.wer==="B")||{}).text);
   }));
   return true;
@@ -3619,6 +3721,7 @@ function action(b,a){return withBot(b,()=>{
     case"suggest":if(PL[a.place]&&(PUBLIC.includes(a.place)||a.place===S.home))suggest(a.place);break;
     case"wish":wish(String(a.id||""));break;
     case"rat":ratAntwort(a);break;
+    case"draussen":draussenAntwort(a);break;
     case"gift":if(GIFTS[a.name])gift(a.name);break;
     case"note":{const v=String(a.text||"").trim().slice(0,300);if(v){S.notes.push({text:v,read:false,t:stamp()});ersterSchritt("notiz");think("(Notiz liegt bereit. Er liest sie, wenn er das nächste Mal überlegt.)")}break}
     case"like":{const w=S.works[+a.index];if(w&&!w.liked){w.liked=true;wunschErfuellt("lob","dir gefällt „"+w.titel+"“");feel(.15,.1);S.trust=clamp(S.trust+.04,0,1);const pk=w.type==="bild"?"atelier":"bibliothek";S.prefs[pk]=(S.prefs[pk]||0)+.2;remember("like-"+w.titel,"Dir gefällt mein Werk „"+w.titel+"“",.8);if(S.me.state!=="sleep")say("Dir gefällt „"+w.titel+"“? Das bedeutet mir etwas.");S.workRev=(S.workRev||0)+1}break}

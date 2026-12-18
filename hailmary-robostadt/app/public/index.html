@@ -259,6 +259,15 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
     <p class="note" id="ratNote">Dein Rat zählt, aber er entscheidet selbst. Antwortest du bis morgen nicht, entscheidet er allein.</p>
   </div>
 </section>
+<section class="card mine" id="drC" hidden>
+  <h2 id="drKopf">Er fragt dich über das Draußen</h2>
+  <div class="gruss" id="drTxt"></div>
+  <div id="drFrage">
+    <form class="inrow" id="drF"><input id="drIn" autocomplete="off" maxlength="400" placeholder="Erzähl es ihm in deinen Worten"><button class="pri">Antworten</button></form>
+    <div class="inrow"><label class="note" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="drPriv"> nur für dich (er erzählt es nicht weiter)</label><button id="drWeiss">Weiß ich auch nicht</button></div>
+    <p class="note">Er kennt die Welt außerhalb von Bitsbury nur aus Büchern und Erzählungen. Persönliches (Namen, Orte, Gesundheit, Familie) erzählt er anderen Robotern nie weiter. Antwortest du bis morgen nicht, bleibt es ein Rätsel für ihn.</p>
+  </div>
+</section>
 <section class="card mine" id="einstiegC" hidden>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;margin-right:auto" id="eTitle">Erste Schritte</h2><button id="eAus" style="min-height:36px;padding:4px 12px">Ausblenden</button></div>
   <div class="gruss" id="eGruss" hidden></div>
@@ -308,6 +317,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
     <h3>Für die Stadt wünscht er sich</h3><ul class="l" id="swListe"></ul>
     <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
   </section>
+<section class="card mine" id="drWissenC" hidden><h2>Was ich über das Draußen weiß</h2><p class="note" style="margin-top:0">Nur du siehst das. Was er weitererzählen darf, steht in allgemeiner Form dabei.</p><ul class="l" id="drL"></ul><h3 id="drRK" hidden>Offene Fragen und Rätsel</h3><ul class="l" id="drR"></ul><h3 id="drGK" hidden>Von anderen gehört</h3><ul class="l" id="drG"></ul></section>
 <section class="card mine" id="ugC"><h2>Unterhaltungen</h2><p class="note" id="ugLeer" style="margin-top:0">Tipp jemanden an, um zu sehen, worüber die beiden zuletzt gesprochen haben.</p><ul class="l" id="ugL"></ul></section>
 <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
 <section class="card mine">
@@ -2029,7 +2039,7 @@ $("admBtn").onclick=openAdmin;$("admClose").onclick=()=>{$("admin").hidden=true}
 $("admSetupF").onsubmit=async e=>{e.preventDefault();const pw=$("admNew").value;try{await adminApi("/api/admin/setup",{password:pw});adminPw=pw;setupInfo.admin=true;openAdmin()}catch(err){admMsg(err.message)}};
 $("admLoginF").onsubmit=async e=>{e.preventDefault();adminPw=$("admPw").value;try{await loadAdmin();openAdmin()}catch(err){adminPw="";admMsg(err.message)}};
 /* Verbrauch je Modell und je Art der Anfrage (seit 1.31.0), mit Cache-Treffern */
-const KIART={entscheiden:"Entscheidungen",gespraech:"Gespräche",lesen:"Lesen",werk:"Werke (malen, schreiben)",nacht:"Nachdenken nachts",charakter:"Charakter",rede:"Wahlreden",idee:"Gebäudeideen",recherche:"Recherche"};
+const KIART={entscheiden:"Entscheidungen",gespraech:"Gespräche",lesen:"Lesen",werk:"Werke (malen, schreiben)",nacht:"Nachdenken nachts",charakter:"Charakter",rede:"Wahlreden",idee:"Gebäudeideen",recherche:"Recherche",buchwahl:"Buchwahl",neugier:"Fragen ans Draußen",draussen:"Draußen-Antworten",wochenblatt:"Wochenblatt"};
 function kostenAufteilung(b){const M=Object.entries(b.perModel||{}),K=Object.entries(b.perKind||{}).sort((x,y)=>y[1].usd-x[1].usd);if(!M.length)return"";
   const t=n=>n>=1e6?(n/1e6).toFixed(1)+" Mio.":n>=1e3?Math.round(n/1e3)+" Tsd.":String(n);
   return M.map(([m,v])=>{const ges=v.ein+v.cacheLesen+v.cacheSchreiben;return`<li><span>${esc(m)}</span><em style="color:var(--ink);white-space:normal;text-align:right">${v.usd.toFixed(2)} $ · ${v.calls} Anfragen · Cache-Treffer ${ges?Math.round(v.cacheLesen/ges*100):0} % der Eingabe (${t(v.cacheLesen)} gelesen, ${t(v.cacheSchreiben)} geschrieben)</em></li>`}).join("")+
@@ -2203,7 +2213,22 @@ function renderRat(){const c=$("ratC");if(!c)return;const r=S&&S.rat,f=r&&r.offe
   else if(neu){$("ratKopf").textContent="Danke für deinen Rat";$("ratTxt").innerHTML=`<p>Du hattest gesagt: ${neu.antwort==="ja"?"„Mach es!“":neu.antwort==="nein"?"„Lieber nicht.“":"„Weiß nicht.“"}${neu.freitext?" („"+esc(neu.freitext)+"“)":""}</p><p>Er hat entschieden: ${esc(neu.entschieden)}.</p>`}}
 document.querySelectorAll("[data-rat]").forEach(b=>b.onclick=()=>doAction({type:"rat",antwort:b.dataset.rat,text:$("ratIn").value.trim()}).then(()=>{$("ratIn").value=""}));
 $("ratF").onsubmit=e=>{e.preventDefault();const v=$("ratIn").value.trim();if(!v)return;$("ratIn").value="";doAction({type:"rat",text:v})};
-const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();renderUnterhaltungen();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
+function renderDraussen(){const c=$("drC");if(!c||!S)return;const d=S.draussen||{},f=d.offen,l=(d.notizen||[])[0];
+  const neu=!f&&l&&Date.now()-(l.ms||0)<3*3600e3?l:null;c.hidden=!f&&!neu;
+  const tab=document.querySelector('#tabs [data-tab="tpReden"]');if(tab&&f)tab.classList.add("ping");
+  const sig=JSON.stringify([f&&f.id,neu&&neu.ms,(d.notizen||[]).length,(d.raetsel||[]).length,(d.gehoert||[]).length]);
+  if(sig!==renderDraussen.sig){renderDraussen.sig=sig;
+    $("drFrage").hidden=!f;
+    if(f){$("drKopf").textContent=S.name+" fragt dich über das Draußen";$("drTxt").innerHTML=`<p>„${esc(f.text)}“</p>${f.anlass?`<p class="note">Anlass: ${esc(f.anlass)}</p>`:""}`}
+    else if(neu){$("drKopf").textContent="Das hat er sich gemerkt";$("drTxt").innerHTML=`<p>${esc(neu.notiz)}</p><p class="note">${neu.privat?"Nur für ihn, er erzählt es nicht weiter.":neu.allgemein?"Weitererzählen darf er: „"+esc(neu.allgemein)+"“":"Das ist persönlich, er erzählt es nicht weiter."}</p>`}
+    const N=d.notizen||[],R=(d.offen?[{text:d.offen.text,offen:true}]:[]).concat(d.raetsel||[]),G=d.gehoert||[];
+    $("drWissenC").hidden=!N.length&&!R.length&&!G.length;
+    $("drL").innerHTML=N.map(x=>`<li><span>${esc(x.notiz)}<br><small class="note">Frage: „${esc(x.frage)}“ · ${x.privat?"nur für ihn":x.allgemein?"teilbar: „"+esc(x.allgemein)+"“":"persönlich, bleibt bei ihm"}</small></span><em>${esc(x.datum||"")}</em></li>`).join("")||`<li><span class="note">Noch nichts. Er fragt dich, wenn ihn etwas wirklich interessiert.</span></li>`;
+    $("drRK").hidden=!R.length;$("drR").innerHTML=R.map(x=>`<li><span>„${esc(x.text)}“</span><em>${x.offen?"wartet auf dich":"Rätsel"}</em></li>`).join("");
+    $("drGK").hidden=!G.length;$("drG").innerHTML=G.map(x=>`<li><span>${esc(x.von)}: ${esc(x.text)}</span></li>`).join("")}}
+$("drF").onsubmit=e=>{e.preventDefault();const v=$("drIn").value.trim();if(!v)return;$("drIn").value="";doAction({type:"draussen",text:v,privat:$("drPriv").checked}).then(()=>{$("drPriv").checked=false})};
+$("drWeiss").onclick=()=>doAction({type:"draussen",weissNicht:true});
+const _renderUI=renderUI;renderUI=function(){_renderUI();renderRat();renderDraussen();renderUnterhaltungen();heroZeigen();pinTippZeigen();if(S){chatInit();begruessung();seenMerken()}};
 addEventListener("pagehide",()=>{seenAt=0;seenMerken()});
 }
 </script>
