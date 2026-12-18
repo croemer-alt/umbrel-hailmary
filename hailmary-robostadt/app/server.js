@@ -44069,7 +44069,7 @@ var require_sim = __commonJS({
       for (const k of PUBLIC.concat([S.home])) {
         const p = PL[k];
         if (!isOpen(k, h) || !isOpen(k, Math.min(23.99, h + 0.5))) continue;
-        const afford = S.coins >= (p.cost || 0) || k === "bowling" && vereinsAbendFrei("bowling", S.id) || jobMoeglich(k) && (S.geldSorge || !!(planPunkt(k, h) || {}).job);
+        const afford = S.coins >= (p.cost || 0) || sportFrei(k) || jobMoeglich(k) && (S.geldSorge || !!(planPunkt(k, h) || {}).job);
         let s = 0;
         for (const q in p.fill) {
           s += p.fill[q] / 30 * Math.pow((100 - n[q]) / 100, 2) * 100;
@@ -44091,6 +44091,7 @@ var require_sim = __commonJS({
         if (k === "kino") s *= 0.7 + t.neugier * 0.6;
         if (k === "bibliothek") s *= 0.6 + t.neugier * 0.8;
         if (k === "bowling") s *= 0.35 + sportVon("bowling").lust * 1.3;
+        if (k === "s_abendcafe" && sportDa("darts")) s *= 0.75 + sportVon("darts").lust * 0.6;
         for (const art in SPORT) if (k === SPORT[art].ort && vereinsTermin(art, S.id)) {
           const job = (planHeute() || { punkte: [] }).punkte.some((x) => !x.done && x.job && h >= x.von - 0.25 && h < x.bis);
           s += termin(art).typ === "probe" && (job || S.geldSorge && S.job) ? 20 : 95;
@@ -44256,7 +44257,7 @@ var require_sim = __commonJS({
           return;
         }
       }
-      if (p.cost && !(k === "bowling" && vereinsAbendFrei("bowling", S.id))) {
+      if (p.cost && !sportFrei(k)) {
         if (S.coins < p.cost) {
           say("Nicht genug M\xFCnzen.");
           feel(-0.02, 0);
@@ -44431,6 +44432,21 @@ var require_sim = __commonJS({
         }
       }
       if (k === "bowling") vereinPruefen("bowling");
+      if (k === "s_abendcafe" && sportDa("darts")) {
+        const x = sportVon("darts");
+        if (Math.random() < 0.25 + x.lust * 0.6) {
+          sportUeben("darts", istMitglied("darts", S.id) ? 1.3 : 1);
+          if (Math.random() < 5e-3 + x.k * 15e-4) {
+            sportLust("darts", 0.03);
+            feel(0.15, 0.3);
+            setEx("excited");
+            say("Hundertachtzig!", 4e3);
+            remember("180", "Im Rusty Cog eine 180 geworfen", 0.7);
+            log("Im Rusty Cog habe ich eine 180 geworfen: dreimal die Triple-20!");
+          } else maybeMem("darts", "Im Rusty Cog Darts ge\xFCbt", 0.3);
+        }
+        vereinPruefen("darts");
+      }
       if (S.wish && S.wish.place === k && !S.wish.type) {
         wishDone();
       }
@@ -45487,27 +45503,29 @@ Antworte NUR mit JSON: {"titel":"kurzer Titel","svg":"<svg \u2026>\u2026</svg>",
         maybeMem("treffen-" + o.id, o.name + " getroffen (" + PN(S.me.place) + ")", 0.4);
       }
       let gain = 0.1 * (0.5 + t.gesellig);
-      if (S.me.place === "bowling") {
-        const ich = sportVon("bowling"), er = o.npc ? npcSport(o.ag, "bowling") : o.bot ? withBot(o.bot, () => sportVon("bowling")) : { k: 10 };
+      const duell = S.me.place === "bowling" ? "bowling" : S.me.place === "s_abendcafe" && sportDa("darts") && whour() >= 16 ? "darts" : null;
+      if (duell) {
+        const ich = sportVon(duell), er = o.npc ? npcSport(o.ag, duell) : o.bot ? withBot(o.bot, () => sportVon(duell)) : { k: 10 };
         const win = Math.random() < clamp(0.5 + (ich.k + sportForm() - er.k) / 140 + (t.mut - 0.5) * 0.1, 0.15, 0.85);
-        sportUeben("bowling", 0.8);
-        sportLust("bowling", (win ? 0.04 : -0.025) + (R.f >= 0.5 ? 0.02 : 0));
-        if (o.bot) withBot(o.bot, () => sportUeben("bowling", 0.8));
+        sportUeben(duell, 0.8);
+        sportLust(duell, (win ? 0.04 : -0.025) + (R.f >= 0.5 ? 0.02 : 0));
+        if (o.bot) withBot(o.bot, () => sportUeben(duell, 0.8));
+        if (duell === "darts") log("Eine Partie Darts gegen " + o.name + " im Rusty Cog: " + (win ? "gewonnen." : "verloren."));
         if (win) {
           R.wins++;
           feel(0.15, 0.25);
-          b += " Ich habe gewonnen.";
+          b += duell === "darts" ? " Ich habe beim Darts gewonnen." : " Ich habe gewonnen.";
           setEx("excited");
         } else {
           R.losses++;
           feel(-0.03, 0.15);
-          b += " Ich habe verloren.";
+          b += duell === "darts" ? " Ich habe beim Darts verloren." : " Ich habe verloren.";
           setEx("sad");
           gain *= 0.4;
         }
         if (R.losses >= 3 && R.losses > R.wins + 1 && !R.rival) {
           R.rival = true;
-          remember("rivale-" + o.id, o.name + " ist mein Rivale beim Bowling", 0.8);
+          remember("rivale-" + o.id, o.name + " ist mein Rivale beim " + SPORT[duell].n, 0.8);
           log(o.name + " ist jetzt mein Rivale.");
         }
       } else {
@@ -47646,6 +47664,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         start: 19,
         dauer: 10,
         auftritt: "Turnier",
+        abend: "Bowling-Abend",
+        turnier: "Bowling-Turnier",
         training: "t\xE4glich w\xE4hrend der \xD6ffnungszeit, im Vereinsshirt",
         talent: (t) => 0.6 + t.verspielt * 0.6 + t.mut * 0.2,
         lust: (t) => 0.2 + t.verspielt * 0.5 + t.gesellig * 0.15,
@@ -47672,15 +47692,39 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         lust: (t) => 0.15 + t.gesellig * 0.45 + t.ruhig * 0.25,
         startK: () => rr2(0, 6),
         minK: 0
+      },
+      /* Darts (seit 1.35.0): im Rusty Cog, sobald es gebaut ist. Üben jeden Abend, allein oder gegeneinander; Turnier dienstags 20 Uhr, 501 Double Out. */
+      darts: {
+        n: "Darts",
+        ort: "s_abendcafe",
+        wo: "im Rusty Cog",
+        verein: "Dartmannschaft",
+        akk: "die Dartmannschaft",
+        dat: "der Dartmannschaft",
+        gen: "der Dartmannschaft",
+        typ: "turnier",
+        tag: "Dienstag",
+        start: 20,
+        dauer: 10,
+        auftritt: "Turnier",
+        abend: "Darts-Abend",
+        turnier: "Darts-Turnier",
+        training: "jeden Abend im Rusty Cog, im Vereinsshirt",
+        talent: (t) => 0.6 + t.ruhig * 0.5 + t.mut * 0.3,
+        lust: (t) => 0.15 + t.gesellig * 0.45 + t.mut * 0.2,
+        startK: (v) => Math.min(25, rr2(0, 5) + v * 0.8),
+        minK: 2,
+        da: () => !!PL.s_abendcafe
       }
     };
+    var sportDa = (art) => !SPORT[art].da || SPORT[art].da();
     var STUFEN = [[0, "Anf\xE4nger"], [15, "Ge\xFCbt"], [35, "K\xF6nner"], [60, "Meister"], [85, "Legende"]];
     var stufeVon = (k) => {
       let i = 0;
       for (let j = 0; j < STUFEN.length; j++) if (k >= STUFEN[j][0]) i = j;
       return i;
     };
-    var NPCSPORT = { bowling: { Kiko: { k: 12, lust: 0.7 }, Bolzen: { k: 18, lust: 0.8 }, Summ: { k: 6, lust: 0.25 } }, chor: { Kiko: { k: 16, lust: 0.7 }, Bolzen: { k: 6, lust: 0.2 }, Summ: { k: 32, lust: 0.85 } } };
+    var NPCSPORT = { bowling: { Kiko: { k: 12, lust: 0.7 }, Bolzen: { k: 18, lust: 0.8 }, Summ: { k: 6, lust: 0.25 } }, chor: { Kiko: { k: 16, lust: 0.7 }, Bolzen: { k: 6, lust: 0.2 }, Summ: { k: 32, lust: 0.85 } }, darts: { Kiko: { k: 10, lust: 0.55 }, Bolzen: { k: 14, lust: 0.7 }, Summ: { k: 4, lust: 0.2 } } };
     var WOTAG = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long" });
     var wochentag = () => WOTAG.format(/* @__PURE__ */ new Date());
     var LIEDTITEL = { stille: "Stille Nacht", freude: "Freude, sch\xF6ner G\xF6tterfunken", jakob: "Bruder Jakob (Kanon)" };
@@ -47792,7 +47836,22 @@ Antworte NUR mit JSON: {"rede":"..."}`;
     var BEITRITT2 = 0.75;
     var beiVerein = (a) => ("bei " + SPORT[a].dat).replace("bei dem ", "beim ");
     function vereinPruefen(art, sofort, rat) {
-      const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id), zahl = vereinsZahl(S.id);
+      if (!sportDa(art)) return;
+      const s = SPORT[art], x = sportVon(art), v = verein(art), drin = istMitglied(art, S.id);
+      let zahl = vereinsZahl(S.id), gewechselt = false;
+      if (!drin && zahl >= 2 && !rat && x.k >= s.minK && x.lust >= BEITRITT1 && S.day - (S.vereinWechsel == null ? -99 : S.vereinWechsel) >= 7) {
+        const alt = Object.keys(SPORT).filter((a) => istMitglied(a, S.id)).sort((a, b) => sportVon(a).lust - sportVon(b).lust)[0], va = alt && verein(alt);
+        if (va && x.lust >= sportVon(alt).lust + 0.15 && va.mitglieder.filter((m) => !m.npc).length > 3 && (sofort || Math.random() < 0.35)) {
+          va.mitglieder = va.mitglieder.filter((m) => m.id !== S.id);
+          S.vereinWechsel = S.day;
+          zahl = vereinsZahl(S.id);
+          const vonZu = (w, d) => w === "von" ? d.replace(/^dem /, "vom ") : d.replace(/^dem /, "zum ").replace(/^der /, "zur ");
+          chronik(S.name + " wechselt " + vonZu("von", SPORT[alt].dat) + " " + vonZu("zu", s.dat) + ".");
+          log("Ich habe mich f\xFCr " + s.akk + " entschieden und bin daf\xFCr aus " + SPORT[alt].dat + " ausgetreten.");
+          remember("verein-wechsel-" + art, vonZu("von", SPORT[alt].dat).replace(/^v/, "V") + " " + vonZu("zu", s.dat) + " gewechselt", 0.7);
+          sofort = gewechselt = true;
+        }
+      }
       if (drin && zahl >= 2 && x.lust < BEITRITT2 && v.mitglieder.filter((m) => !m.npc).length > 3) {
         const ander = Object.keys(SPORT).find((a) => a !== art && istMitglied(a, S.id));
         if (ander && sportVon(ander).lust >= x.lust) {
@@ -47805,7 +47864,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
       const klein = !!v && v.mitglieder.filter((m) => !m.npc).length < 3, grenze = klein ? zahl ? 0.6 : 0.5 : zahl ? BEITRITT2 : BEITRITT1;
       const lieber = !zahl && !klein && Object.keys(SPORT).some((a) => a !== art && !istMitglied(a, S.id) && sportVon(a).lust > x.lust && sportVon(a).lust >= BEITRITT1 && sportVon(a).k >= SPORT[a].minK);
-      if (!drin && (rat || !lieber && x.k >= s.minK && x.lust >= grenze) && zahl < 2 && (sofort || Math.random() < 0.35)) {
+      if (!drin && (rat || gewechselt || !lieber && x.k >= s.minK && x.lust >= grenze) && zahl < 2 && (sofort || Math.random() < 0.35)) {
         const st = stadt();
         st.vereine = st.vereine || {};
         if (!v) {
@@ -48221,6 +48280,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       }
     }
     function termin(art) {
+      if (!sportDa(art)) return null;
       const s = SPORT[art], h = whour(), wt = wochentag(), L = [];
       if (wt === s.tag) L.push({ typ: "auftritt", start: s.start, dauer: s.dauer, vor: 0.75 });
       for (const [t, st] of s.proben || []) if (wt === t) L.push({ typ: "probe", start: st, dauer: s.probeDauer, vor: 0.3 });
@@ -48239,6 +48299,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       return !!(t && t.typ === "auftritt");
     };
     var vereinsAbendFrei = (art, id) => istMitglied(art, id) && abendFenster(art);
+    var sportFrei = (k) => Object.keys(SPORT).some((a) => SPORT[a].ort === k && SPORT[a].typ === "turnier" && vereinsAbendFrei(a, S.id));
     function trikotVon(id, ag) {
       if (!ag || ag.state !== "at") return null;
       for (const art in SPORT) {
@@ -48288,6 +48349,60 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
         }
         a.pose = null;
       }
+    }
+    var DARTRING = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+    function dartZiel(rest) {
+      if (rest === 50) return { m: 2, z: 25 };
+      if (rest <= 40 && rest % 2 === 0) return { m: 2, z: rest / 2 };
+      if (rest <= 40) return { m: 1, z: 1 };
+      if (rest <= 60) return { m: 1, z: rest - 40 };
+      if (rest <= 100 && rest - 60 <= 40 && (rest - 60) % 2 === 0) return { m: 3, z: 20 };
+      if (rest <= 98 && rest - 57 <= 40 && (rest - 57) % 2 === 0) return { m: 3, z: 19 };
+      return { m: 3, z: 20 };
+    }
+    function dartWurf(ziel, q) {
+      const r = Math.random();
+      if (ziel.z === 25) {
+        if (r < 0.08 + 0.3 * q) return { m: 2, z: 25 };
+        if (r < 0.35 + 0.35 * q) return { m: 1, z: 25 };
+        return { m: 1, z: rnd(DARTRING) };
+      }
+      const hit = ziel.m === 3 ? 0.05 + 0.38 * q : ziel.m === 2 ? 0.08 + 0.37 * q : 0.72 + 0.25 * q;
+      if (r < hit) return { ...ziel };
+      const r2 = Math.random();
+      if (ziel.m === 2 && r2 < 0.4) return { m: 0, z: 0 };
+      if (r2 < 0.6) return { m: 1, z: ziel.z };
+      const i = DARTRING.indexOf(ziel.z);
+      return { m: Math.random() < 0.12 ? 3 : 1, z: DARTRING[(i + (Math.random() < 0.5 ? 1 : 19)) % 20] };
+    }
+    var dartFeld = (w) => !w.m ? "daneben" : w.z === 25 ? w.m === 2 ? "Bull" : "25" : (w.m === 3 ? "T" : w.m === 2 ? "D" : "") + w.z;
+    function dartsSpiel(spieler) {
+      const rest = spieler.map(() => 501), zuege = [];
+      let sieger = -1;
+      for (let runde = 0; runde < 24 && sieger < 0; runde++) for (let i = 0; i < spieler.length && sieger < 0; i++) {
+        const q = clamp(spieler[i].staerke, 0, 100) / 100, start = rest[i], pf = [];
+        let r = start, bust = false;
+        for (let d = 0; d < 3; d++) {
+          const w = dartWurf(dartZiel(r), q), p = w.m * w.z, neu = r - p;
+          pf.push({ f: dartFeld(w), p });
+          if (neu < 0 || neu === 1 || neu === 0 && w.m !== 2) {
+            bust = true;
+            r = start;
+            break;
+          }
+          r = neu;
+          if (!r) {
+            sieger = i;
+            break;
+          }
+        }
+        rest[i] = r;
+        zuege.push({ r: runde, i, pf, rest: r, bust, aus: !r });
+      }
+      return spieler.map((p, i) => {
+        const z = zuege.filter((t) => t.i === i), last2 = z[z.length - 1];
+        return { rest: rest[i], darts: z.reduce((a, t) => a + t.pf.length, 0), finish: i === sieger && last2 ? last2.pf[last2.pf.length - 1].f : null, total: i === sieger ? 501 : 501 - rest[i] };
+      }).map((x, i) => ({ ...x, zuege }));
     }
     function bowlingSpiel(staerke) {
       const q = clamp(staerke, 0, 100) / 100;
@@ -48341,11 +48456,21 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
         return;
       }
       if (art === "chor") return konzertStart(da);
-      const spieler = da.slice(0, 6).map((m) => {
+      let spieler;
+      if (art === "darts") {
+        const tn = da.slice(0, 6).map((m) => {
+          const x = koennenVon(m, art), form = m.npc ? rr2(-6, 6) : withBot(W.robots[m.id], sportForm);
+          return { id: m.id, name: m.name, npc: !!m.npc, k: Math.round(x.k), staerke: x.k + form };
+        });
+        const erg = dartsSpiel(tn);
+        spieler = tn.map((p, i) => ({ id: p.id, name: p.name, npc: p.npc, k: p.k, rest: erg[i].rest, darts: erg[i].darts, finish: erg[i].finish, total: erg[i].total }));
+        spieler.zuege = erg[0].zuege;
+      } else spieler = da.slice(0, 6).map((m) => {
         const x = koennenVon(m, art), form = m.npc ? rr2(-6, 6) : withBot(W.robots[m.id], sportForm);
         return { id: m.id, name: m.name, npc: !!m.npc, k: Math.round(x.k), ...bowlingSpiel(x.k + form) };
       });
       st.sportLive = { art, phase: "live", startMin: W.time, startMs: Date.now(), dauer: s.dauer, spieler, datum: datumIn(0) };
+      if (spieler.zuege) st.sportLive.zuege = spieler.zuege;
       chronik("Vereinsabend " + s.gen + ": Das Turnier beginnt mit " + spieler.map((p) => p.name).join(", ") + ". Live auf dem Bildschirm am Rathaus.");
       for (const p of spieler) if (!p.npc) withBot(W.robots[p.id], () => {
         log("Das Turnier " + s.gen + " beginnt. Ich spiele gegen " + spieler.filter((q) => q.id !== p.id).map((q) => q.name).join(", ") + ".");
@@ -48358,10 +48483,11 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       L.phase = "ende";
       L.endeMin = W.time;
       const rang = L.spieler.slice().sort((a, b) => b.total - a.total), sieger = rang[0];
-      L.sieger = { id: sieger.id, name: sieger.name, total: sieger.total, npc: sieger.npc };
-      chronik("Turnier " + s.gen + ": " + sieger.name + " gewinnt mit " + sieger.total + " Punkten (" + rang.slice(1).map((p) => p.name + ": " + p.total).join(", ") + ").");
+      L.sieger = { id: sieger.id, name: sieger.name, total: sieger.total, npc: sieger.npc, finish: sieger.finish || null, rest: sieger.rest };
+      const D = L.art === "darts", erg = (p) => D ? p.rest === 0 ? "ausgecheckt mit " + p.finish : "Rest " + p.rest : p.total + " Punkte";
+      chronik("Turnier " + s.gen + ": " + sieger.name + " gewinnt" + (D ? sieger.rest === 0 ? ", checkt mit " + sieger.finish + " aus" : " mit dem kleinsten Rest (" + sieger.rest + ")" : " mit " + sieger.total + " Punkten") + " (" + rang.slice(1).map((p) => p.name + ": " + (D ? "Rest " + p.rest : p.total)).join(", ") + ").");
       if (v) {
-        v.spiele.unshift({ tag: W.day, datum: L.datum, sieger: sieger.name, liste: rang.map((p) => ({ name: p.name, total: p.total })) });
+        v.spiele.unshift({ tag: W.day, datum: L.datum, sieger: sieger.name, liste: rang.map((p) => ({ name: p.name, total: p.total, rest: p.rest })) });
         v.spiele = v.spiele.slice(0, 8);
       }
       rang.forEach((p, i) => {
@@ -48387,17 +48513,17 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
             feel(0.3, 0.3);
             setEx("excited", 6e3);
             sportLust(L.art, 0.08);
-            remember("turnier-" + W.day, "Das Turnier " + s.gen + " gewonnen (" + p.total + " Punkte)", 1.1);
-            log("Ich habe das Turnier " + s.gen + " gewonnen, mit " + p.total + " Punkten!");
-            stolzSetzen("das Turnier " + s.gen + " gewonnen", "Ich habe das Bowling-Turnier gewonnen!");
+            remember("turnier-" + W.day, "Das Turnier " + s.gen + " gewonnen (" + erg(p) + ")", 1.1);
+            log("Ich habe das Turnier " + s.gen + " gewonnen, " + (D ? erg(p) : "mit " + p.total + " Punkten") + "!");
+            stolzSetzen("das Turnier " + s.gen + " gewonnen", "Ich habe das " + s.turnier + " gewonnen!");
             addSticker("pokal", "Pokal f\xFCr den ersten Turniersieg");
-            if (!offline) say("Gewonnen! " + p.total + " Punkte!", 6e3);
+            if (!offline) say(D ? "Gewonnen! " + (p.finish ? "Raus mit " + p.finish + "!" : "") : "Gewonnen! " + p.total + " Punkte!", 6e3);
           } else {
             x.serie = (x.serie || 0) + 1;
             feel(-0.012, 0.12);
             sportLust(L.art, x.serie >= 3 ? -0.06 : -0.02);
-            remember("turnier-" + W.day, "Beim Turnier " + s.gen + " Platz " + (i + 1) + " (" + p.total + " Punkte), gewonnen hat " + sieger.name, 0.7);
-            log("Turnier " + s.gen + ": Platz " + (i + 1) + " mit " + p.total + " Punkten. Gewonnen hat " + sieger.name + ".");
+            remember("turnier-" + W.day, "Beim Turnier " + s.gen + " Platz " + (i + 1) + " (" + erg(p) + "), gewonnen hat " + sieger.name, 0.7);
+            log("Turnier " + s.gen + ": Platz " + (i + 1) + " (" + erg(p) + "). Gewonnen hat " + sieger.name + ".");
             const R = S.rel[sieger.id];
             if (!offline) say(R && R.f >= 0.5 ? "Gl\xFCckwunsch, " + sieger.name + "! N\xE4chstes Mal ich." : rnd(["N\xE4chstes Mal klappt es.", "Ich muss mehr \xFCben.", "Knapp daneben ist auch vorbei."]), 4500);
           }
@@ -48564,7 +48690,9 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
     }
     function sportLage() {
       const out = [], L = stadt().sportLive;
+      if (sportDa("darts")) out.push("Im Rusty Cog kann man abends Darts spielen (501: von 501 herunter auf genau 0, der letzte Pfeil muss ein Doppelfeld treffen), allein zum \xDCben oder gegeneinander.");
       for (const art in SPORT) {
+        if (!sportDa(art)) continue;
         const s = SPORT[art], v = verein(art), x = sportVon(art);
         out.push(s.n + ": du bist \u201E" + STUFEN[stufeVon(x.k)][1] + "\u201C (wird durch \xDCben besser, l\xE4sst ohne \xDCben nach), Lust darauf: " + (x.lust >= 0.65 ? "gro\xDF" : x.lust >= 0.4 ? "mittel" : "wenig") + ".");
         if (v) {
@@ -48578,7 +48706,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       }
       const c = chorPos(S.id);
       if (c) out.push(c.rolle === "dirigent" ? "Du dirigierst gerade den Chor auf der B\xFChne." : "Du stehst gerade mit dem Chor auf der B\xFChne und singst.");
-      if (L && L.phase === "live") out.push(L.art === "chor" ? "Gerade ist Chorkonzert auf dem Dorfplatz." : L.spieler.some((p) => p.id === S.id) ? "Gerade l\xE4uft das Bowling-Turnier und du spielst selbst mit, gegen " + L.spieler.filter((p) => p.id !== S.id).map((p) => p.name).join(", ") + "." : "Gerade l\xE4uft das Bowling-Turnier (" + L.spieler.map((p) => p.name).join(", ") + ").");
+      if (L && L.phase === "live") out.push(L.art === "chor" ? "Gerade ist Chorkonzert auf dem Dorfplatz." : L.spieler.some((p) => p.id === S.id) ? "Gerade l\xE4uft das " + SPORT[L.art].turnier + " und du spielst selbst mit, gegen " + L.spieler.filter((p) => p.id !== S.id).map((p) => p.name).join(", ") + "." : "Gerade l\xE4uft das " + SPORT[L.art].turnier + " " + SPORT[L.art].wo + " (" + L.spieler.map((p) => p.name).join(", ") + ").");
       return out.join(" ");
     }
     function displaySport(art) {
@@ -48589,11 +48717,23 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
         return { name: m.name, k: Math.round(x.k), stufe: STUFEN[stufeVon(x.k)][1], siege: x.siege || 0 };
       }).sort((a, b) => b.k - a.k).slice(0, 5);
       const heute = wochentag() === s.tag && whour() < s.start + s.dauer / 60, sp = v.spiele[0];
-      const letztes = sp ? sp.sieger ? { kopf: "Letztes Turnier", titel: "\u{1F3C6} " + sp.sieger, zeilen: sp.liste.slice(0, 4).map((p) => p.name + ": " + p.total) } : { kopf: "Letztes Konzert", titel: "Applaus: " + sp.wort, zeilen: sp.lieder.map((l) => "\u266A " + l).concat(["Dirigent: " + sp.dirigent]) } : null;
-      return { art: "sport", kopf: art === "chor" ? "Kultur" : "Sport", verein: v.name, naechstes: (heute ? "Heute" : s.tag) + ", " + s.start + " Uhr: " + (art === "chor" ? "Chorkonzert" : "Bowling-Abend"), proben: s.proben ? "Proben: " + s.proben.map((p) => p[0]).join(" und ") + ", " + uhrText(s.proben[0][1]) + " Uhr" : "", letztes, leer: art === "chor" ? "Noch kein Konzert. Der Chor probt montags und donnerstags." : "Noch kein Turnier gespielt. Mitglieder trainieren auf der Bowlingbahn.", rangliste: rl };
+      const letztes = sp ? sp.sieger ? { kopf: "Letztes Turnier", titel: "\u{1F3C6} " + sp.sieger, zeilen: sp.liste.slice(0, 4).map((p) => p.name + ": " + (art === "darts" ? p.rest === 0 ? "ausgecheckt" : "Rest " + p.rest : p.total)) } : { kopf: "Letztes Konzert", titel: "Applaus: " + sp.wort, zeilen: sp.lieder.map((l) => "\u266A " + l).concat(["Dirigent: " + sp.dirigent]) } : null;
+      return { art: "sport", kopf: art === "chor" ? "Kultur" : "Sport", verein: v.name, naechstes: (heute ? "Heute" : s.tag) + ", " + s.start + " Uhr: " + (art === "chor" ? "Chorkonzert" : s.abend), proben: s.proben ? "Proben: " + s.proben.map((p) => p[0]).join(" und ") + ", " + uhrText(s.proben[0][1]) + " Uhr" : "", letztes, leer: art === "chor" ? "Noch kein Konzert. Der Chor probt montags und donnerstags." : "Noch kein Turnier gespielt. Mitglieder trainieren " + s.wo + ".", rangliste: rl };
     }
     function displayLive(L) {
       if (L.art === "chor") return { art: "chorlive", kopf: L.phase === "ende" ? "Applaus!" : "Live: Chorkonzert", phase: L.phase, startMs: L.startMs, dauer: L.dauer, datum: L.datum, lieder: L.lieder, applaus: L.applaus, wort: applausWort(L.applaus), dirigent: L.dirigent, saenger: L.saenger.map((p) => ({ id: p.id, name: p.name, npc: p.npc, k: p.k, stimme: p.stimme })) };
+      if (L.art === "darts") return {
+        art: "sportlive",
+        sport: "darts",
+        kopf: L.phase === "ende" ? "Turniersieger" : "Live: Darts-Abend",
+        phase: L.phase,
+        startMs: L.startMs,
+        dauer: L.dauer,
+        datum: L.datum,
+        sieger: L.sieger || null,
+        spieler: L.spieler.map((p) => ({ id: p.id, name: p.name, npc: p.npc, rest: p.rest, darts: p.darts, finish: p.finish, total: p.total })),
+        zuege: L.zuege || []
+      };
       return {
         art: "sportlive",
         kopf: L.phase === "ende" ? "Turniersieger" : "Live: Bowling-Abend",
@@ -48668,6 +48808,10 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       const sn = x.sieger && (x.sieger.name || x.sieger), lt = (x.lieder || []).map((l) => LIEDTITEL[l] || l).join(", ");
       if (x.art === "chorlive") return x.phase === "ende" ? "Live vom Chorkonzert: vorbei, Applaus " + x.wort + " (Lieder: " + lt + ", Dirigent " + (x.dirigent && x.dirigent.name || x.dirigent || "?") + ")" : "Live-Bild vom Chorkonzert auf dem Dorfplatz (Lieder: " + lt + "; es singen " + x.saenger.map((p) => p.name).join(", ") + ")";
       const sp = x.spieler.slice().sort((a, b) => (b.total || 0) - (a.total || 0)).map((p) => p.name + " " + (p.total || 0)).join(", ");
+      if (x.sport === "darts") {
+        const st = x.spieler.map((p) => p.name + " " + (p.rest === 0 ? "ausgecheckt mit " + p.finish : "Rest " + p.rest)).join(", ");
+        return x.phase === "ende" ? "Turniersieger beim Darts-Abend im Rusty Cog (501 Double Out): " + (sn || "?") + " (" + st + ")" : "Live-Bild vom Darts-Turnier im Rusty Cog, 501 Double Out (" + x.spieler.map((p) => p.name).join(", ") + ")";
+      }
       return x.phase === "ende" ? "Turniersieger beim Bowling-Abend: " + (sn || "?") + " (Endstand: " + sp + ")" : "Live-Bild von der Bowlingbahn, das Turnier l\xE4uft (Zwischenstand: " + sp + ")";
     }
     function displayText(x) {
@@ -48696,7 +48840,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       }
       if (x.art === "sportlive") {
         const sn = x.sieger && (x.sieger.name || x.sieger);
-        return x.phase === "ende" ? sn === S.name ? "Mein Name als Turniersieger auf dem Bildschirm!" : "Auf dem Bildschirm: " + (sn || "jemand") + " hat das Turnier gewonnen." : pickLine(["Auf dem Bildschirm l\xE4uft das Bowling-Turnier live.", "Live von der Bowlingbahn. " + (x.spieler.slice().sort((a, b) => (b.total || 0) - (a.total || 0))[0] || { name: "Keiner" }).name + " liegt vorn."]);
+        return x.phase === "ende" ? sn === S.name ? "Mein Name als Turniersieger auf dem Bildschirm!" : "Auf dem Bildschirm: " + (sn || "jemand") + " hat das Turnier gewonnen." : x.sport === "darts" ? pickLine(["Auf dem Bildschirm l\xE4uft das Darts-Turnier live.", "Live aus dem Rusty Cog: Darts, 501."]) : pickLine(["Auf dem Bildschirm l\xE4uft das Bowling-Turnier live.", "Live von der Bowlingbahn. " + (x.spieler.slice().sort((a, b) => (b.total || 0) - (a.total || 0))[0] || { name: "Keiner" }).name + " liegt vorn."]);
       }
       if (x.art === "chorlive") return x.saenger.some((p) => p.id === S.id) ? null : pickLine(["Der Chor ist live auf dem Bildschirm.", "Auf dem Bildschirm singt gerade der Chor."]);
       if (x.art === "willkommen" && x.neu.length && !x.neu.includes(S.name)) return "\u201EWillkommen " + x.neu[0] + "\u201C steht auf dem Bildschirm. Ich sollte mal Hallo sagen.";
@@ -51154,7 +51298,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
     function doingText() {
       const me = S.me, L = stadt().sportLive, c = me.state === "at" ? chorPos(S.id) : null;
       if (me.state === "at" && !c && S.summ && Date.now() < S.summ.bis) return "singt " + S.summ.ort + " \u201E" + LIEDTITEL[S.summ.lied] + "\u201C vor sich hin";
-      if (me.state === "at" && L && L.phase === "live" && L.art === "bowling" && me.place === "bowling" && L.spieler.some((p) => p.id === S.id)) return "spielt beim Bowling-Turnier mit";
+      if (me.state === "at" && L && L.phase === "live" && L.art !== "chor" && me.place === SPORT[L.art].ort && L.spieler.some((p) => p.id === S.id)) return "spielt beim " + SPORT[L.art].turnier + " mit";
       if (c) return c.rolle === "dirigent" ? "dirigiert den Chor auf der B\xFChne" : "singt mit dem Chor auf der B\xFChne";
       if (me.state === "at" && me.place === "bau" && stadt().bau) return "hilft auf der Baustelle (\u201E" + stadt().bau.titel + "\u201C)";
       return me.state === "walk" ? "unterwegs: " + PN(me.target) : me.state === "sleep" ? me.place === S.home ? "schl\xE4ft zu Hause" : "ist unterwegs eingeschlafen" : me.state === "trip" ? "ist mit dem Zug unterwegs" : S.job && me.place === S.job.k ? JOBS[S.job.k].tat : S.auftrag && S.auftrag.arbeit && me.place === S.auftrag.k ? "repariert: " + PN(me.place) : me.place === S.home ? "ist zu Hause" : me.place === "werkstatt" && S.vorhaben ? "baut in der Werkstatt an \u201E" + S.vorhaben.titel + "\u201C (" + vorhabenP() + " %)" : me.place === "bibliothek" && rt().researching ? "sitzt am Rechner der Bibliothek" : me.place === "bibliothek" && S.lesen && B(S.lesen.buch) ? "liest \u201E" + kurzTitel(B(S.lesen.buch)) + "\u201C in der Bibliothek" : DOING[me.place] || "ist bei einem Nachbarn";

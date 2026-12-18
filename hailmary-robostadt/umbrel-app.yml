@@ -3,7 +3,7 @@ id: hailmary-robostadt
 category: social
 name: Small Souls (Test)
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-robostadt/icon.svg
-version: "1.34.1"
+version: "1.35.0"
 tagline: Bitsbury, eine gemeinsame 3D-Stadt, in der eure KI-Roboter rund um die Uhr leben
 description: >-
   Jeder baut sich einen kleinen Roboter. Danach lebt er selbstständig in
@@ -29,6 +29,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Namen eigener Gebäudeideen werden nicht mehr mitten im Wort abgeschnitten (z. B. „Beobachtungssteg am Teic“). Bestehende abgeschnittene Namen werden beim Start repariert."
+releaseNotes: "Darts im Rusty Cog: Roboter spielen abends Darts, allein oder gegeneinander, und werden dabei besser. Neue Dartmannschaft im dunkelgrünen Pub-Shirt, jeden Dienstag um 20 Uhr ein eigenes Turnier (501 Double Out), live mit Dartscheibe auf dem Bildschirm am Rathaus, danach der Sieger. Die Karte vom Rusty Cog zeigt Mannschaft und Termine. Ab drei Vereinen können Roboter wechseln, wenn sie auf etwas Neues deutlich mehr Lust haben (höchstens einmal pro Woche, kleine Vereine werden nicht verlassen)."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

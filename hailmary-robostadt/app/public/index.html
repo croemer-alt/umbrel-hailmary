@@ -668,13 +668,19 @@ function dispZeichnen(x){const c=dispCv.getContext("2d"),w=1024,h=576;c.save();
     if(x.gaeste.length){c.font=`800 34px ${DF}`;c.fillStyle="#fff";c.fillText("Heute zu Besuch: "+x.gaeste.join(", "),w/2,x.neu.length?500:300)}}
   c.restore();dispTex.needsUpdate=true}
 /* ================= Sport (1.27.0): Vereinsshirt, Tafel „Sport“, Live-Übertragung vom Bowling-Turnier ================= */
-let trikotTexC=null;
-function trikotTex(){if(trikotTexC)return trikotTexC;trikotTexC=canvasTex(128,160,(c)=>{
+const trikotTexC={};
+const TRIKOT={bowling:{stoff:"#1f3d6b",tex:"BOWLING"},darts:{stoff:"#0e2e1d",tex:"DARTS"}};
+function trikotTex(art){art=TRIKOT[art]?art:"bowling";if(trikotTexC[art])return trikotTexC[art];trikotTexC[art]=canvasTex(128,160,(c)=>{
+  if(art==="darts"){  // dunkelgrünes Pub-Shirt: goldene Brustpaspel, Pfeil auf Zielscheibe
+    c.fillStyle="#c9a24a";c.fillRect(0,4,128,5);
+    c.save();c.translate(64,70);[[34,"#111"],[28,"#efe3c4"],[20,"#b23a3a"],[13,"#efe3c4"],[6,"#2e8b57"]].forEach(([r,f])=>{c.fillStyle=f;c.beginPath();c.arc(0,0,r,0,7);c.fill()});
+    c.rotate(-.75);c.fillStyle="#c9a24a";c.fillRect(-2,-46,4,40);c.fillStyle="#efe3c4";c.beginPath();c.moveTo(0,-52);c.lineTo(-8,-40);c.lineTo(8,-40);c.closePath();c.fill();c.restore();
+    c.fillStyle="#efe3c4";c.font="900 17px Inter,Arial";c.textAlign="center";c.fillText("DARTS",64,135);return}
   c.fillStyle="#efe3c4";c.fillRect(44,0,40,160);c.fillStyle="#b23a3a";c.fillRect(40,0,4,160);c.fillRect(84,0,4,160);
   // Kegel-Wappen
   c.save();c.translate(64,70);c.fillStyle="#fff";c.strokeStyle="#1f3d6b";c.lineWidth=3;c.beginPath();c.moveTo(0,-38);c.bezierCurveTo(12,-38,12,-20,6,-12);c.bezierCurveTo(20,0,22,26,10,36);c.lineTo(-10,36);c.bezierCurveTo(-22,26,-20,0,-6,-12);c.bezierCurveTo(-12,-20,-12,-38,0,-38);c.closePath();c.fill();c.stroke();
   c.fillStyle="#b23a3a";c.fillRect(-7,-18,14,4);c.fillRect(-8,-10,16,4);c.restore();
-  c.fillStyle="#1f3d6b";c.font="900 15px Inter,Arial";c.textAlign="center";c.fillText("BOWLING",64,135)});return trikotTexC}
+  c.fillStyle="#1f3d6b";c.font="900 15px Inter,Arial";c.textAlign="center";c.fillText("BOWLING",64,135)});return trikotTexC[art]}
 function dispSport(c,w,x){dispKopf(c,w,x.kopf,DGRUEN);
   c.textAlign="left";c.font=`800 30px ${DF}`;c.fillStyle="#8d8d98";c.fillText(x.verein.toUpperCase(),48,150);
   c.font=`900 44px ${DF}`;c.fillStyle=DPINK;dispWrap(c,x.naechstes,48,210,500,52,2);
@@ -740,6 +746,7 @@ function liveBild(x,t){if(!liveSzene())return null;const{fi,pi,u}=liveStand(x,t)
 const liveUhr=()=>Date.now()+((WD&&WD.now&&lastState)?WD.now-lastState:0);
 function dispLive(c,w,x){const t=(liveUhr()-x.startMs)/1000,dauer=(x.dauer||10)*60;
   if(x.phase==="ende"||t>=dauer){dispSieger(c,w,x);return}
+  if(x.sport==="darts"){dispDarts(c,w,x,t,dauer);return}
   c.fillStyle="#08080a";c.fillRect(0,0,w,576);c.fillStyle="#e23b3b";c.fillRect(0,0,w,10);
   c.textAlign="left";c.textBaseline="alphabetic";c.font=`900 44px ${DF}`;c.fillStyle="#fff";c.fillText("BOWLING-ABEND",96,74);
   c.fillStyle=Math.floor(Date.now()/600)%2?"#e23b3b":"#7a1f1f";c.beginPath();c.arc(62,60,14,0,7);c.fill();
@@ -755,14 +762,61 @@ function dispLive(c,w,x){const t=(liveUhr()-x.startMs)/1000,dauer=(x.dauer||10)*
   const best=Math.max(...reihe.map(r=>r.pkt));
   for(const r of reihe){const dran=r.i===st.pi;c.fillStyle=dran?"rgba(255,63,174,.18)":"transparent";c.fillRect(x0,y-34,bw,50);
     c.font=`900 30px ${DF}`;c.fillStyle=dran?DPINK:"#fff";c.fillText((dran?"▶ ":"")+r.p.name,x0+18,y);c.textAlign="right";c.fillStyle=r.pkt===best&&best>0?"#f2c14e":"#fff";c.fillText(String(r.pkt),x0+bw-18,y);c.textAlign="left";y+=Math.min(60,(LIVE_H*.86-30)/x.spieler.length)}}
+/* Darts (1.35.0): 501 Double Out, Zug für Zug aus st.sportLive.zuege nachgespielt. */
+const DARTRING=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const dRz=i=>{const v=Math.sin(i*12.9898+4.1)*43758.5453;return v-Math.floor(v)};
+function dartPos(f,seed){  // Feld → Punkt auf der Scheibe (Radius 1 = Doppelring außen)
+  const a0=dRz(seed)-.5,r0=dRz(seed+3);
+  if(f==="Bull")return{a:dRz(seed+5)*6.28,r:.03*r0};
+  if(f==="25")return{a:dRz(seed+5)*6.28,r:.06+.03*r0};
+  if(f==="daneben")return{a:dRz(seed+5)*6.28,r:1.06+.1*r0};
+  const m=f[0]==="T"?3:f[0]==="D"?2:1,z=+f.replace(/^[TD]/,""),i=DARTRING.indexOf(z);
+  const a=(i+a0*.8)*Math.PI/10-Math.PI/2;
+  return{a,r:m===3?.55+.05*r0:m===2?.93+.06*r0:(r0<.5?.14+.36*r0*2:.65+.25*(r0-.5)*2)}}
+function dartScheibe(c,cx,cy,R){
+  c.fillStyle="#1a1a1f";c.beginPath();c.arc(cx,cy,R*1.22,0,7);c.fill();
+  for(let i=0;i<20;i++){const a1=(i-.5)*Math.PI/10-Math.PI/2,a2=a1+Math.PI/10,dunkel=i%2===0;
+    const ring=(r1,r2,f)=>{c.fillStyle=f;c.beginPath();c.arc(cx,cy,R*r2,a1,a2);c.arc(cx,cy,R*r1,a2,a1,true);c.closePath();c.fill()};
+    ring(.09,.55,dunkel?"#141414":"#efe3c4");ring(.55,.61,dunkel?"#b23a3a":"#2e8b57");ring(.61,.93,dunkel?"#141414":"#efe3c4");ring(.93,1,dunkel?"#b23a3a":"#2e8b57");
+    c.save();c.translate(cx+Math.cos(a1+Math.PI/20)*R*1.11,cy+Math.sin(a1+Math.PI/20)*R*1.11);c.fillStyle="#fff";c.font=`800 ${R*.1|0}px ${DF}`;c.textAlign="center";c.textBaseline="middle";c.fillText(DARTRING[i],0,0);c.restore()}
+  c.fillStyle="#2e8b57";c.beginPath();c.arc(cx,cy,R*.09,0,7);c.fill();c.fillStyle="#b23a3a";c.beginPath();c.arc(cx,cy,R*.04,0,7);c.fill();c.textBaseline="alphabetic"}
+function dartPfeil(c,x,y,a){c.save();c.translate(x,y);c.rotate(a);c.fillStyle="#c9a24a";c.fillRect(-2,-34,4,30);c.fillStyle=DPINK;c.beginPath();c.moveTo(0,-34);c.lineTo(-9,-48);c.lineTo(0,-42);c.lineTo(9,-48);c.closePath();c.fill();c.fillStyle="#ddd";c.fillRect(-1,-5,2,6);c.restore()}
+function dartStand(x,t,dauer){const Z=x.zuege||[],n=Math.max(1,Z.length),T=Math.max(4,(dauer-30)/n),zi=Math.min(Z.length-1,Math.floor(t/T)),u=t/T-zi;
+  const rest=x.spieler.map(()=>501);for(let k=0;k<zi;k++)rest[Z[k].i]=Z[k].rest;return{Z,zi,u,rest,T}}
+function dispDarts(c,w,x,t,dauer){
+  c.fillStyle="#0b1a12";c.fillRect(0,0,w,576);c.fillStyle="#1e4d36";c.fillRect(0,0,w,10);
+  c.textAlign="left";c.font=`900 44px ${DF}`;c.fillStyle="#fff";c.fillText("DARTS-ABEND",96,74);
+  c.fillStyle=Math.floor(Date.now()/600)%2?"#e23b3b":"#7a1f1f";c.beginPath();c.arc(62,60,14,0,7);c.fill();
+  c.font=`900 26px ${DF}`;c.fillStyle="#e23b3b";c.fillText("LIVE",96,104);c.fillStyle="#c9a24a";c.fillText("· The Rusty Cog · 501 Double Out",170,104);
+  const st=dartStand(x,Math.max(0,t),dauer),z=st.Z[st.zi];
+  const cx=300,cy=318,R=158;dartScheibe(c,cx,cy,R);
+  if(z){const p=x.spieler[z.i]||{name:"?"},seed=st.zi*7;let geworfen=0,summe=0;
+    z.pf.forEach((d,k)=>{if(st.u<.18+k*.22)return;geworfen++;summe+=d.p;const q=dartPos(d.f,seed+k*13);dartPfeil(c,cx+Math.cos(q.a)*q.r*R,cy+Math.sin(q.a)*q.r*R,.35+dRz(seed+k)*.3)});
+    const zeige=geworfen?z.pf[geworfen-1]:null,fertig=geworfen===z.pf.length&&st.u>.8;
+    c.fillStyle="rgba(8,8,10,.8)";c.fillRect(24,520,560,50);c.font=`900 30px ${DF}`;c.fillStyle="#fff";c.fillText(p.name+" wirft",40,556);
+    c.textAlign="right";
+    if(fertig&&z.aus){c.font=`900 36px ${DF}`;c.fillStyle="#f2c14e";c.fillText("Raus mit "+z.pf[z.pf.length-1].f+"!",570,558)}
+    else if(fertig&&z.bust){c.font=`900 32px ${DF}`;c.fillStyle="#e23b3b";c.fillText("Überworfen!",570,558)}
+    else if(fertig){c.font=`900 32px ${DF}`;c.fillStyle=summe>=100?"#f2c14e":DGRUEN;c.fillText(summe===180?"180!":String(summe),570,558)}
+    else if(zeige){c.font=`900 30px ${DF}`;c.fillStyle=zeige.f==="daneben"?"#8d8d98":"#fff";c.fillText(zeige.f==="daneben"?"daneben":zeige.f,570,556)}
+    c.textAlign="left";
+    if(fertig)st.rest[z.i]=z.rest}
+  c.textAlign="right";c.font=`800 26px ${DF}`;c.fillStyle="#8d8d98";c.fillText("Runde "+((z?z.r:0)+1),w-40,74);c.textAlign="left";
+  // Tafel: Rest je Spieler, wie die Kreidetafel im Pub
+  const x0=620,bw=380,hh=400;c.fillStyle="#13231a";c.fillRect(x0,120,bw,hh);c.strokeStyle="#c9a24a";c.lineWidth=3;c.strokeRect(x0,120,bw,hh);
+  c.font=`800 22px ${DF}`;c.fillStyle="#c9a24a";c.fillText("NOCH ÜBRIG",x0+18,152);
+  let y=196;const dy=Math.min(58,(hh-90)/Math.max(1,x.spieler.length));
+  x.spieler.forEach((p,i)=>{const dran=z&&z.i===i;c.fillStyle=dran?"rgba(255,63,174,.18)":"transparent";c.fillRect(x0+3,y-34,bw-6,dy-6);
+    c.font=`900 ${dy<46?24:30}px ${DF}`;c.fillStyle=dran?DPINK:"#fff";c.fillText((dran?"▶ ":"")+p.name,x0+18,y);c.textAlign="right";c.fillStyle=st.rest[i]===0?"#f2c14e":st.rest[i]<=40?DGRUEN:"#fff";c.fillText(st.rest[i]===0?"RAUS":String(st.rest[i]),x0+bw-18,y);c.textAlign="left";y+=dy})}
 function dispSieger(c,w,x){const GOLD="#f2c14e";dispKopf(c,w,"Turniersieger",GOLD);
-  const rang=x.spieler.slice().sort((a,b)=>b.total-a.total),s=x.sieger||rang[0];
+  const dart=x.sport==="darts",rang=x.spieler.slice().sort((a,b)=>dart?(a.rest-b.rest)||(a.darts-b.darts):b.total-a.total),s=x.sieger||rang[0];
+  const dErg=p=>p.finish&&!p.rest?"ausgecheckt mit "+p.finish+(p.darts?" ("+p.darts+" Darts)":""):"Rest "+p.rest;
   const rz=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v)};for(let i=0;i<70;i++){c.save();c.translate(rz(i)*w,110+rz(i+99)*460);c.rotate(rz(i+7)*3);c.fillStyle=[DPINK,DGRUEN,GOLD,"#fff"][i%4];c.fillRect(-4,-7,8,14);c.restore()}
   const gr=c.createRadialGradient(240,330,20,240,330,250);gr.addColorStop(0,"rgba(242,193,78,.35)");gr.addColorStop(1,"rgba(242,193,78,0)");c.fillStyle=gr;c.fillRect(0,100,500,476);
-  const pc=dispPortrait({id:s.id,name:s.name},true,"bowling");if(pc)c.drawImage(pc,30,110,420,460);
+  const pc=dispPortrait({id:s.id,name:s.name},true,dart?"darts":"bowling");if(pc)c.drawImage(pc,30,110,420,460);
   c.font=`120px ${DF}`;c.textAlign="center";c.fillText("🏆",400,250);c.textAlign="left";
-  c.font=`900 ${s.name.length>9?62:80}px ${DF}`;c.fillStyle="#fff";c.fillText(s.name,500,220);c.font=`800 36px ${DF}`;c.fillStyle=GOLD;c.fillText(s.total+" Punkte",500,272);
-  c.font=`700 28px ${DF}`;let y=340;rang.slice(1,5).forEach((p,i)=>{c.fillStyle="#d8d8e0";c.fillText((i+2)+". "+p.name+": "+p.total,500,y);y+=40});
+  c.font=`900 ${s.name.length>9?62:80}px ${DF}`;c.fillStyle="#fff";c.fillText(s.name,500,220);c.font=`800 36px ${DF}`;c.fillStyle=GOLD;c.fillText(dart?dErg(s):s.total+" Punkte",500,272);
+  c.font=`700 28px ${DF}`;let y=340;rang.slice(1,5).forEach((p,i)=>{c.fillStyle="#d8d8e0";c.fillText((i+2)+". "+p.name+": "+(dart?"Rest "+p.rest:p.total),500,y);y+=40});
   c.font=`700 24px ${DF}`;c.fillStyle="#8d8d98";c.fillText(x.datum||"",500,540)}
 /* ================= Chor (1.28.0): Lieder, Stimmen, Aufstellung, Live-Bild vom Dorfplatz ================= */
 /* Lieder (gemeinfrei). Jede Zeile: Text (Silben mit „-“ getrennt, „_“ = vorige Silbe wird weitergesungen) und Noten [Ton, Länge in Achteln]. */
@@ -1147,14 +1201,14 @@ function makeRobot(cfg,s){
     if(art==="chor"){const fg=new T3.Group(),rot=new T3.MeshStandardMaterial({color:"#c0262e",roughness:.55});   // rote Fliege für den Chor
       [-1,1].forEach(sd=>{const f=new T3.Mesh(new T3.ConeGeometry(.06,.11,4),rot);f.rotation.z=sd*Math.PI/2;f.position.x=sd*.055;fg.add(f)});fg.add(new T3.Mesh(new T3.SphereGeometry(.03,8,6),rot));
       fg.position.set(0,by+.23,o.bodyFront-.02);inner.add(fg);o.trikot=fg;return}
-    const tg=new T3.Group(),stoff=new T3.MeshStandardMaterial({color:"#1f3d6b",roughness:.8,metalness:0}),hell=new T3.MeshStandardMaterial({color:"#efe3c4",roughness:.8});let shell;
+    const tg=new T3.Group(),stoff=new T3.MeshStandardMaterial({color:(TRIKOT[art]||TRIKOT.bowling).stoff,roughness:.8,metalness:0}),hell=new T3.MeshStandardMaterial({color:"#efe3c4",roughness:.8});let shell;
     if(cfg.body==="kugel")shell=new T3.Mesh(new T3.SphereGeometry(.348,24,16,0,Math.PI*2,Math.PI*.28,Math.PI*.46),stoff);
     else if(cfg.body==="wuerfel")shell=new T3.Mesh(new T3.BoxGeometry(.61,.4,.53),stoff);
     else shell=new T3.Mesh(new T3.CylinderGeometry(.318,.318,.42,24,1,true),stoff);
     shell.position.y=cfg.body==="kugel"?by:by-.03;shell.castShadow=true;tg.add(shell);
     const kr=new T3.Mesh(new T3.TorusGeometry(.1,.022,6,18),hell);kr.rotation.x=Math.PI/2;kr.position.y=by+.27;tg.add(kr);
     [-1,1].forEach(sd=>{const sl=new T3.Mesh(new T3.SphereGeometry(.075,10,8),stoff);sl.position.set(sd*.33,by+.1,0);tg.add(sl)});
-    const em=new T3.Mesh(new T3.PlaneGeometry(.2,.25),new T3.MeshStandardMaterial({map:trikotTex(),transparent:true,roughness:.8}));em.position.set(0,by-.02,o.bodyFront+.03);tg.add(em);
+    const em=new T3.Mesh(new T3.PlaneGeometry(.2,.25),new T3.MeshStandardMaterial({map:trikotTex(art),transparent:true,roughness:.8}));em.position.set(0,by-.02,o.bodyFront+.03);tg.add(em);
     inner.add(tg);o.trikot=tg};
   /* Werkzeuggürtel ab Handwerk-Stufe „Könner“, Schürze dazu ab „Meister“ (1.29.0) */
   o.setGuertel=(n)=>{n=n>=3?2:n>=2?1:0;if((o.guertelN||0)===n)return;o.guertelN=n;if(o.guertel){inner.remove(o.guertel);o.guertel=null}if(!n)return;
@@ -1873,19 +1927,20 @@ function bauInfo(r){const v=r.vorhaben,d=r.deko||[];let h="";
 /* Verein auf der Gebäude-Karte (1.27.1): Trainings- und Turnierzeiten, Mannschaft mit Können */
 const vereinAuf={};document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.verein)vereinAuf[d.dataset.verein]=d.open},true);
 function vereinInfo(k){const v=WD&&WD.stadt&&(WD.stadt.vereine||[]).find(x=>x.ort===k);const p=PL[k];
-  if(k!=="bowling"&&!v)return"";
-  const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"",chor=k!=="bowling";
-  const termin=chor?`Konzert ${v.tag.toLowerCase()}s um ${v.start} Uhr`:`Turnier ${(v?v.tag:"Donnerstag").toLowerCase()}s um ${v?v.start:19} Uhr`;
+  const dart=k==="s_abendcafe",STD=dart?{name:"Dartmannschaft",tag:"Dienstag",start:20,sport:"Darts"}:{name:"Bowlingmannschaft",tag:"Donnerstag",start:19,sport:"Bowling"};
+  if(k!=="bowling"&&!dart&&!v)return"";
+  const o=p&&p.open?p.open[0]+" bis "+p.open[1]+" Uhr":"",chor=k==="platz";
+  const termin=chor?`Konzert ${v.tag.toLowerCase()}s um ${v.start} Uhr`:`Turnier ${(v?v.tag:STD.tag).toLowerCase()}s um ${v?v.start:STD.start} Uhr`;
   /* Kurz sichtbar: Name, Größe, nächster Termin. Alles Weitere hinter „Mehr zum Verein“, damit die Karte am Handy kurz bleibt. */
-  let h=`<p><b>${esc(v?v.name:"Bowlingmannschaft")}</b>${v?" · "+v.mitglieder.length+(v.mitglieder.length===1?" Mitglied":" Mitglieder"):""} · ${esc(termin)}</p>`;
-  if(!v)h+=`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf Bowling hat, gründet sie.</p>`;
+  let h=`<p><b>${esc(v?v.name:STD.name)}</b>${v?" · "+v.mitglieder.length+(v.mitglieder.length===1?" Mitglied":" Mitglieder"):""} · ${esc(termin)}</p>`;
+  if(!v)h+=`<p class="note">Noch gibt es keine Mannschaft. Wer genug Lust auf ${STD.sport} hat, gründet sie.</p>`;
   let m="";
   if(v)m+=`<p class="note" style="margin-top:0">Gegründet von ${esc(v.gruender)} am ${esc(v.seit)}.</p>`;
-  if(!chor){m+=`<p><b>Training:</b> täglich während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im Vereinsshirt und werden schneller besser.</p>`;
-    m+=`<p><b>Turnier:</b> ${esc((v?v.tag:"Donnerstag")+"s um "+(v?v.start:19))} Uhr, ${v?v.dauer:10} Minuten, live auf dem Bildschirm am Rathaus. Treffen ab ${v?v.start-1:18}:15 Uhr, für Mitglieder kostenlos.</p>`}
+  if(!chor){m+=`<p><b>Training:</b> ${dart?"jeden Abend":"täglich"} während der Öffnungszeit (${esc(o)}). Mitglieder üben dann im ${dart?"dunkelgrünen Pub-Shirt":"Vereinsshirt"} und werden schneller besser.${dart?" Auch ohne Verein spielen die Roboter hier gern eine Partie, allein oder gegeneinander.":""}</p>`;
+    m+=`<p><b>Turnier:</b> ${esc((v?v.tag:STD.tag)+"s um "+(v?v.start:STD.start))} Uhr, ${v?v.dauer:10} Minuten${dart?", 501 Double Out, jede Woche ein eigenes Turnier":""}, live auf dem Bildschirm am Rathaus. Treffen ab ${(v?v.start:STD.start)-1}:15 Uhr, für Mitglieder kostenlos.</p>`}
   else{m+=`<p><b>Proben:</b> ${esc(String(v.training).replace(/^Proben\s+/,""))}, auf der Bühne mit roter Fliege.</p><p><b>Konzert:</b> ${esc(v.tag+"s um "+v.start)} Uhr auf der Bühne, zwei Lieder, live auf dem Bildschirm am Rathaus und hörbar, wenn der Ton an ist.</p>`}
   if(v){m+=`<p><b>${chor?"Sänger":"Mannschaft"} (${v.mitglieder.length})</b> <small class="note">· Zahl = Können, von 0 bis 100</small></p>`+v.mitglieder.map(x=>`<div class="row"><span style="font-size:13px">${esc(x.name)}${x.npc?" (Nachbar)":""}: ${esc(x.stufe)}${x.siege?" · "+x.siege+(x.siege>1?" Siege":" Sieg"):""}</span><div class="bar"><i style="width:${x.k}%;background:var(--acc)"></i></div><b>${x.k}</b></div>`).join("");
-    const s=v.spiele&&v.spiele[0];if(s&&s.sieger)m+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+x.total).join(", ")}</p>`;
+    const s=v.spiele&&v.spiele[0];if(s&&s.sieger)m+=`<p><b>Letztes Turnier</b> (${esc(s.datum)}): ${esc(s.sieger)} gewinnt. ${s.liste.map(x=>esc(x.name)+" "+(dart?(x.rest?"Rest "+x.rest:"ausgecheckt"):x.total)).join(", ")}</p>`;
     else if(s&&s.lieder)m+=`<p><b>Letztes Konzert</b> (${esc(s.datum)}): ${s.lieder.map(l=>"„"+esc(l)+"“").join(" und ")}, ${esc(s.wort)}er Applaus. Dirigent: ${esc(s.dirigent)}.</p>`}
   return h+`<details class="mehr"${vereinAuf[k]?" open":""} data-verein="${esc(k)}"><summary>Mehr zum Verein</summary>${m}</details>`}
 function openCard(k){
