@@ -24,6 +24,8 @@ var require_config = __commonJS({
         apiKey: process.env.ANTHROPIC_API_KEY || cfg.apiKey || "",
         monthlyUsd: +(process.env.MONTHLY_BUDGET_USD || cfg.monthlyUsd || 40),
         model: process.env.CLAUDE_MODEL || cfg.model || "claude-haiku-5-5",
+        // Für große Aufgaben (nachts nachdenken, Werke, Charakter, Wahlreden, Gebäudeideen), seit 1.31.0
+        modelGross: process.env.CLAUDE_MODEL_GROSS || cfg.modelGross || "claude-sonnet-5-5",
         // Preise in US-Dollar pro 1 Mio. Tokens (Claude Haiku 5.5, Stand Nov. 2026)
         priceIn: +(process.env.PRICE_IN_PER_MTOK || cfg.priceIn || 0.1),
         priceOut: +(process.env.PRICE_OUT_PER_MTOK || cfg.priceOut || 0.5),
@@ -61,6 +63,7 @@ var require_config = __commonJS({
       if (typeof o.webSearch === "boolean") cfg.webSearch = o.webSearch;
       if (o.searchesPerDay !== void 0 && isFinite(+o.searchesPerDay)) cfg.searchesPerDay = Math.max(0, Math.min(5, Math.round(+o.searchesPerDay)));
       if (typeof o.model === "string" && /^claude-[a-z0-9.-]{3,40}$/.test(o.model.trim())) cfg.model = o.model.trim();
+      if (typeof o.modelGross === "string" && /^claude-[a-z0-9.-]{3,40}$/.test(o.modelGross.trim())) cfg.modelGross = o.modelGross.trim();
       save();
     }
     module2.exports = { get, update, hasAdmin, setAdmin, checkAdmin, DATA_DIR: DATA_DIR2 };
@@ -42555,6 +42558,11 @@ var require_brain = __commonJS({
       b.calls = b.calls || 0;
       b.perBot = b.perBot || {};
       b.notified = b.notified || {};
+      if (!b.perModel || b.perModelMonth !== b.month) {
+        b.perModel = {};
+        b.perKind = {};
+        b.perModelMonth = b.month;
+      }
       if (!b.rechner || b.rechner.month !== b.month) b.rechner = { month: b.month, ok: 0, fehl: 0, gruende: {}, letzte: [] };
       return b;
     }
@@ -42594,6 +42602,7 @@ var require_brain = __commonJS({
       return {
         configured: !!cfg.apiKey,
         model: cfg.model,
+        modelGross: cfg.modelGross,
         monthlyUsd: cfg.monthlyUsd,
         month: b.month,
         spentUsd: +b.spent.toFixed(4),
@@ -42607,6 +42616,8 @@ var require_brain = __commonJS({
         searchesPerDay: cfg.searchesPerDay,
         searches: b.searches || 0,
         searchPaused: Date.now() < searchPauseUntil,
+        perModel: Object.fromEntries(Object.entries(b.perModel).map(([k, v]) => [k, { ...v, usd: +v.usd.toFixed(4) }])),
+        perKind: Object.fromEntries(Object.entries(b.perKind).map(([k, v]) => [k, { ...v, usd: +v.usd.toFixed(4) }])),
         rechner: { ok: b.rechner.ok, fehl: b.rechner.fehl, gruende: b.rechner.gruende, letzte: b.rechner.letzte.slice(0, 5) }
       };
     }
@@ -42619,7 +42630,7 @@ var require_brain = __commonJS({
         return null;
       }
     }
-    var MAXTOK = { entscheiden: 2e3, gespraech: 2e3, werk: 6e3, lesen: 2e3 };
+    var MAXTOK = { entscheiden: 2e3, gespraech: 2e3, werk: 6e3, lesen: 2e3, nacht: 4e3, charakter: 4e3, rede: 2e3, idee: 2e3 };
     function merkeFehler(e, nurSuche) {
       if (nurSuche && e instanceof Anthropic.BadRequestError) {
         lastError = "Websuche nicht m\xF6glich: " + String(e.message || "").slice(0, 100);
@@ -42650,35 +42661,88 @@ var require_brain = __commonJS({
       }
       lastErrorAt = Date.now();
     }
-    function buchen(bot, W, res) {
+    var PREISE = {
+      "claude-haiku-5-5": { in: 0.1, out: 0.5, cw5: 0.125, cw1h: 0.2, cr: 0.01 },
+      "claude-sonnet-5-5": { in: 2, out: 10, cw5: 2.5, cw1h: 4, cr: 0.1 }
+    };
+    function preis(model) {
+      const cfg = config2.get();
+      if (PREISE[model]) {
+        const p = { ...PREISE[model] };
+        if (model === cfg.model && process.env.PRICE_IN_PER_MTOK) p.in = cfg.priceIn;
+        if (model === cfg.model && process.env.PRICE_OUT_PER_MTOK) p.out = cfg.priceOut;
+        return p;
+      }
+      return { in: cfg.priceIn, out: cfg.priceOut, cw5: cfg.priceIn * 1.25, cw1h: cfg.priceIn * 2, cr: cfg.priceIn * 0.1 };
+    }
+    function buchen(bot, W, res, kind, model) {
       const cfg = config2.get();
       const u = res.usage || {};
       const suchen = u.server_tool_use && u.server_tool_use.web_search_requests || 0;
-      const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6 + suchen * cfg.priceSearch;
+      const p = preis(model || cfg.model), cc = u.cache_creation || {};
+      const cw1h = cc.ephemeral_1h_input_tokens || 0, cw5 = cc.ephemeral_5m_input_tokens != null ? cc.ephemeral_5m_input_tokens : Math.max(0, (u.cache_creation_input_tokens || 0) - cw1h);
+      const cr = u.cache_read_input_tokens || 0;
+      const cost = ((u.input_tokens || 0) * p.in + (u.output_tokens || 0) * p.out + cw5 * p.cw5 + cw1h * p.cw1h + cr * p.cr) / 1e6 + suchen * cfg.priceSearch;
       const b = ledger(W);
       b.spent += cost;
       b.calls++;
       b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
       if (suchen) b.searches = (b.searches || 0) + suchen;
+      const m = b.perModel[model || cfg.model] || (b.perModel[model || cfg.model] = { calls: 0, usd: 0, ein: 0, aus: 0, cacheLesen: 0, cacheSchreiben: 0 });
+      m.calls++;
+      m.usd += cost;
+      m.ein += u.input_tokens || 0;
+      m.aus += u.output_tokens || 0;
+      m.cacheLesen += cr;
+      m.cacheSchreiben += cw5 + cw1h;
+      const k = b.perKind[kind || "?"] || (b.perKind[kind || "?"] = { calls: 0, usd: 0, model: model || cfg.model });
+      k.calls++;
+      k.usd += cost;
+      k.model = model || cfg.model;
       return suchen;
+    }
+    var GROSS = /* @__PURE__ */ new Set(["werk", "nacht", "charakter", "rede", "idee"]);
+    var modellFuer = (kind) => GROSS.has(kind) ? config2.get().modelGross : config2.get().model;
+    function anfrage(prompt, kind, model) {
+      const cfg = config2.get(), teile = typeof prompt === "string" ? { rest: prompt } : prompt;
+      const cc = model === cfg.modelGross && model !== cfg.model ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
+      const system = [teile.fest, teile.charakter].filter((t) => t && t.trim()).map((t) => ({ type: "text", text: t, cache_control: cc }));
+      const req = { model, max_tokens: MAXTOK[kind] || 2e3, output_config: { effort: "low" }, messages: [{ role: "user", content: teile.rest || "" }] };
+      if (system.length) req.system = system;
+      return req;
     }
     async function ask(bot, prompt, kind, W) {
       const c = getClient();
       if (!c) throw new Error("kein Schl\xFCssel");
       const cfg = config2.get();
-      let res;
+      let model = modellFuer(kind), res;
       try {
-        res = await c.messages.create({
-          model: cfg.model,
-          max_tokens: MAXTOK[kind] || 2e3,
-          output_config: { effort: "low" },
-          messages: [{ role: "user", content: prompt }]
-        });
+        res = await c.messages.create(anfrage(prompt, kind, model));
       } catch (e) {
-        merkeFehler(e);
-        throw e;
+        if (model !== cfg.model && !(e instanceof Anthropic.AuthenticationError)) {
+          model = cfg.model;
+          try {
+            res = await c.messages.create(anfrage(prompt, kind, model));
+          } catch (e2) {
+            merkeFehler(e2);
+            throw e2;
+          }
+        } else {
+          merkeFehler(e);
+          throw e;
+        }
       }
-      buchen(bot, W, res);
+      buchen(bot, W, res, kind, model);
+      if (res.stop_reason === "refusal" && model !== cfg.model) {
+        model = cfg.model;
+        try {
+          res = await c.messages.create(anfrage(prompt, kind, model));
+        } catch (e) {
+          merkeFehler(e);
+          throw e;
+        }
+        buchen(bot, W, res, kind, model);
+      }
       if (res.stop_reason === "refusal") return null;
       const text = (res.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n");
       return parseJson(text);
@@ -42710,7 +42774,7 @@ var require_brain = __commonJS({
           merkeFehler(e, true);
           return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError);
         }
-        suchen += buchen(bot, W, res);
+        suchen += buchen(bot, W, res, "recherche", config2.get().model);
         for (const blk of res.content || []) {
           if (blk.type !== "web_search_tool_result") continue;
           if (Array.isArray(blk.content)) {
@@ -44327,7 +44391,7 @@ Antworte NUR mit JSON: {"zitat":"ein Satz oder Satzteil W\xD6RTLICH aus dem Absc
 Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). W\xE4hle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher ? "Schon recherchiert, nicht wiederholen: " + vorher + "." : ""}
 Suche dazu (h\xF6chstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
 Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 S\xE4tze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das f\xFCr dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
-      brain2.research(bot, p, W).catch(() => ({ j: null, grund: "fehler" })).then((r) => withBot(bot, () => {
+      brain2.research(bot, flach(p), W).catch(() => ({ j: null, grund: "fehler" })).then((r) => withBot(bot, () => {
         R_.researching = false;
         if (!W.robots[bot.id]) return;
         const j = r && r.j;
@@ -46073,7 +46137,7 @@ Antworte NUR mit JSON: {"name":"kurzer Name (max. 3 W\xF6rter)","akk":"mit Artik
 Du kandidierst als B\xFCrgermeister der Stadt. Dein Wahlversprechen: ${b.akk} bauen (${grund}). Die Roboter w\xE4hlen nach Freundschaft und \xDCberzeugung.
 Schreib deine kurze Wahlrede f\xFCr die Rathaustreppe: 2 bis 3 S\xE4tze, h\xF6chstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen au\xDFer dem Bau.
 Antworte NUR mit JSON: {"rede":"..."}`;
-        ask(p, "gespraech", bot).catch(() => null).then((j) => {
+        ask(p, "rede", bot).catch(() => null).then((j) => {
           if (j && j.rede && String(j.rede).length > 20) {
             k.rede = String(j.rede).replace(/[<>]/g, "").slice(0, 300);
             k.ai = true;
@@ -48188,7 +48252,11 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       for (const x of P.punkte) if (x.done && x.freund && !x.getroffen) x.allein = true;
       const allein = P.punkte.filter((x) => x.done && x.allein).map((x) => x.freund);
       const schoen = S.short.filter((m) => !/^(plan-|geldsorge|einsam|notiz-|verabredung-)/.test(m.key) && !/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a, b) => b.w - a.w)[0];
-      const satz = (ok === N ? "Heute hat alles geklappt, was ich mir vorgenommen hatte." : ok === 0 ? "Von meinen Pl\xE4nen ist heute nichts geworden." : ok / N >= 0.5 ? "Das meiste, was ich mir vorgenommen hatte, hat geklappt." : "Nur ein Teil meiner Pl\xE4ne hat geklappt.") + (nicht.length ? " Nicht geklappt: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "") + (schoen ? " Am sch\xF6nsten war: " + schoen.text.replace(/[.!…]+$/, "") + "." : "");
+      let satz = (ok === N ? "Heute hat alles geklappt, was ich mir vorgenommen hatte." : ok === 0 ? "Von meinen Pl\xE4nen ist heute nichts geworden." : ok / N >= 0.5 ? "Das meiste, was ich mir vorgenommen hatte, hat geklappt." : "Nur ein Teil meiner Pl\xE4ne hat geklappt.") + (nicht.length ? " Nicht geklappt: " + nicht.join("; ") + "." : "") + (allein.length ? " " + allein.join(" und ") + " war nicht da." : "") + (schoen ? " Am sch\xF6nsten war: " + schoen.text.replace(/[.!…]+$/, "") + "." : "");
+      {
+        const G = paarSeit(S.day).slice(0, 3);
+        if (G.length) satz += " Gespr\xE4che heute: " + G.map((e) => e.text.replace(/[.!?]+$/, "")).join("; ") + ".";
+      }
       log("Tagesr\xFCckblick: " + satz);
       if (ok / N >= 0.75) {
         feel(0.1, 0.05);
@@ -49034,10 +49102,9 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       const n = S.needs, r = Math.round, me = S.me;
       const here = me.state === "walk" ? "unterwegs" : PN(me.place);
       const fr = Object.values(S.rel).map((v) => v.name + " (Freundschaft " + r(v.f * 100) + (v.rival ? ", Rivale" : "") + ")").join(", ") || "noch niemand";
-      return `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+      return stadtWissen() + CACHE_FEST + `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
-${charakterLage()}
-Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
+${charakterLage()}${CACHE_CHAR}Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
 WICHTIG: Du bist ein Wesen, kein Messger\xE4t. Nenne nie Zahlen oder Prozentwerte deiner Bed\xFCrfnisse, sprich in Gef\xFChlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here} (gerade: ${doingText()}). M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
 Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
@@ -49047,7 +49114,6 @@ ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
-${weltRegeln()}
 Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text).join("; ") || "keine"}.
@@ -49057,12 +49123,30 @@ ${planLage()}
 ${schlafLage()}
 Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).concat(S.thoughts.slice(0, 5).map((x) => x.text)).join(" | ") || "nichts"}.`;
     }
+    function stadtWissen() {
+      const st = stadt(), gb = (st.gebaeude || []).map((g) => {
+        const b = STADTBAU[g.art] || {}, pl = PL[g.slot] || PL[g.art] || {};
+        return "- " + g.titel + (b.name ? " \u201E" + b.name + "\u201C" : "") + (b.aussehen ? ": " + b.aussehen : b.info ? ": " + b.info : pl.info ? ": " + pl.info : "") + " (von allen gemeinsam gebaut)";
+      });
+      return "DIE STADT " + (STADTNAME || "") + " (das gibt es hier wirklich):\n- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturauftr\xE4gen und die Stadtkasse; hinten (Richtung Markt) ein gro\xDFer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, B\xFCrgermeister, Uhrzeit, Willkommen).\n- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet f\xFCr Recherchen.\n- Kino: Leuchtschrift \xFCber dem Eingang, eine gro\xDFe Filmrolle auf dem Dach, Filmplakate au\xDFen.\n- Restaurant: rot-wei\xDF gestreifte Markise, dort kann man essen und kellnern.\n- Park: Wiese mit einem kleinen Teich, B\xE4umen und zwei B\xE4nken.\n- Dorfplatz: Brunnen, eine feste B\xFChne (Chorkonzerte, Feste) und zwei B\xE4nke.\n- Markt: drei Marktst\xE4nde mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge f\xFCrs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n- Bahnhof mit Gleisen und einem roten Zug f\xFCr Ausfl\xFCge; Besucher kommen mit dem Zug.\n- Wohnh\xE4user der Roboter an den zwei Hauptstra\xDFen, jeder Roboter hat eins und baut es selbst aus.\n- Stra\xDFen mit Laternen und vielen B\xE4umen; im Wahlkampf h\xE4ngen Wahlplakate an den Laternen. S\xFCdlich ist das k\xFCnftige S\xFCdviertel abgesteckt (Bauzaun, noch gesperrt).\n" + (gb.length ? gb.join("\n") + "\n" : "") + "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen" + ((st.gebaeude || []).some((g) => g.art === "sternwarte") ? "" : ", keine Sternwarte") + ", keinen See, keine Autos, keine Gesch\xE4fte au\xDFer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenst\xE4nde oder Erlebnisse dazu. W\xFCnschen und dar\xFCber nachdenken, was fehlt, ist erlaubt.\n\n" + weltRegeln();
+    }
     function weltRegeln() {
       const st = stadt(), frei = BAUPLAETZE.filter((p) => !st.gebaeude.some((g) => g.slot === p.id) && !(st.bau && st.bau.slot === p.id)).length;
       return "So funktioniert die Stadt (das wei\xDFt du sicher):\n- Gro\xDFe Geb\xE4ude f\xFCr alle (z. B. Lesesaal, Abendcaf\xE9, Sternwarte, Spielplatz, Gemeinschaftsgarten, Leuchtturm, eigene Ideen der Roboter; eine feste B\xFChne gibt es schon am Dorfplatz, und was es schon gibt, w\xFCnscht man sich nicht noch einmal in \xE4hnlich) baut niemand allein, sondern die ganze Stadt gemeinsam. Der Weg: Roboter w\xFCnschen sich ein Geb\xE4ude, Kandidaten versprechen eins bei der B\xFCrgermeisterwahl, der gew\xE4hlte B\xFCrgermeister startet den Bau. Dann helfen alle auf der Baustelle mit (daf\xFCr gibt es etwas Lohn aus der Stadtkasse) und spenden M\xFCnzen. Sind Arbeit und M\xFCnzen beisammen, steht das Geb\xE4ude und man kann es benutzen. Ist das versprochene Geb\xE4ude fertig und die Amtszeit noch nicht fast vorbei, startet der B\xFCrgermeister ein zweites aus der Wunschliste der Stadt. Es gibt noch " + frei + " freie Baupl\xE4tze. Ja, du kannst also mithelfen, so ein Geb\xE4ude zu bauen.\n- F\xFCr dein eigenes Haus baust du allein kleine Dinge in der Werkstatt: " + Object.values(BAUWERKE).map((b) => b.n).join(", ") + ". Material kostet M\xFCnzen, gebaut wird etwa anderthalb Stunden am Tag.\n- Eigene Geb\xE4udeideen kannst du dir ausdenken und anderen erz\xE4hlen, sie kommen dann auf die Wunschliste der Stadt.\n- B\xFCrgermeister: wird etwa einmal pro Woche gew\xE4hlt, um 18 Uhr im Rathaus. Wer will, kandidiert mit einem Versprechen und h\xE4lt eine Rede. Danach gibt es eine Wahlfeier und ein paar Tage sp\xE4ter ein Stadtfest auf dem Dorfplatz (16 bis 19 Uhr).\n- Geld: M\xFCnzen verdienst du mit Kellnern im Restaurant, B\xFCcher einsortieren in der Bibliothek, Reparaturauftr\xE4gen vom Rathaus, Helfen auf der Baustelle und dem Verkauf deiner Skizzen auf dem Markt. Ausgaben flie\xDFen in die Stadtkasse.\n- S\xFCdlich hinter der unteren H\xE4userreihe ist das k\xFCnftige S\xFCdviertel abgesteckt: Bauzaun, rot-wei\xDFe Absperrungen an drei geplanten Stichwegen, Holzpfl\xF6cke mit Schnur f\xFCr die Grundst\xFCcke, ein Bauwagen, Kieshaufen und Schilder \u201EBaustelle \u2013 Betreten verboten\u201C und \u201EHier entsteht das S\xFCdviertel von Bitsbury\u201C. Noch darf dort niemand hin, gebaut wird es sp\xE4ter. Dar\xFCber reden und sich Gedanken machen, was dort einmal hinkommt, darfst du.\n- Sonst: Bibliothek mit echten B\xFCchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausfl\xFCge vom Bahnhof. Besucher kommen mit dem Zug.";
     }
+    var CACHE_FEST = "\n\xA7\xA7FEST\xA7\xA7\n";
+    var CACHE_CHAR = "\n\xA7\xA7CHAR\xA7\xA7\n";
+    function promptTeile(p) {
+      p = String(p);
+      const a = p.indexOf(CACHE_FEST), b = p.indexOf(CACHE_CHAR);
+      if (a < 0 && b < 0) return { rest: p };
+      const fest = a >= 0 ? p.slice(0, a) : "", nach = a >= 0 ? p.slice(a + CACHE_FEST.length) : p;
+      const c = nach.indexOf(CACHE_CHAR);
+      return c >= 0 ? { fest, charakter: nach.slice(0, c), rest: nach.slice(c + CACHE_CHAR.length) } : { fest, rest: nach };
+    }
+    var flach = (p) => String(p).split(CACHE_FEST).join("\n").split(CACHE_CHAR).join("\n");
     async function ask(p, kind, bot) {
-      return brain2.ask(bot || S, p, kind, W);
+      return brain2.ask(bot || S, promptTeile(p), kind, W);
     }
     var ZWISCHEN_MIN = 6;
     function zwischenFaellig() {
@@ -49360,7 +49444,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
       const alt = S.charakter && S.charakter.ki === false;
       const erlebt = S.day > 1 || (S.long || []).length > 2 || (S.diary || []).length > 8;
       const andere = Object.values(W.robots).filter((b) => b.id !== S.id && b.charakter && b.charakter.ki).map((b) => b.name + ": " + kurz(charakterText(b.charakter), 260));
-      const p = `Du erfindest die Pers\xF6nlichkeit eines kleinen Roboters, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
+      const p = stadtWissen() + CACHE_FEST + `Du erfindest die Pers\xF6nlichkeit eines kleinen Roboters, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
 Name: ${S.name}. K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakterwerte: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", mag die Waschanlage" : S.traits.wasch < -0.2 ? ", hasst die Waschanlage" : ""}. ${schlafTyp() === "nachteule" ? "Nachteule." : schlafTyp() === "fruehaufsteher" ? "Fr\xFChaufsteher." : ""}
 ${erlebt ? "Er lebt schon eine Weile in der Stadt. Leite seine Pers\xF6nlichkeit aus dem ab, was er erlebt hat, damit er wiedererkennbar bleibt. Nichts dazuerfinden, was dem widerspricht:\n" + charLeben(S) : "Er ist gerade erst erwacht. Die Herkunft ist, wie er sich sein Woher selbst erkl\xE4rt (ohne erfundene Erlebnisse in dieser Stadt)."}
 Orte der Stadt: ${PUBLIC.map((k) => PL[k].n).join(", ")}.
@@ -49369,7 +49453,7 @@ Schreib konkret und eigen, keine Allgemeinpl\xE4tze. Meinungen d\xFCrfen streitb
 Antworte NUR mit JSON: {"herkunft":"1-2 S\xE4tze","werte":["2-3 Dinge"],"meinungen":["3 konkrete Meinungen"],"themen":["3 Lieblingsthemen"],"macken":["2 Macken"],"abneigungen":["2 Dinge"],"sprechweise":"1 Satz"}`;
       let j = null;
       try {
-        j = await ask(p, "werk", bot);
+        j = await ask(p, "charakter", bot);
       } catch (e) {
       }
       withBot(bot, () => {
@@ -49421,7 +49505,8 @@ Antworte NUR mit JSON: {"herkunft":"1-2 S\xE4tze","werte":["2-3 Dinge"],"meinung
       }
       const heute = H.reverse().map((d) => d.t.replace(/^Tag \d+, /, "") + " " + kurz(d.text, 170));
       const mem = S.short.slice().sort((a, b) => b.w - a.w).filter((m, i, L) => L.findIndex((x) => x.text === m.text) === i).slice(0, 10).map((m) => m.text + (m.w > 0.8 ? " (wichtig)" : ""));
-      const gs = (S.gespr || []).filter((g) => g.tag >= S.day - 1).slice(0, 6).map((g) => "mit " + g.mit + " \xFCber \u201E" + g.thema + "\u201C" + (g.kurz ? ": " + g.kurz : ""));
+      const ps = paarSeit(S.day - 1).slice(0, 6).map((e) => e.text + (e.wichtig ? " (wichtig)" : ""));
+      const gs = ps.length ? ps : (S.gespr || []).filter((g) => g.tag >= S.day - 1).slice(0, 6).map((g) => "mit " + g.mit + " \xFCber \u201E" + g.thema + "\u201C" + (g.kurz ? ": " + g.kurz : ""));
       return { heute, mem, gs };
     }
     var NACHT_ERLAUBT = [1, 1, 3, 5];
@@ -49484,7 +49569,7 @@ Aufgaben:
 Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Satz, was sich an dir ver\xE4ndert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schl\xFCssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gespr\xE4chen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, h\xF6chstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
       let j = null;
       try {
-        j = await ask(p, "entscheiden", bot);
+        j = await ask(p, "nacht", bot);
       } catch (e) {
       }
       withBot(bot, () => {
@@ -49546,6 +49631,41 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
       const w = R.f >= 0.6 ? "guter Freund" : R.f >= 0.35 ? "Freund" : R.f >= 0.15 ? "Bekannter" : "kennt ihn kaum";
       return w + (R.streit ? ", hatten Streit" : "") + (R.rival ? ", Rivale beim Bowling" : "");
     }
+    var PAAR_MAX = 5;
+    var paarKey = (a, b) => [String(a), String(b)].sort().join("|");
+    function paarListe(a, b) {
+      return (W.paare || {})[paarKey(a, b)] || [];
+    }
+    function paarMerken(a, b, e) {
+      W.paare = W.paare || {};
+      const k = paarKey(a, b), L = W.paare[k] || (W.paare[k] = []);
+      L.unshift(e);
+      if (L.length > PAAR_MAX) L.length = PAAR_MAX;
+      const da = (id) => !!W.robots[id] || W.npcs.some((n) => n.name === id);
+      for (const x in W.paare) {
+        const [p, q] = x.split("|");
+        if (!da(p) || !da(q)) delete W.paare[x];
+      }
+    }
+    function paarLage(aId, bId) {
+      const L = paarListe(aId, bId).slice(0, 3).reverse();
+      return L.length ? "Die letzten Gespr\xE4che genau dieser beiden (\xE4ltestes zuerst, das ist wirklich passiert): " + L.map((e) => tageHer(e.tag) + " " + e.zeit + ": " + e.text).join(" | ") + "\nDaran d\xFCrfen sie ankn\xFCpfen (z. B. nachfragen, was daraus geworden ist), aber sie erz\xE4hlen einander nicht dasselbe noch einmal, au\xDFer es gibt Neuigkeiten dazu." : "";
+    }
+    function unterhaltungen() {
+      return allOthers().map((x) => {
+        const L = paarListe(S.id, x.id);
+        return { mit: x.id, name: x.name, npc: !!x.npc, letzte: L[0] ? L[0].ms : 0, eintraege: L.map((e) => ({ ms: e.ms, datum: e.datum, zeit: e.zeit, ort: e.ort, thema: e.thema, text: e.text, ton: e.ton, wichtig: e.wichtig })) };
+      }).sort((a, b) => b.letzte - a.letzte);
+    }
+    function paarSeit(tag) {
+      const out = [];
+      for (const k in W.paare || {}) {
+        const [p, q] = k.split("|");
+        if (p !== S.id && q !== S.id) continue;
+        for (const e of W.paare[k]) if (e.tag >= tag) out.push(e);
+      }
+      return out.sort((a, b) => b.wichtig - a.wichtig || b.ms - a.ms);
+    }
     function gespraechSeite(b, o) {
       return withBot(b, () => {
         const R = S.rel[o.id], lager = [];
@@ -49569,9 +49689,10 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
         const klatsch = Object.entries(S.rel).filter(([id, r]) => id !== o.id && !r.gone && (r.streit || r.rival || r.f >= 0.5 || r.gehoert)).slice(0, 4).map(([, r]) => r.name + ": " + (r.streit ? "Streit gehabt" : r.rival ? "Rivale" : r.f >= 0.5 ? "Freund" : "bekannt") + (r.gehoert && S.day - r.gehoert.tag <= 2 ? ", hat erz\xE4hlt: \u201E" + kurz(r.gehoert.text, 80) + "\u201C" : ""));
         const letzt = R && R.letzt ? "Letztes Gespr\xE4ch mit " + o.name + " (" + tageHer(R.letzt.tag) + "): \u201E" + R.letzt.thema + "\u201C" + (R.letzt.satz ? ", " + kurz(R.letzt.satz, 90) : "") : "";
         return S.name + (S.owner ? " (Roboter von " + S.owner + ")" : "") + ". " + charakterText(S.charakter, S.name) + "\nStimmung: " + moodLabel() + ". Heute erlebt: " + (S.short.slice(0, 6).map((m) => m.text).join("; ") || "noch nicht viel") + "." + (lager.length ? "\nBesch\xE4ftigt ihn: " + lager.join("; ") + "." : "") + (() => {
+          if (paarListe(S.id, o.id).length) return "";
           const mit = (S.gespr || []).filter((g) => g.mit === o.name && S.day - g.tag <= 3);
           return mit.length ? "\nMit " + o.name + " hat " + S.name + " in den letzten Tagen schon dar\xFCber geredet: " + [...new Set(mit.map((g) => "\u201E" + g.thema + "\u201C"))].slice(0, 6).join(", ") + ". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt." : "";
-        })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
+        })() + "\n\xDCber " + o.name + ": " + beziehungWort(R) + (R && R.meets ? ", schon " + R.meets + "-mal getroffen" : "") + "." + (letzt && !paarListe(S.id, o.id).length ? " " + letzt + "." : "") + (klatsch.length ? "\nWas er \xFCber andere wei\xDF: " + klatsch.join("; ") + "." : "");
       });
     }
     function npcSeite(o) {
@@ -49599,10 +49720,11 @@ Antworte NUR mit JSON: {"nachgedacht":"2-3 S\xE4tze","praegend":0,"wandel":"1 Sa
       const A = gespraechSeite(S, o), Bs = o.npc ? npcSeite(o) : gespraechSeite(o.bot, { id: S.id, name: S.name });
       const orte = PUBLIC.filter((k) => k !== "bau" && k !== "bahnhof").map((k) => k + " = " + PL[k].n).join(", ");
       const st = stadtKurz();
-      const p = `Schreib ein kurzes Gespr\xE4ch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, keine H\xF6flichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
+      const p = stadtWissen() + CACHE_FEST + `Schreib ein kurzes Gespr\xE4ch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation f\xFCr Erwachsene: nicht kindlich, kein Kitsch, keine H\xF6flichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
 A = ${A}
 B = ${Bs}
 Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. ${st ? "In der Stadt: " + kurz(st, 500) : ""}
+${paarLage(S.id, o.id)}
 ${anl ? "WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: \u201E" + anl.was + "\u201C" + (anl.quelle === "mensch" ? " (A's Mensch hat A darum gebeten, das darf A auch sagen)" : "") + ". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespr\xE4ch weitergehen." : themaA ? "A m\xF6chte vielleicht erz\xE4hlen: " + themaA : ""}
 Regeln:
 - 4 bis 6 S\xE4tze im Wechsel, A beginnt. Die Begr\xFC\xDFung ist schon vorbei, also gleich mitten hinein.
@@ -49610,7 +49732,7 @@ Regeln:
 - Jeder redet unverwechselbar in seiner Art. Sie d\xFCrfen anderer Meinung sein, sich necken, klatschen (nur \xFCber das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit k\xFChl oder vers\xF6hnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen \xFCber Akku oder Bed\xFCrfnisse. Jeder Satz h\xF6chstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026",${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
+Antworte NUR mit JSON: {"thema":"2-5 W\xF6rter","zeilen":[{"wer":"A","text":"\u2026"},{"wer":"B","text":"\u2026"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1\u20132 S\xE4tze in der 3. Person mit beiden Namen: wor\xFCber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"\u2026",${anl ? '"antwort_B":"Bs Antwort auf das Anliegen, sinngem\xE4\xDF in einem Satz",' : ""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"\u2026"}
 beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schl\xFCssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
       ask(p, "gespraech", me_).then((j) => j, () => null).then((j) => withBot(me_, () => {
         R_.gesprBusy = false;
@@ -49719,6 +49841,15 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         const v = vorsatzAktiv();
         if (v && v.mit === anderer.id) remember("vorsatz-schritt", "F\xFCr meinen Vorsatz mit " + anderer.name + " geredet", 0.7);
       });
+      {
+        const zf = chStr(j.zusammenfassung, 260) || me_.name + " und " + o.name + " haben \xFCber \u201E" + thema + "\u201C geredet.";
+        const ton = j.verstimmt ? "streit" : bz > 0 || j.versoehnt ? "freundlich" : bz < 0 ? "streit" : "neutral", wichtig = !!(j.verstimmt || j.versoehnt || j.verabredung || Math.abs(bz) >= 2 || j.antwort_B);
+        paarMerken(me_.id, o.id, { ms: Date.now(), tag: W.day, datum: datumIn(0), zeit: hh(W.time), ort: PN(me_.me.place), thema, text: zf, ton, wichtig, von: me_.name, mit: o.name });
+        if (wichtig) {
+          withBot(me_, () => remember("paar-" + o.id + "-" + S.day, zf, 0.8));
+          if (o.bot && W.robots[o.id]) withBot(o.bot, () => remember("paar-" + me_.id + "-" + S.day, zf, 0.8));
+        }
+      }
       seite(me_, o, R, j.merkt_A, j.gefuehl_A, "A");
       if (o.bot && W.robots[o.id]) {
         const Q = o.bot.rel[me_.id];
@@ -50263,6 +50394,7 @@ beziehung: -2 bis 2 (wie sich das Gespr\xE4ch auf die Beziehung auswirkt). verab
         o.swQuelle = SWQUELLE;
         o.bauwerke = Object.fromEntries(Object.entries(BAUWERKE).map(([k, b2]) => [k, b2.n]));
         o.others = allOthers().map((x) => ({ id: x.id, name: x.name, npc: x.npc }));
+        o.unterhaltungen = unterhaltungen();
         o.ai = brain2.status(b, W);
         return o;
       });

@@ -31,6 +31,7 @@ function ledger(W) {
   if (b.month !== thisMonth()) { b.month = thisMonth(); b.spent = 0; b.calls = 0; b.date = ""; }
   if (b.date !== today()) { b.date = today(); b.spentBeforeToday = b.spent || 0; b.perBot = {}; b.notified = {}; }
   b.spent = b.spent || 0; b.calls = b.calls || 0; b.perBot = b.perBot || {}; b.notified = b.notified || {};
+  if (!b.perModel || b.perModelMonth !== b.month) { b.perModel = {}; b.perKind = {}; b.perModelMonth = b.month; }
   if (!b.rechner || b.rechner.month !== b.month) b.rechner = { month: b.month, ok: 0, fehl: 0, gruende: {}, letzte: [] };
   return b;
 }
@@ -71,11 +72,13 @@ function summary(W) {
   const cfg = config.get();
   const b = ledger(W);
   return {
-    configured: !!cfg.apiKey, model: cfg.model, monthlyUsd: cfg.monthlyUsd,
+    configured: !!cfg.apiKey, model: cfg.model, modelGross: cfg.modelGross, monthlyUsd: cfg.monthlyUsd,
     month: b.month, spentUsd: +b.spent.toFixed(4), calls: b.calls,
     allowancePerRobotUsd: +dailyAllowance(W).toFixed(4), daysLeft: daysLeftInMonth(),
     paused: Date.now() < pauseUntil, lastError, lastErrorAt,
     webSearch: !!cfg.webSearch, searchesPerDay: cfg.searchesPerDay, searches: b.searches || 0, searchPaused: Date.now() < searchPauseUntil,
+    perModel: Object.fromEntries(Object.entries(b.perModel).map(([k, v]) => [k, { ...v, usd: +v.usd.toFixed(4) }])),
+    perKind: Object.fromEntries(Object.entries(b.perKind).map(([k, v]) => [k, { ...v, usd: +v.usd.toFixed(4) }])),
     rechner: { ok: b.rechner.ok, fehl: b.rechner.fehl, gruende: b.rechner.gruende, letzte: b.rechner.letzte.slice(0, 5) },
   };
 }
@@ -86,7 +89,7 @@ function parseJson(text) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
-const MAXTOK = { entscheiden: 2000, gespraech: 2000, werk: 6000, lesen: 2000 };
+const MAXTOK = { entscheiden: 2000, gespraech: 2000, werk: 6000, lesen: 2000, nacht: 4000, charakter: 4000, rede: 2000, idee: 2000 };
 
 function merkeFehler(e, nurSuche) {
   if (nurSuche && e instanceof Anthropic.BadRequestError) {
@@ -106,31 +109,71 @@ function merkeFehler(e, nurSuche) {
   lastErrorAt = Date.now();
 }
 
-function buchen(bot, W, res) {
+/* Preise je Modell in $ pro 1 Mio. Tokens (offizielle Anthropic-Preise, Stand Dez. 2026):
+   Eingabe, Ausgabe, Cache schreiben 5 Min., Cache schreiben 1 Std., Cache lesen. */
+const PREISE = {
+  "claude-haiku-5-5": { in: 0.10, out: 0.50, cw5: 0.125, cw1h: 0.20, cr: 0.01 },
+  "claude-sonnet-5-5": { in: 2, out: 10, cw5: 2.5, cw1h: 4, cr: 0.10 },
+};
+function preis(model) {
+  const cfg = config.get();
+  if (PREISE[model]) { const p = { ...PREISE[model] }; if (model === cfg.model && process.env.PRICE_IN_PER_MTOK) p.in = cfg.priceIn; if (model === cfg.model && process.env.PRICE_OUT_PER_MTOK) p.out = cfg.priceOut; return p; }
+  return { in: cfg.priceIn, out: cfg.priceOut, cw5: cfg.priceIn * 1.25, cw1h: cfg.priceIn * 2, cr: cfg.priceIn * 0.1 };
+}
+function buchen(bot, W, res, kind, model) {
   const cfg = config.get();
   const u = res.usage || {};
   const suchen = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
-  const cost = ((u.input_tokens || 0) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) / 1e6 + suchen * cfg.priceSearch;
+  const p = preis(model || cfg.model), cc = u.cache_creation || {};
+  const cw1h = cc.ephemeral_1h_input_tokens || 0, cw5 = cc.ephemeral_5m_input_tokens != null ? cc.ephemeral_5m_input_tokens : Math.max(0, (u.cache_creation_input_tokens || 0) - cw1h);
+  const cr = u.cache_read_input_tokens || 0;
+  const cost = ((u.input_tokens || 0) * p.in + (u.output_tokens || 0) * p.out + cw5 * p.cw5 + cw1h * p.cw1h + cr * p.cr) / 1e6 + suchen * cfg.priceSearch;
   const b = ledger(W);
   b.spent += cost; b.calls++; b.perBot[bot.id] = (b.perBot[bot.id] || 0) + cost;
   if (suchen) b.searches = (b.searches || 0) + suchen;
+  // Verbrauch getrennt nach Modell und Art (seit 1.31.0), für die Admin-Seite
+  const m = b.perModel[model || cfg.model] || (b.perModel[model || cfg.model] = { calls: 0, usd: 0, ein: 0, aus: 0, cacheLesen: 0, cacheSchreiben: 0 });
+  m.calls++; m.usd += cost; m.ein += u.input_tokens || 0; m.aus += u.output_tokens || 0; m.cacheLesen += cr; m.cacheSchreiben += cw5 + cw1h;
+  const k = b.perKind[kind || "?"] || (b.perKind[kind || "?"] = { calls: 0, usd: 0, model: model || cfg.model });
+  k.calls++; k.usd += cost; k.model = model || cfg.model;
   return suchen;
 }
 
+/* Große Aufgaben denkt Sonnet, alles andere Haiku (seit 1.31.0). */
+const GROSS = new Set(["werk", "nacht", "charakter", "rede", "idee"]);
+const modellFuer = kind => GROSS.has(kind) ? config.get().modelGross : config.get().model;
+
+/* Prompt-Caching (seit 1.31.0): Die Anfrage kommt in Teilen. Teil 1 (Rolle, Stadt, Regeln) ist für alle
+   Roboter gleich, Teil 2 der Charakter des Roboters; beide bekommen eine Cache-Marke. Danach kommt
+   alles Wechselnde. Haiku: Cache 5 Minuten (es fragt ständig jemand), Sonnet: 1 Stunde (selten gefragt). */
+function anfrage(prompt, kind, model) {
+  const cfg = config.get(), teile = typeof prompt === "string" ? { rest: prompt } : prompt;
+  const cc = model === cfg.modelGross && model !== cfg.model ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
+  const system = [teile.fest, teile.charakter].filter(t => t && t.trim()).map(t => ({ type: "text", text: t, cache_control: cc }));
+  const req = { model, max_tokens: MAXTOK[kind] || 2000, output_config: { effort: "low" }, messages: [{ role: "user", content: teile.rest || "" }] };
+  if (system.length) req.system = system;
+  return req;
+}
 async function ask(bot, prompt, kind, W) {
   const c = getClient();
   if (!c) throw new Error("kein Schlüssel");
   const cfg = config.get();
-  let res;
-  try {
-    res = await c.messages.create({
-      model: cfg.model,
-      max_tokens: MAXTOK[kind] || 2000,
-      output_config: { effort: "low" },
-      messages: [{ role: "user", content: prompt }],
-    });
-  } catch (e) { merkeFehler(e); throw e; }
-  buchen(bot, W, res);
+  let model = modellFuer(kind), res;
+  try { res = await c.messages.create(anfrage(prompt, kind, model)); }
+  catch (e) {
+    // Sonnet nicht erreichbar oder nicht freigeschaltet: dieselbe Frage einmal an Haiku
+    if (model !== cfg.model && !(e instanceof Anthropic.AuthenticationError)) {
+      model = cfg.model;
+      try { res = await c.messages.create(anfrage(prompt, kind, model)); } catch (e2) { merkeFehler(e2); throw e2; }
+    } else { merkeFehler(e); throw e; }
+  }
+  buchen(bot, W, res, kind, model);
+  if (res.stop_reason === "refusal" && model !== cfg.model) {
+    // Sicherheitsfilter hat bei Sonnet abgelehnt: einmal Haiku fragen statt gar nicht zu denken
+    model = cfg.model;
+    try { res = await c.messages.create(anfrage(prompt, kind, model)); } catch (e) { merkeFehler(e); throw e; }
+    buchen(bot, W, res, kind, model);
+  }
   if (res.stop_reason === "refusal") return null;
   const text = (res.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
   return parseJson(text);
@@ -163,7 +206,7 @@ async function research(bot, prompt, W) {
         messages,
       });
     } catch (e) { merkeFehler(e, true); return rechnerZaehlen(W, bot, false, e instanceof Anthropic.APIConnectionError ? "verbindung" : e instanceof Anthropic.BadRequestError ? "gesperrt" : "fehler", lastError); }
-    suchen += buchen(bot, W, res);
+    suchen += buchen(bot, W, res, "recherche", config.get().model);
     for (const blk of res.content || []) {
       if (blk.type !== "web_search_tool_result") continue;
       if (Array.isArray(blk.content)) {

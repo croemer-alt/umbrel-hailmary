@@ -572,7 +572,7 @@ function recherche(){
 Du sitzt am Rechner in der Bibliothek und darfst im echten Internet suchen (Websuche). Wähle SELBST eine Frage, die dich gerade wirklich interessiert: aus deinen Erinnerungen, deinem Buch, deinen Begegnungen, deiner Neugier auf die Welt der Menschen oder auf Roboter. ${vorher?"Schon recherchiert, nicht wiederholen: "+vorher+".":""}
 Suche dazu (höchstens 2 Suchen), lies die Ergebnisse und fasse in eigenen Worten zusammen, was du herausgefunden hast. Ehrlich bleiben: Was du nicht gefunden hast, erfindest du nicht.
 Antworte am Ende NUR mit JSON: {"frage":"deine Frage, kurz","gelernt":"2-3 Sätze, was du herausgefunden hast","gedanke":"1 Satz Ich-Form, was das für dich bedeutet","sagt":"kurzer Satz laut, oder leer"}`;
-  brain.research(bot,p,W).catch(()=>({j:null,grund:"fehler"})).then(r=>withBot(bot,()=>{
+  brain.research(bot,flach(p),W).catch(()=>({j:null,grund:"fehler"})).then(r=>withBot(bot,()=>{
     R_.researching=false;if(!W.robots[bot.id])return;
     const j=r&&r.j;
     if(!j||!j.frage||!j.gelernt){rechnerFehlschlag((r&&r.grund)||"nichts");return}
@@ -1438,7 +1438,7 @@ function kandidieren(ueberredet){
 Du kandidierst als Bürgermeister der Stadt. Dein Wahlversprechen: ${b.akk} bauen (${grund}). Die Roboter wählen nach Freundschaft und Überzeugung.
 Schreib deine kurze Wahlrede für die Rathaustreppe: 2 bis 3 Sätze, höchstens 260 Zeichen, Ich-Form, ehrlich, ruhig, mit einem Grund aus deinen eigenen Erlebnissen. Keine Versprechen außer dem Bau.
 Antworte NUR mit JSON: {"rede":"..."}`;
-    ask(p,"gespraech",bot).catch(()=>null).then(j=>{if(j&&j.rede&&String(j.rede).length>20){k.rede=String(j.rede).replace(/[<>]/g,"").slice(0,300);k.ai=true}});
+    ask(p,"rede",bot).catch(()=>null).then(j=>{if(j&&j.rede&&String(j.rede).length>20){k.rede=String(j.rede).replace(/[<>]/g,"").slice(0,300);k.ai=true}});
   }
   return true;
 }
@@ -2435,7 +2435,9 @@ function tagesplanRueckblick(){
   for(const x of P.punkte)if(x.done&&x.freund&&!x.getroffen)x.allein=true;
   const allein=P.punkte.filter(x=>x.done&&x.allein).map(x=>x.freund);
   const schoen=S.short.filter(m=>!/^(plan-|geldsorge|einsam|notiz-|verabredung-)/.test(m.key)&&!/furchtbar|kaputt|leer|streit|umsonst|nicht genug/i.test(m.text)).sort((a,b)=>b.w-a.w)[0];
-  const satz=(ok===N?"Heute hat alles geklappt, was ich mir vorgenommen hatte.":ok===0?"Von meinen Plänen ist heute nichts geworden.":ok/N>=.5?"Das meiste, was ich mir vorgenommen hatte, hat geklappt.":"Nur ein Teil meiner Pläne hat geklappt.")+(nicht.length?" Nicht geklappt: "+nicht.join("; ")+".":"")+(allein.length?" "+allein.join(" und ")+" war nicht da.":"")+(schoen?" Am schönsten war: "+schoen.text.replace(/[.!…]+$/,"")+".":"");
+  let satz=(ok===N?"Heute hat alles geklappt, was ich mir vorgenommen hatte.":ok===0?"Von meinen Plänen ist heute nichts geworden.":ok/N>=.5?"Das meiste, was ich mir vorgenommen hatte, hat geklappt.":"Nur ein Teil meiner Pläne hat geklappt.")+(nicht.length?" Nicht geklappt: "+nicht.join("; ")+".":"")+(allein.length?" "+allein.join(" und ")+" war nicht da.":"")+(schoen?" Am schönsten war: "+schoen.text.replace(/[.!…]+$/,"")+".":"");
+  // Gespräche des Tages (seit 1.31.0): wichtigste zuerst, höchstens drei
+  {const G=paarSeit(S.day).slice(0,3);if(G.length)satz+=" Gespräche heute: "+G.map(e=>e.text.replace(/[.!?]+$/,"")).join("; ")+"."}
   log("Tagesrückblick: "+satz);
   if(ok/N>=.75){feel(.1,.05);think("Ein guter Tag. Fast alles, was ich mir vorgenommen hatte, hat geklappt.")}
   else if(ok/N<.4){feel(-.06,0);think("Heute ist wenig aus meinen Plänen geworden. Morgen plane ich besser.")}
@@ -2794,10 +2796,9 @@ function lagebild(){
   const n=S.needs,r=Math.round,me=S.me;
   const here=me.state==="walk"?"unterwegs":PN(me.place);
   const fr=Object.values(S.rel).map(v=>v.name+" (Freundschaft "+r(v.f*100)+(v.rival?", Rivale":"")+")").join(", ")||"noch niemand";
-  return`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+  return stadtWissen()+CACHE_FEST+`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
-${charakterLage()}
-Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
+${charakterLage()}${CACHE_CHAR}Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
 WICHTIG: Du bist ein Wesen, kein Messgerät. Nenne nie Zahlen oder Prozentwerte deiner Bedürfnisse, sprich in Gefühlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here} (gerade: ${doingText()}). Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
 Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
@@ -2807,7 +2808,6 @@ ${bauLage()}
 ${hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
-${weltRegeln()}
 Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
 ${displayLage()}
 Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text).join("; ")||"keine"}.
@@ -2817,6 +2817,25 @@ ${planLage()}
 ${schlafLage()}
 Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
 }
+/* Stadtwissen (seit 1.31.0): feste Beschreibung von allem, was es in der Stadt wirklich gibt. Geht bei jeder
+   KI-Anfrage vorne mit (für alle Roboter gleich, darum gut zu cachen). Ändert sich nur, wenn etwas Neues gebaut wird.
+   Neue sichtbare Dinge in der Stadt hier eintragen (Regel: alles Sichtbare muss für Roboter lesbar sein). */
+function stadtWissen(){
+  const st=stadt(),gb=(st.gebaeude||[]).map(g=>{const b=STADTBAU[g.art]||{},pl=PL[g.slot]||PL[g.art]||{};return"- "+g.titel+(b.name?" „"+b.name+"“":"")+(b.aussehen?": "+b.aussehen:b.info?": "+b.info:pl.info?": "+pl.info:"")+" (von allen gemeinsam gebaut)"});
+  return"DIE STADT "+(STADTNAME||"")+" (das gibt es hier wirklich):\n"+
+  "- Rathaus: Treppe vorne, auf der die Kandidaten ihre Reden halten; drinnen der Aushang mit Reparaturaufträgen und die Stadtkasse; hinten (Richtung Markt) ein großer leuchtender LED-Bildschirm mit wechselnden Tafeln (Werbung, Stadtnachrichten, Sport, Kultur, Werke, Bürgermeister, Uhrzeit, Willkommen).\n"+
+  "- Bibliothek: Regal mit echten Klassikern, Fachregal (Mechanik, Elektrik, Klempnerei, Physik), ein Rechner mit Internet für Recherchen.\n"+
+  "- Kino: Leuchtschrift über dem Eingang, eine große Filmrolle auf dem Dach, Filmplakate außen.\n"+
+  "- Restaurant: rot-weiß gestreifte Markise, dort kann man essen und kellnern.\n"+
+  "- Park: Wiese mit einem kleinen Teich, Bäumen und zwei Bänken.\n"+
+  "- Dorfplatz: Brunnen, eine feste Bühne (Chorkonzerte, Feste) und zwei Bänke.\n"+
+  "- Markt: drei Marktstände mit gestreiften Markisen und Waren, dort verkauft man Skizzen.\n"+
+  "- Atelier (malen, zeichnen), Werkstatt (Rost entfernen, Dinge fürs eigene Haus bauen), Waschanlage (Schmutz abwaschen), Bowlingbahn (Bowlingmannschaft).\n"+
+  "- Bahnhof mit Gleisen und einem roten Zug für Ausflüge; Besucher kommen mit dem Zug.\n"+
+  "- Wohnhäuser der Roboter an den zwei Hauptstraßen, jeder Roboter hat eins und baut es selbst aus.\n"+
+  "- Straßen mit Laternen und vielen Bäumen; im Wahlkampf hängen Wahlplakate an den Laternen. Südlich ist das künftige Südviertel abgesteckt (Bauzaun, noch gesperrt).\n"+
+  (gb.length?gb.join("\n")+"\n":"")+
+  "WICHTIG: Was hier und unten nicht steht, gibt es in der Stadt nicht (zum Beispiel keine Regenrinnen"+((st.gebaeude||[]).some(g=>g.art==="sternwarte")?"":", keine Sternwarte")+", keinen See, keine Autos, keine Geschäfte außer den genannten), solange es nicht gebaut wird. Erfinde keine Orte, Gegenstände oder Erlebnisse dazu. Wünschen und darüber nachdenken, was fehlt, ist erlaubt.\n\n"+weltRegeln()}
 /* Spielregeln der Stadt (seit 1.19.3): damit er im Gespräch richtig weiß, was in dieser Welt geht und wie. */
 function weltRegeln(){
   const st=stadt(),frei=BAUPLAETZE.filter(p=>!st.gebaeude.some(g=>g.slot===p.id)&&!(st.bau&&st.bau.slot===p.id)).length;
@@ -2829,7 +2848,15 @@ function weltRegeln(){
   "- Südlich hinter der unteren Häuserreihe ist das künftige Südviertel abgesteckt: Bauzaun, rot-weiße Absperrungen an drei geplanten Stichwegen, Holzpflöcke mit Schnur für die Grundstücke, ein Bauwagen, Kieshaufen und Schilder „Baustelle – Betreten verboten“ und „Hier entsteht das Südviertel von Bitsbury“. Noch darf dort niemand hin, gebaut wird es später. Darüber reden und sich Gedanken machen, was dort einmal hinkommt, darfst du.\n"+
   "- Sonst: Bibliothek mit echten Büchern und einem Rechner mit Internet, Kino, Bowling, Park, Atelier, Waschanlage (Schmutz), Werkstatt (Rost), Zugausflüge vom Bahnhof. Besucher kommen mit dem Zug.";
 }
-async function ask(p,kind,bot){return brain.ask(bot||S,p,kind,W)}
+/* Prompt in Teile für das Prompt-Caching (seit 1.31.0): vor CACHE_FEST steht, was für alle Roboter gleich ist
+   (Stadtbeschreibung, Spielregeln), vor CACHE_CHAR der Charakter dieses Roboters, danach alles Wechselnde. */
+const CACHE_FEST="\n§§FEST§§\n",CACHE_CHAR="\n§§CHAR§§\n";
+function promptTeile(p){p=String(p);const a=p.indexOf(CACHE_FEST),b=p.indexOf(CACHE_CHAR);
+  if(a<0&&b<0)return{rest:p};
+  const fest=a>=0?p.slice(0,a):"",nach=a>=0?p.slice(a+CACHE_FEST.length):p;
+  const c=nach.indexOf(CACHE_CHAR);return c>=0?{fest,charakter:nach.slice(0,c),rest:nach.slice(c+CACHE_CHAR.length)}:{fest,rest:nach}}
+const flach=p=>String(p).split(CACHE_FEST).join("\n").split(CACHE_CHAR).join("\n");
+async function ask(p,kind,bot){return brain.ask(bot||S,promptTeile(p),kind,W)}
 /* Zwischendurch nachdenken (seit 1.16.0): Einmal mitten in jedem längeren Aufenthalt fragt der Roboter
    seine KI, ob er bleiben oder lieber woanders hin will. So kommt etwa doppelt so viel von der KI wie vorher. */
 const ZWISCHEN_MIN=6;
@@ -3005,14 +3032,14 @@ async function charakterErschaffen(){
   const alt=S.charakter&&S.charakter.ki===false;
   const erlebt=S.day>1||(S.long||[]).length>2||(S.diary||[]).length>8;
   const andere=Object.values(W.robots).filter(b=>b.id!==S.id&&b.charakter&&b.charakter.ki).map(b=>b.name+": "+kurz(charakterText(b.charakter),260));
-  const p=`Du erfindest die Persönlichkeit eines kleinen Roboters, der selbstständig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
+  const p=stadtWissen()+CACHE_FEST+`Du erfindest die Persönlichkeit eines kleinen Roboters, der selbstständig in einer ${KLEINSTADT} lebt. Es ist eine Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, gern mit Ecken und Kanten.
 Name: ${S.name}. Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakterwerte: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", mag die Waschanlage":S.traits.wasch<-.2?", hasst die Waschanlage":""}. ${schlafTyp()==="nachteule"?"Nachteule.":schlafTyp()==="fruehaufsteher"?"Frühaufsteher.":""}
 ${erlebt?"Er lebt schon eine Weile in der Stadt. Leite seine Persönlichkeit aus dem ab, was er erlebt hat, damit er wiedererkennbar bleibt. Nichts dazuerfinden, was dem widerspricht:\n"+charLeben(S):"Er ist gerade erst erwacht. Die Herkunft ist, wie er sich sein Woher selbst erklärt (ohne erfundene Erlebnisse in dieser Stadt)."}
 Orte der Stadt: ${PUBLIC.map(k=>PL[k].n).join(", ")}.
 ${andere.length?"Andere Roboter in der Stadt (er soll sich deutlich von ihnen unterscheiden):\n"+andere.join("\n"):""}
 Schreib konkret und eigen, keine Allgemeinplätze. Meinungen dürfen streitbar sein (über Orte, Bücher, Wetter, Arbeit, andere Dinge der Stadt). Die Art zu reden soll man sofort wiedererkennen (Satzlänge, Lieblingswörter, Tonfall).
 Antworte NUR mit JSON: {"herkunft":"1-2 Sätze","werte":["2-3 Dinge"],"meinungen":["3 konkrete Meinungen"],"themen":["3 Lieblingsthemen"],"macken":["2 Macken"],"abneigungen":["2 Dinge"],"sprechweise":"1 Satz"}`;
-  let j=null;try{j=await ask(p,"werk",bot)}catch(e){}
+  let j=null;try{j=await ask(p,"charakter",bot)}catch(e){}
   withBot(bot,()=>{
     R_.charBusy=false;if(!W.robots[bot.id])return;
     const c=charakterSauber(j,null);if(!c){R_.charNext=Date.now()+15*60000;return}
@@ -3046,7 +3073,8 @@ function tagesDaten(){
   const H=[];for(const d of S.diary||[]){if(d.cls==="night")break;if(d.cls!=="talk")H.push(d);if(H.length>=22)break}
   const heute=H.reverse().map(d=>d.t.replace(/^Tag \d+, /,"")+" "+kurz(d.text,170));
   const mem=S.short.slice().sort((a,b)=>b.w-a.w).filter((m,i,L)=>L.findIndex(x=>x.text===m.text)===i).slice(0,10).map(m=>m.text+(m.w>.8?" (wichtig)":""));
-  const gs=(S.gespr||[]).filter(g=>g.tag>=S.day-1).slice(0,6).map(g=>"mit "+g.mit+" über „"+g.thema+"“"+(g.kurz?": "+g.kurz:""));
+  const ps=paarSeit(S.day-1).slice(0,6).map(e=>e.text+(e.wichtig?" (wichtig)":""));
+  const gs=ps.length?ps:(S.gespr||[]).filter(g=>g.tag>=S.day-1).slice(0,6).map(g=>"mit "+g.mit+" über „"+g.thema+"“"+(g.kurz?": "+g.kurz:""));
   return{heute,mem,gs};
 }
 const NACHT_ERLAUBT=[1,1,3,5];
@@ -3092,7 +3120,7 @@ Aufgaben:
 5. Willst du morgen jemand Bestimmten gezielt aufsuchen, weil du ihm etwas sagen oder ihn etwas fragen willst (z. B. einen Streit klären, ihn vermisst hast, etwas Gelerntes erzählen, eine Frage, die dich beschäftigt), trag es unter anliegen ein. Sonst leer lassen.
 4. Nimm dir, wenn du willst, einen Vorsatz für die nächsten 1-5 Tage vor, der aus deinem Tag oder deinem Wesen kommt (z. B. jemanden besser kennenlernen, sich mit jemandem versöhnen, öfter an einen Ort, für etwas sparen, etwas lernen). Konkret und machbar in dieser Stadt.
 Antworte NUR mit JSON: {"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gesprächen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, höchstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
-  let j=null;try{j=await ask(p,"entscheiden",bot)}catch(e){}
+  let j=null;try{j=await ask(p,"nacht",bot)}catch(e){}
   withBot(bot,()=>{
     R_.nachtBusy=false;if(!W.robots[bot.id]||!j)return;
     const pr=Math.max(0,Math.min(3,Math.round(+j.praegend||0)));
@@ -3134,6 +3162,23 @@ function gespraechMoeglich(o,dringend){
   return g.n<KI_GESPR_TAG;
 }
 function beziehungWort(R){if(!R)return"kennt ihn nicht";const w=R.f>=.6?"guter Freund":R.f>=.35?"Freund":R.f>=.15?"Bekannter":"kennt ihn kaum";return w+(R.streit?", hatten Streit":"")+(R.rival?", Rivale beim Bowling":"")}
+/* Gesprächsgedächtnis pro Paar (seit 1.31.0): nach jedem KI-Gespräch zweier Roboter (oder Roboter und Nachbar)
+   eine Zusammenfassung in 1–2 Sätzen. Pro Paar bleiben nur die letzten PAAR_MAX, ältere fallen weg. Beim nächsten
+   Treffen gehen die letzten 3 mit, damit sie anknüpfen und einander nicht dasselbe noch einmal erzählen.
+   Liegt in W.paare (gehört beiden), der Besitzer sieht die eigenen unter „Unterhaltungen“ (privateView). */
+const PAAR_MAX=5;
+const paarKey=(a,b)=>[String(a),String(b)].sort().join("|");
+function paarListe(a,b){return(W.paare||{})[paarKey(a,b)]||[]}
+function paarMerken(a,b,e){W.paare=W.paare||{};const k=paarKey(a,b),L=W.paare[k]||(W.paare[k]=[]);L.unshift(e);if(L.length>PAAR_MAX)L.length=PAAR_MAX;
+  // Paare mit weggezogenen Robotern räumen wir gleich mit weg, damit kein Datenmüll bleibt
+  const da=id=>!!W.robots[id]||W.npcs.some(n=>n.name===id);for(const x in W.paare){const[p,q]=x.split("|");if(!da(p)||!da(q))delete W.paare[x]}}
+function paarLage(aId,bId){const L=paarListe(aId,bId).slice(0,3).reverse();
+  return L.length?"Die letzten Gespräche genau dieser beiden (ältestes zuerst, das ist wirklich passiert): "+L.map(e=>tageHer(e.tag)+" "+e.zeit+": "+e.text).join(" | ")+"\nDaran dürfen sie anknüpfen (z. B. nachfragen, was daraus geworden ist), aber sie erzählen einander nicht dasselbe noch einmal, außer es gibt Neuigkeiten dazu.":""}
+/* Alle eigenen Unterhaltungen für die Karte „Unterhaltungen“ (nur im privateView des Besitzers) */
+function unterhaltungen(){return allOthers().map(x=>{const L=paarListe(S.id,x.id);return{mit:x.id,name:x.name,npc:!!x.npc,letzte:L[0]?L[0].ms:0,eintraege:L.map(e=>({ms:e.ms,datum:e.datum,zeit:e.zeit,ort:e.ort,thema:e.thema,text:e.text,ton:e.ton,wichtig:e.wichtig}))}}).sort((a,b)=>b.letzte-a.letzte)}
+/* Gespräche seit einem Zeitpunkt (Tagesrückblick, Schlaf); wichtige zuerst */
+function paarSeit(tag){const out=[];for(const k in W.paare||{}){const[p,q]=k.split("|");if(p!==S.id&&q!==S.id)continue;for(const e of W.paare[k])if(e.tag>=tag)out.push(e)}
+  return out.sort((a,b)=>(b.wichtig-a.wichtig)||(b.ms-a.ms))}
 function gespraechSeite(b,o){
   // Was einer der beiden mitbringt: Wesen, Stimmung, was ihn gerade beschäftigt, was er über andere weiß.
   return withBot(b,()=>{
@@ -3149,8 +3194,8 @@ function gespraechSeite(b,o){
     return S.name+(S.owner?" (Roboter von "+S.owner+")":"")+". "+charakterText(S.charakter,S.name)+
       "\nStimmung: "+moodLabel()+". Heute erlebt: "+(S.short.slice(0,6).map(m=>m.text).join("; ")||"noch nicht viel")+"."+
       (lager.length?"\nBeschäftigt ihn: "+lager.join("; ")+".":"")+
-      (()=>{const mit=(S.gespr||[]).filter(g=>g.mit===o.name&&S.day-g.tag<=3);return mit.length?"\nMit "+o.name+" hat "+S.name+" in den letzten Tagen schon darüber geredet: "+[...new Set(mit.map(g=>"„"+g.thema+"“"))].slice(0,6).join(", ")+". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt.":""})()+
-      "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt?" "+letzt+".":"")+
+      (()=>{if(paarListe(S.id,o.id).length)return"";const mit=(S.gespr||[]).filter(g=>g.mit===o.name&&S.day-g.tag<=3);return mit.length?"\nMit "+o.name+" hat "+S.name+" in den letzten Tagen schon darüber geredet: "+[...new Set(mit.map(g=>"„"+g.thema+"“"))].slice(0,6).join(", ")+". Das nur wieder aufgreifen, wenn es dazu wirklich etwas Neues gibt.":""})()+
+      "\nÜber "+o.name+": "+beziehungWort(R)+(R&&R.meets?", schon "+R.meets+"-mal getroffen":"")+"."+(letzt&&!paarListe(S.id,o.id).length?" "+letzt+".":"")+
       (klatsch.length?"\nWas er über andere weiß: "+klatsch.join("; ")+".":"");
   });
 }
@@ -3167,10 +3212,11 @@ function aiGespraech(o,themaA,anl){
   const A=gespraechSeite(S,o),Bs=o.npc?npcSeite(o):gespraechSeite(o.bot,{id:S.id,name:S.name});
   const orte=PUBLIC.filter(k=>k!=="bau"&&k!=="bahnhof").map(k=>k+" = "+PL[k].n).join(", ");
   const st=stadtKurz();
-  const p=`Schreib ein kurzes Gespräch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, keine Höflichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
+  const p=stadtWissen()+CACHE_FEST+`Schreib ein kurzes Gespräch zwischen zwei Wesen, die in einer ${KLEINSTADT} leben. Lebenssimulation für Erwachsene: nicht kindlich, kein Kitsch, keine Höflichkeitsfloskeln. Sie sind eigene Charaktere mit Ecken und Kanten.
 A = ${A}
 B = ${Bs}
 Ort: ${PN(S.me.place)}, ${hh(S.time)} Uhr, Wetter: ${W.weather.rain?"Regen":W.weather.type}. ${st?"In der Stadt: "+kurz(st,500):""}
+${paarLage(S.id,o.id)}
 ${anl?"WICHTIG: A hat ein Anliegen an B und spricht es gleich im ersten Satz direkt an: „"+anl.was+"“"+(anl.quelle==="mensch"?" (A's Mensch hat A darum gebeten, das darf A auch sagen)":"")+". B antwortet darauf ehrlich, in seiner Art und mit eigener Meinung, und darf auch nachfragen oder ablehnen. Danach kann das Gespräch weitergehen.":themaA?"A möchte vielleicht erzählen: "+themaA:""}
 Regeln:
 - 4 bis 6 Sätze im Wechsel, A beginnt. Die Begrüßung ist schon vorbei, also gleich mitten hinein.
@@ -3178,7 +3224,7 @@ Regeln:
 - Jeder redet unverwechselbar in seiner Art. Sie dürfen anderer Meinung sein, sich necken, klatschen (nur über das, was oben steht), nachbohren, sich etwas anvertrauen. Ton passend zur Beziehung: Fremde vorsichtig und neugierig, Freunde vertraut und frech, nach Streit kühl oder versöhnlich.
 - Nichts erfinden, was nicht oben steht (keine erfundenen Erlebnisse). Keine Zahlen über Akku oder Bedürfnisse. Jeder Satz höchstens 140 Zeichen.
 - Wenn es sich ergibt, verabreden sie sich (nur an diesen Orten: ${orte}) oder es gibt eine Verstimmung. Meistens passiert keins von beiden.
-Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…",${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
+Antworte NUR mit JSON: {"thema":"2-5 Wörter","zeilen":[{"wer":"A","text":"…"},{"wer":"B","text":"…"}],"beziehung":0,"verstimmt":false,"versoehnt":false,"verabredung":null,"zusammenfassung":"1–2 Sätze in der 3. Person mit beiden Namen: worüber sie geredet haben und was dabei herauskam","merkt_A":"was A sich merkt, kurz, oder leer","merkt_B":"…",${anl?'"antwort_B":"Bs Antwort auf das Anliegen, sinngemäß in einem Satz",':""}"gefuehl_A":"freude|trauer|aerger|neugier|ruhe","gefuehl_B":"…"}
 beziehung: -2 bis 2 (wie sich das Gespräch auf die Beziehung auswirkt). verabredung, wenn es eine gibt: {"ort":"Schlüssel","wann":"heute|morgen","tageszeit":"vormittags|nachmittags|abends"}.`;
   ask(p,"gespraech",me_).then(j=>j,()=>null).then(j=>withBot(me_,()=>{
     R_.gesprBusy=false;
@@ -3245,6 +3291,11 @@ function gespraechFolgen(o,j,Z){
     log("Gespräch mit "+anderer.name+" über „"+thema+"“: "+text,"talk");
     const v=vorsatzAktiv();if(v&&v.mit===anderer.id)remember("vorsatz-schritt","Für meinen Vorsatz mit "+anderer.name+" geredet",.7);
   });
+  {const zf=chStr(j.zusammenfassung,260)||me_.name+" und "+o.name+" haben über „"+thema+"“ geredet.";
+    const ton=j.verstimmt?"streit":bz>0||j.versoehnt?"freundlich":bz<0?"streit":"neutral",wichtig=!!(j.verstimmt||j.versoehnt||j.verabredung||Math.abs(bz)>=2||j.antwort_B);
+    paarMerken(me_.id,o.id,{ms:Date.now(),tag:W.day,datum:datumIn(0),zeit:hh(W.time),ort:PN(me_.me.place),thema,text:zf,ton,wichtig,von:me_.name,mit:o.name});
+    // Wichtiges merken sich beide stärker, dann kann es im Schlaf ins Langzeitgedächtnis wandern
+    if(wichtig){withBot(me_,()=>remember("paar-"+o.id+"-"+S.day,zf,.8));if(o.bot&&W.robots[o.id])withBot(o.bot,()=>remember("paar-"+me_.id+"-"+S.day,zf,.8))}}
   seite(me_,o,R,j.merkt_A,j.gefuehl_A,"A");
   if(o.bot&&W.robots[o.id]){const Q=o.bot.rel[me_.id];seite(o.bot,{id:me_.id,name:me_.name},Q,j.merkt_B,j.gefuehl_B,"B");
     const lang=Z.filter(z=>z.wer==="A").sort((x,y)=>y.text.length-x.text.length)[0];if(Q&&lang)Q.gehoert={tag:o.bot.day,text:lang.text}}
@@ -3439,7 +3490,7 @@ function publicView(viewerId){
 }
 function privateView(b){return withBot(b,()=>{const o={};for(const k in S){if(k==="keyHash"||k==="keyHashes"||k==="pin"||k==="works"||k==="skizzen")continue;o[k]=S[k]}o.pinSet=!!S.pin;o.doing=doingText();o.moodLabel=moodLabel();o.ex=curEx();o.worksCount=S.works.length;
   if(S.game){const g={...S.game};delete g.spot;delete g.ans;delete g.h2;o.game=g}o.regalListe=Object.entries(S.regal||{}).map(([id,e])=>{const b=B(id);return b?{id,titel:b.titel,autor:b.autor,jahr:b.jahr,art:b.art,thema:b.thema,fach:b.fach||null,fortschritt:Math.round(fortschritt(id)*100),fertig:!!e.fertig,abgebrochen:!!e.abgebrochen,note:e.note,zitate:e.zitate,gedanken:e.gedanken,gelernt:e.gelernt,jetzt:!!(S.lesen&&S.lesen.buch===id),zuletzt:e.zuletzt||e.start}:null}).filter(Boolean).sort((a,b)=>(b.jetzt-a.jetzt)||(b.zuletzt-a.zuletzt));delete o.regal;o.regalAnzahl=buecher.KATALOG.length;o.wahlNeigung=wahlNeigung(b);chrono();o.schlaf={typ:schlafTyp(),bett:bettZeit(),auf:6+S.chrono*.9,muede:S.muede||0};o.suchenProTag=config.get().searchesPerDay;o.websuche=!!config.get().webSearch;
-  o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.ai=brain.status(b,W);return o})}
+  o.vorhabenP=vorhabenP();o.zieleListe=ziele().map(z=>({titel:z.titel,typ:ZIELTYP[z.typ],p:Math.round(Math.min(1,zielP(z))*100),seit:z.datum,art:z.art}));o.erste=ERSTE;o.itemPreis=ITEMPREIS;o.stadtbau=Object.fromEntries(Object.entries(STADTBAU).map(([k,b])=>[k,b.n]));o.swQuelle=SWQUELLE;o.bauwerke=Object.fromEntries(Object.entries(BAUWERKE).map(([k,b])=>[k,b.n]));o.others=allOthers().map(x=>({id:x.id,name:x.name,npc:x.npc}));o.unterhaltungen=unterhaltungen();o.ai=brain.status(b,W);return o})}
 function publicWorks(b){return b.works.slice(0,3).map(w=>({titel:w.titel,type:w.type,text:w.text||"",svg:w.svg||"",day:w.day,ort:w.ort,mood:w.mood,ai:w.ai}))}
 function action(b,a){return withBot(b,()=>{
   switch(a.type){
