@@ -318,7 +318,7 @@ body.guest .guestonly{margin-top:14px}#einstiegC{grid-column:1/-1}
     <p class="note">Ziele und Wünsche setzt er sich selbst, aus dem, was er erlebt. Du kannst helfen: ihn anfeuern, ihm per Notiz etwas vorschlagen oder etwas von seiner Wunschliste schenken.</p>
   </section>
 <section class="card mine" id="drWissenC" hidden><h2>Was ich über das Draußen weiß</h2><p class="note" style="margin-top:0">Nur du siehst das. Was er weitererzählen darf, steht in allgemeiner Form dabei.</p><ul class="l" id="drL"></ul><h3 id="drRK" hidden>Offene Fragen und Rätsel</h3><ul class="l" id="drR"></ul><h3 id="drGK" hidden>Von anderen gehört</h3><ul class="l" id="drG"></ul></section>
-<section class="card mine" id="grC" hidden><h2>Was ich über die Großen glaube</h2><p class="note" style="margin-top:0">Seine eigenen Vermutungen über die Menschen, nur aus dem, was er beobachtet und gehört hat. Die sehen alle.</p><ul class="l" id="grL"></ul><h3 id="grGK" hidden>Gerüchte</h3><ul class="l" id="grG"></ul></section>
+<section class="card mine" id="grC"><h2>Was ich über die Großen glaube</h2><p class="note" style="margin-top:0">Seine eigenen Vermutungen über die Menschen, nur aus dem, was er beobachtet und gehört hat. Die sehen alle.</p><ul class="l" id="grL"></ul><h3 id="grGK" hidden>Gerüchte</h3><ul class="l" id="grG"></ul></section>
 <section class="card mine" id="ugC"><h2>Unterhaltungen</h2><p class="note" id="ugLeer" style="margin-top:0">Tipp jemanden an, um zu sehen, worüber die beiden zuletzt gesprochen haben.</p><ul class="l" id="ugL"></ul></section>
 <section class="card mine"><h2>Tagebuch</h2><ul class="l" id="diary"></ul></section>
 <section class="card mine">
@@ -2303,8 +2303,8 @@ function renderDraussen(){const c=$("drC");if(!c||!S)return;const d=S.draussen||
     $("drRK").hidden=!R.length;$("drR").innerHTML=R.map(x=>`<li><span>„${esc(x.text)}“</span><em>${x.offen?"wartet auf dich":"Rätsel"}</em></li>`).join("");
     $("drGK").hidden=!G.length;$("drG").innerHTML=G.map(x=>`<li><span>${esc(x.von)}: ${esc(x.text)}</span></li>`).join("")}}
 function renderGrosse(){const c=$("grC");if(!c||!S)return;const g=S.grosse||{},V=g.vermutungen||[],G=g.gehoert||[];
-  const sig=JSON.stringify([V,G.length]);if(sig===renderGrosse.sig)return;renderGrosse.sig=sig;c.hidden=!V.length&&!G.length;
-  $("grL").innerHTML=V.map(v=>`<li><span>${esc(v.text)}</span><em>${v.wie&&v.wie.startsWith("von ")?"übernommen "+esc(v.wie):"seit Tag "+esc(v.seit)}</em></li>`).join("")||`<li><span class="note">Noch keine. Die bildet er nachts im Schlaf.</span></li>`;
+  const sig=JSON.stringify([V,G.length]);if(sig===renderGrosse.sig)return;renderGrosse.sig=sig;c.hidden=false;
+  $("grL").innerHTML=V.map(v=>`<li><span>${esc(v.text)}</span><em>${v.wie&&v.wie.startsWith("von ")?"übernommen "+esc(v.wie):"seit Tag "+esc(v.seit)}</em></li>`).join("")||`<li><span class="note">Noch keine. Die ersten bildet er nachts im Schlaf, aus dem, was er über dich und die anderen Großen beobachtet hat.</span></li>`;
   $("grGK").hidden=!G.length;$("grG").innerHTML=G.map(x=>`<li><span>${esc(x.von)} glaubt: „${esc(x.text)}“</span><em>${x.haltung==="glaubt"?"glaubt er auch":x.haltung==="zweifelt"?"zweifelt":"egal"}</em></li>`).join("")}
 $("drF").onsubmit=e=>{e.preventDefault();const v=$("drIn").value.trim();if(!v)return;$("drIn").value="";doAction({type:"draussen",text:v,privat:$("drPriv").checked}).then(()=>{$("drPriv").checked=false})};
 $("drWeiss").onclick=()=>doAction({type:"draussen",weissNicht:true});

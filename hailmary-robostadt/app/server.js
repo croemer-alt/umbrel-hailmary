@@ -42585,6 +42585,14 @@ var require_brain = __commonJS({
       }
       return false;
     }
+    var NACHT_RESERVE = 0.05;
+    function canNacht(bot, W) {
+      if (can(bot, W)) return true;
+      if (!config2.get().apiKey || Date.now() < pauseUntil) return false;
+      const b = ledger(W);
+      if (b.spent >= config2.get().monthlyUsd) return false;
+      return (b.perBot[bot.id] || 0) < dailyAllowance(W) + NACHT_RESERVE;
+    }
     function status(bot, W) {
       const cfg = config2.get();
       const b = ledger(W);
@@ -42819,7 +42827,7 @@ var require_brain = __commonJS({
       return { j: null, grund };
     }
     var sucheGesperrt = () => Date.now() < searchPauseUntil;
-    module2.exports = { can, ask, status, summary, canSearch, research, sucheGesperrt };
+    module2.exports = { can, canNacht, ask, status, summary, canSearch, research, sucheGesperrt };
   }
 });
 
@@ -49016,6 +49024,11 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
     function wakeUp(why2) {
       const me = S.me;
       if (me.state !== "sleep") return;
+      if (S.nachtTag !== nachtId()) try {
+        nachtDenken();
+      } catch (e) {
+        console.error("Nacht:", e);
+      }
       me.state = "at";
       me.hidden = false;
       me.until = S.time + 15;
@@ -50544,9 +50557,15 @@ Antworte NUR mit JSON: {"herkunft":"1-2 S\xE4tze","werte":["2-3 Dinge"],"meinung
       }
       return { c: out, det };
     }
+    var nachtId = () => hour() < 12 ? S.day - 1 : S.day;
     async function nachtDenken() {
-      if (offline || !S.charakter || !brainOk(S) || rt().nachtBusy || S.nachtTag === S.day) return;
-      S.nachtTag = S.day;
+      const nid = nachtId();
+      if (!S.nachtV2) {
+        S.nachtV2 = 1;
+        if (S.nachtTag === S.day) S.nachtTag = hour() < 12 ? S.day - 1 : null;
+      }
+      if (offline || !S.charakter || !brain2.canNacht(S, W) || rt().nachtBusy || S.nachtTag === nid) return;
+      S.nachtTag = nid;
       const bot = S, R_ = rt();
       R_.nachtBusy = true;
       const D = tagesDaten(), c = S.charakter, v = S.vorsatz, tag = S.day;
@@ -50580,7 +50599,14 @@ Antworte NUR mit JSON: {"grosse":["Vermutung", "\u2026"],"nachgedacht":"2-3 S\xE
       }
       withBot(bot, () => {
         R_.nachtBusy = false;
-        if (!W.robots[bot.id] || !j) return;
+        if (!W.robots[bot.id]) return;
+        if (!j) {
+          if (S.nachtTag === nid && S.nachtNochmal !== nid) {
+            S.nachtTag = null;
+            S.nachtNochmal = nid;
+          }
+          return;
+        }
         const pr = Math.max(0, Math.min(3, Math.round(+j.praegend || 0)));
         let det = [];
         const neu = charakterSauber({ ...S.charakter, ...j.steckbrief || {}, herkunft: S.charakter.herkunft }, S.charakter);

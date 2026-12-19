@@ -56,6 +56,17 @@ function can(bot, W) {
   return false;
 }
 
+/* Für das Nachdenken im Schlaf gibt es eine kleine Reserve über dem Tagesbudget: Wer tagsüber viel geredet hat,
+   soll trotzdem nachts seinen Tag sortieren können (Steckbrief, Vorsatz, Vermutungen über die Großen). */
+const NACHT_RESERVE = 0.05;
+function canNacht(bot, W) {
+  if (can(bot, W)) return true;
+  if (!config.get().apiKey || Date.now() < pauseUntil) return false;
+  const b = ledger(W);
+  if (b.spent >= config.get().monthlyUsd) return false;
+  return (b.perBot[bot.id] || 0) < dailyAllowance(W) + NACHT_RESERVE;
+}
+
 function status(bot, W) {
   const cfg = config.get();
   const b = ledger(W);
@@ -240,4 +251,4 @@ function rechnerZaehlen(W, bot, ok, grund, text) {
 }
 const sucheGesperrt = () => Date.now() < searchPauseUntil;
 
-module.exports = { can, ask, status, summary, canSearch, research, sucheGesperrt };
+module.exports = { can, canNacht, ask, status, summary, canSearch, research, sucheGesperrt };

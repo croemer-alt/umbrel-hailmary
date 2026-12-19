@@ -2660,6 +2660,8 @@ function fallAsleep(why){
 }
 function wakeUp(why){
   const me=S.me;if(me.state!=="sleep")return;
+  // Nachdenken verpasst (Budget leer, Fehler, nach dem Update schon geschlafen)? Dann jetzt nachholen, bevor das Kurzzeitgedächtnis sortiert wird.
+  if(S.nachtTag!==nachtId())try{nachtDenken()}catch(e){console.error("Nacht:",e)}
   me.state="at";me.hidden=false;me.until=S.time+15;
   const scored=S.short.map(m=>({m,s:m.w*(1+.4*(m.count-1))})).sort((a,b)=>b.s-a.s);
   let keep=scored.filter(x=>x.s>=.5).slice(0,5);
@@ -3442,9 +3444,15 @@ function charDiff(alt,neu,erlaubt){
   if(neu.sprechweise&&neu.sprechweise!==alt.sprechweise&&n<erlaubt){out.sprechweise=neu.sprechweise;det.push("Art zu reden: „"+neu.sprechweise+"“");n++}
   return{c:out,det};
 }
+/* Welche Nacht ist gerade? Nach Mitternacht zählt sie noch zum Vortag. Vorher wurde S.day genommen: Wer einmal
+   nach Mitternacht einschlief, ließ dadurch die ganze nächste Nacht das Nachdenken aus. */
+const nachtId=()=>hour()<12?S.day-1:S.day;
 async function nachtDenken(){
-  if(offline||!S.charakter||!brainOk(S)||rt().nachtBusy||S.nachtTag===S.day)return;
-  S.nachtTag=S.day;const bot=S,R_=rt();R_.nachtBusy=true;
+  const nid=nachtId();
+  // Einmalig nach dem Update: alte Markierung (S.day nach Mitternacht) auf die neue Zählung umstellen
+  if(!S.nachtV2){S.nachtV2=1;if(S.nachtTag===S.day)S.nachtTag=hour()<12?S.day-1:null}
+  if(offline||!S.charakter||!brain.canNacht(S,W)||rt().nachtBusy||S.nachtTag===nid)return;
+  S.nachtTag=nid;const bot=S,R_=rt();R_.nachtBusy=true;
   const D=tagesDaten(),c=S.charakter,v=S.vorsatz,tag=S.day;
   const vor=ziele().length<2?zielVorschlaege():[];
   const bek=Object.entries(S.rel).filter(([,r])=>!r.gone&&!r.npc).sort((a,b)=>b[1].f-a[1].f).slice(0,6).map(([,r])=>r.name+" ("+(r.f>=.5?"Freund":r.f>=.2?"Bekannter":"kaum bekannt")+(r.streit?", Streit":"")+(r.rival?", Rivale":"")+")");
@@ -3471,7 +3479,8 @@ Aufgaben:
 Antworte NUR mit JSON: {"grosse":["Vermutung", "…"],"nachgedacht":"2-3 Sätze","praegend":0,"wandel":"1 Satz, was sich an dir verändert hat, oder leer","steckbrief":{"werte":[],"meinungen":[],"themen":[],"macken":[],"abneigungen":[],"sprechweise":""},"vorsatz_status":"weiter|geschafft|aufgegeben|keiner","vorsatz":{"text":"Ich-Form, kurz","art":"person|ort|sparen|lernen|erschaffen|sonst","mit":"Name oder leer","ort":"Schlüssel oder leer","tage":3} oder null,"ziel":0,"ueber_mensch":["was du aus den Gesprächen mit deinem Menschen dauerhaft behalten willst, je 1 kurzer Satz, höchstens 3, oder leer"],"anliegen":{"an":"Name oder leer","was":"was du sagen oder fragen willst, in deinen Worten"}}`;
   let j=null;try{j=await ask(p,"nacht",bot)}catch(e){}
   withBot(bot,()=>{
-    R_.nachtBusy=false;if(!W.robots[bot.id]||!j)return;
+    R_.nachtBusy=false;if(!W.robots[bot.id])return;
+    if(!j){if(S.nachtTag===nid&&S.nachtNochmal!==nid){S.nachtTag=null;S.nachtNochmal=nid}return}   // einmal beim Aufwachen neu versuchen
     const pr=Math.max(0,Math.min(3,Math.round(+j.praegend||0)));
     let det=[];
     const neu=charakterSauber({...S.charakter,...(j.steckbrief||{}),herkunft:S.charakter.herkunft},S.charakter);
