@@ -1884,7 +1884,7 @@ function gastZahlt(g){
 /* ---------- Verschleiß und Reparaturen ---------- */
 const DEFEKT={kino:"der Projektor ist kaputt",restaurant:"der Herd ist ausgefallen",bowlingbahn:"die Kegelmaschine klemmt",bowling:"die Kegelmaschine klemmt",bibliothek:"ein Regal ist umgekippt",
   atelier:"das Dach ist undicht",markt:"zwei Stände sind eingestürzt",waschanlage:"die Bürsten drehen sich nicht mehr",bahnhof:"das Signal ist defekt"};
-const ABNUTZBAR=k=>PL[k]&&!PL[k].home&&!["platz","park","werkstatt","bau"].includes(k)&&!PL[k].frei&&PUBLIC.includes(k);
+const ABNUTZBAR=k=>PL[k]&&!PL[k].home&&!["platz","park","werkstatt","bau","rathaus"].includes(k)&&!PL[k].frei&&PUBLIC.includes(k);
 function kaputt(k){const st=W.stadt;return !!(st&&st.kaputt&&st.kaputt[k])}
 function verschleiss(k,x){
   if(!ABNUTZBAR(k)||kaputt(k))return;const st=stadt();st.zustand=st.zustand||{};
@@ -1909,6 +1909,7 @@ function auftragSchritt(){
   if(!a){S.auftrag=null;return false}
   const h=hour();if(h<8||h>=19)return false;
   if(!A.material){think("Erst Material für die Reparatur holen.");goTo(S.me,"werkstatt",{dur:10});return true}
+  if(!A.arbeit&&S.me.place===A.k&&S.me.state==="at"){onArrive(A.k);return true}   // schon da: goTo würde nur den Aufenthalt verlängern
   if(!A.arbeit){const fw=fachwissen(fachGebiet(a.was));goTo(S.me,A.k,{dur:Math.round(rr2(50,90)*(1-handwerk()*.4)*(1-Math.min(.3,fw*.4)))});A.unterwegs=true;
     if(fw>=.25){const bk=Object.keys(S.regal||{}).map(B).find(x=>x&&x.fach===fachGebiet(a.was));if(bk){think("Das kenne ich aus „"+kurzTitel(bk)+"“. Ich weiß, wo ich anfangen muss.");remember("fachhilft-"+A.k,"Bei der Reparatur von "+a.n+" half mir „"+kurzTitel(bk)+"“",.6)}}
     return true}
@@ -1924,8 +1925,18 @@ function auftragSchritt(){
 function reparaturNotfall(){
   const st=stadt();if(!st.kaputt)return;
   for(const k in st.kaputt){const a=st.kaputt[k],r=a.vonId&&W.robots[a.vonId];
+    kaputtRaeumen(k,a);
     if(a.von&&!(r&&r.auftrag&&r.auftrag.k===k)){a.von=null;a.vonId=null}
     if(W.day-a.tag>=2&&whour()>=10){delete st.kaputt[k];st.zustand[k]=100;if(r&&r.auftrag&&r.auftrag.k===k)r.auftrag=null;chronik("Bolzen hat "+a.n+" repariert, weil es zu lange gedauert hat. „Na. Geht doch.“")}}
+}
+
+/* Ein kaputter Ort ist geschlossen: Wer noch drin ist (außer dem Handwerker), hört auf und geht.
+   Vorher arbeitete z. B. ein Roboter in der kaputten Bibliothek einfach weiter. */
+function kaputtRaeumen(k,a){
+  for(const id in W.robots){const b=W.robots[id],m=b.me;if(m.place!==k||m.state!=="at"||(b.auftrag&&b.auftrag.k===k))continue;
+    a.raus=a.raus||{};if(W.time-(a.raus[id]??-99)<30)continue;   // nicht jede Minute neu hinausschicken
+    withBot(b,()=>{if(S.job)jobEnde();m.until=W.time;a.raus[id]=W.time;think(PL[k].n+" ist geschlossen: "+a.was+". Ich gehe woanders hin.");if(!offline)say(rnd(["Oh, hier ist was kaputt.","Geschlossen. Dann eben woanders hin."]),3500)})}
+  for(const n of W.npcs)if(n.place===k&&n.state==="at"&&n.until>W.time+1)n.until=W.time;
 }
 
 /* ---------- Kleine Jobs ---------- */
@@ -1966,7 +1977,10 @@ function jobVielleicht(k){
 }
 function jobPlanAbhaken(k){const P=planHeute(),x=P&&P.punkte.find(p=>!p.done&&p.job&&p.k===k);if(x){x.done=true;x.um=hh(S.time)}}
 /* Für die KI: arbeitet er gerade, oder ist die Schicht vorbei? (sonst glaubt er nach dem Kellnern, er kellnere noch) */
-function arbeitLage(){if(S.job)return"Du arbeitest gerade ("+JOBS[S.job.k].was+", seit "+hh(S.job.start)+"). ";const z=S.jobZuletzt;if(z&&z.tag===S.day&&S.time-z.ende<150)return"Deine Schicht ("+JOBS[z.k].was+") ist seit "+hh(z.ende)+" vorbei, du arbeitest gerade nicht mehr"+(S.me.place===z.k?", bist aber noch "+PN(z.k):"")+". ";return""}
+function arbeitLage(){
+  const A=S.auftrag,a=A&&stadt().kaputt&&stadt().kaputt[A.k];
+  if(a)return"Du hast den Reparaturauftrag für "+PL[A.k].n+" ("+a.was+"). Für alle anderen ist "+PL[A.k].n+" geschlossen, du als Handwerker gehst trotzdem hinein. "+(A.arbeit&&S.me.place===A.k?"Du reparierst gerade. ":!A.material?"Als Nächstes holst du Material in der Werkstatt, dann reparierst du. ":"Das Material hast du, als Nächstes reparierst du. ")+"Reparieren geht zwischen 8 und 19 Uhr. ";
+  if(S.job)return"Du arbeitest gerade ("+JOBS[S.job.k].was+", seit "+hh(S.job.start)+"). ";const z=S.jobZuletzt;if(z&&z.tag===S.day&&S.time-z.ende<150)return"Deine Schicht ("+JOBS[z.k].was+") ist seit "+hh(z.ende)+" vorbei, du arbeitest gerade nicht mehr"+(S.me.place===z.k?", bist aber noch "+PN(z.k):"")+". ";return""}
 function jobEnde(){
   const J=S.job;if(!J)return;S.job=null;const min=S.time-J.start;jobPlanAbhaken(J.k);S.jobZuletzt={k:J.k,tag:S.day,ende:S.time};
   const n=lohn(Math.max(2,Math.round(min/15)),JOBS[J.k].was);let tg=0;if(J.trinkgeld){tg=Math.min(J.trinkgeld,Math.floor(stadt().kasse||0));if(tg)lohn(tg,"Trinkgeld")}
