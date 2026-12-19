@@ -47359,7 +47359,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       waschanlage: "die B\xFCrsten drehen sich nicht mehr",
       bahnhof: "das Signal ist defekt"
     };
-    var ABNUTZBAR = (k) => PL[k] && !PL[k].home && !["platz", "park", "werkstatt", "bau"].includes(k) && !PL[k].frei && PUBLIC.includes(k);
+    var ABNUTZBAR = (k) => PL[k] && !PL[k].home && !["platz", "park", "werkstatt", "bau", "rathaus"].includes(k) && !PL[k].frei && PUBLIC.includes(k);
     function kaputt(k) {
       const st = W.stadt;
       return !!(st && st.kaputt && st.kaputt[k]);
@@ -47415,6 +47415,10 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         goTo(S.me, "werkstatt", { dur: 10 });
         return true;
       }
+      if (!A.arbeit && S.me.place === A.k && S.me.state === "at") {
+        onArrive(A.k);
+        return true;
+      }
       if (!A.arbeit) {
         const fw = fachwissen(fachGebiet(a.was));
         goTo(S.me, A.k, { dur: Math.round(rr2(50, 90) * (1 - handwerk() * 0.4) * (1 - Math.min(0.3, fw * 0.4))) });
@@ -47449,6 +47453,7 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       if (!st.kaputt) return;
       for (const k in st.kaputt) {
         const a = st.kaputt[k], r = a.vonId && W.robots[a.vonId];
+        kaputtRaeumen(k, a);
         if (a.von && !(r && r.auftrag && r.auftrag.k === k)) {
           a.von = null;
           a.vonId = null;
@@ -47460,6 +47465,22 @@ Antworte NUR mit JSON: {"rede":"..."}`;
           chronik("Bolzen hat " + a.n + " repariert, weil es zu lange gedauert hat. \u201ENa. Geht doch.\u201C");
         }
       }
+    }
+    function kaputtRaeumen(k, a) {
+      for (const id in W.robots) {
+        const b = W.robots[id], m = b.me;
+        if (m.place !== k || m.state !== "at" || b.auftrag && b.auftrag.k === k) continue;
+        a.raus = a.raus || {};
+        if (W.time - (a.raus[id] ?? -99) < 30) continue;
+        withBot(b, () => {
+          if (S.job) jobEnde();
+          m.until = W.time;
+          a.raus[id] = W.time;
+          think(PL[k].n + " ist geschlossen: " + a.was + ". Ich gehe woanders hin.");
+          if (!offline) say(rnd(["Oh, hier ist was kaputt.", "Geschlossen. Dann eben woanders hin."]), 3500);
+        });
+      }
+      for (const n of W.npcs) if (n.place === k && n.state === "at" && n.until > W.time + 1) n.until = W.time;
     }
     var JOBS = {
       restaurant: { tat: "kellnert im Restaurant", was: "Kellnern", sagt: ["Ich helfe heute im Restaurant aus.", "Was darf's sein?"] },
@@ -47529,6 +47550,8 @@ Antworte NUR mit JSON: {"rede":"..."}`;
       }
     }
     function arbeitLage() {
+      const A = S.auftrag, a = A && stadt().kaputt && stadt().kaputt[A.k];
+      if (a) return "Du hast den Reparaturauftrag f\xFCr " + PL[A.k].n + " (" + a.was + "). F\xFCr alle anderen ist " + PL[A.k].n + " geschlossen, du als Handwerker gehst trotzdem hinein. " + (A.arbeit && S.me.place === A.k ? "Du reparierst gerade. " : !A.material ? "Als N\xE4chstes holst du Material in der Werkstatt, dann reparierst du. " : "Das Material hast du, als N\xE4chstes reparierst du. ") + "Reparieren geht zwischen 8 und 19 Uhr. ";
       if (S.job) return "Du arbeitest gerade (" + JOBS[S.job.k].was + ", seit " + hh(S.job.start) + "). ";
       const z = S.jobZuletzt;
       if (z && z.tag === S.day && S.time - z.ende < 150) return "Deine Schicht (" + JOBS[z.k].was + ") ist seit " + hh(z.ende) + " vorbei, du arbeitest gerade nicht mehr" + (S.me.place === z.k ? ", bist aber noch " + PN(z.k) : "") + ". ";
