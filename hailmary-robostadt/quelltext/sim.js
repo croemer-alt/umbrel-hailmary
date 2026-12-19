@@ -2190,10 +2190,10 @@ function ratEntscheiden(f,antwort,freitext){
   if(antwort!=="keine"){S.trust=clamp(S.trust+(folgt?.03:.015),0,1);feel(.06,.05);
     remember("rat-"+f.id,"Mein Mensch hat mir geraten ("+(antwort==="ja"?"dafür":antwort==="nein"?"dagegen":"keine klare Meinung")+"): „"+kurz(f.text,70)+"“. Ich habe entschieden: "+tat,.9)}
   else remember("rat-"+f.id,"Ich hatte meinen Menschen um Rat gefragt, aber keine Antwort bekommen. Selbst entschieden: "+tat,.5);
-  log(satz);if(wach&&!offline){say(satz,6500,true);if(ja)setEx("happy",4000)}}
+  log(satz);if(wach&&!offline){say(satz,6500,true);if(ja)setEx("happy",4000)}return satz}
 function ratAntwort(a){const f=ratDa().offen;if(!f)return;
   const frei=String(a.text||"").replace(/[<>`]/g,"").trim().slice(0,200),antwort=["ja","nein","egal"].includes(a.antwort)?a.antwort:ratWort(frei);
-  ratEntscheiden(f,antwort,frei)}
+  return ratEntscheiden(f,antwort,frei)}
 /* Jede Minute: zu lange offene Frage selbst entscheiden; tagsüber ab und zu schauen, ob eine Frage ansteht. */
 function ratMinute(){const r=ratDa();
   if(r.offen&&W.time-r.offen.seit>=RAT_WARTE){ratEntscheiden(r.offen,"keine");return}
@@ -2256,14 +2256,15 @@ Antworte NUR mit JSON: {"frage":"die Frage oder null, wenn dich gerade nichts wi
 function draussenAntwort(a){const d=drDa(),f=d.offen;if(!f)return;
   const frei=String(a.text||"").replace(/[<>`]/g,"").trim().slice(0,400),nurDu=!!a.privat,bot=S;d.offen=null;
   if(!frei||a.weissNicht){d.raetsel.unshift({text:f.text,thema:f.thema,tag:S.day});d.raetsel.length=Math.min(d.raetsel.length,10);
-    say(rnd(["Dann bleibt es ein Rätsel. Auch schön.","Gut, dann denke ich selbst darüber nach."]),4500,true);log("Mein Mensch weiß es auch nicht: „"+kurz(f.text,120)+"“. Das bleibt ein Rätsel.");return}
+    const t=rnd(["Dann bleibt es ein Rätsel. Auch schön.","Gut, dann denke ich selbst darüber nach."]);say(t,4500,true);log("Mein Mensch weiß es auch nicht: „"+kurz(f.text,120)+"“. Das bleibt ein Rätsel.");return Promise.resolve(t)}
   const id=f.id,mensch=S.owner||"mein Mensch";
   const ablegen=(notiz,allgemein,sagt,gefuehl)=>{
     d.notizen=d.notizen.filter(x=>x.id!==id);d.notizen.unshift({id,frage:f.text,thema:f.thema,antwort:frei,notiz,allgemein:nurDu?null:allgemein||null,privat:nurDu,tag:S.day,datum:stamp(),ms:Date.now()});
     if(d.notizen.length>DR_NOTIZEN)d.notizen.length=DR_NOTIZEN;d.raetsel=d.raetsel.filter(r=>r.thema!==f.thema);
     S.trust=clamp(S.trust+.03,0,1);feel(.08,.06);remember("draussen-"+id,"Über das Draußen gelernt: "+notiz,.85);
     log("Über das Draußen gelernt: "+notiz+(nurDu?" (nur für mich)":""));
-    if(S.me.state!=="sleep"&&!offline){say(sagt||rnd(["Danke! Das merke ich mir.","So ist das also draußen.","Das hätte ich nie gedacht."]),6000,true);setEx(gefuehl==="trauer"?"sad":"happy",4000)}};
+    const t=sagt||rnd(["Danke! Das merke ich mir.","So ist das also draußen.","Das hätte ich nie gedacht."]);
+    if(S.me.state!=="sleep"&&!offline){say(t,6000,true);setEx(gefuehl==="trauer"?"sad":"happy",4000)}return t};
   const p=`Du bist ${S.name}, ein kleiner Roboter in Bitsbury. ${charakterText(S.charakter,S.name)}
 Du hast deinen Menschen (${mensch}) gefragt: „${f.text}“
 Er hat geantwortet: „${frei}“
@@ -2272,9 +2273,9 @@ Fasse zusammen, was du über das Draußen gelernt hast.
 - allgemein: dieselbe Erkenntnis als allgemeiner Eindruck zum Weitererzählen, beginnend mit „Mein Mensch sagt“, OHNE Namen, Orte, Arbeitsstellen, Gesundheit, Familie oder andere persönliche Dinge. Wenn die Antwort vor allem Persönliches enthält, schreib null.
 - sagt: deine kurze Reaktion laut (höchstens 120 Zeichen), in deiner Art.
 Antworte NUR mit JSON: {"notiz":"…","allgemein":"… oder null","sagt":"…","gefuehl":"freude|trauer|neugier|ruhe"}`;
-  ask(p,"draussen",bot).catch(()=>null).then(j=>withBot(bot,()=>{if(!W.robots[bot.id])return;
-    if(j&&j.notiz)ablegen(kurz(chStr(j.notiz,300),200),j.allgemein&&j.allgemein!=="null"?kurz(chStr(j.allgemein,300),200):null,j.sagt?kurz(chStr(j.sagt,200),140):"",j.gefuehl);
-    else ablegen(kurz(frei,160)+", sagt "+mensch+".",null,"","freude")}))}  // ohne KI nichts weitererzählen
+  return ask(p,"draussen",bot).catch(()=>null).then(j=>withBot(bot,()=>{if(!W.robots[bot.id])return"";
+    if(j&&j.notiz)return ablegen(kurz(chStr(j.notiz,300),200),j.allgemein&&j.allgemein!=="null"?kurz(chStr(j.allgemein,300),200):null,j.sagt?kurz(chStr(j.sagt,200),140):"",j.gefuehl);
+    return ablegen(kurz(frei,160)+", sagt "+mensch+".",null,"","freude")}))}  // ohne KI nichts weitererzählen
 /* Fürs eigene Gehirn: passende Notizen (mit Original), Gehörtes von anderen und ein offenes Rätsel. */
 function draussenLage(kontext){const d=drDa(),out=[];
   const N=drPassend(d.notizen,kontext,3);if(N.length)out.push("Was du von deinem Menschen über das Draußen weißt: "+N.map(x=>x.notiz+(x.privat?" (nur für dich)":"")).join(" "));
@@ -3299,6 +3300,14 @@ async function talk(txt){
   if(me.state==="sleep"){if(/wach|aufstehen|guten morgen/i.test(txt)){wakeUp("du");return{text:S.said[0]||""}}say("Mmh … zzz.",2500,true);remember("schlafrede","Im Schlaf deine Stimme gehört",.3);return{text:"Mmh … zzz."}}
   if(S.game&&(S.game.kind==="ichsehe"||S.game.kind==="raetsel")){const t=answer(txt);say(t,5000,true);log("Du: „"+kurz(txt,160)+"“ – Ich: „"+t+"“");return{text:t}}
   R_.talking=true;stat("reden");need("gesell",12);S.trust=clamp(S.trust+.01,0,1);
+  // Hat er gerade eine Frage gestellt (Rat oder Draußen), zählt eine Chat-Nachricht ohne Fragezeichen als Antwort.
+  // Vorher landete sie im normalen Gespräch; ohne Denk-Budget kam nur „Ich bin mir nicht sicher, was du meinst“,
+  // und die Frage blieb unbeantwortet.
+  {const rf=ratDa().offen,df=drDa().offen,frisch=f=>f&&W.time-f.seit<360,keineFrage=!/\?\s*$/.test(txt.trim())&&txt.trim().length>=2;
+   const fertigMit=t=>withBot(bot,()=>{R_.talking=false;t=t||"Danke.";log("Du: „"+kurz(txt,160)+"“ – Ich: „"+t+"“");
+     S.mitMensch=[{tag:S.day,t:hh(S.time),du:kurz(txt,300),ich:kurz(t,300)}].concat(S.mitMensch||[]).slice(0,40);return{text:t}});
+   if(keineFrage&&frisch(rf)){let t="";try{t=ratAntwort({text:txt})}catch(e){console.error("Rat:",e)}return fertigMit(t)}
+   if(keineFrage&&frisch(df)){let t="";try{t=await draussenAntwort({text:txt})}catch(e){}return fertigMit(t)}}
   let r=null;
   if(brainOk(S)){setEx("curious",15000);say("…",15000,true);try{r=await aiReply(txt,bot)}catch(e){r=null}}
   return withBot(bot,()=>{
