@@ -48051,12 +48051,13 @@ Antworte NUR mit JSON: {"rede":"..."}`;
         say(satz, 6500, true);
         if (ja) setEx("happy", 4e3);
       }
+      return satz;
     }
     function ratAntwort(a) {
       const f = ratDa().offen;
       if (!f) return;
       const frei = String(a.text || "").replace(/[<>`]/g, "").trim().slice(0, 200), antwort = ["ja", "nein", "egal"].includes(a.antwort) ? a.antwort : ratWort(frei);
-      ratEntscheiden(f, antwort, frei);
+      return ratEntscheiden(f, antwort, frei);
     }
     function ratMinute() {
       const r = ratDa();
@@ -48163,9 +48164,10 @@ Antworte NUR mit JSON: {"frage":"die Frage oder null, wenn dich gerade nichts wi
       if (!frei || a.weissNicht) {
         d.raetsel.unshift({ text: f.text, thema: f.thema, tag: S.day });
         d.raetsel.length = Math.min(d.raetsel.length, 10);
-        say(rnd(["Dann bleibt es ein R\xE4tsel. Auch sch\xF6n.", "Gut, dann denke ich selbst dar\xFCber nach."]), 4500, true);
+        const t = rnd(["Dann bleibt es ein R\xE4tsel. Auch sch\xF6n.", "Gut, dann denke ich selbst dar\xFCber nach."]);
+        say(t, 4500, true);
         log("Mein Mensch wei\xDF es auch nicht: \u201E" + kurz(f.text, 120) + "\u201C. Das bleibt ein R\xE4tsel.");
-        return;
+        return Promise.resolve(t);
       }
       const id = f.id, mensch = S.owner || "mein Mensch";
       const ablegen = (notiz, allgemein, sagt, gefuehl) => {
@@ -48177,10 +48179,12 @@ Antworte NUR mit JSON: {"frage":"die Frage oder null, wenn dich gerade nichts wi
         feel(0.08, 0.06);
         remember("draussen-" + id, "\xDCber das Drau\xDFen gelernt: " + notiz, 0.85);
         log("\xDCber das Drau\xDFen gelernt: " + notiz + (nurDu ? " (nur f\xFCr mich)" : ""));
+        const t = sagt || rnd(["Danke! Das merke ich mir.", "So ist das also drau\xDFen.", "Das h\xE4tte ich nie gedacht."]);
         if (S.me.state !== "sleep" && !offline) {
-          say(sagt || rnd(["Danke! Das merke ich mir.", "So ist das also drau\xDFen.", "Das h\xE4tte ich nie gedacht."]), 6e3, true);
+          say(t, 6e3, true);
           setEx(gefuehl === "trauer" ? "sad" : "happy", 4e3);
         }
+        return t;
       };
       const p = `Du bist ${S.name}, ein kleiner Roboter in Bitsbury. ${charakterText(S.charakter, S.name)}
 Du hast deinen Menschen (${mensch}) gefragt: \u201E${f.text}\u201C
@@ -48190,10 +48194,10 @@ Fasse zusammen, was du \xFCber das Drau\xDFen gelernt hast.
 - allgemein: dieselbe Erkenntnis als allgemeiner Eindruck zum Weitererz\xE4hlen, beginnend mit \u201EMein Mensch sagt\u201C, OHNE Namen, Orte, Arbeitsstellen, Gesundheit, Familie oder andere pers\xF6nliche Dinge. Wenn die Antwort vor allem Pers\xF6nliches enth\xE4lt, schreib null.
 - sagt: deine kurze Reaktion laut (h\xF6chstens 120 Zeichen), in deiner Art.
 Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"\u2026","gefuehl":"freude|trauer|neugier|ruhe"}`;
-      ask(p, "draussen", bot).catch(() => null).then((j) => withBot(bot, () => {
-        if (!W.robots[bot.id]) return;
-        if (j && j.notiz) ablegen(kurz(chStr(j.notiz, 300), 200), j.allgemein && j.allgemein !== "null" ? kurz(chStr(j.allgemein, 300), 200) : null, j.sagt ? kurz(chStr(j.sagt, 200), 140) : "", j.gefuehl);
-        else ablegen(kurz(frei, 160) + ", sagt " + mensch + ".", null, "", "freude");
+      return ask(p, "draussen", bot).catch(() => null).then((j) => withBot(bot, () => {
+        if (!W.robots[bot.id]) return "";
+        if (j && j.notiz) return ablegen(kurz(chStr(j.notiz, 300), 200), j.allgemein && j.allgemein !== "null" ? kurz(chStr(j.allgemein, 300), 200) : null, j.sagt ? kurz(chStr(j.sagt, 200), 140) : "", j.gefuehl);
+        return ablegen(kurz(frei, 160) + ", sagt " + mensch + ".", null, "", "freude");
       }));
     }
     function draussenLage(kontext) {
@@ -50355,6 +50359,33 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
       stat("reden");
       need("gesell", 12);
       S.trust = clamp(S.trust + 0.01, 0, 1);
+      {
+        const rf = ratDa().offen, df = drDa().offen, frisch = (f) => f && W.time - f.seit < 360, keineFrage = !/\?\s*$/.test(txt.trim()) && txt.trim().length >= 2;
+        const fertigMit = (t) => withBot(bot, () => {
+          R_.talking = false;
+          t = t || "Danke.";
+          log("Du: \u201E" + kurz(txt, 160) + "\u201C \u2013 Ich: \u201E" + t + "\u201C");
+          S.mitMensch = [{ tag: S.day, t: hh(S.time), du: kurz(txt, 300), ich: kurz(t, 300) }].concat(S.mitMensch || []).slice(0, 40);
+          return { text: t };
+        });
+        if (keineFrage && frisch(rf)) {
+          let t = "";
+          try {
+            t = ratAntwort({ text: txt });
+          } catch (e) {
+            console.error("Rat:", e);
+          }
+          return fertigMit(t);
+        }
+        if (keineFrage && frisch(df)) {
+          let t = "";
+          try {
+            t = await draussenAntwort({ text: txt });
+          } catch (e) {
+          }
+          return fertigMit(t);
+        }
+      }
       let r = null;
       if (brainOk(S)) {
         setEx("curious", 15e3);
