@@ -201,7 +201,7 @@ class App:
 
         ttk.Label(f, text=t["s2"], style="H.TLabel").grid(row=5, column=0, columnspan=3, sticky="w", pady=(20, 0))
         self.addr = tk.StringVar(value="–")
-        ttk.Entry(f, textvariable=self.addr, state="readonly", font=("Consolas", 12)).grid(
+        ttk.Entry(f, textvariable=self.addr, state="readonly", width=36, font=("Consolas", 12)).grid(
             row=6, column=0, columnspan=2, sticky="we", pady=(8, 0), padx=(0, 8))
         self.copy_btn = ttk.Button(f, text=t["copy"], command=self.copy)
         self.copy_btn.grid(row=6, column=2, sticky="e", pady=(8, 0))
