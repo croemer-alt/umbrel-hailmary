@@ -161,8 +161,9 @@ class Nonce1Length8Test(unittest.TestCase):
         sw.on_message({"id": 5, "method": "mining.submit", "params": submits[0]}, MINER_A, False)
         conn = sw.conns[MINER_A]
         for _ in range(300):
-            if not conn.search_running:
-                break
+            with sw.lock:  # die Suche rechnet die gepufferten Shares nach, bevor sie den lock freigibt
+                if not conn.search_running:
+                    break
             time.sleep(0.05)
         self.assertEqual(conn.enonce1, self.EN1)
         self.assertEqual(sw.state["shares"], 1)
