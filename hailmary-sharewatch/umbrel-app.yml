@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.6.1"
+version: "1.7.0"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -29,6 +29,6 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Funktioniert jetzt auch, wenn Bassin 8 Bytes extranonce1 vergibt (Bassin 2.2 mit CKPool 1.9, Einstellung nonce1length). Dazu aus 1.6.0: Hall of Fame und Antwortzeit des Pools."
+releaseNotes: "Hall of Fame: Ein Klick auf einen Eintrag zeigt jetzt alle Einzelwerte, aus denen der Hash berechnet wurde, und dein Browser rechnet ihn Schritt für Schritt nach. Das gilt für neue Treffer ab dieser Version, bei älteren ist höchstens noch die Nonce bekannt."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary

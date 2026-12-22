@@ -152,7 +152,8 @@ def parse_coinbase_full(cb1, cb2, en_len):
 
 
 # ---------- Share nachrechnen ----------
-def share_hash(job, en1, params):
+def share_header(job, en1, params):
+    """Der 80 Byte lange Blockkopf, den der Miner gehasht hat."""
     prev, cb1, cb2, branches, version, nbits = job[:6]
     en2, ntime, nonce = params[2], params[3], params[4]
     vbits = params[5] if len(params) > 5 else "00000000"
@@ -162,9 +163,20 @@ def share_hash(job, en1, params):
     pb = bytes.fromhex(prev)
     pb = b"".join(pb[i:i + 4][::-1] for i in range(0, 32, 4))
     ver = (int(version, 16) & ~MASK) | (int(vbits, 16) & MASK)
-    hdr = (struct.pack("<I", ver) + pb + m + bytes.fromhex(ntime)[::-1]
-           + bytes.fromhex(nbits)[::-1] + bytes.fromhex(nonce)[::-1])
-    return dsha(hdr)[::-1]
+    return (struct.pack("<I", ver) + pb + m + bytes.fromhex(ntime)[::-1]
+            + bytes.fromhex(nbits)[::-1] + bytes.fromhex(nonce)[::-1])
+
+
+def share_hash(job, en1, params):
+    return dsha(share_header(job, en1, params))[::-1]
+
+
+def share_details(job, en1, params):
+    """Alle Einzelwerte, aus denen sich der Hash nachrechnen laesst (fuer die Hall of Fame).
+    Vorheriger Block, Merkle-Root, Zeit und nBits stecken im Blockkopf (header)."""
+    return {"header": share_header(job, en1, params).hex(), "job": params[1],
+            "coinb1": job[1], "en1": en1, "en2": params[2], "coinb2": job[2], "branches": list(job[3]),
+            "version": job[4], "vbits": params[5] if len(params) > 5 else None, "nonce": params[4]}
 
 
 def candidates(job_id, start, length=4):
@@ -428,7 +440,8 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
     elif cfg.get("n_zeros") and zeros >= cfg["n_zeros"]:
         note("zeros", 4, "zap", 60, worker=worker, zeros=zeros, diff=diff)
     if is_block or zeros >= cfg.get("fame_zeros", 16):
-        outbox["fame"].append({**rec, "height": job[6]})
+        outbox["fame"].append({**rec, "height": job[6],
+                               "details": share_details(job, conn.enonce1 or "00000000", params)})
         event(f"Neu in der Hall of Fame: {zeros} Nullen, {diff:,.0f} ({worker})".replace(",", "."), "fame",
               zeros=zeros, diff=diff, worker=worker)
     if m.offline_sent:
@@ -1041,6 +1054,10 @@ class Web(BaseHTTPRequestHandler):
             out = {"settings": public_settings(load_settings()), "base_ports": sorted(BASE_PORTS),
                    "known_pools": {str(k): v for k, v in KNOWN_POOLS.items()}}
             self.send(200, json.dumps(out).encode(), "application/json")
+        elif self.path.startswith("/api/fame/"):   # ein Eintrag mit allen Einzelwerten
+            h = self.path[len("/api/fame/"):]
+            row = reader.fame_entry(h) if reader and re.fullmatch(r"[0-9a-f]{64}", h) else None
+            self.send(200 if row else 404, json.dumps(row or {"error": "not found"}).encode(), "application/json")
         elif self.path.startswith("/api/fame"):
             self.send(200, json.dumps(api_fame()).encode(), "application/json")
         elif self.path.startswith("/api/state"):

@@ -216,6 +216,9 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      Antwortzeit des Pools (Submit bis Antwort ueber die Stratum-id, Empfangszeit per SIOCGSTAMP, Mittel/Max der
      letzten 10 min pro Miner, Buckets um Felder 5-7 erweitert). Netzwerk-Schwierigkeit kommt weiter aus `nbits`
      der Vorlage, keine RPC-Verbindung zum Node noetig.
+   - umgesetzt (v1.7.0): Einzelwerte in der Hall of Fame (Spalte `fame.details`, JSON mit Blockkopf, Coinbase-Teilen,
+     Extranonces, Zweigen). `/api/fame/<hash>` liefert einen Eintrag, die Oberflaeche rechnet den Hash mit eigenem
+     SHA-256 nach (`crypto.subtle` fehlt ohne https). Behalten fuer Bloecke und die besten 1000 Eintraege.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
