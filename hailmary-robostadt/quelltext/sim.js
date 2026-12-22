@@ -2806,11 +2806,12 @@ function menschLage(){const L=S.menschWissen||[];return L.length?"\nWas du über
 /* --- Gedächtnis --- */
 function heuteWar(k){const H=S.heute&&S.heute.tag===S.day?S.heute:(S.heute={tag:S.day,orte:[]});if(k&&!PL[k].home||k===S.home){H.orte.push({k,t:hh(S.time)});if(H.orte.length>30)H.orte.shift()}}
 const tageHer=tag=>{const d=S.day-tag;return d<=0?"heute":d===1?"gestern":d===2?"vorgestern":"vor "+d+" Tagen"};
-function gedaechtnisLage(){
+function gedaechtnisLage(kurzForm){
   const H=S.heute&&S.heute.tag===S.day?S.heute.orte:[];
   const orte=[];for(const o of H){const n=o.k===S.home?"zu Hause":(PL[o.k]||{n:"Baustelle"}).n;if(!orte.length||orte[orte.length-1].n!==n)orte.push({n,t:o.t})}
   const kennt=Object.keys(S.visits||{}).filter(k=>PL[k]&&!PL[k].home&&k!=="bau").map(k=>PL[k].n);
   const M=(S.mitMensch||[]).slice(0,10).reverse().map(g=>tageHer(g.tag)+" "+(g.t||"")+": Mensch „"+g.du+"“ – du „"+g.ich+"“");
+  if(kurzForm)return"Heute warst du schon: "+(orte.length?orte.map(o=>o.n+" ("+o.t+")").join(", "):"noch nirgends")+".";
   return"Heute warst du schon: "+(orte.length?orte.map(o=>o.n+" ("+o.t+")").join(", "):"noch nirgends")+". Orte, die du schon kennst: "+(kennt.join(", ")||"noch keine")+"."+(M.length?"\nEure letzten Gespräche, ältestes zuerst (das habt ihr wirklich besprochen; knüpf daran an, wenn es passt, erfinde nichts dazu):\n"+M.join("\n"):"")+menschLage()}
 
 /* --- Spürbare Folgen --- */
@@ -3135,33 +3136,38 @@ function readNotes(){
 
 /* ================= KI ================= */
 const WORT=x=>x<20?"sehr niedrig":x<40?"eher niedrig":x<65?"mittel":x<85?"gut":"sehr gut";
-function lagebild(){
+/* Lagebild für die KI. Seit 1.36.0 in zwei Größen: voll (Gespräche, Chat, Nacht, Werke …) und kurz fürs
+   Entscheiden, wohin es als Nächstes geht (größter Kostenposten: viele Anfragen, je ~12.000 Tokens).
+   Was für alle Roboter gleich ist, steht vor CACHE_FEST und wird günstig aus dem Zwischenspeicher gelesen. */
+const MENSCH_REGELN=`Wichtig für alle Roboter: Du bist ein Wesen, kein Messgerät. Nenne nie Zahlen oder Prozentwerte deiner Bedürfnisse, sprich in Gefühlen.
+Dein Mensch ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet.
+Was in deinen Erinnerungen mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erzählst du davon nichts.`;
+function lagebild(kurzForm){
   const n=S.needs,r=Math.round,me=S.me;
   const here=me.state==="walk"?"unterwegs":PN(me.place);
-  const fr=Object.values(S.rel).map(v=>v.name+" (Freundschaft "+r(v.f*100)+(v.rival?", Rivale":"")+")").join(", ")||"noch niemand";
-  return stadtWissen()+CACHE_FEST+`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+  const R=Object.values(S.rel).filter(v=>!v.gone),fr=(kurzForm?R.slice().sort((a,b)=>b.f-a.f).slice(0,6):R).map(v=>v.name+" (Freundschaft "+r(v.f*100)+(v.rival?", Rivale":"")+")").join(", ")||"noch niemand";
+  const K=kurzForm?"":null;   // K!==null: Teil fällt in der Kurzform weg
+  return stadtWissen()+"\n"+MENSCH_REGELN+CACHE_FEST+`Du bist ${S.name}, ein kleiner Roboter, der selbstständig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gefühlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 Körper: ${Object.keys(PARTS).map(k=>partName(k,S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch>.2?", du magst die Waschanlage":S.traits.wasch<-.2?", du hasst die Waschanlage":""}.
 ${charakterLage()}${CACHE_CHAR}Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku>=40?"; sag nicht, er sei leer":""}. Ältere Erinnerungen über deinen Akku sind veraltet. So fühlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt>60?"ziemlich schmutzig":S.dirt>30?"etwas schmutzig":"sauber"}, Rost: ${S.rust>40?"deutlich":S.rust>15?"etwas":"kaum"}.
-WICHTIG: Du bist ein Wesen, kein Messgerät. Nenne nie Zahlen oder Prozentwerte deiner Bedürfnisse, sprich in Gefühlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain?"Regen":W.weather.type}. Ort: ${here} (gerade: ${doingText()}). Münzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust*100)}.
-Bekannte: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Er ist nicht körperlich in der Stadt, sondern schaut von außen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, Wünsche äußern und dich umbauen. Über seinen Bildschirm kann er außerdem mit dir spielen: Ball oder Stöckchen werfen, Verstecken, Rätsel und „Ich sehe was, was du nicht siehst“; dafür hat er eigene Knöpfe. Alles andere Körperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du draußen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
+Bekannte${kurzForm?" (die engsten)":""}: ${fr}. Dein Mensch heißt: ${S.owner||"unbekannt"}. Besitz: ${S.items.join(", ")||"nichts"}. Fähigkeiten: ${S.tricks.join(", ")||"keine besonderen"}.
 ${S.wish?"Offener Wunsch deines Menschen: "+S.wish.label+".":""}
-${buchLage()}
+${K??buchLage()}
 ${bauLage()}
-${hausLage()}
+${K??hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
-${draussenLage(S.short.slice(0,6).map(m=>m.text).join(" "))}
-${grosseLage()}
-Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“ ("+f.genre+")").join(", ")}, die Plakate hängen außen am Kino.
-${displayLage()}
-Langzeit-Erinnerungen: ${S.long.slice(0,10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"keine"}.
-Heute: ${S.short.slice(0,10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"noch nichts"}.
-Was mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erzählst du davon nichts.
-${gedaechtnisLage()}
+${K??draussenLage(S.short.slice(0,6).map(m=>m.text).join(" "))}
+${K??grosseLage()}
+Stadt gerade: ${stadtLage()||"noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map(f=>"„"+f.titel+"“"+(kurzForm?"":" ("+f.genre+")")).join(", ")}${kurzForm?".":", die Plakate hängen außen am Kino."}
+${K??displayLage()}
+Langzeit-Erinnerungen: ${S.long.slice(0,kurzForm?5:10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"keine"}.
+Heute: ${S.short.slice(0,kurzForm?6:10).map(m=>m.text+(privat(m)?" (privat)":"")).join("; ")||"noch nichts"}.
+${gedaechtnisLage(kurzForm)}
 ${planLage()}
 ${schlafLage()}
-Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,5).concat(S.thoughts.slice(0,5).map(x=>x.text)).join(" | ")||"nichts"}.`;
+Zuletzt gesagt und gedacht, nicht wörtlich wiederholen: ${S.said.slice(0,kurzForm?3:5).concat(S.thoughts.slice(0,kurzForm?3:5).map(x=>x.text)).join(" | ")||"nichts"}.`;
 }
 /* Stadtwissen (seit 1.31.0): feste Beschreibung von allem, was es in der Stadt wirklich gibt. Geht bei jeder
    KI-Anfrage vorne mit (für alle Roboter gleich, darum gut zu cachen). Ändert sich nur, wenn etwas Neues gebaut wird.
@@ -3228,7 +3234,7 @@ function aiZwischen(){
 async function aiDecide(list,fallback,zwischen){
   const bot=S,R_=rt(),me=S.me,hier=me.place,rest=me.until;R_.aiBusy=true;me.until=S.time+999;if(!zwischen)think("Ich überlege, was ich als Nächstes mache …");
   const opts=list.map(x=>zwischen&&x.k===hier?`${x.k} (${PN(x.k)}: hier bist du gerade, bleiben kostet nichts${x.friends.length?", hier ist "+x.friends.join(" und "):""})`:`${x.k} (${PN(x.k)}: ${x.k==="waschanlage"?"wäscht Schmutz ab":x.k==="bau"?"beim gemeinsamen Bau der Stadt helfen":x.k==="werkstatt"?(S.vorhaben?"an deinem Vorhaben weiterbauen"+(S.rust>=15?", entfernt auch Rost":""):"entfernt Rost"):x.k==="bahnhof"?"Zugausflug":"füllt "+(Object.keys(PL[x.k].fill||{}).map(q=>NEEDS[q][0]).join(", "))}${JOBS[x.k]&&jobMoeglich(x.k)?", hier kannst du arbeiten und Münzen verdienen (dann zahlst du nichts)":PL[x.k].cost?", kostet "+PL[x.k].cost+" Münzen":""}${x.friends.length?", dort ist "+x.friends.join(" und "):""}${x.afford?"":", ZU TEUER"})`).join("\n");
-  const p=lagebild()+`
+  const p=lagebild(true)+`
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schlüssel vorne):
 ${opts}
 ${zwischen?"Du bist gerade "+PN(hier)+" und eigentlich noch eine Weile hier. Schau dich um: Willst du bleiben (dann "+hier+" als ziel) oder lieber woanders hin, weil sich etwas geändert hat? Bleiben ist völlig in Ordnung.\n":""}Entscheide, was du WILLST, nach Gefühlen und Bedürfnissen. Erst entscheiden, dann sprechen.${S.geldSorge?" Dein Geld ist knapp, das drückt: Arbeiten ist dir gerade wichtiger als Vergnügen.":""} Wiederhole keinen Gedanken, auch nicht sinngemäß.
@@ -3309,7 +3315,7 @@ async function talk(txt){
    if(keineFrage&&frisch(rf)){let t="";try{t=ratAntwort({text:txt})}catch(e){console.error("Rat:",e)}return fertigMit(t)}
    if(keineFrage&&frisch(df)){let t="";try{t=await draussenAntwort({text:txt})}catch(e){}return fertigMit(t)}}
   let r=null;
-  if(brainOk(S)){setEx("curious",15000);say("…",15000,true);try{r=await aiReply(txt,bot)}catch(e){r=null}}
+  if(brain.canMensch(S,W)){setEx("curious",15000);say("…",15000,true);try{r=await aiReply(txt,bot)}catch(e){r=null}}
   return withBot(bot,()=>{
     R_.talking=false;if(!r)r=ruleReply(txt);
     const g=GEF[r.g]||GEF.ruhe,ak=AKT[r.a]||AKT.nachdenken;

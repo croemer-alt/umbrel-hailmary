@@ -58,14 +58,18 @@ function can(bot, W) {
 
 /* Für das Nachdenken im Schlaf gibt es eine kleine Reserve über dem Tagesbudget: Wer tagsüber viel geredet hat,
    soll trotzdem nachts seinen Tag sortieren können (Steckbrief, Vorsatz, Vermutungen über die Großen). */
-const NACHT_RESERVE = 0.05;
-function canNacht(bot, W) {
+/* Reserven über dem Tagesbudget (seit 1.36.0 auch für Gespräche mit dem eigenen Menschen): Das Nachdenken nachts
+   und das Reden mit dem eigenen Menschen sollen nicht ausfallen, nur weil tagsüber viel entschieden wurde. */
+const NACHT_RESERVE = 0.10, MENSCH_RESERVE = 0.08;
+function canReserve(bot, W, reserve) {
   if (can(bot, W)) return true;
   if (!config.get().apiKey || Date.now() < pauseUntil) return false;
   const b = ledger(W);
   if (b.spent >= config.get().monthlyUsd) return false;
-  return (b.perBot[bot.id] || 0) < dailyAllowance(W) + NACHT_RESERVE;
+  return (b.perBot[bot.id] || 0) < dailyAllowance(W) + reserve;
 }
+const canNacht = (bot, W) => canReserve(bot, W, NACHT_RESERVE);
+const canMensch = (bot, W) => canReserve(bot, W, MENSCH_RESERVE);
 
 function status(bot, W) {
   const cfg = config.get();
@@ -151,7 +155,7 @@ function buchen(bot, W, res, kind, model) {
 }
 
 /* Große Aufgaben denkt Sonnet, alles andere Haiku (seit 1.31.0). */
-const GROSS = new Set(["werk", "nacht", "charakter", "rede", "idee"]);
+const GROSS = new Set(["werk", "charakter", "rede", "idee"]);   // Nachdenken nachts seit 1.36.0 wieder Haiku (Kosten)
 const modellFuer = kind => GROSS.has(kind) ? config.get().modelGross : config.get().model;
 
 /* Prompt-Caching (seit 1.31.0): Die Anfrage kommt in Teilen. Teil 1 (Rolle, Stadt, Regeln) ist für alle
@@ -163,6 +167,9 @@ function anfrage(prompt, kind, model) {
   const system = [teile.fest, teile.charakter].filter(t => t && t.trim()).map(t => ({ type: "text", text: t, cache_control: cc }));
   const req = { model, max_tokens: MAXTOK[kind] || 2000, output_config: { effort: "low" }, messages: [{ role: "user", content: teile.rest || "" }] };
   if (system.length) req.system = system;
+  // Haiku antwortet seit 1.36.0 ohne stilles Vorab-Denken: das waren ~1.200 Ausgabe-Tokens je Anfrage, ein gutes
+  // Drittel der Haiku-Kosten. Haiku 5.5 erlaubt das bei Aufwand „low“ bis „high“.
+  if (/^claude-haiku/.test(model)) req.thinking = { type: "disabled" };
   return req;
 }
 async function ask(bot, prompt, kind, W) {
@@ -251,4 +258,4 @@ function rechnerZaehlen(W, bot, ok, grund, text) {
 }
 const sucheGesperrt = () => Date.now() < searchPauseUntil;
 
-module.exports = { can, canNacht, ask, status, summary, canSearch, research, sucheGesperrt };
+module.exports = { can, canNacht, canMensch, ask, status, summary, canSearch, research, sucheGesperrt };
