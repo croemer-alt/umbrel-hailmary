@@ -15,3 +15,7 @@ Umbrel Community App Store von Christian (croemer-alt) mit der App **Share Watch
 ## Drittes Projekt: hailmary-robostadt/
 - Robo-Stadt (KI-Haustier-Roboter in einer gemeinsamen 3D-Stadt), Community-App mit eigenem Image `ghcr.io/croemer-alt/robostadt` (Dockerfile in `hailmary-robostadt/`, Workflow `.github/workflows/robostadt.yml`). Wichtig: Umbrel kopiert bei App-Updates nur `docker-compose.yml` und `umbrel-app.yml`, nie weitere Dateien; Code muss deshalb im Image stecken und `docker-compose.yml` auf den neuen Digest zeigen. Lesbarer Code in `hailmary-robostadt/quelltext/`, `build.sh` erzeugt `app/server.js`.
 - Bei Änderungen dort `version` und `releaseNotes` in `hailmary-robostadt/umbrel-app.yml` erhöhen; Share-Watch-Version nicht anfassen.
+
+## Share Watch für Windows: share-watch-windows/
+- Windows-Programm (PyInstaller, Workflow `.github/workflows/windows.yml`), leitet Miner -> PC -> Pool weiter und nutzt den Code aus `hailmary-sharewatch/app` unverändert mit. Änderungen dort also auch hier testen (`python -m unittest discover -s share-watch-windows/tests`).
+- Kein `umbrel-app.yml` in diesem Ordner. Eigene Version (`VERSION` in `sharewatch_win.py`), die Share-Watch-Version des Umbrel nicht wegen dieses Ordners erhöhen.

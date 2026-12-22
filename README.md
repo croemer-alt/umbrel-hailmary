@@ -30,6 +30,7 @@ Share Watch only reads. It never changes traffic, the pool or other apps and doe
 ## Repository layout
 - `hailmary-sharewatch/` – app code and the community store package (`hailmary`)
 - `official/share-watch/` – package for the official Umbrel App Store
+- `share-watch-windows/` – Share Watch as a Windows program (German README): the miner connects to the PC, which forwards to the pool
 - `tests/` – unit tests with real Stratum captures (`python3 -m unittest discover -s tests`)
 - `assets/` – icon and gallery screenshots, `tools/screenshots/` regenerates them
 - `PLAN.md` – roadmap (German)
