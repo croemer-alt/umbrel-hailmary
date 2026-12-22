@@ -99,6 +99,27 @@
   .tip { position:fixed; pointer-events:none; background:var(--tip); border:1px solid var(--line); border-radius:6px; padding:6px 9px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.25); display:none; z-index:10; }
   .tip b { display:block; font-size:13px; font-variant-numeric:tabular-nums; }
   .tip span { color:var(--dim); }
+  /* Einzelwerte eines Hall-of-Fame-Eintrags */
+  #fame tr[data-h] { cursor:pointer; }
+  #fame tr[data-h]:hover td { background:var(--best); }
+  .link { background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+  dialog { width:min(860px, calc(100vw - 24px)); max-height:calc(100vh - 32px); overflow:auto; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  dialog::backdrop { background:rgba(0,0,0,.55); }
+  dialog .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  dialog .top h2 { font-size:17px; color:var(--txt); text-transform:none; letter-spacing:0; margin:0; }
+  dialog h3 { font-size:14px; margin:20px 0 4px; }
+  dialog p { margin:4px 0 8px; color:var(--dim); font-size:13px; }
+  dialog .hashfull { font-size:13px; word-break:break-all; margin:8px 0; }
+  .vals { display:grid; grid-template-columns:minmax(130px,190px) 1fr; margin:0; }
+  .vals dt, .vals dd { margin:0; padding:7px 0; border-top:1px solid var(--line); }
+  .vals dt { color:var(--dim); font-size:13px; padding-right:12px; }
+  .vals dd .mono { font-size:13px; }
+  .vals dd small { display:block; color:var(--dim); font-size:12px; }
+  .vals dd small.ok { color:var(--ok); }
+  .vals dd small.bad { color:var(--bad); }
+  @media (max-width:600px) { .vals { grid-template-columns:1fr; } .vals dt { padding-bottom:0; } .vals dd { border-top:0; padding-top:2px; } }
+  dialog summary { cursor:pointer; margin-top:16px; font-weight:600; }
+  dialog .foot { margin-top:18px; display:flex; align-items:center; gap:12px; }
   details.tbl { margin-top:6px; font-size:12px; color:var(--dim); }
   details.tbl table td, details.tbl table th { padding:2px 4px; font-size:11.5px; }
   details.tbl .tw { max-height:160px; overflow:auto; }
@@ -215,6 +236,7 @@
 </main>
 <footer class="donate"><span data-i="donate"></span> <a class="mono" href="bitcoin:bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662">bc1q8rt0nj5kxl83zdjvc5tjujpm3yt5pj0ymh9662</a></footer>
 <div class="tip" id="tip"></div>
+<dialog id="fd" aria-labelledby="fdt"></dialog>
 <script>
 // ---------- Texte (Englisch ist Standard, Deutsch nach Browser oder Einstellung) ----------
 const T = {
@@ -234,6 +256,21 @@ const T = {
     fame_empty:"No share with {n} or more zeros yet.", fame_eta:"At {h} that happens about every {d}.",
     fame_more:"Showing the best {n} of {total}.", s_fame:"Hall of Fame from … zeros",
     s_fame_hint:"Shares with at least this many leading zeros are kept forever. Default 16.",
+    fame_click:"Click an entry to see all values its hash was computed from.",
+    d_title:"Share with {n} zeros", d_close:"Close", d_loading:"loading …", d_fail:"The values could not be loaded.",
+    d_header:"The block header", d_header_p:"Your miner packed these six values into 80 bytes and hashed them. Together they give exactly this hash.",
+    d_version:"Version", d_version_s:"template {v}, changed by the miner with {b}", d_version_s0:"as in the template",
+    d_prev:"Previous block", d_prev_s:"hash of block {h}", d_merkle:"Merkle root", d_merkle_s:"fingerprint of all transactions in the block",
+    d_time:"Timestamp", d_bits:"Target (nBits)", d_bits_s:"network difficulty {v}", d_nonce:"Nonce", d_nonce_s:"the number your miner tried, hex {v}",
+    d_calc:"Recomputed", d_calc_p:"Your browser just did this calculation itself, using only the values above.",
+    d_raw:"Block header (80 bytes)", d_raw_s:"The six values in a row. Each one is stored with its bytes in reverse order.",
+    d_sha1:"1st SHA-256", d_sha2:"2nd SHA-256", d_result:"Bytes reversed", d_match:"✓ matches the stored hash", d_nomatch:"✗ does not match the stored hash",
+    d_src:"Where the Merkle root comes from", d_src_p:"Coinbase start, extranonce 1, extranonce 2 and coinbase end joined together form the coinbase transaction. It is hashed twice with SHA-256, then combined with each branch in turn and hashed twice again.",
+    d_cb1:"Coinbase start", d_en1:"Extranonce 1", d_en1_s:"assigned by the pool", d_en2:"Extranonce 2", d_en2_s:"counted up by the miner", d_cb2:"Coinbase end",
+    d_branch:"Branch {n}", d_job:"Pool job ID", d_mok:"✓ gives the Merkle root above", d_mbad:"✗ does not give the Merkle root above",
+    d_copy:"Copy all values", d_copied:"copied", d_copyfail:"Copying did not work, please select the text instead.",
+    d_old:"The individual values of this share were not saved. Share Watch only does that since version 1.7.0, and they cannot be recovered afterwards. New entries will have them.",
+    d_oldnonce:"Only the nonce is still known:",
     u_min:"{n} minutes", u_h:"{n} hours", u_d:"{n} days", u_y:"{n} years",
     miners:"Miners", m_worker:"Worker", m_ip:"IP / pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Rejected",
     m_bsess:"Best (session)", m_bever:"Best (all time)", m_last:"Last share", m_payout:"Payout",
@@ -292,6 +329,21 @@ const T = {
     fame_empty:"Noch kein Share mit {n} oder mehr Nullen.", fame_eta:"Bei {h} passiert das etwa alle {d}.",
     fame_more:"Angezeigt werden die besten {n} von {total}.", s_fame:"Hall of Fame ab … Nullen",
     s_fame_hint:"Shares mit mindestens so vielen führenden Nullen werden für immer gespeichert. Standard 16.",
+    fame_click:"Klick auf einen Eintrag zeigt alle Werte, aus denen sein Hash berechnet wurde.",
+    d_title:"Share mit {n} Nullen", d_close:"Schließen", d_loading:"lade …", d_fail:"Die Werte konnten nicht geladen werden.",
+    d_header:"Der Blockkopf", d_header_p:"Diese sechs Werte hat dein Miner zu 80 Byte zusammengesetzt und gehasht. Zusammen ergeben sie genau diesen Hash.",
+    d_version:"Version", d_version_s:"Vorlage {v}, vom Miner verändert mit {b}", d_version_s0:"wie in der Vorlage",
+    d_prev:"Vorheriger Block", d_prev_s:"Hash von Block {h}", d_merkle:"Merkle-Root", d_merkle_s:"Fingerabdruck aller Transaktionen im Block",
+    d_time:"Zeitstempel", d_bits:"Zielvorgabe (nBits)", d_bits_s:"Netzwerk-Schwierigkeit {v}", d_nonce:"Nonce", d_nonce_s:"die Zahl, die dein Miner ausprobiert hat, hexadezimal {v}",
+    d_calc:"Nachgerechnet", d_calc_p:"Diese Rechnung hat dein Browser gerade selbst gemacht, nur mit den Werten oben.",
+    d_raw:"Blockkopf (80 Byte)", d_raw_s:"Die sechs Werte hintereinander. Bei jedem ist die Reihenfolge der Bytes umgedreht.",
+    d_sha1:"1. SHA-256", d_sha2:"2. SHA-256", d_result:"Bytes umgedreht", d_match:"✓ stimmt mit dem gespeicherten Hash überein", d_nomatch:"✗ stimmt nicht mit dem gespeicherten Hash überein",
+    d_src:"Woher die Merkle-Root kommt", d_src_p:"Coinbase-Anfang, Extranonce 1, Extranonce 2 und Coinbase-Ende ergeben hintereinander die Coinbase-Transaktion. Sie wird zweimal mit SHA-256 gehasht, dann nacheinander mit jedem Zweig verbunden und wieder zweimal gehasht.",
+    d_cb1:"Coinbase-Anfang", d_en1:"Extranonce 1", d_en1_s:"vom Pool vergeben", d_en2:"Extranonce 2", d_en2_s:"vom Miner hochgezählt", d_cb2:"Coinbase-Ende",
+    d_branch:"Zweig {n}", d_job:"Job-ID des Pools", d_mok:"✓ ergibt die Merkle-Root oben", d_mbad:"✗ ergibt nicht die Merkle-Root oben",
+    d_copy:"Alle Werte kopieren", d_copied:"kopiert", d_copyfail:"Kopieren hat nicht geklappt, bitte den Text markieren.",
+    d_old:"Die Einzelwerte dieses Shares wurden nicht gespeichert. Das macht Share Watch erst seit Version 1.7.0, und nachträglich lassen sie sich nicht zurückholen. Neue Einträge haben sie.",
+    d_oldnonce:"Nur die Nonce ist noch bekannt:",
     u_min:"{n} Minuten", u_h:"{n} Stunden", u_d:"{n} Tage", u_y:"{n} Jahre",
     miners:"Miner", m_worker:"Worker", m_ip:"IP / Pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Abgelehnt",
     m_bsess:"Bester (Sitzung)", m_bever:"Bester (Allzeit)", m_last:"Letzter Share", m_payout:"Auszahlung",
@@ -536,7 +588,7 @@ function drawCharts(s) {
 }
 
 // ---------- Hall of Fame (eigene Abfrage, nur wenn sich etwas geändert hat) ----------
-let lastFameKey = null, fameData = null;
+let lastFameKey = null, fameData = null, lastFameHtml = null;
 async function loadFame(s) {
   const key = s.fame_key + LANG + SHORTEN;
   if (key !== lastFameKey) {
@@ -547,16 +599,131 @@ async function loadFame(s) {
   }
   const rows = (fameData && fameData.fame) || [];
   const n = (s.settings && s.settings.fame_zeros) || 16;
-  $("fame").innerHTML = rows.map((x, i) => {
+  const html = rows.map((x, i) => {
     const rej = x.status == "rejected" || x.status == "stale";
     const tag = x.block ? `<span class="tag">${t("tag_block")}</span>` : rej ? `<span class="tag" title="${esc(x.error)}">${t(x.status == "stale" ? "tag_stale" : "tag_rej")}</span>` : "";
-    return `<tr class="${x.block ? "block" : rej ? "rej" : i == 0 ? "best" : ""}"><td class="r">${i + 1}</td><td>${dt(x.t)}</td><td class="mono" title="${esc(x.worker)}">${esc(shortWorker(x.worker))}</td><td class="r">${x.height ? x.height.toLocaleString(LOC) : "–"}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td><td class="hashfull">${hashFull(esc(x.hash))}${tag}</td></tr>`;
+    return `<tr data-h="${esc(x.hash)}" class="${x.block ? "block" : rej ? "rej" : i == 0 ? "best" : ""}"><td class="r">${i + 1}</td><td><button class="link">${dt(x.t)}</button></td><td class="mono" title="${esc(x.worker)}">${esc(shortWorker(x.worker))}</td><td class="r">${x.height ? x.height.toLocaleString(LOC) : "–"}</td><td class="r">${x.zeros}</td><td class="r">${fmt(x.diff)}</td><td class="hashfull">${hashFull(esc(x.hash))}${tag}</td></tr>`;
   }).join("") || `<tr><td colspan="7" class="note">${t("fame_empty", {n})}</td></tr>`;
+  // Nur bei Änderungen neu zeichnen, sonst gehen Fokus und markierter Text alle 2 s verloren
+  if (html !== lastFameHtml) { $("fame").innerHTML = html; lastFameHtml = html; }
   let note = t("fame_note", {n});
   if (s.hashrate) note += " " + t("fame_eta", {h:hr(s.hashrate), d:dur(Math.pow(16, n) / s.hashrate)});
   if (fameData && fameData.count > rows.length) note += " " + t("fame_more", {n:rows.length, total:fmt(fameData.count)});
+  if (rows.length) note += " " + t("fame_click");
   $("famenote").textContent = note;
 }
+
+// ---------- Einzelwerte eines Eintrags ----------
+// Eigenes SHA-256: crypto.subtle gibt es nur über https, der Umbrel läuft im Heimnetz über http.
+const SHA_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const SHA_H = [
+  0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+function sha256(bytes) {
+  const len = bytes.length, m = new Uint8Array(((len + 72) >> 6) << 6), dv = new DataView(m.buffer);
+  m.set(bytes); m[len] = 0x80; dv.setUint32(m.length - 4, len * 8);
+  const h = SHA_H.slice(), w = new Int32Array(64), rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < m.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getInt32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i-15], b = w[i-2];
+      w[i] = w[i-16] + (rot(a,7) ^ rot(a,18) ^ (a >>> 3)) + w[i-7] + (rot(b,17) ^ rot(b,19) ^ (b >>> 10));
+    }
+    let [a,b,c,d,e,f,g,k] = h;
+    for (let i = 0; i < 64; i++) {
+      const x = (k + (rot(e,6) ^ rot(e,11) ^ rot(e,25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0;
+      const y = ((rot(a,2) ^ rot(a,13) ^ rot(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g; g = f; f = e; e = (d + x) | 0; d = c; c = b; b = a; a = (x + y) | 0;
+    }
+    [a,b,c,d,e,f,g,k].forEach((v, i) => { h[i] = (h[i] + v) | 0; });
+  }
+  const out = new DataView(new ArrayBuffer(32));
+  h.forEach((v, i) => out.setInt32(i * 4, v));
+  return new Uint8Array(out.buffer);
+}
+const unhex = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16));
+const tohex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+const rev = h => (h.match(/../g) || []).reverse().join("");
+const dsha = h => tohex(sha256(sha256(unhex(h))));
+
+let fameText = "";
+function fameDetail(x) {
+  const d = x.details || {}, lines = [["Hash", x.hash]];
+  const row = (label, value, sub, cls) => {
+    lines.push([label, value]);
+    return `<dt>${esc(label)}</dt><dd><span class="mono">${esc(value)}</span>${sub ? `<small class="${cls || ""}">${esc(sub)}</small>` : ""}</dd>`;
+  };
+  const top = `<div class="top"><h2 id="fdt">${t("d_title", {n:x.zeros})}</h2><button class="gear" data-close>${t("d_close")}</button></div>`
+    + `<p>${[dt(x.t), t("r_diff") + " " + fmt(x.diff), x.height ? t("c_height") + " " + x.height.toLocaleString(LOC) : ""].filter(Boolean).join(" · ")}</p>`
+    + `<div class="hashfull">${hashFull(esc(x.hash))}</div>`;
+  if (!d.header) {
+    fameText = "";
+    return top + `<p>${t("d_old")}</p>` + (d.nonce ? `<p>${t("d_oldnonce")} <span class="mono">${parseInt(d.nonce, 16)} (${esc(d.nonce)})</span></p>` : "");
+  }
+  // Der Blockkopf enthält alle sechs Werte an festen Stellen, jeweils mit umgedrehten Bytes
+  const cut = (a, b) => rev(d.header.slice(a * 2, b * 2));
+  const ver = cut(0, 4), prev = cut(4, 36), merkle = cut(36, 68), time = parseInt(cut(68, 72), 16), bits = cut(72, 76), nonce = cut(76, 80);
+  const b = parseInt(bits, 16), net = 65535 / (b & 0xffffff) * Math.pow(2, 8 * (29 - (b >>> 24)));
+  const s1 = tohex(sha256(unhex(d.header))), s2 = tohex(sha256(unhex(s1))), res = rev(s2), ok = res === x.hash;
+  let m = dsha(d.coinb1 + d.en1 + d.en2 + d.coinb2);
+  for (const br of d.branches) m = dsha(m + br);
+  const mok = rev(m) === merkle, changed = d.vbits && parseInt(d.vbits, 16);
+  const html = top
+    + `<h3>${t("d_header")}</h3><p>${t("d_header_p")}</p><dl class="vals">`
+    + row(t("d_version"), ver, changed ? t("d_version_s", {v:d.version, b:d.vbits}) : t("d_version_s0"))
+    + row(t("d_prev"), prev, x.height ? t("d_prev_s", {h:(x.height - 1).toLocaleString(LOC)}) : "")
+    + row(t("d_merkle"), merkle, t("d_merkle_s"))
+    + row(t("d_time"), String(time), dt(time))
+    + row(t("d_bits"), bits, t("d_bits_s", {v:short(net)}))
+    + row(t("d_nonce"), String(parseInt(nonce, 16)), t("d_nonce_s", {v:nonce}))
+    + `</dl><h3>${t("d_calc")}</h3><p>${t("d_calc_p")}</p><dl class="vals">`
+    + row(t("d_raw"), d.header, t("d_raw_s")) + row(t("d_sha1"), s1) + row(t("d_sha2"), s2)
+    + row(t("d_result"), res, t(ok ? "d_match" : "d_nomatch"), ok ? "ok" : "bad")
+    + `</dl><details><summary>${t("d_src")}</summary><p>${t("d_src_p")}</p><dl class="vals">`
+    + row(t("d_cb1"), d.coinb1) + row(t("d_en1"), d.en1, t("d_en1_s")) + row(t("d_en2"), d.en2, t("d_en2_s")) + row(t("d_cb2"), d.coinb2)
+    + d.branches.map((br, i) => row(t("d_branch", {n:i + 1}), br)).join("")
+    + row(t("d_merkle"), rev(m), t(mok ? "d_mok" : "d_mbad"), mok ? "ok" : "bad")
+    + row(t("d_job"), d.job)
+    + `</dl></details><div class="foot"><button class="btn" data-copy>${t("d_copy")}</button><span id="fdmsg"></span></div>`;
+  fameText = lines.map(l => l.join(": ")).join("\n");
+  return html;
+}
+async function openFame(hash) {
+  const dlg = $("fd"), close = `<button class="gear" data-close>${t("d_close")}</button>`;
+  dlg.innerHTML = `<div class="top"><h2 id="fdt">${t("d_loading")}</h2>${close}</div>`;
+  if (!dlg.open) dlg.showModal();
+  try {
+    const r = await fetch("api/fame/" + hash, {cache:"no-store"});
+    if (!r.ok) throw new Error(r.status);
+    dlg.innerHTML = fameDetail(await r.json());
+  } catch (e) { dlg.innerHTML = `<div class="top"><h2 id="fdt">${t("d_fail")}</h2>${close}</div>`; }
+}
+async function copyFame() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(fameText); ok = true; }
+  catch (e) {  // ohne https gibt es navigator.clipboard nicht
+    const ta = document.createElement("textarea");
+    ta.value = fameText; ta.style.cssText = "position:fixed;opacity:0"; $("fd").appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) { /* Hinweis unten */ }
+    ta.remove();
+  }
+  $("fdmsg").textContent = t(ok ? "d_copied" : "d_copyfail");
+}
+$("fame").addEventListener("click", ev => {
+  const tr = ev.target.closest("tr[data-h]");
+  if (tr && !String(getSelection())) openFame(tr.dataset.h);  // beim Markieren eines Hashes nicht öffnen
+});
+$("fd").addEventListener("click", ev => {
+  if (ev.target === $("fd") && !String(getSelection()) || ev.target.closest("[data-close]")) $("fd").close();
+  else if (ev.target.closest("[data-copy]")) copyFame();
+});
 
 // ---------- Aktualisieren ----------
 async function tick() {

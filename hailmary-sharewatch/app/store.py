@@ -24,6 +24,9 @@ CREATE TABLE fame (
 CREATE INDEX fame_diff ON fame (diff);
 """
 FAME_COLS = ("hash", "t", "diff", "zeros", "worker", "ip", "height", "block", "status", "error")
+# Einzelwerte (Spalte fame.details, JSON) nur fuer so viele der besten Eintraege behalten, damit die
+# Datenbank bei niedriger Schwelle nicht unbegrenzt waechst. Die Oberflaeche zeigt ohnehin nur 100.
+FAME_DETAILS_KEEP = 1000
 
 
 def db_path(data_dir):
@@ -52,13 +55,23 @@ class Writer:
                 "INSERT OR IGNORE INTO fame (hash, t, diff, zeros, worker, ip, height, block, status, error) "
                 "SELECT hash, t, diff, zeros, worker, ip, height, block, status, error FROM shares "
                 "WHERE zeros >= ? OR block = 1", (fame_zeros,))
+        if "details" not in {r[1] for r in self.db.execute("PRAGMA table_info(fame)")}:
+            # Neu in v1.7.0. Aeltere Eintraege: nur die Nonce ist noch bekannt, solange der Share
+            # nicht aus der Historie geloescht ist
+            self.db.execute("ALTER TABLE fame ADD COLUMN details TEXT")
+            old = self.db.execute("SELECT DISTINCT f.hash, s.nonce FROM fame f JOIN shares s ON s.hash = f.hash "
+                                  "WHERE s.nonce IS NOT NULL").fetchall()
+            self.db.executemany("UPDATE fame SET details = ? WHERE hash = ?",
+                                [(json.dumps({"nonce": n}), h) for h, n in old])
         self.db.commit()
 
     def add_fame(self, rows):
         """Eintraege in die Hall of Fame (doppelte Hashes werden ignoriert)."""
+        cols = FAME_COLS + ("details",)
         self.db.executemany(
-            f"INSERT OR IGNORE INTO fame ({', '.join(FAME_COLS)}) VALUES ({', '.join(':' + c for c in FAME_COLS)})",
-            [{**dict.fromkeys(FAME_COLS), "block": False, **r} for r in rows])
+            f"INSERT OR IGNORE INTO fame ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
+            [{**dict.fromkeys(cols), "block": False, **r,
+              "details": json.dumps(r["details"]) if r.get("details") else None} for r in rows])
 
     def write(self, snapshot, shares=(), events=(), updates=(), fame=()):
         with self.db:
@@ -81,6 +94,8 @@ class Writer:
         with self.db:
             self.db.execute("DELETE FROM shares WHERE t < ?", (cut,))
             self.db.execute("DELETE FROM events WHERE t < ?", (cut,))
+            self.db.execute("UPDATE fame SET details = NULL WHERE details IS NOT NULL AND block = 0 AND hash NOT IN "
+                            "(SELECT hash FROM fame ORDER BY diff DESC LIMIT ?)", (FAME_DETAILS_KEEP,))
 
 
 class Reader:
@@ -124,6 +139,25 @@ class Reader:
         except sqlite3.Error:
             return 0, []
         return n, [dict(zip(FAME_COLS, r)) for r in rows]
+
+    def fame_entry(self, hash_hex):
+        """Ein Eintrag der Hall of Fame mit Einzelwerten (details: dict oder None), None = unbekannt."""
+        if not os.path.exists(self.path):
+            return None
+        try:
+            db = self._connect()
+            try:
+                row = db.execute(f"SELECT {', '.join(FAME_COLS)}, details FROM fame WHERE hash = ?",
+                                 (hash_hex,)).fetchone()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            return None
+        if not row:
+            return None
+        out = dict(zip(FAME_COLS, row))
+        out["details"] = json.loads(row[-1]) if row[-1] else None
+        return out
 
     def fame_key(self):
         """Kurzer Stand der Hall of Fame (Anzahl, letzter Zeitpunkt), damit die Oberflaeche

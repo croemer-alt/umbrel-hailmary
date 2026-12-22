@@ -3,6 +3,9 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.7.0
+- Hall of Fame details: click an entry to see every value its hash was computed from (version, previous block, Merkle root, timestamp, nBits, nonce, plus coinbase, extranonces and Merkle branches). The browser recomputes the hash step by step. Works for shares found from this version on; for older entries at most the nonce is still known.
+
 ## 1.6.1
 - The extranonce1 search now also works with 2 to 8 bytes (Bassin 2.2 / CKPool 1.9 lets you set `nonce1length`). Before, Share Watch only showed "extranonce1 has 8 bytes, search not possible" after a restart in a running session.
 

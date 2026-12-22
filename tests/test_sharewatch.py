@@ -161,8 +161,9 @@ class Nonce1Length8Test(unittest.TestCase):
         sw.on_message({"id": 5, "method": "mining.submit", "params": submits[0]}, MINER_A, False)
         conn = sw.conns[MINER_A]
         for _ in range(300):
-            if not conn.search_running:
-                break
+            with sw.lock:  # die Suche rechnet die gepufferten Shares nach, bevor sie den lock freigibt
+                if not conn.search_running:
+                    break
             time.sleep(0.05)
         self.assertEqual(conn.enonce1, self.EN1)
         self.assertEqual(sw.state["shares"], 1)
@@ -723,6 +724,59 @@ class FameTest(unittest.TestCase):
         feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
         self.assertEqual(sw.outbox["fame"], [])
 
+    def test_details_allow_recomputing(self):
+        """Aus den gespeicherten Einzelwerten muss sich Merkle-Root und Hash ergeben (ohne share_hash)."""
+        import hashlib
+
+        def d2(b):
+            return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+        sw.state["settings"] = sw.clean_settings({"fame_zeros": 12})
+        w = sw.store.Writer(self.dir)
+        for name, exp in CASES.items():
+            reset()
+            feed_fixture(name, MINER_A, exp["enonce1"])
+            w.write({}, fame=sw.outbox["fame"])
+            self.assertEqual(len(sw.outbox["fame"]), 2)
+            for f in sw.outbox["fame"]:
+                e = sw.store.Reader(self.dir).fame_entry(f["hash"])
+                d = e["details"]
+                hdr = bytes.fromhex(d["header"])
+                self.assertEqual(len(hdr), 80)
+                self.assertEqual(d2(hdr)[::-1].hex(), e["hash"])
+                m = d2(bytes.fromhex(d["coinb1"] + d["en1"] + d["en2"] + d["coinb2"]))
+                for b in d["branches"]:
+                    m = d2(m + bytes.fromhex(b))
+                self.assertEqual(hdr[36:68], m)
+                self.assertEqual(hdr[76:][::-1].hex(), d["nonce"])
+
+    def test_details_migration(self):
+        """Datenbank aus v1.6: Spalte kommt dazu, die Nonce wird uebernommen, soweit noch vorhanden."""
+        w = sw.store.Writer(self.dir)
+        a, b = self.rec("a" * 64, 16, nonce="d00dfeed"), self.rec("b" * 64, 17)
+        w.write({}, [a], fame=[a, b])
+        w.db.execute("ALTER TABLE fame DROP COLUMN details")
+        w.db.commit()
+        w.db.close()
+        for _ in range(2):  # auch ein zweiter Start aendert nichts mehr
+            sw.store.Writer(self.dir).db.close()
+            r = sw.store.Reader(self.dir)
+            self.assertEqual(r.fame_entry("a" * 64)["details"], {"nonce": "d00dfeed"})
+            self.assertIsNone(r.fame_entry("b" * 64)["details"])
+            self.assertIsNone(r.fame_entry("c" * 64))
+
+    def test_details_pruned_beyond_limit(self):
+        w = sw.store.Writer(self.dir)
+        w.write({}, fame=[self.rec("a" * 64, 16, details={"nonce": "1"}), self.rec("b" * 64, 17, details={"nonce": "2"}),
+                          self.rec("c" * 64, 15, block=True, details={"nonce": "3"})])
+        old, sw.store.FAME_DETAILS_KEEP = sw.store.FAME_DETAILS_KEEP, 1
+        try:
+            w.prune(30)
+        finally:
+            sw.store.FAME_DETAILS_KEEP = old
+        r = sw.store.Reader(self.dir)
+        self.assertEqual(r.fame()[0], 3)
+        self.assertEqual([bool(r.fame_entry(h * 64)["details"]) for h in "abc"], [False, True, True])
+
     def test_default_threshold_ignores_normal_shares(self):
         feed_fixture("capture_bassin_v1_job_dd78.txt", MINER_A, "1d3ff76a")
         self.assertEqual(sw.outbox["fame"], [])
@@ -793,6 +847,13 @@ class FameTest(unittest.TestCase):
             self.assertEqual(d["count"], 1)
             self.assertEqual(d["fame"][0]["zeros"], 16)
             self.assertTrue(sw.api_state()["fame_key"].startswith("1-"))
+            for path, code in (("0" * 16 + "e" * 48, 200), ("f" * 64, 404), ("x' OR 1", 404)):
+                c.request("GET", "/api/fame/" + path.replace(" ", "%20"))
+                r = c.getresponse()
+                d = json.loads(r.read())
+                self.assertEqual(r.status, code)
+            c.request("GET", "/api/fame/" + "0" * 16 + "e" * 48)
+            self.assertEqual(json.loads(c.getresponse().read())["zeros"], 16)
         finally:
             srv.shutdown()
             sw.reader = None
