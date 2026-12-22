@@ -1,0 +1,47 @@
+name: Share Watch für Windows
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - share-watch-windows/**
+      - hailmary-sharewatch/app/**
+      - tests/fixtures/**
+      - .github/workflows/windows.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Berliner Zeit einstellen (für den Zeitzonen-Test)
+        run: tzutil /s "W. Europe Standard Time"
+      - name: Tests
+        run: python -m unittest discover -s share-watch-windows/tests -v
+      - name: Programm bauen
+        run: |
+          pip install pyinstaller==6.* pillow
+          pyinstaller --noconfirm --onefile --windowed --name ShareWatch `
+            --paths share-watch-windows --paths hailmary-sharewatch/app `
+            --icon "$PWD/share-watch-windows/icon.ico" `
+            --add-data "$PWD/share-watch-windows/icon.ico;." `
+            --add-data "$PWD/hailmary-sharewatch/app/index.html;." `
+            share-watch-windows/sharewatch_win.py
+      - name: Fertiges Programm prüfen
+        run: python share-watch-windows/tests/smoke_exe.py dist/ShareWatch.exe fenster.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ShareWatch-Windows
+          path: |
+            dist/ShareWatch.exe
+            fenster.png
