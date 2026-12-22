@@ -42585,14 +42585,17 @@ var require_brain = __commonJS({
       }
       return false;
     }
-    var NACHT_RESERVE = 0.05;
-    function canNacht(bot, W) {
+    var NACHT_RESERVE = 0.1;
+    var MENSCH_RESERVE = 0.08;
+    function canReserve(bot, W, reserve) {
       if (can(bot, W)) return true;
       if (!config2.get().apiKey || Date.now() < pauseUntil) return false;
       const b = ledger(W);
       if (b.spent >= config2.get().monthlyUsd) return false;
-      return (b.perBot[bot.id] || 0) < dailyAllowance(W) + NACHT_RESERVE;
+      return (b.perBot[bot.id] || 0) < dailyAllowance(W) + reserve;
     }
+    var canNacht = (bot, W) => canReserve(bot, W, NACHT_RESERVE);
+    var canMensch = (bot, W) => canReserve(bot, W, MENSCH_RESERVE);
     function status(bot, W) {
       const cfg = config2.get();
       const b = ledger(W);
@@ -42709,7 +42712,7 @@ var require_brain = __commonJS({
       k.model = model || cfg.model;
       return suchen;
     }
-    var GROSS = /* @__PURE__ */ new Set(["werk", "nacht", "charakter", "rede", "idee"]);
+    var GROSS = /* @__PURE__ */ new Set(["werk", "charakter", "rede", "idee"]);
     var modellFuer = (kind) => GROSS.has(kind) ? config2.get().modelGross : config2.get().model;
     function anfrage(prompt, kind, model) {
       const cfg = config2.get(), teile = typeof prompt === "string" ? { rest: prompt } : prompt;
@@ -42717,6 +42720,7 @@ var require_brain = __commonJS({
       const system = [teile.fest, teile.charakter].filter((t) => t && t.trim()).map((t) => ({ type: "text", text: t, cache_control: cc }));
       const req = { model, max_tokens: MAXTOK[kind] || 2e3, output_config: { effort: "low" }, messages: [{ role: "user", content: teile.rest || "" }] };
       if (system.length) req.system = system;
+      if (/^claude-haiku/.test(model)) req.thinking = { type: "disabled" };
       return req;
     }
     async function ask(bot, prompt, kind, W) {
@@ -42827,7 +42831,7 @@ var require_brain = __commonJS({
       return { j: null, grund };
     }
     var sucheGesperrt = () => Date.now() < searchPauseUntil;
-    module2.exports = { can, canNacht, ask, status, summary, canSearch, research, sucheGesperrt };
+    module2.exports = { can, canNacht, canMensch, ask, status, summary, canSearch, research, sucheGesperrt };
   }
 });
 
@@ -49320,7 +49324,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       const d = S.day - tag;
       return d <= 0 ? "heute" : d === 1 ? "gestern" : d === 2 ? "vorgestern" : "vor " + d + " Tagen";
     };
-    function gedaechtnisLage() {
+    function gedaechtnisLage(kurzForm) {
       const H = S.heute && S.heute.tag === S.day ? S.heute.orte : [];
       const orte = [];
       for (const o of H) {
@@ -49329,6 +49333,7 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       }
       const kennt = Object.keys(S.visits || {}).filter((k) => PL[k] && !PL[k].home && k !== "bau").map((k) => PL[k].n);
       const M = (S.mitMensch || []).slice(0, 10).reverse().map((g) => tageHer(g.tag) + " " + (g.t || "") + ": Mensch \u201E" + g.du + "\u201C \u2013 du \u201E" + g.ich + "\u201C");
+      if (kurzForm) return "Heute warst du schon: " + (orte.length ? orte.map((o) => o.n + " (" + o.t + ")").join(", ") : "noch nirgends") + ".";
       return "Heute warst du schon: " + (orte.length ? orte.map((o) => o.n + " (" + o.t + ")").join(", ") : "noch nirgends") + ". Orte, die du schon kennst: " + (kennt.join(", ") || "noch keine") + "." + (M.length ? "\nEure letzten Gespr\xE4che, \xE4ltestes zuerst (das habt ihr wirklich besprochen; kn\xFCpf daran an, wenn es passt, erfinde nichts dazu):\n" + M.join("\n") : "") + menschLage();
     }
     var stolzAktiv = () => S.stolz && S.time - (S.stolz.zeit ?? -1e9) < 360;
@@ -50114,33 +50119,35 @@ Antworte NUR mit JSON: {"notiz":"\u2026","allgemein":"\u2026 oder null","sagt":"
       }
     }
     var WORT = (x) => x < 20 ? "sehr niedrig" : x < 40 ? "eher niedrig" : x < 65 ? "mittel" : x < 85 ? "gut" : "sehr gut";
-    function lagebild() {
+    var MENSCH_REGELN = `Wichtig f\xFCr alle Roboter: Du bist ein Wesen, kein Messger\xE4t. Nenne nie Zahlen oder Prozentwerte deiner Bed\xFCrfnisse, sprich in Gef\xFChlen.
+Dein Mensch ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet.
+Was in deinen Erinnerungen mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erz\xE4hlst du davon nichts.`;
+    function lagebild(kurzForm) {
       const n = S.needs, r = Math.round, me = S.me;
       const here = me.state === "walk" ? "unterwegs" : PN(me.place);
-      const fr = Object.values(S.rel).map((v) => v.name + " (Freundschaft " + r(v.f * 100) + (v.rival ? ", Rivale" : "") + ")").join(", ") || "noch niemand";
-      return stadtWissen() + CACHE_FEST + `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
+      const R = Object.values(S.rel).filter((v) => !v.gone), fr = (kurzForm ? R.slice().sort((a, b) => b.f - a.f).slice(0, 6) : R).map((v) => v.name + " (Freundschaft " + r(v.f * 100) + (v.rival ? ", Rivale" : "") + ")").join(", ") || "noch niemand";
+      const K = kurzForm ? "" : null;
+      return stadtWissen() + "\n" + MENSCH_REGELN + CACHE_FEST + `Du bist ${S.name}, ein kleiner Roboter, der selbstst\xE4ndig in einer ${KLEINSTADT} lebt. Du bist kein Assistent, sondern ein eigenes Wesen mit Gef\xFChlen. Sprich Deutsch, knapp, erwachsen, nicht kindlich, in deiner eigenen Art.
 K\xF6rper: ${Object.keys(PARTS).map((k) => partName(k, S.cfg[k])).join(", ")}. Charakter: ${traitWords(S.traits).join(", ")}${S.traits.wasch > 0.2 ? ", du magst die Waschanlage" : S.traits.wasch < -0.2 ? ", du hasst die Waschanlage" : ""}.
 ${charakterLage()}${CACHE_CHAR}Zustand: ${moodLabel()}. ${arbeitLage()}${folgenLage()} Dein Akku ist JETZT ${WORT(n.akku)}${n.akku >= 40 ? "; sag nicht, er sei leer" : ""}. \xC4ltere Erinnerungen \xFCber deinen Akku sind veraltet. So f\xFChlst du dich: ausgeruht ${WORT(n.ruhe)}, Neugier ${WORT(n.neugier)} gestillt, Gesellschaft ${WORT(n.gesell)}, Lust zu erschaffen ${WORT(n.kreativ)} gestillt, Bewegung ${WORT(n.bewegung)}. Schmutz: ${S.dirt > 60 ? "ziemlich schmutzig" : S.dirt > 30 ? "etwas schmutzig" : "sauber"}, Rost: ${S.rust > 40 ? "deutlich" : S.rust > 15 ? "etwas" : "kaum"}.
-WICHTIG: Du bist ein Wesen, kein Messger\xE4t. Nenne nie Zahlen oder Prozentwerte deiner Bed\xFCrfnisse, sprich in Gef\xFChlen.
 Uhrzeit ${hh(S.time)}, Tag ${S.day}, Wetter: ${W.weather.rain ? "Regen" : W.weather.type}. Ort: ${here} (gerade: ${doingText()}). M\xFCnzen ${S.coins}. Vertrauen zu deinem Menschen: ${r(S.trust * 100)}.
-Bekannte: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Er ist nicht k\xF6rperlich in der Stadt, sondern schaut von au\xDFen zu. Er kann mit dir reden, dich loben oder kritisieren, Notizen hinterlassen, dir Geschenke schicken, W\xFCnsche \xE4u\xDFern und dich umbauen. \xDCber seinen Bildschirm kann er au\xDFerdem mit dir spielen: Ball oder St\xF6ckchen werfen, Verstecken, R\xE4tsel und \u201EIch sehe was, was du nicht siehst\u201C; daf\xFCr hat er eigene Kn\xF6pfe. Alles andere K\xF6rperliche (etwas holen, tragen, vorbeikommen) kann er nicht. Geschenke benutzt du selbst: Ball spielst du im Park oder auf dem Platz, das Buch liest du auf einer Bank, mit dem Pinsel malst du drau\xDFen. In der Bibliothek gibt es ein Regal mit echten Klassikern und einen Rechner mit Internet. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
+Bekannte${kurzForm ? " (die engsten)" : ""}: ${fr}. Dein Mensch hei\xDFt: ${S.owner || "unbekannt"}. Besitz: ${S.items.join(", ") || "nichts"}. F\xE4higkeiten: ${S.tricks.join(", ") || "keine besonderen"}.
 ${S.wish ? "Offener Wunsch deines Menschen: " + S.wish.label + "." : ""}
-${buchLage()}
+${K ?? buchLage()}
 ${bauLage()}
-${hausLage()}
+${K ?? hausLage()}
 ${zielLage()} ${vorsatzLage()} ${wunschLage()}
 ${anliegenLage()} ${ratLage()}
-${draussenLage(S.short.slice(0, 6).map((m) => m.text).join(" "))}
-${grosseLage()}
-Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C (" + f.genre + ")").join(", ")}, die Plakate h\xE4ngen au\xDFen am Kino.
-${displayLage()}
-Langzeit-Erinnerungen: ${S.long.slice(0, 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "keine"}.
-Heute: ${S.short.slice(0, 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "noch nichts"}.
-Was mit (privat) markiert ist, kommt von deinem Menschen und bleibt zwischen euch: anderen Robotern erz\xE4hlst du davon nichts.
-${gedaechtnisLage()}
+${K ?? draussenLage(S.short.slice(0, 6).map((m) => m.text).join(" "))}
+${K ?? grosseLage()}
+Stadt gerade: ${stadtLage() || "noch nichts Besonderes"} ${wahlLage()} Im Kino laufen gerade: ${filmeJetzt().map((f) => "\u201E" + f.titel + "\u201C" + (kurzForm ? "" : " (" + f.genre + ")")).join(", ")}${kurzForm ? "." : ", die Plakate h\xE4ngen au\xDFen am Kino."}
+${K ?? displayLage()}
+Langzeit-Erinnerungen: ${S.long.slice(0, kurzForm ? 5 : 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "keine"}.
+Heute: ${S.short.slice(0, kurzForm ? 6 : 10).map((m) => m.text + (privat(m) ? " (privat)" : "")).join("; ") || "noch nichts"}.
+${gedaechtnisLage(kurzForm)}
 ${planLage()}
 ${schlafLage()}
-Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).concat(S.thoughts.slice(0, 5).map((x) => x.text)).join(" | ") || "nichts"}.`;
+Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, kurzForm ? 3 : 5).concat(S.thoughts.slice(0, kurzForm ? 3 : 5).map((x) => x.text)).join(" | ") || "nichts"}.`;
     }
     function stadtWissen() {
       const st = stadt(), gb = (st.gebaeude || []).map((g) => {
@@ -50197,7 +50204,7 @@ Zuletzt gesagt und gedacht, nicht w\xF6rtlich wiederholen: ${S.said.slice(0, 5).
       me.until = S.time + 999;
       if (!zwischen) think("Ich \xFCberlege, was ich als N\xE4chstes mache \u2026");
       const opts = list.map((x) => zwischen && x.k === hier ? `${x.k} (${PN(x.k)}: hier bist du gerade, bleiben kostet nichts${x.friends.length ? ", hier ist " + x.friends.join(" und ") : ""})` : `${x.k} (${PN(x.k)}: ${x.k === "waschanlage" ? "w\xE4scht Schmutz ab" : x.k === "bau" ? "beim gemeinsamen Bau der Stadt helfen" : x.k === "werkstatt" ? S.vorhaben ? "an deinem Vorhaben weiterbauen" + (S.rust >= 15 ? ", entfernt auch Rost" : "") : "entfernt Rost" : x.k === "bahnhof" ? "Zugausflug" : "f\xFCllt " + Object.keys(PL[x.k].fill || {}).map((q) => NEEDS[q][0]).join(", ")}${JOBS[x.k] && jobMoeglich(x.k) ? ", hier kannst du arbeiten und M\xFCnzen verdienen (dann zahlst du nichts)" : PL[x.k].cost ? ", kostet " + PL[x.k].cost + " M\xFCnzen" : ""}${x.friends.length ? ", dort ist " + x.friends.join(" und ") : ""}${x.afford ? "" : ", ZU TEUER"})`).join("\n");
-      const p = lagebild() + `
+      const p = lagebild(true) + `
 Regeln der Welt: Du kannst nur zu einem dieser gerade offenen Orte gehen (Schl\xFCssel vorne):
 ${opts}
 ${zwischen ? "Du bist gerade " + PN(hier) + " und eigentlich noch eine Weile hier. Schau dich um: Willst du bleiben (dann " + hier + " als ziel) oder lieber woanders hin, weil sich etwas ge\xE4ndert hat? Bleiben ist v\xF6llig in Ordnung.\n" : ""}Entscheide, was du WILLST, nach Gef\xFChlen und Bed\xFCrfnissen. Erst entscheiden, dann sprechen.${S.geldSorge ? " Dein Geld ist knapp, das dr\xFCckt: Arbeiten ist dir gerade wichtiger als Vergn\xFCgen." : ""} Wiederhole keinen Gedanken, auch nicht sinngem\xE4\xDF.
@@ -50387,7 +50394,7 @@ Erst entscheiden, dann sprechen. Antworte NUR mit JSON: {${stadt().wahl && !stad
         }
       }
       let r = null;
-      if (brainOk(S)) {
+      if (brain2.canMensch(S, W)) {
         setEx("curious", 15e3);
         say("\u2026", 15e3, true);
         try {
