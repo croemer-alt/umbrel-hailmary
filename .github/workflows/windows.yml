@@ -45,3 +45,32 @@ jobs:
           path: |
             dist/ShareWatch.exe
             fenster.png
+
+  # Entwurf eines Releases (nur für Personen mit Schreibrecht sichtbar). Veröffentlicht wird von Hand.
+  # Ein schon veröffentlichtes Release wird nie überschrieben.
+  draft:
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ShareWatch-Windows
+          path: out
+      - run: |
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' share-watch-windows/sharewatch_win.py)
+          tag="windows-v$version"
+          (cd out/dist && sha256sum ShareWatch.exe | tee ../../ShareWatch.exe.sha256)
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft || echo none)
+          case "$draft" in
+            none) gh release create "$tag" --draft --title "Share Watch für Windows $version" \
+                    --notes-file share-watch-windows/README.md out/dist/ShareWatch.exe out/fenster.png ShareWatch.exe.sha256 ;;
+            true) gh release upload "$tag" --clobber out/dist/ShareWatch.exe out/fenster.png ShareWatch.exe.sha256 ;;
+            *) echo "$tag ist schon veröffentlicht, nichts geändert" ;;
+          esac
