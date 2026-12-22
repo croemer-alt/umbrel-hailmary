@@ -2,6 +2,7 @@
 in einem eigenen Thread ausgewertet. Fehler in der Auswertung koennen das Mining nicht stoeren."""
 import queue
 import re
+import select
 import socket
 import threading
 import time
@@ -134,7 +135,7 @@ class Relay:
         self.listen_port = listen_port
         self.bind = bind
         self.analyzer = analyzer or Analyzer()
-        self.links = {}                        # key -> (Miner-Socket, Pool-Socket)
+        self.links = {}                        # key -> (Miner-Socket, Pool-Socket, Ende-Signal)
         self.pool_error = None
         self.lock = threading.Lock()
         self.stopped = False
@@ -173,9 +174,10 @@ class Relay:
             self.srv.close()
         with self.lock:
             links = list(self.links.values())
-        for pair in links:
-            for s in pair:
-                shut(s)
+        for miner, pool, done in links:
+            done.set()
+            shut(miner)
+            shut(pool)
 
     def accept(self):
         while not self.stopped:
@@ -218,19 +220,20 @@ class Relay:
             return
         self.set_pool_error(None)
         key = (addr[0], addr[1], self.pool[1])
+        done = threading.Event()
         try:
             tune(miner)
             tune(pool)
             with self.lock:
                 if self.stopped:
                     return
-                self.links[key] = (miner, pool)
+                self.links[key] = (miner, pool, done)
             with sw.lock:
                 sw.conns.pop(key, None)
                 sw.event(f"Miner {key[0]} verbunden", "miner_on", ip=key[0])
-            back = threading.Thread(target=self.pump, args=(pool, miner, key, True), daemon=True)
+            back = threading.Thread(target=self.pump, args=(pool, miner, key, True, done), daemon=True)
             back.start()
-            self.pump(miner, pool, key, False)
+            self.pump(miner, pool, key, False, done)
             back.join()
             self.analyzer.put(key, None, 0, None)
         except OSError:
@@ -241,17 +244,22 @@ class Relay:
             miner.close()
             pool.close()
 
-    def pump(self, src, dst, key, from_pool):
+    def pump(self, src, dst, key, from_pool, done):
+        """Eine Richtung weiterleiten, bis eine der beiden Seiten endet. Anders als unter Linux beendet
+        shutdown() unter Windows kein wartendes recv() im anderen Thread, deshalb select und done."""
         try:
-            while True:
+            while not done.is_set():
+                if not select.select([src], [], [], 0.5)[0]:
+                    continue
                 data = src.recv(65536)
                 if not data:
                     break
                 t = time.time()
                 dst.sendall(data)
                 self.analyzer.put(key, from_pool, t, data)
-        except OSError:
+        except (OSError, ValueError):   # ValueError: Socket schon geschlossen
             pass
         finally:
+            done.set()
             shut(src)
             shut(dst)
