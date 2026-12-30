@@ -3,6 +3,9 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.8.0
+- Pattern check: a new section tests your own shares against pure chance. Distribution of the hex digits (chi-squared), leading zeros against the expected one sixteenth per step, gaps between shares against the exponential distribution, and a memory test on consecutive shares. Each with a traffic light, a p-value and an explanation in plain words, in English and German.
+
 ## 1.7.0
 - Hall of Fame details: click an entry to see every value its hash was computed from (version, previous block, Merkle root, timestamp, nBits, nonce, plus coinbase, extranonces and Merkle branches). The browser recomputes the hash step by step. Works for shares found from this version on; for older entries at most the nonce is still known.
 

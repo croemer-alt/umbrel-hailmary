@@ -8,6 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import address
 import notify
+import patterns
 import store
 
 # Bekannte Pool-Ports auf dem Umbrel. Eigene Ports per STRATUM_PORTS="3456,2018,4000".
@@ -1003,6 +1004,24 @@ def api_fame():
     return {"count": n, "fame": rows}
 
 
+# Muster-Check: teuer (bis PATTERN_LIMIT Shares), deshalb kurz zwischenspeichern
+PATTERN_LIMIT = 50000
+PATTERN_CACHE = {"t": 0.0, "data": None}
+PATTERN_TTL = 60
+
+
+def api_patterns():
+    now = time.time()
+    if PATTERN_CACHE["data"] is not None and now - PATTERN_CACHE["t"] < PATTERN_TTL:
+        return PATTERN_CACHE["data"]
+    rows = reader.pattern_rows(PATTERN_LIMIT) if reader else []
+    out = patterns.analyse(rows)
+    out["limit"] = PATTERN_LIMIT
+    out["now"] = now
+    PATTERN_CACHE.update(t=now, data=out)
+    return out
+
+
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -1060,6 +1079,8 @@ class Web(BaseHTTPRequestHandler):
             self.send(200 if row else 404, json.dumps(row or {"error": "not found"}).encode(), "application/json")
         elif self.path.startswith("/api/fame"):
             self.send(200, json.dumps(api_fame()).encode(), "application/json")
+        elif self.path.startswith("/api/patterns"):
+            self.send(200, json.dumps(api_patterns()).encode(), "application/json")
         elif self.path.startswith("/api/state"):
             self.send(200, json.dumps(api_state()).encode(), "application/json")
         elif self.path.startswith("/healthz"):
