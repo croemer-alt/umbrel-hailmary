@@ -14,7 +14,7 @@ services:
   # Einmalig beim Start: Datenordner an den App-Benutzer (1000) geben.
   # Bis v1.0.x lief die App als root, alte Dateien gehoeren daher root.
   init:
-    image: ghcr.io/croemer-alt/share-watch:sha-0e0a949@sha256:089020090e365758d52cdd022347013898c2df125cc18bb2162e566bb21dbda7
+    image: ghcr.io/croemer-alt/share-watch:sha-c40c464@sha256:769f73500cde23675db67b5ba849e9b9039d7aad9de224ba5ae7027420d24018
     user: "0:0"
     restart: "no"
     network_mode: none
@@ -27,7 +27,7 @@ services:
       - ${APP_DATA_DIR}/data:/data
 
   sniffer:
-    image: ghcr.io/croemer-alt/share-watch:sha-0e0a949@sha256:089020090e365758d52cdd022347013898c2df125cc18bb2162e566bb21dbda7
+    image: ghcr.io/croemer-alt/share-watch:sha-c40c464@sha256:769f73500cde23675db67b5ba849e9b9039d7aad9de224ba5ae7027420d24018
     user: "1000:1000"
     network_mode: host
     cap_drop:
@@ -56,7 +56,7 @@ services:
       retries: 3
 
   web:
-    image: ghcr.io/croemer-alt/share-watch:sha-0e0a949@sha256:089020090e365758d52cdd022347013898c2df125cc18bb2162e566bb21dbda7
+    image: ghcr.io/croemer-alt/share-watch:sha-c40c464@sha256:769f73500cde23675db67b5ba849e9b9039d7aad9de224ba5ae7027420d24018
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 5s
