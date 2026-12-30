@@ -205,6 +205,9 @@ def ip_text(ip):
     return socket.inet_ntoa(ip) if isinstance(ip, bytes) and len(ip) == 4 else str(ip)
 
 
+EST_MIN = 10  # so viele Shares braucht die Schaetzung der Share-Schwierigkeit
+
+
 class Conn:
     """Eine Stratum-Verbindung Miner <-> Pool. extranonce1, Jobs und Schwierigkeit
     gelten pro Verbindung (bei Solo-Pools hat jeder Miner seine eigene Coinbase)."""
@@ -215,7 +218,9 @@ class Conn:
         self.pool_port = key[2]
         self.pool = KNOWN_POOLS.get(key[2], f"Port {key[2]}")
         self.enonce1 = None
-        self.share_diff = None
+        self.share_diff = None       # vom Pool zugewiesen; unbekannt, wenn wir mitten in der Verbindung dazukommen
+        self.diff_samples = deque(maxlen=100)  # Shares, solange share_diff unbekannt ist
+        self.unbooked = []           # Zeiten von Shares, die im Diagramm noch ohne Arbeit stehen
         self.jobs = {}
         self.job_order = deque()
         self.job = None              # Anzeige-Infos zum letzten Job
@@ -228,6 +233,18 @@ class Conn:
         self.search_pending = deque(maxlen=200)
         self.search_pause = 0
         self.last_seen = time.time()
+
+    def valid_samples(self):
+        """Abgelehnte Shares zaehlen nicht: sie koennen unter der zugewiesenen Schwierigkeit liegen."""
+        return [r["diff"] for r in self.diff_samples if r["status"] not in ("rejected", "stale")]
+
+    def est_diff(self):
+        """Zugewiesene Schwierigkeit aus den Shares schaetzen. Der Pool meldet sie nur bei Aenderungen,
+        nach einem Neustart der App fehlt sie also oft stundenlang. Der kleinste von n Shares liegt im
+        Mittel um den Faktor n/(n-1) ueber der Grenze, das wird herausgerechnet."""
+        vals = self.valid_samples()
+        n = len(vals)
+        return min(vals) * (n - 1) / n if n >= EST_MIN else None
 
     def add_job(self, job_id, job):
         self.jobs[job_id] = job
@@ -263,7 +280,7 @@ class Miner:
         self.best_hash = None
         self.last_share = None
         self.first_share = None
-        self.work = deque()          # (Zeit, zugewiesene Schwierigkeit) fuer die Hashrate
+        self.work = deque()          # (Zeit, zugewiesene Schwierigkeit oder Conn, solange unbekannt)
         self.lat = deque()           # (Zeit, Antwortzeit des Pools in ms)
         self.address = address.from_worker(worker)
         self.script = address.script_for(self.address)
@@ -276,8 +293,24 @@ class Miner:
             self.work.popleft()
         if len(self.work) < 3:
             return None
+        est = {}
+        for _, d in self.work:
+            if isinstance(d, Conn) and d not in est:
+                est[d] = d.est_diff()
+        diffs = [est[d] if isinstance(d, Conn) else d for _, d in self.work]
+        known = [d for d in diffs if d]
+        if not known:
+            return None
         span = max(now - self.work[0][0], 60)
-        return sum(d for _, d in self.work) * 2 ** 32 / span
+        # Shares ohne Schaetzung (z. B. kurz vor einem Neuverbinden) mit dem letzten bekannten Wert rechnen
+        return sum(d or known[-1] for d in diffs) * 2 ** 32 / span
+
+    def shares_missing(self):
+        """So viele Shares fehlen noch, bis eine Hashrate angezeigt werden kann (nach hashrate() aufrufen)."""
+        missing = 3 - len(self.work)
+        if self.work and isinstance(self.work[-1][1], Conn):
+            missing = max(missing, EST_MIN - len(self.work[-1][1].valid_samples()))
+        return max(missing, 1)
 
     def latency(self, now, window=600):
         """Antwortzeit des Pools der letzten 10 Minuten: (Mittel, Hoechstwert) in ms oder (None, None)."""
@@ -291,12 +324,14 @@ class Miner:
     def view(self, now):
         ever = state["miners_ever"].get(self.worker, {})
         lat, lat_max = self.latency(now)
+        rate = self.hashrate(now)
         return {"worker": self.worker, "ips": self.ips, "pool": self.pool,
                 "shares": self.shares, "accepted": self.accepted, "rejected": self.rejected,
                 "stale": self.stale, "last_error": self.last_error,
                 "best": self.best, "best_hash": self.best_hash,
                 "best_ever": ever.get("best", 0.0), "total_ever": ever.get("total", 0),
-                "last_share": self.last_share, "hashrate": self.hashrate(now),
+                "last_share": self.last_share, "hashrate": rate,
+                "hashrate_missing": self.shares_missing() if rate is None and self.work else None,
                 "latency": lat, "latency_max": lat_max,
                 "address": self.address if self.script else None, "payout": self.payout}
 
@@ -411,13 +446,14 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
     m.shares += 1
     m.last_share = now
     m.first_share = m.first_share or now
-    if conn.share_diff:
-        m.work.append((now, conn.share_diff))
+    m.work.append((now, conn.share_diff or conn))
     ever = state["miners_ever"].setdefault(worker, {"best": 0.0, "total": 0})
     ever["total"] += 1
     rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros, "nonce": params[4],
            "worker": worker, "ip": conn.ip, "best": False, "block": is_block, "status": None,
            "error": None}
+    if not conn.share_diff:
+        conn.diff_samples.append(rec)
     if diff > state["best_session"]:
         state["best_session"] = diff
         rec["best"] = True
@@ -454,6 +490,7 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
               height=job[6], hash=h.hex(), worker=worker)
         save_state()
     add_to_bucket(now, conn.share_diff, diff)
+    book_estimated(conn, now)
     state["last_share"] = now
     state["recent"].appendleft(rec)
     outbox["shares"].append({**rec, "height": job[6]})
@@ -508,6 +545,23 @@ def add_to_bucket(now, assigned, diff):
     cur[3] += 1
     if assigned:
         cur[4] = assigned
+
+
+def book_estimated(conn, now):
+    """Shares ohne bekannte Schwierigkeit im Diagramm nachtragen, sobald es einen Wert gibt."""
+    if not conn.share_diff:
+        conn.unbooked.append(now)
+    if not conn.unbooked:
+        return
+    d = conn.share_diff or conn.est_diff()
+    if not d:
+        return
+    by_time = {b[0]: b for b in state["buckets"]}
+    for ts in conn.unbooked:
+        b = by_time.get(int(ts // BUCKET * BUCKET))
+        if b:
+            b[1] += d
+    conn.unbooked = []
 
 
 def error_text(err):
@@ -947,8 +1001,10 @@ def snapshot():
     out["miners"] = [v for v in out["miners"] if not (v["worker"] in IGNORED or address.from_worker(v["worker"]) in IGNORED
                                                      or any(ip in IGNORED for ip in v["ips"]))]
     out["payout_warning"] = [v["worker"] for v in out["miners"] if v["payout"] is False]
-    diffs = [r["diff"] for r in out["recent"]]
-    out["share_diff_est"] = min(diffs) if len(diffs) >= 10 else None
+    missing = [v["hashrate_missing"] for v in out["miners"] if v["hashrate_missing"]]
+    out["hashrate_missing"] = min(missing) if missing and not out["hashrate"] else None
+    ests = (c.est_diff() for c in sorted(conns.values(), key=lambda c: -c.last_seen) if not c.share_diff)
+    out["share_diff_est"] = next((d for d in ests if d), None)
     return out
 
 

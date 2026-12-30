@@ -3,6 +3,9 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.8.1
+- Fix: the hashrate stayed empty after an app update or restart until the pool next changed the share difficulty (or the miner reconnected). It is now estimated from the shares themselves after 10 shares, in the tile, the miner table and the 24 h chart. Until then the tile says how many shares are still needed.
+
 ## 1.8.0
 - Pattern check: a new section tests your own shares against pure chance. Distribution of the hex digits (chi-squared), leading zeros against the expected one sixteenth per step, gaps between shares against the exponential distribution, and a memory test on consecutive shares. Each with a traffic light, a p-value and an explanation in plain words, in English and German.
 

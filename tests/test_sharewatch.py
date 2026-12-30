@@ -446,6 +446,52 @@ class MinersTest(unittest.TestCase):
         self.assertAlmostEqual(m.hashrate(now), 5 * 234000 * 2 ** 32 / 300, delta=1)
         self.assertIsNone(sw.Miner("y").hashrate(now))
 
+    def join_midway(self, n, step=4.0, assigned=242000, last=None):
+        """App startet mitten in der Verbindung: n Shares, aber kein mining.set_difficulty."""
+        import random
+        from unittest import mock
+        rnd = random.Random(7)
+        conn = sw.conn_for(MINER_A)
+        conn.enonce1 = "00000000"
+        conn.jobs["j"] = ("", "", "", [], "", "17022b8f", 1)
+        start = (last or 1_800_000_000.0) - (n - 1) * step
+        for k in range(n):
+            hv = int(sw.DIFF1 / (assigned / (1 - rnd.random())))
+            with mock.patch.object(sw, "share_hash", return_value=hv.to_bytes(32, "big")), \
+                    mock.patch.object(sw.time, "time", return_value=start + k * step):
+                sw.on_submit(["w.1", "j", "00", "0", f"{k:08x}"], conn, k)
+        return conn, sw.miners["w.1"], start + (n - 1) * step
+
+    def test_hashrate_without_set_difficulty(self):
+        sw.state["buckets"] = []
+        conn, m, now = self.join_midway(850)
+        self.assertIsNone(conn.share_diff)
+        self.assertAlmostEqual(conn.est_diff() / 242000, 1, delta=0.05)
+        self.assertAlmostEqual(m.hashrate(now) / 260e12, 1, delta=0.06)
+        full = sw.state["buckets"][-2]
+        self.assertAlmostEqual(full[1] * 2 ** 32 / 600 / 260e12, 1, delta=0.06)
+        self.assertEqual(conn.unbooked, [])
+
+    def test_hashrate_missing_shares(self):
+        conn, m, now = self.join_midway(4)
+        v = m.view(now)
+        self.assertEqual((v["hashrate"], v["hashrate_missing"]), (None, 6))
+        # Pool meldet die Schwierigkeit: sofort eine Zahl, auch fuer die Shares davor
+        sw.on_message({"method": "mining.set_difficulty", "params": [242000]}, MINER_A, True)
+        m.work.append((now, conn.share_diff))
+        v = m.view(now)
+        self.assertAlmostEqual(v["hashrate"], 5 * 242000 * 2 ** 32 / 60, delta=1)
+        self.assertIsNone(v["hashrate_missing"])
+        # laenger nichts gekommen: weder Zahl noch "wird berechnet"
+        v = m.view(now + 700)
+        self.assertEqual((v["hashrate"], v["hashrate_missing"]), (None, None))
+
+    def test_estimate_ignores_rejected(self):
+        conn, _, _ = self.join_midway(20)
+        before = conn.est_diff()
+        conn.diff_samples.append({"diff": 5.0, "status": "rejected"})
+        self.assertEqual(conn.est_diff(), before)
+
     def test_rejected_and_stale(self):
         feed_fixture("capture_bassin_v2_job_2d.txt", MINER_A, "3e5a116b",
                      answers=[(True, None), (False, [21, "Stale share", None])])

@@ -227,6 +227,9 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      Gedaechtnis-Test (letzte Hex-Stelle als Muenzwurf, Folgepaare). Chi-Quadrat und p-Werte ohne numpy/scipy
      (unvollstaendige Gammafunktion in `patterns.py`), Ergebnis als Ampel. Der Text sagt ausdruecklich, dass
      sich daraus kein Vorteil beim Blockfinden ergibt. Ergebnis wird 60 s zwischengespeichert.
+   - behoben (v1.8.1): Hashrate leer nach App-Neustart. Der Pool sendet `mining.set_difficulty` nur bei Aenderungen;
+     kommt die App mitten in die Verbindung, ist die zugewiesene Schwierigkeit unbekannt. Sie wird dann pro Verbindung
+     aus den Shares geschaetzt (`Conn.est_diff`: kleinster von n Shares x (n-1)/n, ab 10 Shares).
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
