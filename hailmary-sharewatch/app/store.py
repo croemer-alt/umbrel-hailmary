@@ -140,6 +140,23 @@ class Reader:
             return 0, []
         return n, [dict(zip(FAME_COLS, r)) for r in rows]
 
+    def pattern_rows(self, limit=50000):
+        """Die neuesten Shares als (Zeit, Hash, fuehrende Nullen) fuer den Muster-Check,
+        aelteste zuerst. Begrenzt, damit die Auswertung schnell bleibt."""
+        if not os.path.exists(self.path):
+            return []
+        try:
+            db = self._connect()
+            try:
+                rows = db.execute("SELECT t, hash, zeros FROM shares ORDER BY t DESC LIMIT ?",
+                                  (limit,)).fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            return []
+        rows.reverse()
+        return rows
+
     def fame_entry(self, hash_hex):
         """Ein Eintrag der Hall of Fame mit Einzelwerten (details: dict oder None), None = unbekannt."""
         if not os.path.exists(self.path):

@@ -143,6 +143,7 @@ block?      = int(hash) <= target(nbits)
 - [x] Diagramm: Share-Schwierigkeit, geschätzte Hashrate, Bestwert pro Tag
 - [ ] CSV-Export
 - [x] Hell/Dunkel-Modus, mobiles Layout
+- [x] Muster-Check: die eigenen Shares gegen reinen Zufall pruefen (Lernteil, v1.8.0)
 
 ### Bewusst nicht enthalten
 - **Änderungen an Bassin oder anderen Apps** (z. B. die Signatur setzen). Das bräuchte Docker-Socket-Zugriff und würde die Aufnahme in den offiziellen Store gefährden. Bassin kann die Signatur inzwischen selbst.
@@ -219,6 +220,13 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
    - umgesetzt (v1.7.0): Einzelwerte in der Hall of Fame (Spalte `fame.details`, JSON mit Blockkopf, Coinbase-Teilen,
      Extranonces, Zweigen). `/api/fame/<hash>` liefert einen Eintrag, die Oberflaeche rechnet den Hash mit eigenem
      SHA-256 nach (`crypto.subtle` fehlt ohne https). Behalten fuer Bloecke und die besten 1000 Eintraege.
+   - umgesetzt (v1.8.0): Muster-Check (`app/patterns.py`, `/api/patterns`, aufklappbarer Abschnitt in der
+     Oberflaeche). Vier Auswertungen ueber die letzten 50.000 Shares aus der Historie: Hex-Ziffern (nur die
+     letzten 48 Stellen, der vordere Teil haengt an der Share-Schwierigkeit), fuehrende Nullen Stufe fuer Stufe
+     gegen 1/16, Abstaende gegen die Exponentialverteilung (10 gleich wahrscheinliche Klassen) und ein
+     Gedaechtnis-Test (letzte Hex-Stelle als Muenzwurf, Folgepaare). Chi-Quadrat und p-Werte ohne numpy/scipy
+     (unvollstaendige Gammafunktion in `patterns.py`), Ergebnis als Ampel. Der Text sagt ausdruecklich, dass
+     sich daraus kein Vorteil beim Blockfinden ergibt. Ergebnis wird 60 s zwischengespeichert.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
