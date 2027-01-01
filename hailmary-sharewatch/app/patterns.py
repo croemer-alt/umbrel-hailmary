@@ -72,12 +72,14 @@ def normal_p(z):
 
 
 def verdict(ps):
-    """Ampel ueber mehrere p-Werte: green / yellow / red."""
+    """Ampel ueber mehrere p-Werte: green / yellow / red. Je mehr geprueft wird, desto
+    eher ist rein zufaellig etwas auffaellig, deshalb die Schwellen durch die Zahl der
+    Pruefungen teilen (Bonferroni)."""
     ps = [p for p in ps if p is not None]
     if not ps:
         return None
-    lo = min(ps)
-    return "red" if lo < P_RED else "yellow" if lo < P_YELLOW else "green"
+    lo, k = min(ps), len(ps)
+    return "red" if lo < P_RED / k else "yellow" if lo < P_YELLOW / k else "green"
 
 
 # ---------- Die vier Auswertungen ----------
@@ -157,12 +159,147 @@ def memory_test(hashes):
             "longest_expected": math.log(pairs, 2) if pairs > 1 else 0}
 
 
-def analyse(rows):
-    """rows: Liste von (Zeit, Hash, fuehrende Nullen), aelteste zuerst."""
+def _chi(counts, exp):
+    """Chi-Quadrat und p-Wert zu gezaehlten Werten mit gleicher Erwartung je Fach."""
+    chi2 = sum((c - exp) ** 2 / exp for c in counts)
+    df = len(counts) - 1
+    return {"counts": counts, "expected": exp, "chi2": chi2, "df": df, "p": chi2_p(chi2, df)}
+
+
+def first_digit_test(rows):
+    """Die erste Stelle hinter den fuehrenden Nullen. Sie kann 1 bis f sein, und jede
+    dieser 15 Ziffern ist gleich wahrscheinlich - aber nur bei Shares, die mehr Nullen
+    haben als die Share-Schwierigkeit verlangt. Bei genau der untersten Stufe schneidet
+    die Vorgabe des Pools in die Ziffer hinein, deshalb bleibt diese Stufe aussen vor."""
+    zs = [r[2] for r in rows if r[2] is not None]
+    if not zs:
+        return None
+    lo = min(zs)
+    firsts = [h.lstrip("0")[0] for t, h, z, *rest in rows if h and z is not None and z > lo and h.strip("0")]
+    if len(firsts) < 100:
+        return None
+    out = _chi([firsts.count(d) for d in DIGITS[1:]], len(firsts) / 15.0)
+    out.update(n=len(firsts), above=lo + 1)
+    return out
+
+
+def best_digits_test(hashes, nonces, buckets=10):
+    """6. Sind in den besten Shares bestimmte Ziffern auffaellig haeufig?
+    Geprueft werden die letzte Stelle, jede der hinteren Stellen einzeln und die Nonce.
+    Der vordere Teil des Hashes bleibt aussen vor: genau er macht einen Share zu einem
+    guten, die Auswahl wuerde sich also selbst bestaetigen."""
+    hs = [h for h in hashes if h and len(h) == 64]
+    if len(hs) < 100:
+        return None
+    out = {"n": len(hs)}
+    # Letzte Stelle: gleichmaessig ueber 0 bis f
+    lasts = [h[-1] for h in hs]
+    out["last"] = _chi([lasts.count(d) for d in DIGITS], len(lasts) / 16.0)
+    # Jede der hinteren Stellen einzeln (Stelle und Ziffer zusammen)
+    counts, exp = [], len(hs) / 16.0
+    for pos in range(64 - TAIL, 64):
+        col = [h[pos] for h in hs]
+        counts.extend(col.count(d) for d in DIGITS)
+    chi2 = sum((c - exp) ** 2 / exp for c in counts)
+    df = TAIL * 15
+    out["places"] = {"chi2": chi2, "df": df, "p": chi2_p(chi2, df), "places": TAIL, "expected": exp}
+    # Nonce: gleichmaessig ueber den ganzen Zahlenraum?
+    vals = [int(x, 16) for x in nonces if x and re_hex8(x)]
+    if len(vals) >= 100:
+        b = [0] * buckets
+        for v in vals:
+            b[min(buckets - 1, v * buckets // 2**32)] += 1
+        out["nonce"] = _chi(b, len(vals) / buckets)
+    out["ps"] = [r["p"] for r in (out.get("last"), out["places"], out.get("nonce")) if r]
+    out["p"] = min(out["ps"])
+    return out
+
+
+def re_hex8(x):
+    return len(x) == 8 and all(c in DIGITS for c in x.lower())
+
+
+def _exposure_edges(gaps, buckets):
+    """Grenzen, die die gesamte Arbeitszeit aller Vorlagen in gleich grosse Teile schneiden.
+    Eine Vorlage, die nur 5 s gegolten hat, steuert eben nur 5 s bei; deshalb ist die
+    erwartete Zahl der Shares in jedem Abschnitt gleich gross."""
+    gs = sorted(g for g in gaps if g > 0)
+    if len(gs) < 10:
+        return None
+    pre = [0.0]
+    for g in gs:
+        pre.append(pre[-1] + g)
+    total, edges, i = pre[-1], [], 0
+    for k in range(1, buckets):
+        want = total * k / buckets
+        while i < len(gs) and pre[i] + (len(gs) - i) * gs[i] < want:
+            i += 1
+        if i >= len(gs):
+            return None
+        edges.append((want - pre[i]) / (len(gs) - i))
+    return edges if all(b > a for a, b in zip(edges, edges[1:])) else None
+
+
+def template_test(ages, gaps, buckets=10, min_n=100):
+    """5. Zeit zwischen Vorlagenwechsel (mining.notify) und Share. Bei reinem Zufall
+    verteilen sich die Shares gleichmaessig ueber die Zeit, in der eine Vorlage gilt."""
+    edges = _exposure_edges(gaps, buckets)
+    if edges is None:
+        return None
+    top = max(gaps)
+    known = [a for a in ages if a is not None and a >= 0]
+    use = [a for a in known if a <= top]
+    n = len(use)
+    if n < min_n:
+        return None
+    counts = [0] * buckets
+    for a in use:
+        i = 0
+        while i < len(edges) and a > edges[i]:
+            i += 1
+        counts[i] += 1
+    exp = n / buckets
+    chi2 = sum((c - exp) ** 2 / exp for c in counts)
+    df = buckets - 1
+    return {"n": n, "skipped": len(known) - n, "mean": sum(use) / n, "edges": edges,
+            "counts": counts, "expected": exp, "chi2": chi2, "df": df, "p": chi2_p(chi2, df),
+            "gap_mean": sum(gaps) / len(gaps), "gap_max": top, "gaps": len(gaps)}
+
+
+def best_rows(rows, share=50, least=100):
+    """Die besten Shares nach Schwierigkeit: ein Fuenfzigstel, mindestens 100."""
+    with_diff = [r for r in rows if len(r) > 3 and r[3]]
+    if len(with_diff) < least * 4:
+        return []
+    return sorted(with_diff, key=lambda r: -r[3])[:max(least, len(with_diff) // share)]
+
+
+def analyse(rows, gaps=()):
+    """rows: Liste von (Zeit, Hash, fuehrende Nullen[, Schwierigkeit, Alter seit
+    Vorlagenwechsel, Nonce]), aelteste zuerst. gaps: Laufzeiten der Vorlagen in Sekunden."""
     hashes = [r[1] for r in rows if r[1]]
     out = {"shares": len(rows),
            "from": rows[0][0] if rows else None, "to": rows[-1][0] if rows else None,
            "digits": digit_test(hashes), "zeros": zeros_test([r[2] for r in rows]),
            "gaps": gap_test([r[0] for r in rows]), "memory": memory_test(hashes)}
-    out["verdict"] = verdict([out[k]["p"] for k in ("digits", "gaps", "memory") if out[k]])
+    ages = [r[4] if len(r) > 4 else None for r in rows]
+    out["template"] = template_test(ages, gaps) if gaps else None
+    # Dieselbe Frage nur fuer die besten Shares: kamen die auffaellig frueh oder spaet?
+    best = best_rows(rows)
+    out["best_n"] = len(best)
+    out["best_min_diff"] = min((r[3] for r in best), default=None)
+    out["template_best"] = None
+    if gaps and best:
+        res = template_test([r[4] for r in best if len(r) > 4], gaps, min_n=100)
+        if res:
+            res["min_diff"] = out["best_min_diff"]
+            out["template_best"] = res
+    # Auffaellige Ziffern in den besten Shares (Hash und Nonce)
+    out["best_digits"] = best_digits_test([r[1] for r in best],
+                                          [r[5] for r in best if len(r) > 5]) if best else None
+    out["first_digit"] = first_digit_test(rows)
+    ps = [out[k]["p"] for k in ("digits", "gaps", "memory", "template", "first_digit") if out[k]]
+    if out["best_digits"]:
+        ps += out["best_digits"]["ps"]
+    out["verdict"] = verdict(ps)
     return out

@@ -3,6 +3,11 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.9.0
+- Pattern check, two more evaluations: when a share arrived after a template change (mining.notify times are now recorded, and every share keeps the seconds since its template; with pure chance the shares spread evenly over the lifetime of a template, weighted by how long each template was in use), and whether certain digits turn up too often in the best shares (last digit, every one of the 48 free positions, the first digit after the zeros, and the nonce across its whole range).
+- Hall of Fame details now show how long after the template change the share was found.
+- The traffic light corrects for the number of tests (Bonferroni), so that more checks do not mean more false alarms.
+
 ## 1.8.1
 - Fix: the hashrate stayed empty after an app update or restart until the pool next changed the share difficulty (or the miner reconnected). It is now estimated from the shares themselves after 10 shares, in the tile, the miner table and the 24 h chart. Until then the tile says how many shares are still needed.
 
