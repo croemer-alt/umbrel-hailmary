@@ -11,6 +11,7 @@ erwarten laesst. Vier Auswertungen:
 
 Nur Standardbibliothek. Alle Funktionen sind rein (Eingabe -> Ergebnis) und damit testbar.
 """
+import bisect
 import math
 
 DIGITS = "0123456789abcdef"
@@ -266,6 +267,147 @@ def template_test(ages, gaps, buckets=10, min_n=100):
             "gap_mean": sum(gaps) / len(gaps), "gap_max": top, "gaps": len(gaps)}
 
 
+def compare_to_all(all_vals, best_vals, bins=10, min_exp=5):
+    """Vergleicht ein Feld der besten Shares mit demselben Feld aller Shares.
+
+    Das loest das Zaehler-Problem: Extranonce 2 und Zeitstempel zaehlt der Miner selbst
+    hoch, sie sind also mit Absicht nicht zufaellig. Ob der Zufall sauber ist, zeigt sich
+    trotzdem - dann muessen die guten Shares bei diesen Feldern genauso verteilt sein wie
+    alle anderen. Die Faecher kommen aus allen Shares (gleiche Haeufigkeit je Fach), die
+    Erwartung fuer die guten Shares ebenso. Die guten Shares stecken in der Referenz mit
+    drin; das macht den Test eher vorsichtig, nicht empfindlicher."""
+    all_vals = [v for v in all_vals if v is not None]
+    best_vals = [v for v in best_vals if v is not None]
+    if len(all_vals) < 500 or len(best_vals) < 50:
+        return None
+    srt = sorted(all_vals)
+    while bins >= 2:
+        edges = sorted({srt[len(srt) * k // bins] for k in range(1, bins)})
+        a, b = _bucket(all_vals, edges), _bucket(best_vals, edges)
+        # Leere Faecher der Referenz weglassen (bei Zaehlern mit wenigen Werten kommt das vor)
+        keep = [i for i, x in enumerate(a) if x]
+        outside = sum(b[i] for i in range(len(b)) if i not in keep)
+        a, b = [a[i] for i in keep], [b[i] for i in keep]
+        exp = [len(best_vals) * x / len(all_vals) for x in a]
+        if len(a) >= 2 and min(exp) >= min_exp:
+            chi2 = sum((c - e) ** 2 / e for c, e in zip(b, exp))
+            df = len(a) - 1
+            return {"n": len(best_vals), "n_all": len(all_vals), "counts": b, "expected": exp,
+                    "all_counts": a, "edges": edges, "outside": outside,
+                    "chi2": chi2, "df": df, "p": chi2_p(chi2, df)}
+        bins //= 2
+    return None
+
+
+def _bucket(vals, edges):
+    out = [0] * (len(edges) + 1)
+    for v in vals:
+        out[bisect.bisect_left(edges, v)] += 1
+    return out
+
+
+def _hexval(x):
+    try:
+        return int(x, 16)
+    except (TypeError, ValueError):
+        return None
+
+
+def pair_test(all_pairs, best_pairs, bins=4, min_exp=5):
+    """Zwei Felder zusammen: das Wertepaar wird in ein Gitter einsortiert (Faecher aus allen
+    Shares). Weicht das Gitter der guten Shares vom Gitter aller Shares ab?"""
+    ap = [(a, b) for a, b in all_pairs if a is not None and b is not None]
+    bp = [(a, b) for a, b in best_pairs if a is not None and b is not None]
+    if len(ap) < 1000 or len(bp) < 100:
+        return None
+    while bins >= 2:
+        ea = sorted({sorted(a for a, _ in ap)[len(ap) * k // bins] for k in range(1, bins)})
+        eb = sorted({sorted(b for _, b in ap)[len(ap) * k // bins] for k in range(1, bins)})
+        if ea and eb:
+            nb = len(eb) + 1
+            cells = (len(ea) + 1) * nb
+            a_counts, b_counts = [0] * cells, [0] * cells
+            for x, y in ap:
+                a_counts[bisect.bisect_left(ea, x) * nb + bisect.bisect_left(eb, y)] += 1
+            for x, y in bp:
+                b_counts[bisect.bisect_left(ea, x) * nb + bisect.bisect_left(eb, y)] += 1
+            keep = [i for i, x in enumerate(a_counts) if x]
+            a_counts = [a_counts[i] for i in keep]
+            b_counts = [b_counts[i] for i in keep]
+            exp = [len(bp) * x / len(ap) for x in a_counts]
+            if len(a_counts) >= 2 and min(exp) >= min_exp:
+                chi2 = sum((c - e) ** 2 / e for c, e in zip(b_counts, exp))
+                cells, df = len(a_counts), len(a_counts) - 1
+                return {"n": len(bp), "cells": cells, "counts": b_counts, "expected": exp,
+                        "chi2": chi2, "df": df, "p": chi2_p(chi2, df), "bins": (len(ea) + 1, len(eb) + 1)}
+        bins -= 1
+    return None
+
+
+def bit_test(all_vals, best_vals, width=32, min_exp=5):
+    """Jedes einzelne Bit: kommt es bei den guten Shares haeufiger als 1 vor als bei allen?
+    Ein Bitmuster, das gute Hashes beguenstigt, muesste sich hier zeigen."""
+    av = [v for v in all_vals if v is not None]
+    bv = [v for v in best_vals if v is not None]
+    if len(av) < 500 or len(bv) < 50:
+        return None
+    n = len(bv)
+    chi2, used, worst = 0.0, 0, None
+    for bit in range(width):
+        p = sum((v >> bit) & 1 for v in av) / len(av)
+        if not (0.02 <= p <= 0.98) or n * p < min_exp or n * (1 - p) < min_exp:
+            continue   # Bit ist bei allen Shares (fast) immer gleich, dann gibt es nichts zu vergleichen
+        k = sum((v >> bit) & 1 for v in bv)
+        z = (k - n * p) / math.sqrt(n * p * (1 - p))
+        chi2 += z * z
+        used += 1
+        if worst is None or abs(z) > abs(worst[1]):
+            worst = (bit, z)
+    if not used:
+        return None
+    single = normal_p(worst[1])
+    return {"n": n, "bits": used, "chi2": chi2, "df": used, "p": chi2_p(chi2, used),
+            "worst_bit": worst[0], "worst_z": worst[1],
+            # Sidak: bei so vielen Bits ist ein Ausreisser normal
+            "worst_p": 1 - (1 - single) ** used}
+
+
+def fields_test(rows, best):
+    """7. Die Zutaten der guten Shares: Nonce, Extranonce 2, Zeitstempel und Version-Bits.
+    Jedes Feld im Vergleich gute Shares gegen alle Shares."""
+    if not best:
+        return None
+    def col(src, i, fn):
+        return [fn(r[i]) if len(r) > i else None for r in src]
+    out = {"n": len(best)}
+    out["nonce"] = compare_to_all(col(rows, 5, _hexval), col(best, 5, _hexval))
+    out["en2"] = compare_to_all(col(rows, 6, _hexval), col(best, 6, _hexval))
+    # Zeitstempel: der Miner darf ihn vorstellen (ntime rolling). Aussagekraeftig ist der
+    # Abstand zur echten Uhrzeit, nicht der Zeitstempel selbst.
+    off = lambda src: [r[7] - r[0] if len(r) > 7 and r[7] else None for r in src]
+    out["ntime"] = compare_to_all(off(rows), off(best))
+    # Version-Bits: wenige verschiedene Werte, deshalb als Kategorien
+    out["vbits"] = compare_to_all(col(rows, 8, _hexval), col(best, 8, _hexval))
+    # Bitmuster: jedes Bit der Nonce und der Version-Bits einzeln
+    out["nonce_bits"] = bit_test(col(rows, 5, _hexval), col(best, 5, _hexval))
+    out["vbits_bits"] = bit_test(col(rows, 8, _hexval), col(best, 8, _hexval))
+    # Zusammenspiel von je zwei Feldern. Mehr als zwei gleichzeitig geht nicht: schon ein
+    # Gitter aus drei Feldern hat mehr Faecher, als es gute Shares gibt.
+    vals = {"nonce": (col(rows, 5, _hexval), col(best, 5, _hexval)),
+            "en2": (col(rows, 6, _hexval), col(best, 6, _hexval)),
+            "ntime": (off(rows), off(best)),
+            "vbits": (col(rows, 8, _hexval), col(best, 8, _hexval))}
+    out["pairs"] = {}
+    for a, b in (("nonce", "en2"), ("nonce", "ntime"), ("nonce", "vbits"),
+                 ("en2", "ntime"), ("en2", "vbits")):
+        res = pair_test(list(zip(vals[a][0], vals[b][0])), list(zip(vals[a][1], vals[b][1])))
+        if res:
+            out["pairs"][a + "+" + b] = res
+    out["ps"] = [r["p"] for k, r in out.items() if isinstance(r, dict) and k != "pairs"]
+    out["ps"] += [r["p"] for r in out["pairs"].values()]
+    return out if out["ps"] else None
+
+
 def best_rows(rows, share=50, least=100):
     """Die besten Shares nach Schwierigkeit: ein Fuenfzigstel, mindestens 100."""
     with_diff = [r for r in rows if len(r) > 3 and r[3]]
@@ -298,8 +440,11 @@ def analyse(rows, gaps=()):
     out["best_digits"] = best_digits_test([r[1] for r in best],
                                           [r[5] for r in best if len(r) > 5]) if best else None
     out["first_digit"] = first_digit_test(rows)
+    out["fields"] = fields_test(rows, best) if best else None
     ps = [out[k]["p"] for k in ("digits", "gaps", "memory", "template", "first_digit") if out[k]]
     if out["best_digits"]:
         ps += out["best_digits"]["ps"]
+    if out["fields"]:
+        ps += out["fields"]["ps"]
     out["verdict"] = verdict(ps)
     return out

@@ -179,5 +179,58 @@ class TestZiffernInDenBesten(unittest.TestCase):
         self.assertEqual(pt.best_rows(self.rows(n=100)), [])
 
 
+class TestZutaten(unittest.TestCase):
+    """Die Felder, aus denen ein Share entsteht: Nonce, Extranonce 2, ntime, Version-Bits."""
+
+    def rows(self, n=20000, seed=12, planted=False):
+        rnd = random.Random(seed)
+        out, t = [], 1000.0
+        for i in range(n):
+            t += rnd.expovariate(1 / 2.0)
+            nonce = rnd.getrandbits(32)
+            h = "0" * 11 + hashlib.sha256(b"f%d" % i).hexdigest()[11:]
+            if planted and nonce >> 31:
+                # Gepflanztes Muster: mit gesetztem obersten Nonce-Bit wird der Hash besser
+                h = "0" * 13 + h[13:]
+            z = 11
+            while h[z] == "0":
+                z += 1
+            out.append((t, h, z, 2 ** 64 / max(1, int(h[:16], 16)), rnd.uniform(0, 30),
+                        "%08x" % nonce, "%016x" % (i * 7919 % 2 ** 40), int(t) + rnd.randint(0, 25),
+                        rnd.choice(["00000000", "00400000", "1fffe000", "00200000"])))
+        return out
+
+    def test_saubere_zutaten_fallen_nicht_auf(self):
+        out = pt.analyse(self.rows(), [30.0] * 300)
+        f = out["fields"]
+        self.assertIsNotNone(f)
+        for k in ("nonce", "en2", "ntime", "vbits", "nonce_bits"):
+            self.assertIsNotNone(f[k], k)
+            self.assertGreater(f[k]["p"], 0.001, k)
+        self.assertEqual(len(f["pairs"]), 5)
+        self.assertTrue(all(v["p"] > 0.001 for v in f["pairs"].values()))
+
+    def test_gepflanztes_nonce_muster_wird_gefunden(self):
+        f = pt.analyse(self.rows(planted=True), [30.0] * 300)["fields"]
+        self.assertLess(f["nonce_bits"]["p"], 1e-10)
+        self.assertEqual(f["nonce_bits"]["worst_bit"], 31)
+        self.assertLess(f["nonce"]["p"], 1e-10)          # halber Zahlenraum ueberrepraesentiert
+        self.assertLess(min(v["p"] for v in f["pairs"].values()), 0.01)
+
+    def test_vergleich_braucht_genug_daten(self):
+        self.assertIsNone(pt.compare_to_all(list(range(100)), list(range(10))))
+        self.assertIsNone(pt.bit_test([1] * 1000, [1] * 100))   # Bit immer gleich: nichts zu vergleichen
+        self.assertIsNone(pt.pair_test([(1, 2)] * 100, [(1, 2)] * 10))
+
+    def test_konstantes_feld_gibt_kein_ergebnis(self):
+        rnd = random.Random(2)
+        allv = [7] * 5000
+        self.assertIsNone(pt.compare_to_all(allv, [7] * 200))
+        # Ein Feld mit zwei Werten: zwei Faecher reichen
+        allv = [rnd.choice([3, 9]) for _ in range(5000)]
+        res = pt.compare_to_all(allv, [rnd.choice([3, 9]) for _ in range(300)])
+        self.assertEqual(res["df"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

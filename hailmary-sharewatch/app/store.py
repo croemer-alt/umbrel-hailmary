@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), t RE
 CREATE TABLE IF NOT EXISTS shares (
     t REAL NOT NULL, hash TEXT NOT NULL, diff REAL NOT NULL, zeros INTEGER NOT NULL,
     nonce TEXT, worker TEXT, height INTEGER, best INTEGER NOT NULL DEFAULT 0, block INTEGER NOT NULL DEFAULT 0,
-    ip TEXT, status TEXT, error TEXT, age REAL);
+    ip TEXT, status TEXT, error TEXT, age REAL, en2 TEXT, ntime INTEGER, vbits TEXT);
 CREATE INDEX IF NOT EXISTS shares_t ON shares (t);
 CREATE TABLE IF NOT EXISTS events (t REAL NOT NULL, msg TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_t ON events (t);
@@ -52,6 +52,9 @@ class Writer:
                 self.db.execute(f"ALTER TABLE shares ADD COLUMN {col} TEXT")
         if "age" not in have:   # neu in v1.9.0: Sekunden seit dem Vorlagenwechsel
             self.db.execute("ALTER TABLE shares ADD COLUMN age REAL")
+        for col, typ in (("en2", "TEXT"), ("ntime", "INTEGER"), ("vbits", "TEXT")):
+            if col not in have:   # neu in v1.10.0: die Zutaten des Shares
+                self.db.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
         self.db.execute("CREATE INDEX IF NOT EXISTS shares_hash ON shares (hash)")
         if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fame'").fetchone():
             # Neu angelegt: die noch vorhandenen Shares ab fame_zeros Nullen uebernehmen
@@ -83,9 +86,11 @@ class Writer:
             self.db.execute("INSERT OR REPLACE INTO snapshot (id, t, data) VALUES (1, ?, ?)",
                             (time.time(), json.dumps(snapshot)))
             self.db.executemany(
-                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block, ip, status, error, age) "
-                "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block, :ip, :status, :error, :age)",
-                [{"height": None, "ip": None, "status": None, "error": None, "age": None, **r} for r in shares])
+                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block, ip, status, "
+                "error, age, en2, ntime, vbits) VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, "
+                ":best, :block, :ip, :status, :error, :age, :en2, :ntime, :vbits)",
+                [{"height": None, "ip": None, "status": None, "error": None, "age": None, "en2": None,
+                  "ntime": None, "vbits": None, **r} for r in shares])
             self.db.executemany(
                 "INSERT INTO notifies (t, conn, height, clean) VALUES (:t, :conn, :height, :clean)",
                 [{"conn": None, "height": None, "clean": 0, **r} for r in notifies])
@@ -150,16 +155,18 @@ class Reader:
         return n, [dict(zip(FAME_COLS, r)) for r in rows]
 
     def pattern_rows(self, limit=50000):
-        """Die neuesten Shares als (Zeit, Hash, fuehrende Nullen, Schwierigkeit, Alter seit
-        Vorlagenwechsel, Nonce) fuer den Muster-Check, aelteste zuerst. Begrenzt, damit die
+        """Die neuesten Shares fuer den Muster-Check, aelteste zuerst, als
+        (Zeit, Hash, fuehrende Nullen, Schwierigkeit, Alter seit Vorlagenwechsel, Nonce,
+        Extranonce 2, ntime, Version-Bits). Begrenzt, damit die
         Auswertung schnell bleibt."""
         if not os.path.exists(self.path):
             return []
         try:
             db = self._connect()
             try:
-                have_age = any(r[1] == "age" for r in db.execute("PRAGMA table_info(shares)"))
-                cols = "t, hash, zeros, diff, age, nonce" if have_age else "t, hash, zeros, diff, NULL, nonce"
+                have = {r[1] for r in db.execute("PRAGMA table_info(shares)")}
+                cols = "t, hash, zeros, diff, " + ", ".join(
+                    c if c in have else "NULL" for c in ("age", "nonce", "en2", "ntime", "vbits"))
                 rows = db.execute(f"SELECT {cols} FROM shares ORDER BY t DESC LIMIT ?",
                                   (limit,)).fetchall()
             finally:
