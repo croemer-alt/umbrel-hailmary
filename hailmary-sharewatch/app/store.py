@@ -10,10 +10,13 @@ CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), t RE
 CREATE TABLE IF NOT EXISTS shares (
     t REAL NOT NULL, hash TEXT NOT NULL, diff REAL NOT NULL, zeros INTEGER NOT NULL,
     nonce TEXT, worker TEXT, height INTEGER, best INTEGER NOT NULL DEFAULT 0, block INTEGER NOT NULL DEFAULT 0,
-    ip TEXT, status TEXT, error TEXT);
+    ip TEXT, status TEXT, error TEXT, age REAL);
 CREATE INDEX IF NOT EXISTS shares_t ON shares (t);
 CREATE TABLE IF NOT EXISTS events (t REAL NOT NULL, msg TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_t ON events (t);
+-- Vorlagenwechsel (mining.notify) fuer den Muster-Check: wie lange nach einem Wechsel kam ein Share?
+CREATE TABLE IF NOT EXISTS notifies (t REAL NOT NULL, conn TEXT, height INTEGER, clean INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS notifies_t ON notifies (t);
 """
 
 # Hall of Fame: besondere Shares (ab X Nullen und Bloecke). Wird nie aufgeraeumt.
@@ -47,6 +50,8 @@ class Writer:
         for col in ("ip", "status", "error"):
             if col not in have:
                 self.db.execute(f"ALTER TABLE shares ADD COLUMN {col} TEXT")
+        if "age" not in have:   # neu in v1.9.0: Sekunden seit dem Vorlagenwechsel
+            self.db.execute("ALTER TABLE shares ADD COLUMN age REAL")
         self.db.execute("CREATE INDEX IF NOT EXISTS shares_hash ON shares (hash)")
         if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fame'").fetchone():
             # Neu angelegt: die noch vorhandenen Shares ab fame_zeros Nullen uebernehmen
@@ -73,14 +78,17 @@ class Writer:
             [{**dict.fromkeys(cols), "block": False, **r,
               "details": json.dumps(r["details"]) if r.get("details") else None} for r in rows])
 
-    def write(self, snapshot, shares=(), events=(), updates=(), fame=()):
+    def write(self, snapshot, shares=(), events=(), updates=(), fame=(), notifies=()):
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO snapshot (id, t, data) VALUES (1, ?, ?)",
                             (time.time(), json.dumps(snapshot)))
             self.db.executemany(
-                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block, ip, status, error) "
-                "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block, :ip, :status, :error)",
-                [{"height": None, "ip": None, "status": None, "error": None, **r} for r in shares])
+                "INSERT INTO shares (t, hash, diff, zeros, nonce, worker, height, best, block, ip, status, error, age) "
+                "VALUES (:t, :hash, :diff, :zeros, :nonce, :worker, :height, :best, :block, :ip, :status, :error, :age)",
+                [{"height": None, "ip": None, "status": None, "error": None, "age": None, **r} for r in shares])
+            self.db.executemany(
+                "INSERT INTO notifies (t, conn, height, clean) VALUES (:t, :conn, :height, :clean)",
+                [{"conn": None, "height": None, "clean": 0, **r} for r in notifies])
             # Antworten des Pools (abgelehnt/veraltet) nachtragen
             self.add_fame(fame)
             self.db.executemany("UPDATE shares SET status = :status, error = :error WHERE hash = :hash",
@@ -94,6 +102,7 @@ class Writer:
         with self.db:
             self.db.execute("DELETE FROM shares WHERE t < ?", (cut,))
             self.db.execute("DELETE FROM events WHERE t < ?", (cut,))
+            self.db.execute("DELETE FROM notifies WHERE t < ?", (cut,))
             self.db.execute("UPDATE fame SET details = NULL WHERE details IS NOT NULL AND block = 0 AND hash NOT IN "
                             "(SELECT hash FROM fame ORDER BY diff DESC LIMIT ?)", (FAME_DETAILS_KEEP,))
 
@@ -141,14 +150,17 @@ class Reader:
         return n, [dict(zip(FAME_COLS, r)) for r in rows]
 
     def pattern_rows(self, limit=50000):
-        """Die neuesten Shares als (Zeit, Hash, fuehrende Nullen) fuer den Muster-Check,
-        aelteste zuerst. Begrenzt, damit die Auswertung schnell bleibt."""
+        """Die neuesten Shares als (Zeit, Hash, fuehrende Nullen, Schwierigkeit, Alter seit
+        Vorlagenwechsel, Nonce) fuer den Muster-Check, aelteste zuerst. Begrenzt, damit die
+        Auswertung schnell bleibt."""
         if not os.path.exists(self.path):
             return []
         try:
             db = self._connect()
             try:
-                rows = db.execute("SELECT t, hash, zeros FROM shares ORDER BY t DESC LIMIT ?",
+                have_age = any(r[1] == "age" for r in db.execute("PRAGMA table_info(shares)"))
+                cols = "t, hash, zeros, diff, age, nonce" if have_age else "t, hash, zeros, diff, NULL, nonce"
+                rows = db.execute(f"SELECT {cols} FROM shares ORDER BY t DESC LIMIT ?",
                                   (limit,)).fetchall()
             finally:
                 db.close()
@@ -156,6 +168,31 @@ class Reader:
             return []
         rows.reverse()
         return rows
+
+    def notify_gaps(self, since=None, limit=200000):
+        """Abstaende zwischen aufeinanderfolgenden Vorlagenwechseln je Verbindung (Sekunden).
+        Daraus ergibt sich, wie lange eine Vorlage jeweils gegolten hat."""
+        if not os.path.exists(self.path):
+            return []
+        try:
+            db = self._connect()
+            try:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'notifies'"
+                                  ).fetchone():
+                    return []
+                rows = db.execute("SELECT conn, t FROM notifies WHERE t >= ? ORDER BY t DESC LIMIT ?",
+                                  (since or 0, limit)).fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            return []
+        last, gaps = {}, []
+        for conn, t in rows:          # rueckwaerts: der naechste Wechsel ist schon bekannt
+            nxt = last.get(conn)
+            if nxt is not None and nxt > t:
+                gaps.append(nxt - t)
+            last[conn] = t
+        return gaps
 
     def fame_entry(self, hash_hex):
         """Ein Eintrag der Hall of Fame mit Einzelwerten (details: dict oder None), None = unbekannt."""

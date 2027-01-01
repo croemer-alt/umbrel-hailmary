@@ -88,5 +88,96 @@ class TestAuswertungen(unittest.TestCase):
         self.assertEqual(pt.analyse([])["shares"], 0)
 
 
+class TestVorlagenwechsel(unittest.TestCase):
+    def test_grenzen_bei_gleich_langen_vorlagen(self):
+        edges = pt._exposure_edges([30.0] * 50, 10)
+        self.assertEqual(len(edges), 9)
+        for k, e in enumerate(edges, 1):
+            self.assertAlmostEqual(e, 3.0 * k, places=6)
+
+    def test_grenzen_bei_verschieden_langen_vorlagen(self):
+        # Halbe Vorlagen dauern 10 s, halbe 30 s: die ersten 10 s wiegen doppelt
+        edges = pt._exposure_edges([10.0] * 50 + [30.0] * 50, 4)
+        total = 50 * 10 + 50 * 30
+        for k, a in enumerate(edges, 1):
+            belegt = sum(min(g, a) for g in [10.0] * 50 + [30.0] * 50)
+            self.assertAlmostEqual(belegt, total * k / 4, places=6)
+
+    def test_gleichmaessige_shares_fallen_nicht_auf(self):
+        rnd = random.Random(3)
+        gaps = [30.0] * 200
+        ages = [rnd.uniform(0, 30) for _ in range(5000)]
+        out = pt.template_test(ages, gaps)
+        self.assertGreater(out["p"], 0.01)
+        self.assertEqual(out["n"], 5000)
+        self.assertEqual(out["df"], 9)
+
+    def test_shares_kurz_nach_dem_wechsel_fallen_auf(self):
+        rnd = random.Random(4)
+        gaps = [30.0] * 200
+        ages = [rnd.uniform(0, 10) for _ in range(2000)]
+        out = pt.template_test(ages, gaps)
+        self.assertLess(out["p"], 1e-20)
+
+    def test_ohne_vorlagen_keine_auswertung(self):
+        rows = [(r[0], r[1], r[2], 1000.0, 5.0) for r in fake_rows(2000)]
+        self.assertIsNone(pt.analyse(rows)["template"])
+        self.assertIsNone(pt.template_test([1.0] * 500, []))
+
+    def test_analyse_mit_vorlagen(self):
+        rnd = random.Random(5)
+        rows = [(r[0], r[1], r[2], 1e6 / (int(r[1][:16], 16) or 1), rnd.uniform(0, 30))
+                for r in fake_rows(3000)]
+        out = pt.analyse(rows, [30.0] * 200)
+        self.assertIsNotNone(out["template"])
+        self.assertIsNotNone(out["template_best"])
+        self.assertEqual(out["template_best"]["n"], 100)
+        self.assertGreater(out["template_best"]["min_diff"], 0)
+
+
+class TestZiffernInDenBesten(unittest.TestCase):
+    def rows(self, n=4000, seed=6, last=None):
+        rnd = random.Random(seed)
+        out = []
+        for t, h, z in fake_rows(n, seed=seed):
+            if last:
+                h = h[:-1] + last
+            diff = 2 ** 64 / (int(h[:16], 16) or 1)
+            out.append((t, h, z, diff, rnd.uniform(0, 30), "%08x" % rnd.getrandbits(32)))
+        return out
+
+    def test_saubere_daten_fallen_nicht_auf(self):
+        out = pt.analyse(self.rows(), [30.0] * 200)
+        self.assertEqual(out["verdict"], "green")
+        bd = out["best_digits"]
+        self.assertEqual(bd["n"], out["best_n"])
+        self.assertEqual(bd["places"]["df"], pt.TAIL * 15)
+        self.assertGreater(min(bd["ps"]), 0.001)
+
+    def test_immer_dieselbe_letzte_stelle_faellt_auf(self):
+        out = pt.analyse(self.rows(last="7"), [30.0] * 200)
+        self.assertLess(out["best_digits"]["last"]["p"], 1e-30)
+        self.assertEqual(out["verdict"], "red")
+
+    def test_erste_stelle_nur_ueber_der_untersten_stufe(self):
+        # fake_rows setzt 11 feste Nullen: gezaehlt werden nur Shares mit 12 und mehr
+        rows = self.rows(n=20000)
+        fd = pt.first_digit_test(rows)
+        self.assertEqual(fd["above"], 12)
+        self.assertEqual(sum(fd["counts"]), fd["n"])
+        self.assertEqual(fd["df"], 14)
+        self.assertGreater(fd["p"], 0.001)
+        self.assertEqual(fd["n"], sum(1 for r in rows if r[2] > 11))
+
+    def test_nonce_immer_im_selben_bereich_faellt_auf(self):
+        rows = [(r[0], r[1], r[2], r[3], r[4], "0000ffff") for r in self.rows()]
+        out = pt.best_digits_test([r[1] for r in rows], [r[5] for r in rows])
+        self.assertLess(out["nonce"]["p"], 1e-30)
+
+    def test_zu_wenige_gute_shares(self):
+        self.assertIsNone(pt.best_digits_test(["0" * 64] * 20, []))
+        self.assertEqual(pt.best_rows(self.rows(n=100)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

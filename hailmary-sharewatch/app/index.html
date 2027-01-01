@@ -322,6 +322,23 @@ const T = {
     p_why:"Why it has to be this way",
     p_why_p:"SHA-256 is built so that a single changed bit in the input flips about half of all output bits, in a way nobody can predict. That is why every hash looks like a fresh roll of the dice that tells you nothing about the next one. And even if a number here were off: to find a block you would have to know which nonce gives a very small hash, and the only way to find that out is to try. A pattern in the shares would not change that. So this page is not a tool for finding blocks faster. It is proof that your miner and your pool are working cleanly and that every single share gets the same fair chance.",
     p_why_p2:"If something here stays conspicuous over a long time, the reason is far more likely to be your setup (a miner that pauses, a restart, too few shares) than a weakness in SHA-256.",
+    p5_title:"5. When after a template change did the share arrive?",
+    p5_text:"Every few seconds the pool sends a new block template. With pure chance the shares spread evenly over the time a template is in use, and no stretch is richer than another. The stretches below are cut so that each one should hold the same number of shares.",
+    p5_note:"{n} shares with a known time, a template was in use for {v} on average.",
+    p5_best:"Only your best {n} shares (from difficulty {d} on): {line}",
+    p5_best_note:"With so few hits the numbers swing a lot, so only a very clear result would mean anything.",
+    p5_none:"This one needs the times of the template changes. Share Watch records them from version 1.9.0 on; after a few hours of mining there will be numbers here. For older shares it cannot be made up afterwards.",
+    d_age:"After the template change", d_age_s:"the share was found this long after the pool sent the template",
+    p6_title:"6. Special numbers in your best shares",
+    p6_text:"Do certain digits turn up too often in your top shares? The front of such a hash is small, and that is exactly what makes the share a good one, so it cannot be tested there: the pick would only confirm itself. Everything behind it is free, and that is what gets counted, at every single position.",
+    p6_basis:"Your best {n} shares (from difficulty {d} on).",
+    p6_last:"Last digit of the hash", p6_first:"First digit after the zeros",
+    p6_first_text:"Shares with more than {n} zeros, where each digit 1 to f is equally likely. At the lowest step the pool's target cuts into that digit, so that step is left out.",
+    p6_places:"Each of the {n} free positions counted on its own: {line}",
+    p6_nonce:"The nonce spread over the whole range of numbers: {line}",
+    p6_fields:"Extranonce 2 and the timestamp are not tested here: your miner counts those up itself, so they are not random on purpose.",
+    p6_none:"Not enough good shares for this yet.",
+    p_many:"The more things are checked, the more often something looks odd by pure chance. The traffic light above takes that into account.",
     miners:"Miners", m_worker:"Worker", m_ip:"IP / pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Rejected",
     m_bsess:"Best (session)", m_bever:"Best (all time)", m_last:"Last share", m_payout:"Payout",
     no_miners:"no miners seen yet", pay_ok:"✓ matches", pay_bad:"✗ wrong", pay_unknown:"unknown",
@@ -425,6 +442,23 @@ const T = {
     p_why:"Warum das so sein muss",
     p_why_p:"SHA-256 ist so gebaut, dass eine einzige geänderte Stelle in der Eingabe etwa die Hälfte aller Ausgabestellen umdreht, und zwar unvorhersehbar. Deshalb sieht jeder Hash aus wie ein frischer Würfelwurf, der nichts über den nächsten verrät. Und selbst wenn hier eine Zahl aus der Reihe tanzen würde: Um einen Block zu finden, müsste man wissen, welche Nonce einen sehr kleinen Hash ergibt, und das findet man nur durch Ausprobieren heraus. Ein Muster in den Shares würde daran nichts ändern. Diese Seite ist also kein Werkzeug, um schneller einen Block zu finden. Sie ist der Beleg dafür, dass dein Miner und dein Pool sauber arbeiten und jeder einzelne Share dieselbe faire Chance bekommt.",
     p_why_p2:"Wenn hier über längere Zeit etwas auffällig bleibt, liegt das sehr viel wahrscheinlicher an deinem Aufbau (ein Miner, der pausiert, ein Neustart, zu wenige Shares) als an einer Schwäche von SHA-256.",
+    p5_title:"5. Wann nach einem Vorlagenwechsel kam der Share?",
+    p5_text:"Alle paar Sekunden schickt der Pool eine neue Blockvorlage. Bei reinem Zufall verteilen sich die Shares gleichmäßig über die Zeit, in der eine Vorlage gilt, und kein Abschnitt ist ergiebiger als ein anderer. Die Abschnitte unten sind so geschnitten, dass in jedem gleich viele Shares liegen sollten.",
+    p5_note:"{n} Shares mit bekannter Zeit, eine Vorlage galt im Schnitt {v}.",
+    p5_best:"Nur deine besten {n} Shares (ab Schwierigkeit {d}): {line}",
+    p5_best_note:"Bei so wenigen Treffern schwanken die Zahlen stark, aussagekräftig wäre nur ein sehr deutliches Ergebnis.",
+    p5_none:"Dafür braucht es die Zeitpunkte der Vorlagenwechsel. Share Watch schreibt sie ab Version 1.9.0 mit; nach ein paar Stunden Mining stehen hier Zahlen. Für ältere Shares lässt sich das nicht nachholen.",
+    d_age:"Nach dem Vorlagenwechsel", d_age_s:"so lange nach dem Versand der Vorlage wurde der Share gefunden",
+    p6_title:"6. Besondere Zahlen in deinen besten Shares",
+    p6_text:"Tauchen in deinen Top-Shares bestimmte Ziffern zu oft auf? Der vordere Teil so eines Hashes ist klein, und genau das macht den Share ja gut, dort lässt sich also nichts prüfen: die Auswahl würde sich selbst bestätigen. Alles dahinter ist frei, und das wird gezählt, an jeder einzelnen Stelle.",
+    p6_basis:"Deine besten {n} Shares (ab Schwierigkeit {d}).",
+    p6_last:"Letzte Stelle des Hashes", p6_first:"Erste Stelle hinter den Nullen",
+    p6_first_text:"Shares mit mehr als {n} Nullen, dort ist jede Ziffer von 1 bis f gleich wahrscheinlich. Auf der untersten Stufe schneidet die Vorgabe des Pools in diese Ziffer hinein, die Stufe bleibt deshalb außen vor.",
+    p6_places:"Jede der {n} freien Stellen einzeln gezählt: {line}",
+    p6_nonce:"Die Nonce über den ganzen Zahlenraum verteilt: {line}",
+    p6_fields:"Extranonce 2 und der Zeitstempel werden hier nicht geprüft: die zählt dein Miner selbst hoch, sie sind also mit Absicht nicht zufällig.",
+    p6_none:"Dafür gibt es noch nicht genug gute Shares.",
+    p_many:"Je mehr geprüft wird, desto öfter ist rein zufällig etwas auffällig. Die Ampel oben rechnet das heraus.",
     miners:"Miner", m_worker:"Worker", m_ip:"IP / Pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Abgelehnt",
     m_bsess:"Bester (Sitzung)", m_bever:"Bester (Allzeit)", m_last:"Letzter Share", m_payout:"Auszahlung",
     no_miners:"noch keine Miner gesehen", pay_ok:"✓ passt", pay_bad:"✗ falsch", pay_unknown:"unbekannt",
@@ -772,6 +806,7 @@ function fameDetail(x) {
     + d.branches.map((br, i) => row(t("d_branch", {n:i + 1}), br)).join("")
     + row(t("d_merkle"), rev(m), t(mok ? "d_mok" : "d_mbad"), mok ? "ok" : "bad")
     + row(t("d_job"), d.job)
+    + (d.age == null ? "" : row(t("d_age"), secs(d.age), t("d_age_s")))
     + `</dl></details><div class="foot"><button class="btn" data-copy>${t("d_copy")}</button><span id="fdmsg"></span></div>`;
   fameText = lines.map(l => l.join(": ")).join("\n");
   return html;
@@ -867,8 +902,58 @@ function renderPatterns(d) {
       + `<div class="note">${t("p4_run", {n:m.longest_run, e:num(m.longest_expected, 0)})}</div>`
       + pRes(m.p, t("p_z", {z:num(Math.abs(m.z), 2), p:pstr(m.p)})) + `</div>`;
   }
+  const tp = d.template;
+  html += `<div class="pbox"><h3>${t("p5_title")}</h3><p>${t("p5_text")}</p>`;
+  if (!tp) {
+    html += `<div class="note">${t("p5_none")}</div>`;
+  } else {
+    const e = tp.edges;
+    const items = tp.counts.map((c, i) => [i === 0 ? t("p3_lt", {v:secs(e[0])})
+      : i === tp.counts.length - 1 ? t("p3_gt", {v:secs(e[e.length-1])})
+      : secs(e[i-1]) + " – " + secs(e[i]), c]);
+    html += `<div class="bars">${barRows(items, true)}</div>`
+      + `<div class="note">${t("p5_note", {n:fmt(tp.n), v:secs(tp.gap_mean)})}</div>`
+      + pRes(tp.p, t("p_chi", {c:num(tp.chi2, 1), df:tp.df, p:pstr(tp.p)}));
+    const tb = d.template_best;
+    if (tb) {
+      html += `<div class="res" style="margin-top:10px">${t("p5_best", {n:fmt(tb.n), d:short(tb.min_diff),
+        line:t("p_chi", {c:num(tb.chi2, 1), df:tb.df, p:pstr(tb.p)})})}</div>`
+        + `<div class="note">${t("p5_best_note")}</div>`;
+    }
+  }
+  html += `</div>`;
+  const bd = d.best_digits, fd = d.first_digit;
+  html += `<div class="pbox" style="grid-column:1/-1"><h3>${t("p6_title")}</h3><p>${t("p6_text")}</p>`;
+  if (!bd && !fd) {
+    html += `<div class="note">${t("p6_none")}</div>`;
+  } else {
+    html += `<div class="pgrid" style="margin-top:0">`;
+    if (bd) {
+      html += `<div><div class="note">${t("p6_last")} · ${t("p6_basis", {n:fmt(bd.n), d:short(d.best_min_diff)})}</div>`
+        + `<div class="bars">${barRows("0123456789abcdef".split("").map((c, i) => [c, bd.last.counts[i]]))}</div>`
+        + pRes(bd.last.p, t("p_chi", {c:num(bd.last.chi2, 1), df:bd.last.df, p:pstr(bd.last.p)})) + `</div>`;
+    }
+    if (fd) {
+      html += `<div><div class="note">${t("p6_first")} · ${t("p6_first_text", {n:fd.above - 1})}</div>`
+        + `<div class="bars">${barRows("123456789abcdef".split("").map((c, i) => [c, fd.counts[i]]))}</div>`
+        + pRes(fd.p, t("p_chi", {c:num(fd.chi2, 1), df:fd.df, p:pstr(fd.p)})) + `</div>`;
+    }
+    html += `</div>`;
+    if (bd) {
+      html += `<div class="res">${t("p6_places", {n:bd.places.places, line:t("p_chi", {c:num(bd.places.chi2, 1),
+        df:bd.places.df, p:pstr(bd.places.p)})})} <b style="${bd.places.p >= 0.05 ? "color:var(--ok)" :
+        bd.places.p >= 0.001 ? "color:var(--acc)" : "color:var(--bad)"}">${t(bd.places.p >= 0.05 ? "p_ok" :
+        bd.places.p >= 0.001 ? "p_odd" : "p_bad")}</b></div>`;
+      if (bd.nonce) html += `<div class="res">${t("p6_nonce", {line:t("p_chi", {c:num(bd.nonce.chi2, 1),
+        df:bd.nonce.df, p:pstr(bd.nonce.p)})})} <b style="${bd.nonce.p >= 0.05 ? "color:var(--ok)" :
+        bd.nonce.p >= 0.001 ? "color:var(--acc)" : "color:var(--bad)"}">${t(bd.nonce.p >= 0.05 ? "p_ok" :
+        bd.nonce.p >= 0.001 ? "p_odd" : "p_bad")}</b></div>`;
+    }
+    html += `<div class="note">${t("p6_fields")}</div>`;
+  }
+  html += `</div>`;
   html += `</div><h3 style="font-size:14px;margin:18px 0 4px">${t("p_why")}</h3>`
-    + `<p class="note">${t("p_why_p")}</p><p class="note">${t("p_why_p2")}</p>`;
+    + `<p class="note">${t("p_why_p")}</p><p class="note">${t("p_many")} ${t("p_why_p2")}</p>`;
   box.innerHTML = html;
 }
 async function loadPatterns() {

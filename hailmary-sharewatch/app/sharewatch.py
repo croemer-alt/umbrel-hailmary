@@ -81,7 +81,7 @@ def target_from_bits(bits_hex):
 
 
 # Neue Shares und Ereignisse, die der sniffer noch in die Datenbank schreiben muss
-outbox = {"shares": [], "events": [], "updates": [], "fame": []}
+outbox = {"shares": [], "events": [], "updates": [], "fame": [], "notifies": []}
 
 
 def event(msg, key=None, **args):
@@ -222,6 +222,7 @@ class Conn:
         self.diff_samples = deque(maxlen=100)  # Shares, solange share_diff unbekannt ist
         self.unbooked = []           # Zeiten von Shares, die im Diagramm noch ohne Arbeit stehen
         self.jobs = {}
+        self.job_t = {}              # Job-ID -> Zeitpunkt der mining.notify (Vorlagenwechsel)
         self.job_order = deque()
         self.job = None              # Anzeige-Infos zum letzten Job
         self.worker = None
@@ -246,11 +247,14 @@ class Conn:
         n = len(vals)
         return min(vals) * (n - 1) / n if n >= EST_MIN else None
 
-    def add_job(self, job_id, job):
+    def add_job(self, job_id, job, t=None):
         self.jobs[job_id] = job
+        self.job_t[job_id] = t or time.time()
         self.job_order.append(job_id)
         while len(self.job_order) > 100:
-            self.jobs.pop(self.job_order.popleft(), None)
+            old = self.job_order.popleft()
+            self.jobs.pop(old, None)
+            self.job_t.pop(old, None)
 
 
 def conn_for(key):
@@ -449,9 +453,11 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
     m.work.append((now, conn.share_diff or conn))
     ever = state["miners_ever"].setdefault(worker, {"best": 0.0, "total": 0})
     ever["total"] += 1
+    job_t = conn.job_t.get(params[1])
+    age = now - job_t if job_t and now >= job_t else None
     rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros, "nonce": params[4],
            "worker": worker, "ip": conn.ip, "best": False, "block": is_block, "status": None,
-           "error": None}
+           "error": None, "age": age}
     if not conn.share_diff:
         conn.diff_samples.append(rec)
     if diff > state["best_session"]:
@@ -478,7 +484,8 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
         note("zeros", 4, "zap", 60, worker=worker, zeros=zeros, diff=diff)
     if is_block or zeros >= cfg.get("fame_zeros", 16):
         outbox["fame"].append({**rec, "height": job[6],
-                               "details": share_details(job, conn.enonce1 or "00000000", params)})
+                               "details": {**share_details(job, conn.enonce1 or "00000000", params),
+                                           "age": age}})
         event(f"Neu in der Hall of Fame: {zeros} Nullen, {diff:,.0f} ({worker})".replace(",", "."), "fame",
               zeros=zeros, diff=diff, worker=worker)
     if m.offline_sent:
@@ -605,7 +612,11 @@ def on_message(o, conn_key=None, from_pool=None, t=None):
             if p[0] in conn.jobs:
                 return
             info = parse_coinbase_full(p[2], p[3], coinbase_en_len(p[2]))
-            conn.add_job(p[0], (p[1], p[2], p[3], p[4], p[5], p[6], info["height"]))
+            now_notify = t or time.time()
+            conn.add_job(p[0], (p[1], p[2], p[3], p[4], p[5], p[6], info["height"]), now_notify)
+            # Fuer den Muster-Check: wann kam welche Vorlage (pro Verbindung)
+            outbox["notifies"].append({"t": now_notify, "conn": conn.ip, "height": info["height"],
+                                       "clean": 1 if p[8] else 0})
             nd = DIFF1 / target_from_bits(p[6])
             new_height = not conn.job or conn.job.get("height") != info["height"]
             conn.job = {"id": p[0], "height": info["height"], "reward": info["reward"],
@@ -1026,10 +1037,12 @@ def publisher(writer, interval=1.0):
         with lock:
             check_offline(time.time())
             snap = snapshot()
-            shares, events, updates, fame = outbox["shares"], outbox["events"], outbox["updates"], outbox["fame"]
-            outbox["shares"], outbox["events"], outbox["updates"], outbox["fame"] = [], [], [], []
+            shares, events, updates = outbox["shares"], outbox["events"], outbox["updates"]
+            fame, notifies = outbox["fame"], outbox["notifies"]
+            outbox["shares"], outbox["events"], outbox["updates"] = [], [], []
+            outbox["fame"], outbox["notifies"] = [], []
         try:
-            writer.write(snap, shares, events, updates, fame)
+            writer.write(snap, shares, events, updates, fame, notifies)
             if time.time() - last_prune > 3600:
                 writer.prune(HISTORY_DAYS)
                 last_prune = time.time()
@@ -1071,7 +1084,8 @@ def api_patterns():
     if PATTERN_CACHE["data"] is not None and now - PATTERN_CACHE["t"] < PATTERN_TTL:
         return PATTERN_CACHE["data"]
     rows = reader.pattern_rows(PATTERN_LIMIT) if reader else []
-    out = patterns.analyse(rows)
+    gaps = reader.notify_gaps(rows[0][0] if rows else None) if reader else []
+    out = patterns.analyse(rows, gaps)
     out["limit"] = PATTERN_LIMIT
     out["now"] = now
     PATTERN_CACHE.update(t=now, data=out)

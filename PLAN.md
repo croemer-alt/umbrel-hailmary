@@ -230,6 +230,13 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
    - behoben (v1.8.1): Hashrate leer nach App-Neustart. Der Pool sendet `mining.set_difficulty` nur bei Aenderungen;
      kommt die App mitten in die Verbindung, ist die zugewiesene Schwierigkeit unbekannt. Sie wird dann pro Verbindung
      aus den Shares geschaetzt (`Conn.est_diff`: kleinster von n Shares x (n-1)/n, ab 10 Shares).
+   - umgesetzt (v1.9.0): Zeitpunkte der Vorlagenwechsel (Tabelle `notifies`, pro Verbindung) und Spalte
+     `shares.age` (Sekunden seit der mining.notify des Jobs, auch in den Hall-of-Fame-Einzelwerten).
+     Daraus zwei weitere Auswertungen: Verteilung der Shares ueber die Laufzeit einer Vorlage (Klassen nach
+     gleicher Arbeitszeit geschnitten, denn Vorlagen gelten unterschiedlich lang) und Ziffern in den besten
+     Shares (letzte Stelle, alle 48 freien Stellen einzeln, Nonce ueber den Zahlenraum). Der vordere Teil
+     eines Top-Shares wird bewusst nicht geprueft (die Auswahl geschieht ueber ihn), die erste Stelle hinter
+     den Nullen dagegen ueber alle Shares oberhalb der untersten Stufe. Ampel mit Bonferroni-Korrektur.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.
