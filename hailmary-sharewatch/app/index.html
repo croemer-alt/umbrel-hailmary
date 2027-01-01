@@ -329,7 +329,7 @@ const T = {
     p5_best_note:"With so few hits the numbers swing a lot, so only a very clear result would mean anything.",
     p5_none:"This one needs the times of the template changes. Share Watch records them from version 1.9.0 on; after a few hours of mining there will be numbers here. For older shares it cannot be made up afterwards.",
     d_age:"After the template change", d_age_s:"the share was found this long after the pool sent the template",
-    p6_title:"6. Special numbers in your best shares",
+    p6_title:"7. Special numbers in your best shares",
     p6_text:"Do certain digits turn up too often in your top shares? The front of such a hash is small, and that is exactly what makes the share a good one, so it cannot be tested there: the pick would only confirm itself. Everything behind it is free, and that is what gets counted, at every single position.",
     p6_basis:"Your best {n} shares (from difficulty {d} on).",
     p6_last:"Last digit of the hash", p6_first:"First digit after the zeros",
@@ -339,6 +339,17 @@ const T = {
     p6_fields:"Extranonce 2 and the timestamp are not tested here: your miner counts those up itself, so they are not random on purpose.",
     p6_none:"Not enough good shares for this yet.",
     p_many:"The more things are checked, the more often something looks odd by pure chance. The traffic light above takes that into account.",
+    pz_title:"6. Which ingredients lead to good shares?",
+    pz_text:"This is the real question: not the finished hash, but the numbers it is made of. Four fields go into every attempt: the nonce, extranonce 2, the timestamp and the version bits. Your miner counts extranonce 2 and the timestamp up itself, so they are not random to begin with. The question is therefore not whether they look random, but whether they are spread differently in your best shares than in all shares. If some number or some range were an advantage, it would have to turn up more often among the good ones.",
+    pz_basis:"Compared are your best {n} shares against all {a} shares.",
+    pz_fields:"The fields one by one", pz_pairs:"Two fields together",
+    pz_nonce:"Nonce", pz_en2:"Extranonce 2", pz_ntime:"Timestamp (distance from the real time)", pz_vbits:"Version bits",
+    pz_nonce_bits:"Every single bit of the nonce ({n} bits)", pz_vbits_bits:"Every single bit of the version bits ({n} bits)",
+    pz_worst:"most conspicuous bit: number {b}, on its own p = {p}",
+    pz_pair_note:"Each pair is sorted into a grid. More than two fields at once is not possible: a grid of three fields would have more boxes than you have good shares.",
+    pz_limit:"What cannot be done is searching through every combination there is. With enough combinations one of them always looks odd, and next time it does not hold. That is why a fixed list, decided in advance, is tested. With more data (more days, a lower minimum difficulty) finer grids become possible.",
+    pz_none:"Not enough data for this yet. These fields are only stored from version 1.10.0 on, so give it a few hours of mining.",
+    pz_head:"Check", pz_head_r:"Result",
     miners:"Miners", m_worker:"Worker", m_ip:"IP / pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Rejected",
     m_bsess:"Best (session)", m_bever:"Best (all time)", m_last:"Last share", m_payout:"Payout",
     no_miners:"no miners seen yet", pay_ok:"✓ matches", pay_bad:"✗ wrong", pay_unknown:"unknown",
@@ -449,7 +460,7 @@ const T = {
     p5_best_note:"Bei so wenigen Treffern schwanken die Zahlen stark, aussagekräftig wäre nur ein sehr deutliches Ergebnis.",
     p5_none:"Dafür braucht es die Zeitpunkte der Vorlagenwechsel. Share Watch schreibt sie ab Version 1.9.0 mit; nach ein paar Stunden Mining stehen hier Zahlen. Für ältere Shares lässt sich das nicht nachholen.",
     d_age:"Nach dem Vorlagenwechsel", d_age_s:"so lange nach dem Versand der Vorlage wurde der Share gefunden",
-    p6_title:"6. Besondere Zahlen in deinen besten Shares",
+    p6_title:"7. Besondere Zahlen in deinen besten Shares",
     p6_text:"Tauchen in deinen Top-Shares bestimmte Ziffern zu oft auf? Der vordere Teil so eines Hashes ist klein, und genau das macht den Share ja gut, dort lässt sich also nichts prüfen: die Auswahl würde sich selbst bestätigen. Alles dahinter ist frei, und das wird gezählt, an jeder einzelnen Stelle.",
     p6_basis:"Deine besten {n} Shares (ab Schwierigkeit {d}).",
     p6_last:"Letzte Stelle des Hashes", p6_first:"Erste Stelle hinter den Nullen",
@@ -459,6 +470,17 @@ const T = {
     p6_fields:"Extranonce 2 und der Zeitstempel werden hier nicht geprüft: die zählt dein Miner selbst hoch, sie sind also mit Absicht nicht zufällig.",
     p6_none:"Dafür gibt es noch nicht genug gute Shares.",
     p_many:"Je mehr geprüft wird, desto öfter ist rein zufällig etwas auffällig. Die Ampel oben rechnet das heraus.",
+    pz_title:"6. Welche Zutaten führen zu guten Shares?",
+    pz_text:"Das ist die eigentliche Frage: nicht der fertige Hash, sondern die Zahlen, aus denen er entsteht. Vier Felder gehen in jeden Versuch ein: die Nonce, die Extranonce 2, der Zeitstempel und die Version-Bits. Extranonce 2 und Zeitstempel zählt dein Miner selbst hoch, sie sind also von sich aus nicht zufällig. Gefragt wird deshalb nicht, ob sie zufällig aussehen, sondern ob sie bei deinen besten Shares anders verteilt sind als bei allen Shares. Wäre eine Zahl oder ein Bereich im Vorteil, müsste er bei den guten Shares häufiger vorkommen.",
+    pz_basis:"Verglichen werden deine besten {n} Shares mit allen {a} Shares.",
+    pz_fields:"Die Felder einzeln", pz_pairs:"Je zwei Felder zusammen",
+    pz_nonce:"Nonce", pz_en2:"Extranonce 2", pz_ntime:"Zeitstempel (Abstand zur echten Uhrzeit)", pz_vbits:"Version-Bits",
+    pz_nonce_bits:"Jedes einzelne Bit der Nonce ({n} Bits)", pz_vbits_bits:"Jedes einzelne Bit der Version-Bits ({n} Bits)",
+    pz_worst:"auffälligstes Bit: Nummer {b}, für sich allein p = {p}",
+    pz_pair_note:"Jedes Paar wird in ein Gitter einsortiert. Mehr als zwei Felder gleichzeitig geht nicht: ein Gitter aus drei Feldern hätte mehr Fächer, als du gute Shares hast.",
+    pz_limit:"Was nicht geht: alle denkbaren Kombinationen durchsuchen. Bei genug Kombinationen sieht immer eine auffällig aus, und beim nächsten Mal stimmt sie nicht mehr. Geprüft wird deshalb eine feste, vorher festgelegte Liste. Mit mehr Daten (mehr Tage, niedrigere Mindest-Schwierigkeit) werden feinere Gitter möglich.",
+    pz_none:"Dafür gibt es noch nicht genug Daten. Diese Felder werden erst ab Version 1.10.0 mitgespeichert, gib dem Miner also ein paar Stunden.",
+    pz_head:"Prüfung", pz_head_r:"Ergebnis",
     miners:"Miner", m_worker:"Worker", m_ip:"IP / Pool", m_hashrate:"Hashrate", m_shares:"Shares", m_rejected:"Abgelehnt",
     m_bsess:"Bester (Sitzung)", m_bever:"Bester (Allzeit)", m_last:"Letzter Share", m_payout:"Auszahlung",
     no_miners:"noch keine Miner gesehen", pay_ok:"✓ passt", pay_bad:"✗ falsch", pay_unknown:"unbekannt",
@@ -920,6 +942,36 @@ function renderPatterns(d) {
         line:t("p_chi", {c:num(tb.chi2, 1), df:tb.df, p:pstr(tb.p)})})}</div>`
         + `<div class="note">${t("p5_best_note")}</div>`;
     }
+  }
+  html += `</div>`;
+  const fl = d.fields;
+  html += `<div class="pbox" style="grid-column:1/-1"><h3>${t("pz_title")}</h3><p>${t("pz_text")}</p>`;
+  if (!fl) {
+    html += `<div class="note">${t("pz_none")}</div>`;
+  } else {
+    const line = r => `<tr><td>${esc(r[0])}</td><td class="r">${num(r[1].chi2, 1)}</td>`
+      + `<td class="r">${r[1].df}</td><td class="r">${pstr(r[1].p)}</td>`
+      + `<td style="${r[1].p >= 0.05 ? "color:var(--ok)" : r[1].p >= 0.001 ? "color:var(--acc)" : "color:var(--bad)"}">`
+      + `${t(r[1].p >= 0.05 ? "p_ok" : r[1].p >= 0.001 ? "p_odd" : "p_bad")}</td></tr>`;
+    const head = `<tr><th>${t("pz_head")}</th><th class="r">χ²</th><th class="r">df</th><th class="r">p</th><th>${t("pz_head_r")}</th></tr>`;
+    const rows = [];
+    for (const k of ["nonce", "en2", "ntime", "vbits"]) if (fl[k]) rows.push([t("pz_" + k), fl[k]]);
+    for (const k of ["nonce_bits", "vbits_bits"]) if (fl[k]) rows.push([t("pz_" + k, {n:fl[k].bits}), fl[k]]);
+    const pairs = Object.entries(fl.pairs || {});
+    html += `<div class="note" style="margin-top:8px">${t("pz_basis", {n:fmt(fl.n), a:fmt(d.shares)})}</div>`
+      + `<div class="note" style="margin-top:8px"><b>${t("pz_fields")}</b></div><table>${head}`
+      + rows.map(line).join("") + `</table>`;
+    for (const k of ["nonce_bits", "vbits_bits"]) {
+      if (fl[k]) html += `<div class="note">${t("pz_" + (k === "nonce_bits" ? "nonce" : "vbits"))} · `
+        + `${t("pz_worst", {b:fl[k].worst_bit, p:pstr(fl[k].worst_p)})}</div>`;
+    }
+    if (pairs.length) {
+      html += `<div class="note" style="margin-top:12px"><b>${t("pz_pairs")}</b></div><table>${head}`
+        + pairs.map(([k, v]) => line([k.split("+").map(x => t("pz_" + x)).join(" + ")
+            + " (" + v.bins[0] + "×" + v.bins[1] + ")", v])).join("") + `</table>`
+        + `<div class="note">${t("pz_pair_note")}</div>`;
+    }
+    html += `<div class="note" style="margin-top:8px">${t("pz_limit")}</div>`;
   }
   html += `</div>`;
   const bd = d.best_digits, fd = d.first_digit;

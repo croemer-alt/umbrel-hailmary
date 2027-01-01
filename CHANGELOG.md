@@ -3,6 +3,10 @@
 ## 2.0.0 (unreleased)
 - Package for the official Umbrel App Store (`official/share-watch`): app id `share-watch`, no init container, data folder shipped with the package.
 
+## 1.10.0
+- Pattern check, the ingredients of a share: nonce, extranonce 2, timestamp and version bits are now stored per share and compared between your best shares and all shares. That comparison is what makes counters (extranonce 2, timestamp) testable at all: whatever the miner counts up, the good shares must be spread like all the others. Each field on its own, every single bit of the nonce and of the version bits, and every pair of two fields in a grid. The limits are named in the app: three fields at once would have more boxes than there are good shares, and a free search over all combinations always finds something.
+- The hash evaluation moved behind it, since the input fields are the more interesting question.
+
 ## 1.9.0
 - Pattern check, two more evaluations: when a share arrived after a template change (mining.notify times are now recorded, and every share keeps the seconds since its template; with pure chance the shares spread evenly over the lifetime of a template, weighted by how long each template was in use), and whether certain digits turn up too often in the best shares (last digit, every one of the 48 free positions, the first digit after the zeros, and the nonce across its whole range).
 - Hall of Fame details now show how long after the template change the share was found.

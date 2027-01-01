@@ -455,9 +455,16 @@ def on_submit(params, conn=None, sid=None, replay=False, t=None):
     ever["total"] += 1
     job_t = conn.job_t.get(params[1])
     age = now - job_t if job_t and now >= job_t else None
+    # Die "Zutaten" des Shares: aus ihnen entsteht der Hash. Fuer den Muster-Check werden sie
+    # mitgespeichert, damit sich die guten Shares mit allen anderen vergleichen lassen.
+    try:
+        ntime = int(params[3], 16)
+    except (TypeError, ValueError, IndexError):
+        ntime = None
     rec = {"t": now, "hash": h.hex(), "diff": diff, "zeros": zeros, "nonce": params[4],
            "worker": worker, "ip": conn.ip, "best": False, "block": is_block, "status": None,
-           "error": None, "age": age}
+           "error": None, "age": age, "en2": params[2], "ntime": ntime,
+           "vbits": params[5] if len(params) > 5 else None}
     if not conn.share_diff:
         conn.diff_samples.append(rec)
     if diff > state["best_session"]:

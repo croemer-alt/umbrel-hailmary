@@ -237,6 +237,13 @@ Live-Test auf dem Umbrel: den Miner neu starten (Anmeldung wird mitgelesen), Bas
      Shares (letzte Stelle, alle 48 freien Stellen einzeln, Nonce ueber den Zahlenraum). Der vordere Teil
      eines Top-Shares wird bewusst nicht geprueft (die Auswahl geschieht ueber ihn), die erste Stelle hinter
      den Nullen dagegen ueber alle Shares oberhalb der untersten Stufe. Ampel mit Bonferroni-Korrektur.
+   - umgesetzt (v1.10.0): Zutaten der Shares (Spalten `shares.en2`, `ntime`, `vbits`). Auswertung als
+     Vergleich beste Shares gegen alle Shares (`compare_to_all`, Faecher nach gleicher Haeufigkeit aus
+     allen Shares): das macht auch hochgezaehlte Felder pruefbar. Dazu `bit_test` (jedes Bit einzeln,
+     Chi-Quadrat ueber die z-Werte, auffaelligstes Bit mit Sidak-Korrektur) und `pair_test` (Gitter aus
+     je zwei Feldern, Faecher aus allen Shares, leere Referenzfaecher fallen weg). ntime wird als Abstand
+     zur Empfangszeit ausgewertet (ntime rolling). Drei Felder gleichzeitig gehen nicht, dafuer sind die
+     guten Shares zu wenige; die Liste der Kombinationen ist fest, damit kein Data Dredging entsteht.
 5. **Test:** einige Wochen im Community-Store `hailmary` als Version 2.x
 6. **Pull Request** an `getumbrel/umbrel-apps`
    - vorbereitet: Paket in `official/share-watch/` (ohne init, `data/.gitkeep`, `gallery: []`, `releaseNotes: ""`, kein `icon`, Umbrel hostet Bilder selbst), PR-Text in `official/PR.md`.

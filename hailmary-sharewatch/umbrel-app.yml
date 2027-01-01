@@ -3,7 +3,7 @@ id: hailmary-sharewatch
 category: bitcoin
 name: Share Watch
 icon: https://raw.githubusercontent.com/croemer-alt/umbrel-hailmary/main/hailmary-sharewatch/icon.svg
-version: "1.9.0"
+version: "1.10.0"
 tagline: Jeden Share deines Miners live nachrechnen
 description: >-
   Share Watch liest den Stratum-Verkehr zwischen deinem Miner und deinem
@@ -29,6 +29,6 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Der Muster-Check kann zwei Dinge mehr: Er zeigt, wie lange nach einem Vorlagenwechsel deine Shares eintreffen (bei reinem Zufall gleichmäßig verteilt), und er sucht in deinen besten Shares nach auffälligen Ziffern, auch in der Nonce. Die Zeitpunkte der Vorlagenwechsel werden ab jetzt mitgeschrieben, für ältere Shares gibt es sie nicht."
+releaseNotes: "Der Muster-Check schaut jetzt auf die Zutaten eines Shares statt nur auf den fertigen Hash: Nonce, Extranonce 2, Zeitstempel und Version-Bits, jedes Feld einzeln, jedes Bit einzeln und je zwei Felder zusammen. Verglichen wird immer deine Bestenliste mit allen Shares, damit auch hochgezählte Felder auswertbar sind. Diese Werte werden ab dieser Version mitgespeichert."
 submitter: Christian
 submission: https://github.com/croemer-alt/umbrel-hailmary
